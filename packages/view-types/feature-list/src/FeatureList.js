@@ -1,6 +1,7 @@
 import React, { useState, useMemo } from 'react';
-import { makeStyles } from '@vitessce/styles';
+import { makeStyles, Typography } from '@vitessce/styles';
 import { cleanFeatureId } from '@vitessce/utils';
+import { useGridItemSize } from '@vitessce/vit-s';
 import { SelectableTable } from './selectable-table/index.js';
 import { ALT_COLNAME } from './constants.js';
 
@@ -13,6 +14,11 @@ const useStyles = makeStyles()(() => ({
     border: '0',
     padding: '2px',
     borderRadius: '2px',
+  },
+  featureListMultiSelectHint: {
+    flexShrink: 0,
+    padding: '0 10px 4px',
+    textAlign: 'right',
   },
 }));
 
@@ -36,6 +42,7 @@ export default function FeatureList(props) {
   } = props;
 
   const { classes } = useStyles();
+  const [, hintHeight = 0, hintRef] = useGridItemSize();
 
   const [searchTerm, setSearchTerm] = useState('');
 
@@ -143,8 +150,20 @@ export default function FeatureList(props) {
         requireShiftForMultiSelect={requireShiftForMultiSelect}
         showTableHead={columnLabels.length > 1}
         width={width}
-        height={height - 34}
+        height={Math.max(0, height - 34 - (enableMultiSelect ? hintHeight : 0))}
       />
+      {enableMultiSelect && (
+        <Typography
+          ref={hintRef}
+          className={classes.featureListMultiSelectHint}
+          component="div"
+          variant="caption"
+        >
+          {requireShiftForMultiSelect === false
+            ? 'Click to add or remove items'
+            : 'Shift-click to select multiple'}
+        </Typography>
+      )}
     </>
   ) : null;
 }
