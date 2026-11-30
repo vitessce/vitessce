@@ -50,6 +50,12 @@ import {
   countSelectedObs,
 } from './data-hook-ng-utils.js';
 import { DEFAULT_POINT_MARKER_SIZE } from './shader-utils.js';
+import {
+  getCentroidOverlaySpecs,
+  buildCentroidOverlayLayers,
+  isCentroidOverlayLayer,
+} from './centroids-overlay.js';
+
 import { customIsEqualForCellColors } from './use-memo-custom-equals.js';
 import NeuroglancerTooltipSubscriber from './NeuroglancerTooltipSubscriber.js';
 import { useStyles } from './styles.js';
@@ -1445,6 +1451,25 @@ export function NeuroglancerSubscriber(props) {
   }, [latestViewerStateIteration, centroidLayerRoles]);
   useEffect(() => () => clearTimeout(hideCentroidsTimerRef.current), []);
 
+
+
+   // Selected sets the centroid shader can't color (e.g. lasso selections):
+ // mesh id -> color, drawn by a local annotation overlay in derivedViewerState.
+ const centroidOverlaySpecs = useMemo(() => getCentroidOverlaySpecs({
+   centroidSources,
+   segmentationLayerCoordination,
+   segmentationChannelCoordination,
+   obsSegmentationsSetsData,
+   obsSetColumnsByName,
+   // Same cell -> mesh id lookup as getObsPosition.
+   cellIdToMeshId: (cellId) => {
+     const stripped = String(cellId).replace(/^.*_/, '');
+     return String(cellIdToMeshIdRef.current?.[stripped] ?? stripped);
+   },
+   theme,
+ }), [centroidSources, segmentationLayerCoordination, segmentationChannelCoordination,
+   obsSegmentationsSetsData, obsSetColumnsByName, theme, csvLoaded]);
+
   // TODO: try to simplify using useMemoCustomComparison?
   // This would allow us to refactor a lot of the checking-for-changes logic into a comparison function,
   // simplify some of the manual bookkeeping like with prevCoordsRef and lastInteractionSource,
@@ -1641,8 +1666,10 @@ export function NeuroglancerSubscriber(props) {
       nextOrientation = projectionOrientation;
       lastInteractionSource.current = null;
     }
-
-    const updatedLayers = current?.layers?.map((layer, idx) => {
+    
+      // Overlay layers are rebuilt below, not carried over.
+      const baseLayers = current?.layers?.filter(layer => !isCentroidOverlayLayer(layer));
+      const updatedLayers = baseLayers?.map((layer, idx) => {
       if (layer.type === 'annotation' && centroidLayerRoles.centroidToSegLayers[layer.name]) {
         // Centroids hide while their meshes are shown. Recomputed from the
         // initial state each time: `current` already holds the last output.
@@ -1696,6 +1723,15 @@ export function NeuroglancerSubscriber(props) {
       };
     }) ?? [];
     const layersChanged = !isEqual(current.layers, updatedLayers);
+    // Centroids of selected sets the centroid shader can't color (see centroid-overlay.js).
+    // Each overlay follows the final visibility of its base centroid layer
+    // (layer/channel visibility, Show/Auto/Hide, auto-hidden while meshes are shown).
+    updatedLayers.push(...buildCentroidOverlayLayers(
+      centroidOverlaySpecs,
+      meshId => centroidPosByMeshIdRef.current.get(meshId) ?? null,
+      current.dimensions,
+      baseName => Boolean(updatedLayers.find(l => l.name === baseName)?.visible),
+    ));
     const updated = {
       ...current,
       projectionScale: nextProjectionScale,
@@ -1720,7 +1756,7 @@ export function NeuroglancerSubscriber(props) {
   }, [cellColorMappingByLayer, spatialZoom, spatialRotationX, spatialRotationY,
     spatialRotationZ, spatialTargetX, spatialTargetY, initialViewerState,
     latestViewerStateIteration, detailMode, detailSegmentIds,
-    is3dMode, centroidLayerRoles, centroidsHiddenByMeshes]);
+    is3dMode, centroidLayerRoles, centroidsHiddenByMeshes, centroidOverlaySpecs]);
 
   // Same pattern as spatialBeta's delegateHover: highlight + hoverCoord + component hover.
   const onSegmentHighlight = useCallback((obsId, coord = null) => {
