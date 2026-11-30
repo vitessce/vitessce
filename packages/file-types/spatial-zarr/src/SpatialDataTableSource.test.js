@@ -1,6 +1,8 @@
 /* eslint-disable camelcase */
 import { describe, it, expect, vi } from 'vitest';
 import { createStoreFromMapContents } from '@vitessce/zarr-utils';
+import { ObsFeatureMatrixAnndataLoader } from '@vitessce/zarr';
+import { root as zarrRoot, create as zarrCreate, set as zarrSet } from 'zarrita';
 
 import SpatialDataTableSource from './SpatialDataTableSource.js';
 import spatialdata_0_3_Fixture from './json-fixtures/spatialdata-0.3/blobs.sdata.json';
@@ -152,5 +154,140 @@ describe('sources/SpatialDataTableSource', () => {
       const index = await dataSource.loadVarIndex('tables/table_points/var/_index');
       expect(index).toEqual(['gene_b', 'gene_a']);
     });
+  });
+});
+
+describe('SpatialDataTableSource obs/var resolution for raw elements', () => {
+  const TABLE = 'tables/table';
+  const url = '@fixtures/zarr/generated/raw.sdata.zarr';
+
+  // Write an integer-valued dataframe column, which _loadColumn stringifies.
+  async function createColumn(root, colPath, values) {
+    const arr = await zarrCreate(root.resolve(colPath), {
+      shape: [values.length],
+      chunkShape: [values.length],
+      dtype: 'int32',
+      codecs: [{ name: 'bytes', configuration: { endian: 'little' } }],
+      fillValue: 0,
+    });
+    await zarrSet(arr, null, {
+      data: Int32Array.from(values), shape: [values.length], stride: [1],
+    });
+  }
+
+  async function createDataFrame(root, dfPath, indexValues, extraColumns = {}) {
+    await zarrCreate(root.resolve(dfPath), { attributes: { _index: '_index' } });
+    await createColumn(root, `${dfPath}/_index`, indexValues);
+    await Promise.all(Object.entries(extraColumns).map(
+      ([name, values]) => createColumn(root, `${dfPath}/${name}`, values),
+    ));
+  }
+
+  async function createMatrix(root, matrixPath, shape) {
+    await zarrCreate(root.resolve(matrixPath), {
+      shape,
+      chunkShape: shape,
+      dtype: 'float32',
+      codecs: [{ name: 'bytes', configuration: { endian: 'little' } }],
+      fillValue: 0,
+    });
+  }
+
+  /**
+   * Create a SpatialData-like store containing a table with 3 obs and 2 var,
+   * whose obs index is defined by the "cell_id" instance_key column,
+   * and a raw/X matrix with 3 obs and `numRawVars` var.
+   */
+  async function createStore({ numRawVars, hasRawVar, rawLayers = {} }) {
+    const store = new Map();
+    const root = zarrRoot(store);
+    await zarrCreate(root);
+    await zarrCreate(root.resolve('tables'));
+    await zarrCreate(root.resolve(TABLE), {
+      attributes: {
+        'encoding-type': 'anndata',
+        'encoding-version': '0.1.0',
+        instance_key: 'cell_id',
+        region: 'blobs_labels',
+        region_key: 'region',
+      },
+    });
+    await createDataFrame(root, `${TABLE}/obs`, [10, 11, 12], { cell_id: [1, 2, 3] });
+    await createDataFrame(root, `${TABLE}/var`, [20, 21]);
+    await createMatrix(root, `${TABLE}/X`, [3, 2]);
+    await zarrCreate(root.resolve(`${TABLE}/raw`));
+    await createMatrix(root, `${TABLE}/raw/X`, [3, numRawVars]);
+    if (hasRawVar) {
+      await createDataFrame(root, `${TABLE}/raw/var`, Array.from({ length: numRawVars }, (_, i) => 30 + i));
+    }
+    if (Object.keys(rawLayers).length > 0) {
+      await zarrCreate(root.resolve(`${TABLE}/raw/layers`));
+    }
+    await Promise.all(Object.entries(rawLayers).map(
+      ([name, shape]) => createMatrix(root, `${TABLE}/raw/layers/${name}`, shape),
+    ));
+    return store;
+  }
+
+  const createDataSource = store => new SpatialDataTableSource({ url, store, queryClient: null });
+
+  it('uses raw/var for raw/X when raw/var exists', async () => {
+    const dataSource = createDataSource(await createStore({ numRawVars: 4, hasRawVar: true }));
+    expect(await dataSource.loadVarIndex(`${TABLE}/raw/X`)).toEqual(['30', '31', '32', '33']);
+    expect(await dataSource.loadVarIndex(`${TABLE}/X`)).toEqual(['20', '21']);
+    expect(await dataSource.loadVarIndex(`${TABLE}/raw/var/_index`)).toEqual(['30', '31', '32', '33']);
+  });
+
+  it('uses the instance_key column of the root obs for raw/X', async () => {
+    const dataSource = createDataSource(await createStore({ numRawVars: 4, hasRawVar: true }));
+    const rawObsIndex = await dataSource.loadObsIndex(`${TABLE}/raw/X`);
+    expect(rawObsIndex).toEqual(['1', '2', '3']);
+    // The same cached index is shared with non-raw elements of the table.
+    expect(await dataSource.loadObsIndex(`${TABLE}/X`)).toBe(rawObsIndex);
+  });
+
+  it('falls back to the root var when raw/var is missing and the lengths match', async () => {
+    const dataSource = createDataSource(await createStore({ numRawVars: 2, hasRawVar: false }));
+    expect(await dataSource.loadVarIndex(`${TABLE}/raw/X`)).toEqual(['20', '21']);
+  });
+
+  it('throws when raw/var is missing and the root var length does not match', async () => {
+    const dataSource = createDataSource(await createStore({ numRawVars: 4, hasRawVar: false }));
+    await expect(dataSource.loadVarIndex(`${TABLE}/raw/X`))
+      .rejects.toThrow(/does not match the number of columns of "tables\/table\/raw\/X" \(4\)/);
+  });
+
+  it('resolves layers within raw', async () => {
+    const withRawVar = createDataSource(await createStore({
+      numRawVars: 4, hasRawVar: true, rawLayers: { counts: [3, 4] },
+    }));
+    expect(await withRawVar.loadVarIndex(`${TABLE}/raw/layers/counts`)).toEqual(['30', '31', '32', '33']);
+    const withoutRawVar = createDataSource(await createStore({
+      numRawVars: 4, hasRawVar: false, rawLayers: { counts: [3, 2] },
+    }));
+    expect(await withoutRawVar.loadVarIndex(`${TABLE}/raw/layers/counts`)).toEqual(['20', '21']);
+  });
+
+  it('uses raw/var for var aliases of raw/X', async () => {
+    const dataSource = createDataSource(await createStore({ numRawVars: 2, hasRawVar: true }));
+    expect(await dataSource.loadVarAlias(`${TABLE}/var/_index`, `${TABLE}/raw/X`))
+      .toEqual(['20 (30)', '21 (31)']);
+  });
+
+  it('provides matching rows and columns to ObsFeatureMatrixAnndataLoader', async () => {
+    const store = await createStore({
+      numRawVars: 4, hasRawVar: true, rawLayers: { counts: [3, 4] },
+    });
+    const expected = {
+      [`${TABLE}/X`]: ['20', '21'],
+      [`${TABLE}/raw/X`]: ['30', '31', '32', '33'],
+      [`${TABLE}/raw/layers/counts`]: ['30', '31', '32', '33'],
+    };
+    await Promise.all(Object.entries(expected).map(async ([path, cols]) => {
+      const config = { url, fileType: 'obsFeatureMatrix.spatialdata.zarr', options: { path } };
+      const loader = new ObsFeatureMatrixAnndataLoader(createDataSource(store), config);
+      const { data } = await loader.loadAttrs();
+      expect(data).toEqual({ rows: ['1', '2', '3'], cols });
+    }));
   });
 });

@@ -3,6 +3,7 @@ import { describe, it, expect } from 'vitest';
 import { root as zarrRoot, create as zarrCreate, set as zarrSet } from 'zarrita';
 import { createStoreFromMapContents } from '@vitessce/zarr-utils';
 import AnnDataSource from './AnnDataSource.js';
+import ObsFeatureMatrixAnndataLoader from './anndata-loaders/ObsFeatureMatrixAnndataLoader.js';
 import anndata_0_7_DenseFixture from './json-fixtures/anndata-0.7/anndata-dense.json';
 import anndata_0_8_DenseFixture from './json-fixtures/anndata-0.8/anndata-dense.json';
 import anndata_0_9_DenseFixture from './json-fixtures/anndata-0.9/anndata-dense.json';
@@ -223,5 +224,225 @@ describe('AnnDataSource.loadNumericForDims chunk-layout routing', () => {
     expect(new Set(chunkCalls).size).toEqual(chunkCalls.length);
     expect(chunkCalls.length).toEqual(6);
     expect(chunkCalls.filter(key => key.endsWith('/2')).length).toEqual(0);
+  });
+});
+
+describe('AnnDataSource obs/var resolution for raw elements', () => {
+  // Write an integer-valued dataframe index, which _loadColumn stringifies.
+  async function createDataFrame(root, dfPath, indexValues) {
+    await zarrCreate(root.resolve(dfPath), { attributes: { _index: '_index' } });
+    const arr = await zarrCreate(root.resolve(`${dfPath}/_index`), {
+      shape: [indexValues.length],
+      chunkShape: [indexValues.length],
+      dtype: 'int32',
+      codecs: [{ name: 'bytes', configuration: { endian: 'little' } }],
+      fillValue: 0,
+    });
+    await zarrSet(arr, null, {
+      data: Int32Array.from(indexValues), shape: [indexValues.length], stride: [1],
+    });
+  }
+
+  async function createMatrix(root, matrixPath, shape) {
+    await zarrCreate(root.resolve(matrixPath), {
+      shape,
+      chunkShape: shape,
+      dtype: 'float32',
+      codecs: [{ name: 'bytes', configuration: { endian: 'little' } }],
+      fillValue: 0,
+    });
+  }
+
+  // A sparse matrix is a group, whose shape is stored in its attributes.
+  async function createSparseMatrix(root, matrixPath, shape) {
+    await zarrCreate(root.resolve(matrixPath), {
+      attributes: { 'encoding-type': 'csr_matrix', 'encoding-version': '0.1.0', shape },
+    });
+  }
+
+  /**
+   * Create an AnnData-like store with 3 obs and 2 var,
+   * and a raw/X matrix with 3 obs and `numRawVars` var.
+   * Optionally, add layers to the root and to raw,
+   * as `{ name: shape }` objects, with dense or sparse encodings.
+   */
+  async function createStore({
+    prefix = '', numRawVars, hasRawVar, layers = {}, rawLayers = {}, isSparse = false,
+  }) {
+    const store = new Map();
+    const root = zarrRoot(store);
+    await zarrCreate(root);
+    if (prefix) {
+      await zarrCreate(root.resolve(prefix.split('/')[0]));
+      await zarrCreate(root.resolve(prefix));
+    }
+    const p = prefix ? `${prefix}/` : '';
+    await createDataFrame(root, `${p}obs`, [10, 11, 12]);
+    await createDataFrame(root, `${p}var`, [20, 21]);
+    await createMatrix(root, `${p}X`, [3, 2]);
+    await zarrCreate(root.resolve(`${p}raw`));
+    await createMatrix(root, `${p}raw/X`, [3, numRawVars]);
+    if (hasRawVar) {
+      await createDataFrame(root, `${p}raw/var`, Array.from({ length: numRawVars }, (_, i) => 30 + i));
+    }
+    const createLayer = isSparse ? createSparseMatrix : createMatrix;
+    if (Object.keys(layers).length > 0) {
+      await zarrCreate(root.resolve(`${p}layers`));
+    }
+    await Promise.all(Object.entries(layers).map(
+      ([name, shape]) => createLayer(root, `${p}layers/${name}`, shape),
+    ));
+    if (Object.keys(rawLayers).length > 0) {
+      await zarrCreate(root.resolve(`${p}raw/layers`));
+    }
+    await Promise.all(Object.entries(rawLayers).map(
+      ([name, shape]) => createLayer(root, `${p}raw/layers/${name}`, shape),
+    ));
+    return store;
+  }
+
+  it('uses raw/var for raw/X when raw/var exists', async () => {
+    const store = await createStore({ numRawVars: 4, hasRawVar: true });
+    const dataSource = new AnnDataSource({ url: '@fixtures/zarr/generated/raw.zarr', store });
+    expect(await dataSource.loadVarIndex('raw/X')).toEqual(['30', '31', '32', '33']);
+    expect(await dataSource.loadVarIndex('X')).toEqual(['20', '21']);
+    expect(await dataSource.loadVarIndex('raw/var/_index')).toEqual(['30', '31', '32', '33']);
+    // AnnData stores no raw/obs, so obs falls back to the root obs.
+    expect(await dataSource.loadObsIndex('raw/X')).toEqual(['10', '11', '12']);
+  });
+
+  it('shares the root obs index between raw and non-raw elements', async () => {
+    const store = await createStore({ numRawVars: 4, hasRawVar: true });
+    const dataSource = new AnnDataSource({ url: '@fixtures/zarr/generated/raw.zarr', store });
+    const rawObsIndex = await dataSource.loadObsIndex('raw/X');
+    const obsIndex = await dataSource.loadObsIndex('obsm/X_umap');
+    expect(rawObsIndex).toBe(obsIndex);
+  });
+
+  it('falls back to the root var when raw/var is missing and the lengths match', async () => {
+    const store = await createStore({ numRawVars: 2, hasRawVar: false });
+    const dataSource = new AnnDataSource({ url: '@fixtures/zarr/generated/raw.zarr', store });
+    expect(await dataSource.loadVarIndex('raw/X')).toEqual(['20', '21']);
+  });
+
+  it('throws when raw/var is missing and the root var length does not match', async () => {
+    const store = await createStore({ numRawVars: 4, hasRawVar: false });
+    const dataSource = new AnnDataSource({ url: '@fixtures/zarr/generated/raw.zarr', store });
+    await expect(dataSource.loadVarIndex('raw/X')).rejects.toThrow(/does not match the number of columns/);
+  });
+
+  it('uses raw/var for var aliases of raw/X', async () => {
+    const store = await createStore({ numRawVars: 2, hasRawVar: true });
+    const dataSource = new AnnDataSource({ url: '@fixtures/zarr/generated/raw.zarr', store });
+    expect(await dataSource.loadVarAlias('var/_index', 'raw/X')).toEqual(['20 (30)', '21 (31)']);
+    expect(await dataSource.loadVarAlias('var/_index', 'X')).toEqual(['20 (20)', '21 (21)']);
+  });
+
+  it('resolves raw elements within a nested AnnData object', async () => {
+    // Use a subclass with a fixed prefix to emulate MuData/SpatialData nesting.
+    class NestedAnnDataSource extends AnnDataSource {
+      // eslint-disable-next-line class-methods-use-this
+      getAnnDataPrefix(path) {
+        return path?.startsWith('mod/rna/') ? 'mod/rna/' : '';
+      }
+    }
+    const store = await createStore({ prefix: 'mod/rna', numRawVars: 3, hasRawVar: true });
+    const dataSource = new NestedAnnDataSource({ url: '@fixtures/zarr/generated/raw.zarr', store });
+    expect(await dataSource.loadVarIndex('mod/rna/raw/X')).toEqual(['30', '31', '32']);
+    expect(await dataSource.loadVarIndex('mod/rna/X')).toEqual(['20', '21']);
+    expect(await dataSource.loadObsIndex('mod/rna/raw/X')).toEqual(['10', '11', '12']);
+  });
+  describe('layers', () => {
+    it('uses the root obs/var for layers, even when raw/var exists', async () => {
+      const store = await createStore({
+        numRawVars: 4, hasRawVar: true, layers: { counts: [3, 2] },
+      });
+      const dataSource = new AnnDataSource({ url: '@fixtures/zarr/generated/raw.zarr', store });
+      expect(await dataSource.loadVarIndex('layers/counts')).toEqual(['20', '21']);
+      expect(await dataSource.loadObsIndex('layers/counts')).toEqual(['10', '11', '12']);
+    });
+
+    it('does not treat a layer named "raw" as part of raw', async () => {
+      const store = await createStore({
+        numRawVars: 4, hasRawVar: true, layers: { raw: [3, 2] },
+      });
+      const dataSource = new AnnDataSource({ url: '@fixtures/zarr/generated/raw.zarr', store });
+      expect(dataSource.isRawPath('layers/raw')).toEqual(false);
+      expect(await dataSource.loadVarIndex('layers/raw')).toEqual(['20', '21']);
+    });
+
+    [false, true].forEach((isSparse) => {
+      const encoding = isSparse ? 'sparse' : 'dense';
+
+      it(`uses raw/var for a ${encoding} layer within raw`, async () => {
+        const store = await createStore({
+          numRawVars: 4, hasRawVar: true, rawLayers: { counts: [3, 4] }, isSparse,
+        });
+        const dataSource = new AnnDataSource({ url: '@fixtures/zarr/generated/raw.zarr', store });
+        expect(await dataSource.loadVarIndex('raw/layers/counts')).toEqual(['30', '31', '32', '33']);
+        expect(await dataSource.loadObsIndex('raw/layers/counts')).toEqual(['10', '11', '12']);
+      });
+
+      it(`falls back to the root var for a ${encoding} raw layer whose shape matches`, async () => {
+        // raw/X does not match the root var, but the layer does,
+        // so the fallback is validated against the layer itself.
+        const store = await createStore({
+          numRawVars: 4, hasRawVar: false, rawLayers: { counts: [3, 2] }, isSparse,
+        });
+        const dataSource = new AnnDataSource({ url: '@fixtures/zarr/generated/raw.zarr', store });
+        expect(await dataSource.loadVarIndex('raw/layers/counts')).toEqual(['20', '21']);
+        await expect(dataSource.loadVarIndex('raw/X')).rejects.toThrow(/"raw\/X"/);
+      });
+
+      it(`throws for a ${encoding} raw layer whose shape does not match the root var`, async () => {
+        const store = await createStore({
+          numRawVars: 2, hasRawVar: false, rawLayers: { counts: [3, 5] }, isSparse,
+        });
+        const dataSource = new AnnDataSource({ url: '@fixtures/zarr/generated/raw.zarr', store });
+        await expect(dataSource.loadVarIndex('raw/layers/counts'))
+          .rejects.toThrow(/does not match the number of columns of "raw\/layers\/counts" \(5\)/);
+        // raw/X matches, and is resolved independently of the layer.
+        expect(await dataSource.loadVarIndex('raw/X')).toEqual(['20', '21']);
+      });
+    });
+
+    it('resolves layers and raw layers within a nested AnnData object', async () => {
+      class NestedAnnDataSource extends AnnDataSource {
+        // eslint-disable-next-line class-methods-use-this
+        getAnnDataPrefix(path) {
+          return path?.startsWith('mod/rna/') ? 'mod/rna/' : '';
+        }
+      }
+      const store = await createStore({
+        prefix: 'mod/rna',
+        numRawVars: 3,
+        hasRawVar: true,
+        layers: { counts: [3, 2] },
+        rawLayers: { counts: [3, 3] },
+      });
+      const dataSource = new NestedAnnDataSource({ url: '@fixtures/zarr/generated/raw.zarr', store });
+      expect(await dataSource.loadVarIndex('mod/rna/layers/counts')).toEqual(['20', '21']);
+      expect(await dataSource.loadVarIndex('mod/rna/raw/layers/counts')).toEqual(['30', '31', '32']);
+    });
+
+    it('provides matching rows and columns to ObsFeatureMatrixAnndataLoader', async () => {
+      const store = await createStore({
+        numRawVars: 4, hasRawVar: true, layers: { counts: [3, 2] }, rawLayers: { counts: [3, 4] },
+      });
+      const createLoader = (path) => {
+        const config = { url: '@fixtures/zarr/generated/raw.zarr', fileType: 'obsFeatureMatrix.anndata.zarr', options: { path } };
+        return new ObsFeatureMatrixAnndataLoader(new AnnDataSource({ ...config, store }), config);
+      };
+      const expected = {
+        X: ['20', '21'],
+        'layers/counts': ['20', '21'],
+        'raw/X': ['30', '31', '32', '33'],
+        'raw/layers/counts': ['30', '31', '32', '33'],
+      };
+      await Promise.all(Object.entries(expected).map(async ([path, cols]) => {
+        const { data } = await createLoader(path).loadAttrs();
+        expect(data).toEqual({ rows: ['10', '11', '12'], cols });
+      }));
+    });
   });
 });

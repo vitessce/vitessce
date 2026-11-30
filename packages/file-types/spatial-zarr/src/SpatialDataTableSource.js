@@ -95,24 +95,6 @@ function getTableElementPath(arrPath) {
 }
 
 /**
- *
- * @param {string|undefined} arrPath
- * @returns
- */
-function getObsPath(arrPath) {
-  return `${getTableElementPath(arrPath)}/obs`;
-}
-
-/**
- *
- * @param {string|undefined} arrPath
- * @returns
- */
-function getVarPath(arrPath) {
-  return `${getTableElementPath(arrPath)}/var`;
-}
-
-/**
  * This class is a parent class for tables, shapes, and points.
  * This is because these share functionality, for example:
  * - both shapes (the latest version) and points use parquet-based formats.
@@ -150,10 +132,6 @@ export default class SpatialDataTableSource extends AnnDataSource {
     // Table-specific properties
     /** @type {{ [k: string]: Promise<string[]> }} */
     this.obsIndices = {};
-    /** @type {{ [k: string]: Promise<string[]> }} */
-    this.varIndices = {};
-    /** @type {{ [k: string]: string[] }} */
-    this.varAliases = {};
   }
 
   // NON-TABLE-SPECIFIC METHODS
@@ -417,12 +395,23 @@ export default class SpatialDataTableSource extends AnnDataSource {
   // TABLE-SPECIFIC METHODS
 
   /**
+   * The AnnData object for a table-specific element
+   * (e.g., "tables/table/X") is located at "tables/table/".
+   * @param {string|undefined} path
+   * @returns {string}
+   */
+  // eslint-disable-next-line class-methods-use-this
+  getAnnDataPrefix(path) {
+    return `${getTableElementPath(path)}/`;
+  }
+
+  /**
    * Class method for loading the obs index.
    * @param {string|undefined} path
    * @returns {Promise<string[]>} An promise for a zarr array containing the indices.
    */
   async loadObsIndex(path = undefined) {
-    const obsPath = getObsPath(path);
+    const obsPath = await this.resolveDataFramePath(path, 'obs');
     const { _index } = await this.getJson(`${obsPath}/.zattrs`);
     let indexPath;
     if (_index) {
@@ -450,40 +439,6 @@ export default class SpatialDataTableSource extends AnnDataSource {
     }
     this.obsIndices[indexPath] = this._loadColumn(indexPath);
     return this.obsIndices[indexPath];
-  }
-
-  /**
-   * Class method for loading the var index.
-   * @param {string|undefined} path
-   * @returns {Promise<string[]>} An promise for a zarr array containing the indices.
-   */
-  loadVarIndex(path = undefined) {
-    const varPath = getVarPath(path);
-    if (varPath in this.varIndices) {
-      return this.varIndices[varPath];
-    }
-    this.varIndices[varPath] = this.getJson(`${varPath}/.zattrs`)
-      .then(({ _index }) => this._loadColumn(`${varPath}/${_index}`));
-    return this.varIndices[varPath];
-  }
-
-  /**
-   * Class method for loading the var alias.
-   * @param {string} varPath
-   * @param {string} matrixPath
-   * @returns {Promise<string[]>} An promise for a zarr array containing the aliased names.
-   */
-  async loadVarAlias(varPath, matrixPath) {
-    if (varPath in this.varAliases) {
-      return this.varAliases[varPath];
-    }
-    const [varAliasData] = await this.loadVarColumns([varPath]);
-    this.varAliases[varPath] = /** @type {string[]} */ (varAliasData);
-    const index = await this.loadVarIndex(matrixPath);
-    this.varAliases[varPath] = this.varAliases[varPath].map(
-      (val, ind) => (val ? val.concat(` (${index[ind]})`) : index[ind]),
-    );
-    return this.varAliases[varPath];
   }
 
   async _supportsTiledPoints(parquetPath, featureIndexColumnName, mortonCodeColumn) {
