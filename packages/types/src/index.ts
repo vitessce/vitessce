@@ -34,6 +34,7 @@ export type {
   BoundingCube,
   ResolutionLevel,
   ChannelWindow,
+  ChannelWindowStats,
 } from './imaging.js';
 export type {
   SetsTreeNodeLeaf,

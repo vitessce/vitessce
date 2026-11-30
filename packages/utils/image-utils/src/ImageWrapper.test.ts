@@ -228,7 +228,7 @@ describe('ImageWrapper', () => {
     });
   });
 
-  describe('getInitialChannelWindows', () => {
+  describe('getChannelWindow', () => {
     // Pixel source with one Float32Array per channel. Records the selections read.
     function createRasterSource(labels: string[], shape: number[], channelData: number[][]) {
       const selections: Record<string, number>[] = [];
@@ -245,41 +245,92 @@ describe('ImageWrapper', () => {
       };
     }
 
-    it('uses the data range for float OME-TIFF channels', async () => {
-      const ramp = (lo: number, hi: number) => (
-        Array.from({ length: 100 }, (_, i) => lo + (i * (hi - lo)) / 99)
-      );
+    // Minimal stand-in for a react-query QueryClient: caches by query key.
+    function createQueryClient() {
+      const cache = new Map<string, Promise<unknown>>();
+      return {
+        fetchQuery({ queryKey, queryFn }: {
+          queryKey: unknown[], queryFn: () => Promise<unknown>,
+        }) {
+          const key = JSON.stringify(queryKey);
+          if (!cache.has(key)) {
+            cache.set(key, queryFn());
+          }
+          return cache.get(key) as Promise<unknown>;
+        },
+      };
+    }
+
+    const ramp = (lo: number, hi: number) => (
+      Array.from({ length: 100 }, (_, i) => lo + (i * (hi - lo)) / 99)
+    );
+
+    it('returns the data range and IQR of a float channel', async () => {
       const { source, selections } = createRasterSource(
         ['t', 'c', 'z', 'y', 'x'], [1, 2, 1, 10, 10], [ramp(28, 601), ramp(412, 5453)],
       );
-      const windows = await createTiffWrapper([source], { Type: 'float' }).getInitialChannelWindows(6);
-      expect(windows).toHaveLength(2);
-      expect(windows[0]?.[0]).toBeCloseTo(28, 0);
-      expect(windows[0]?.[1]).toBeCloseTo(601, 0);
-      expect(windows[1]?.[1]).toBeGreaterThan(5000);
-      expect(selections).toEqual([{ t: 0, c: 0, z: 0 }, { t: 0, c: 1, z: 0 }]);
+      const wrapper = createTiffWrapper([source], { Type: 'float' });
+      const stats = await wrapper.getChannelWindow(createQueryClient(), 1, null, null, false);
+      expect(stats?.minMax[0]).toBeCloseTo(412, 0);
+      expect(stats?.minMax[1]).toBeCloseTo(5453, 0);
+      expect(stats?.iqr[0]).toBeGreaterThan(412);
+      expect(stats?.iqr[1]).toBeLessThan(5453);
+      expect(stats?.iqr[1]).toBeGreaterThan(stats?.iqr[0] as number);
+      expect(selections).toEqual([{ t: 0, c: 1, z: 0 }]);
     });
 
-    it('keeps OMERO windows and reads only channels without one', async () => {
+    it('accepts a channel name and clamps Z', async () => {
       const { source, selections } = createRasterSource(
-        ['c', 'y', 'x'], [2, 10, 10], [[], Array.from({ length: 100 }, (_, i) => i + 1)],
+        ['t', 'c', 'z', 'y', 'x'], [1, 2, 1, 10, 10], [ramp(0, 1), ramp(5, 9)],
+      );
+      const wrapper = createTiffWrapper([source]);
+      const stats = await wrapper.getChannelWindow(createQueryClient(), 'B', 7, 0, false);
+      expect(stats?.minMax).toEqual([5, 9]);
+      expect(selections).toEqual([{ t: 0, c: 1, z: 0 }]);
+    });
+
+    it('reads the pixels once for repeated requests', async () => {
+      const { source, selections } = createRasterSource(
+        ['c', 'y', 'x'], [1, 10, 10], [ramp(1, 100)],
       );
       const wrapper = createZarrWrapper({
         multiscales: [{ axes: zarrAxes, datasets: [{ path: '0' }] }],
-        omero: { channels: [{ label: 'A', window: { start: 50, end: 800 } }, { label: 'B' }] },
       }, [source]);
-      const windows = await wrapper.getInitialChannelWindows(5);
-      expect(windows[0]).toEqual([50, 800]);
-      expect(windows[1]?.[1]).toBeGreaterThan(windows[1]?.[0] as number);
-      expect(selections).toEqual([{ c: 1 }]);
+      const queryClient = createQueryClient();
+      const [first, second] = await Promise.all([
+        wrapper.getChannelWindow(queryClient, 0, 0, null, false),
+        wrapper.getChannelWindow(queryClient, 0, 0, 0, false),
+      ]);
+      expect(second).toBe(first);
+      expect(selections).toEqual([{ c: 0 }]);
     });
 
-    it('is null for a blank channel', async () => {
+    it('falls back to the dtype extent when the quartiles are not finite', async () => {
       const { source } = createRasterSource(
-        ['t', 'c', 'z', 'y', 'x'], [1, 1, 1, 10, 10], [new Array(100).fill(0)],
+        ['c', 'y', 'x'], [1, 10, 10], [new Array(100).fill(NaN)],
       );
-      const wrapper = createTiffWrapper([source], { Channels: [{ Name: 'A' }] });
-      expect(await wrapper.getInitialChannelWindows(6)).toEqual([null]);
+      const wrapper = createZarrWrapper({
+        multiscales: [{ axes: zarrAxes, datasets: [{ path: '0' }] }],
+      }, [{ ...source, dtype: 'Uint16' }]);
+      expect(await wrapper.getChannelWindow(createQueryClient(), 0, 0, 0, false))
+        .toEqual({ minMax: [0, 65535], iqr: [0, 65535] });
+    });
+
+    it('falls back to the dtype extent for interleaved images', async () => {
+      const rgb = createTiffPixelSource({ labels: ['t', 'c', 'z', 'y', 'x', '_c'], shape: [1, 1, 1, 64, 64, 3] });
+      const wrapper = createTiffWrapper([{ ...rgb, dtype: 'Uint8' }]);
+      expect(await wrapper.getChannelWindow(createQueryClient(), 0, 0, 0, false))
+        .toEqual({ minMax: [0, 255], iqr: [0, 255] });
+    });
+
+    it('is null when the dtype extent is unknown', async () => {
+      const { source } = createRasterSource(
+        ['c', 'y', 'x'], [1, 10, 10], [new Array(100).fill(NaN)],
+      );
+      const wrapper = createZarrWrapper({
+        multiscales: [{ axes: zarrAxes, datasets: [{ path: '0' }] }],
+      }, [source]);
+      expect(await wrapper.getChannelWindow(createQueryClient(), 0, 0, 0, false)).toBeNull();
     });
   });
 
