@@ -662,8 +662,9 @@ export const baseCoordinationTypes = [
   new PluginCoordinationType(CoordinationType.SPATIAL_SCALE_BAR_VISIBLE, true, z.boolean().nullable()),
   // Default matches Neuroglancer's own default point marker diameter
   new PluginCoordinationType(CoordinationType.SPATIAL_POINT_RADIUS, 2.5, z.number()),
-  // Neuroglancer segmentation centroids (gear menu checkbox); independent of the meshes.
-  new PluginCoordinationType(CoordinationType.SPATIAL_CENTROIDS_VISIBLE, true, z.boolean()),
+  // Neuroglancer segmentation centroids (gear menu): 'show' always, 'hide' never,
+  // 'auto' hides them while their on-demand meshes are shown.
+  new PluginCoordinationType(CoordinationType.SPATIAL_CENTROIDS_VISIBLE, 'auto', z.enum(['show', 'auto', 'hide'])),
   new PluginCoordinationType(CoordinationType.SPATIAL_BACKGROUND_THEME, 'dark', z.enum(['dark', 'light']).nullable()),
   new PluginCoordinationType(CoordinationType.PHOTOMETRIC_INTERPRETATION, null, z.enum(['BlackIsZero', 'RGB']).nullable()),
   new PluginCoordinationType(CoordinationType.SPATIAL_RENDERING_MODE, '2D', z.enum(['2D', '3D']).nullable()),

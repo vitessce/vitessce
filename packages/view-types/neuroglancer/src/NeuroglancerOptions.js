@@ -1,11 +1,17 @@
 import React, { useEffect, useState, useId } from 'react';
 import { Checkbox, Slider, TableCell, TableRow } from '@vitessce/styles';
-import { usePlotOptionsStyles, OptionsContainer } from '@vitessce/vit-s';
+import { usePlotOptionsStyles, OptionsContainer, OptionSelect } from '@vitessce/vit-s';
 
 // Projection spacing slider on a log2 scale: 2^-4 = 0.0625 (NG minimum, all points) .. 2^4 = 16.
 const MIN_EXP = -4;
 const MAX_EXP = 4;
 const MIN_POINT_RADIUS = 0.1;
+const VISIBILITY_OPTIONS = [
+    { value: 'show', label: 'Show' },
+    { value: 'auto', label: 'Auto (hide when meshes are shown)' },
+    { value: 'hide', label: 'Hide' },
+];
+
 const toExp = v => Math.min(MAX_EXP, Math.max(MIN_EXP, Math.log2(v)));
 
 function CheckboxRow({ label, checked, onChange, id, disabled = false }) {
@@ -89,13 +95,19 @@ function PointLayerRows({ layer, baseId }) {
   return (
     <>
       {setVisible ? (
-        <CheckboxRow
-          label={`${label} visible`}
-          id={`${baseId}-visible`}
-          checked={Boolean(visible)}
-          onChange={setVisible}
-        />
-      ) : null}
+        <SliderRow label={label} id={`${baseId}-visibility`}>
+          <OptionSelect
+            className={classes.select}
+            value={visible}
+            onChange={e => setVisible(e.target.value)}
+            inputProps={{ id: `${baseId}-visibility`, 'aria-label': `${label} visibility` }}
+          >
+            {VISIBILITY_OPTIONS.map(({ value, label: optionLabel }) => (
+              <option key={value} value={value}>{optionLabel}</option>
+            ))}
+          </OptionSelect>
+        </SliderRow>
+      ) : null} 
       {setSpacing ? (
         <SliderRow label={`${label} spacing (3D)`} id={spacingId}>
           <Slider

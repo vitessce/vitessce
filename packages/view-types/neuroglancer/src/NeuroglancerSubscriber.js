@@ -1423,6 +1423,17 @@ export function NeuroglancerSubscriber(props) {
   // after a delay, to give the meshes time to load, and shown again immediately
   // once the meshes are unloaded (zoomed out, or panned to an empty area).
   const [centroidsHiddenByMeshes, setCentroidsHiddenByMeshes] = useState({});
+  // Centroid layer name -> 'show' | 'auto' | 'hide' (gear menu).
+  const centroidVisibilityByNameRef = useRef({});
+  const centroidVisibilityByName = useMemo(() => reuseIfShallowEqual(
+    centroidVisibilityByNameRef,
+    Object.fromEntries(centroidSources.map(({ name, layerScope, channelScope }) => [
+      name,
+      segmentationChannelCoordination?.[0]?.[layerScope]?.[channelScope]
+        ?.spatialCentroidsVisibility ?? 'auto',
+    ])),
+  ), [centroidSources, segmentationChannelCoordination]);
+
   const hideCentroidsTimerRef = useRef(null);
   useEffect(() => {
     const meshesShownNames = Object.entries(centroidLayerRoles.centroidToSegLayers)
@@ -1452,23 +1463,22 @@ export function NeuroglancerSubscriber(props) {
   useEffect(() => () => clearTimeout(hideCentroidsTimerRef.current), []);
 
 
-
-   // Selected sets the centroid shader can't color (e.g. lasso selections):
- // mesh id -> color, drawn by a local annotation overlay in derivedViewerState.
- const centroidOverlaySpecs = useMemo(() => getCentroidOverlaySpecs({
-   centroidSources,
-   segmentationLayerCoordination,
-   segmentationChannelCoordination,
-   obsSegmentationsSetsData,
-   obsSetColumnsByName,
-   // Same cell -> mesh id lookup as getObsPosition.
-   cellIdToMeshId: (cellId) => {
-     const stripped = String(cellId).replace(/^.*_/, '');
-     return String(cellIdToMeshIdRef.current?.[stripped] ?? stripped);
-   },
-   theme,
- }), [centroidSources, segmentationLayerCoordination, segmentationChannelCoordination,
-   obsSegmentationsSetsData, obsSetColumnsByName, theme, csvLoaded]);
+  // Selected sets the centroid shader can't color (e.g. lasso selections):
+  // mesh id -> color, drawn by a local annotation overlay in derivedViewerState.
+  const centroidOverlaySpecs = useMemo(() => getCentroidOverlaySpecs({
+    centroidSources,
+    segmentationLayerCoordination,
+    segmentationChannelCoordination,
+    obsSegmentationsSetsData,
+    obsSetColumnsByName,
+    // Same cell -> mesh id lookup as getObsPosition.
+    cellIdToMeshId: (cellId) => {
+      const stripped = String(cellId).replace(/^.*_/, '');
+      return String(cellIdToMeshIdRef.current?.[stripped] ?? stripped);
+    },
+    theme,
+  }), [centroidSources, segmentationLayerCoordination, segmentationChannelCoordination,
+    obsSegmentationsSetsData, obsSetColumnsByName, theme, csvLoaded]);
 
   // TODO: try to simplify using useMemoCustomComparison?
   // This would allow us to refactor a lot of the checking-for-changes logic into a comparison function,
@@ -1666,16 +1676,19 @@ export function NeuroglancerSubscriber(props) {
       nextOrientation = projectionOrientation;
       lastInteractionSource.current = null;
     }
-    
-      // Overlay layers are rebuilt below, not carried over.
-      const baseLayers = current?.layers?.filter(layer => !isCentroidOverlayLayer(layer));
-      const updatedLayers = baseLayers?.map((layer, idx) => {
+
+    // Overlay layers are rebuilt below, not carried over.
+    const baseLayers = current?.layers?.filter(layer => !isCentroidOverlayLayer(layer));
+    const updatedLayers = baseLayers?.map((layer, idx) => {
       if (layer.type === 'annotation' && centroidLayerRoles.centroidToSegLayers[layer.name]) {
-        // Centroids hide while their meshes are shown. Recomputed from the
-        // initial state each time: `current` already holds the last output.
+        // 'auto': centroids hide while their meshes are shown ('show'/'hide' are
+        // already in the base visibility). Recomputed from the initial state each
+        // time: `current` already holds the last output.
         const baseVisible = initialViewerState?.layers
           ?.find(l => l.name === layer.name)?.visible ?? true;
-        const visible = Boolean(baseVisible) && !centroidsHiddenByMeshes[layer.name];
+        const hiddenByMeshes = centroidVisibilityByName[layer.name] === 'auto'
+          && Boolean(centroidsHiddenByMeshes[layer.name]);
+        const visible = Boolean(baseVisible) && !hiddenByMeshes;
         return layer.visible === visible ? layer : { ...layer, visible };
       }
       if (layer.type !== 'segmentation') return layer;
@@ -1756,7 +1769,7 @@ export function NeuroglancerSubscriber(props) {
   }, [cellColorMappingByLayer, spatialZoom, spatialRotationX, spatialRotationY,
     spatialRotationZ, spatialTargetX, spatialTargetY, initialViewerState,
     latestViewerStateIteration, detailMode, detailSegmentIds,
-    is3dMode, centroidLayerRoles, centroidsHiddenByMeshes, centroidOverlaySpecs]);
+    is3dMode, centroidLayerRoles, centroidsHiddenByMeshes, centroidOverlaySpecs, centroidVisibilityByName]);
 
   // Same pattern as spatialBeta's delegateHover: highlight + hoverCoord + component hover.
   const onSegmentHighlight = useCallback((obsId, coord = null) => {
@@ -1838,7 +1851,7 @@ export function NeuroglancerSubscriber(props) {
         setStrokeWidth: setters.setSpatialPointStrokeWidth,
         pointRadius: values.spatialPointRadius ?? DEFAULT_POINT_MARKER_SIZE / 2,
         setPointRadius: setters.setSpatialPointRadius,
-        visible: values.spatialCentroidsVisible ?? true,
+        visible: values.spatialCentroidsVisible ?? 'auto',
         setVisible: setters.setSpatialCentroidsVisible,
         showMarkerControls: true,
       };

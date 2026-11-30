@@ -683,10 +683,11 @@ export function useNeuroglancerViewerState(
             name,
             // Both layer and channel visibility must be true, as for the segmentation layer.
             // A hide centroid checkbox (gear menu) hides only the centroids:
-            // the layer is made invisible, so NG also stops loading its chunks.
+            // the layer is made invisible, so NG also stops loading its chunks. 'auto' is
+            // applied in NeuroglancerSubscriber (hidden while meshes are shown).
             visible: Boolean(layerCoordination?.spatialLayerVisible
               && channelCoordination?.spatialChannelVisible
-              && (channelCoordination?.spatialCentroidsVisible ?? true)),
+              && (channelCoordination?.spatialCentroidsVisible !== 'hide')),
             // Coordination value (gear menu) > file option > 1.0, as for point layers.
             projectionAnnotationSpacing: Math.min(MAX_ANNOTATION_SPACING, Math.max(
               MIN_ANNOTATION_SPACING,
