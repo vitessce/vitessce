@@ -123,4 +123,6 @@ export interface AbstractImageWrapper {
   getResolutionLevels(): Promise<ResolutionLevel[]>;
 
   getChannelWindows(): Promise<ChannelWindow[]>;
+
+  getInitialChannelWindows(numChannels: number): Promise<([number, number] | null)[]>;
 }

@@ -23,6 +23,7 @@ import {
   getDatasetScale,
   canLoadResolution,
   getStatsForResolution,
+  getMultiSelectionStats,
   isInterleaved as isInterleavedUtil,
 } from '@vitessce/spatial-utils';
 import { VIEWER_PALETTE, UNIT_TO_METERS } from '@vitessce/utils';
@@ -748,5 +749,39 @@ export default class ImageWrapper implements AbstractImageWrapper {
     const pixelSource = (Array.isArray(data) ? data[0] : data) as unknown;
     const sampleRange = await readTiffSampleRange(pixelSource as TiffPixelSourceLike);
     return sampleRange ? windows.map(window => window ?? sampleRange) : windows;
+  }
+
+  /**
+   * Initial contrast windows for the first numChannels channels: the
+   * defaultWindow from the metadata, or else the contrast limits of the
+   * lowest resolution at the default Z and T (as in the legacy spatial view).
+   * Null for channels without a value range, such as blank channels.
+   * @param numChannels Number of channels to initialize.
+   */
+  async getInitialChannelWindows(numChannels: number): Promise<([number, number] | null)[]> {
+    const channels = this.getChannelObjects().slice(0, numChannels);
+    // RGB windows are not used, and interleaved data has a single c index.
+    const channelsWithoutWindow = this.isInterleaved() ? [] : channels
+      .map((channel, i) => (channel.defaultWindow ? null : i))
+      .filter((i): i is number => i !== null);
+    // ponytail: reads the lowest resolution once per channel, like the legacy
+    // init does; share its stats if load time becomes a problem.
+    const { sliders, domains } = channelsWithoutWindow.length > 0
+      ? await getMultiSelectionStats({
+        loader: this.vivLoader.data,
+        selections: channelsWithoutWindow.map(c => ({
+          c, z: this.getDefaultTargetZ(), t: this.getDefaultTargetT(),
+        })),
+        use3d: false,
+      })
+      : { sliders: [], domains: [] };
+    return channels.map((channel, i) => {
+      if (channel.defaultWindow) {
+        return channel.defaultWindow;
+      }
+      const j = channelsWithoutWindow.indexOf(i);
+      return [sliders[j], domains[j]]
+        .find(range => range && range[1] > range[0]) ?? null;
+    });
   }
 }

@@ -228,6 +228,61 @@ describe('ImageWrapper', () => {
     });
   });
 
+  describe('getInitialChannelWindows', () => {
+    // Pixel source with one Float32Array per channel. Records the selections read.
+    function createRasterSource(labels: string[], shape: number[], channelData: number[][]) {
+      const selections: Record<string, number>[] = [];
+      return {
+        selections,
+        source: {
+          labels,
+          shape,
+          async getRaster({ selection }: { selection: Record<string, number> }) {
+            selections.push(selection);
+            return { data: Float32Array.from(channelData[selection.c]) };
+          },
+        },
+      };
+    }
+
+    it('uses the data range for float OME-TIFF channels', async () => {
+      const ramp = (lo: number, hi: number) => (
+        Array.from({ length: 100 }, (_, i) => lo + (i * (hi - lo)) / 99)
+      );
+      const { source, selections } = createRasterSource(
+        ['t', 'c', 'z', 'y', 'x'], [1, 2, 1, 10, 10], [ramp(28, 601), ramp(412, 5453)],
+      );
+      const windows = await createTiffWrapper([source], { Type: 'float' }).getInitialChannelWindows(6);
+      expect(windows).toHaveLength(2);
+      expect(windows[0]?.[0]).toBeCloseTo(28, 0);
+      expect(windows[0]?.[1]).toBeCloseTo(601, 0);
+      expect(windows[1]?.[1]).toBeGreaterThan(5000);
+      expect(selections).toEqual([{ t: 0, c: 0, z: 0 }, { t: 0, c: 1, z: 0 }]);
+    });
+
+    it('keeps OMERO windows and reads only channels without one', async () => {
+      const { source, selections } = createRasterSource(
+        ['c', 'y', 'x'], [2, 10, 10], [[], Array.from({ length: 100 }, (_, i) => i + 1)],
+      );
+      const wrapper = createZarrWrapper({
+        multiscales: [{ axes: zarrAxes, datasets: [{ path: '0' }] }],
+        omero: { channels: [{ label: 'A', window: { start: 50, end: 800 } }, { label: 'B' }] },
+      }, [source]);
+      const windows = await wrapper.getInitialChannelWindows(5);
+      expect(windows[0]).toEqual([50, 800]);
+      expect(windows[1]?.[1]).toBeGreaterThan(windows[1]?.[0] as number);
+      expect(selections).toEqual([{ c: 1 }]);
+    });
+
+    it('is null for a blank channel', async () => {
+      const { source } = createRasterSource(
+        ['t', 'c', 'z', 'y', 'x'], [1, 1, 1, 10, 10], [new Array(100).fill(0)],
+      );
+      const wrapper = createTiffWrapper([source], { Channels: [{ Name: 'A' }] });
+      expect(await wrapper.getInitialChannelWindows(6)).toEqual([null]);
+    });
+  });
+
   describe('isInterleaved', () => {
     it('detects viv\'s interleaved _c dimension', () => {
       const rgb = createTiffPixelSource({ labels: ['t', 'c', 'z', 'y', 'x', '_c'], shape: [1, 1, 1, 64, 64, 3] });
