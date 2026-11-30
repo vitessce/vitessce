@@ -1,5 +1,6 @@
 import type { LoadOmeTiffReturnValue } from './ome-tiff-types.js';
 import type { LoadOmeZarrReturnValue } from './ome-zarr-types.js';
+import type { QueryClientLike } from './data-sources.js';
 
 export type VivLoaderType = LoadOmeTiffReturnValue<string[]> | LoadOmeZarrReturnValue<string[]>;
 export type VivLoaderDataType = VivLoaderType['data'];
@@ -53,6 +54,15 @@ export type ResolutionLevel = {
 };
 
 export type ChannelWindow = [number, number] | undefined;
+
+/**
+ * Value statistics of an image channel: its data range (minMax)
+ * and interquartile range (iqr, [q1, q3]).
+ */
+export type ChannelWindowStats = {
+  minMax: [number, number];
+  iqr: [number, number];
+};
 
 export type BoundingCube = [
   [number, number],
@@ -124,5 +134,11 @@ export interface AbstractImageWrapper {
 
   getChannelWindows(): Promise<ChannelWindow[]>;
 
-  getInitialChannelWindows(numChannels: number): Promise<([number, number] | null)[]>;
+  getChannelWindow(
+    queryClient: QueryClientLike,
+    channelSpecifier: number | string,
+    targetZ: null | number,
+    targetT: null | number,
+    is3d: boolean,
+  ): Promise<ChannelWindowStats | null>;
 }

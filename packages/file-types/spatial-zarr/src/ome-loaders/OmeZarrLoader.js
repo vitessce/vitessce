@@ -168,13 +168,12 @@ export default class OmeZarrLoader extends AbstractTwoStepLoader {
     );
 
     const channelObjects2 = imageWrapper.getChannelObjects();
-    const channelWindows = await imageWrapper.getInitialChannelWindows(5);
     const channelCoordination = channelObjects2.slice(0, 5).map((channelObj, i) => ({
       spatialTargetC: i,
       spatialChannelColor: (channelObj.defaultColor || channelObj.autoDefaultColor).slice(0, 3),
       spatialChannelVisible: true,
       spatialChannelOpacity: 1.0,
-      spatialChannelWindow: channelWindows[i],
+      spatialChannelWindow: channelObj.defaultWindow || null,
     }));
 
 
