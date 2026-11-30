@@ -26,7 +26,7 @@
   },
   "devDependencies": {
     "@vitejs/plugin-react": "catalog:",
-    "cypress": "^13.14.1",
+    "cypress": "^15.21.2",
     "sass": "^1.71.0",
     "vite": "catalog:",
     "@vitejs/plugin-basic-ssl": "^2.0.0"
