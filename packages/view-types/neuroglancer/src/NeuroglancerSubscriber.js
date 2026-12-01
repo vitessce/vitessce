@@ -158,7 +158,7 @@ export function NeuroglancerSubscriber(props) {
 
   // Track layer loading state for showing loading indicator
   const [isLayersLoaded, setIsLayersLoaded] = useState(false);
-  // For overlay when meshes are loaded on demand
+  // For overlay when meshes are loaded on demand (from NG's chunk stats)
   const [isMeshLoading, setIsMeshLoading] = useState(false);
 
   // Incremented whenever a centroid point layer has both its info JSON and
@@ -1030,7 +1030,6 @@ export function NeuroglancerSubscriber(props) {
     const maxProjectionScale = meshLoadProjectionScaleThreshold ?? MESH_LOAD_THRESHOLD;
     if (projectionScale > maxProjectionScale) {
       commitVisibleIds({});
-      setIsMeshLoading(false);
       return;
     }
     const { width, height } = viewportSizeRef.current;
@@ -1158,26 +1157,10 @@ export function NeuroglancerSubscriber(props) {
         });
       });
       // obsIdToMeshIdRef.current = obsIdToMeshIdByScope;
-
-      const addedIdsCount = commitVisibleIds(nextBySegLayer);
-      const totalVisible = Object.values(nextBySegLayer)
-        .reduce((acc, ids) => acc + ids.length, 0);
-
-      // If panned into an empty area
-      if (totalVisible === 0) {
-        setIsMeshLoading(false);
-        return;
-      }
-
-      // Only show overlay if significant number of new meshes need loading
-      const hasSignificantChange = addedIdsCount > 20;
-      if (hasSignificantChange) {
-        setIsMeshLoading(true);
-        setTimeout(() => setIsMeshLoading(false), MESH_LOADING_OVERLAY_TIMEOUT);
-      }
+      // The "Loading meshes..." chip follows NG's chunk statistics (onMeshLoadingChange).
+      commitVisibleIds(nextBySegLayer);
     } catch (e) {
       console.warn('[updateVisibleSegments] error:', e);
-      setIsMeshLoading(false);
     }
   }, [segmentationLayerScopes, centroidLayerRoles, meshLoadProjectionScaleThreshold, detailMode]);
 
@@ -1247,15 +1230,14 @@ export function NeuroglancerSubscriber(props) {
   }, [centroidLayerRoles, centroidLayerUrls, annotationInfoByScope, segmentIdPropByScope, markScopeReadyIfComplete]);
 
 
-  // Whenever a centroid layer becomes ready (info + transform), mark loaded and
+  // Whenever a centroid layer becomes ready (info + transform),
   // re-run culling so its meshes are included. Keyed only on the ready contouner.
   const updateVisibleSegmentsRef = useRef(updateVisibleSegments);
   updateVisibleSegmentsRef.current = updateVisibleSegments;
   useEffect(() => {
     if (annotationReadyIteration > 0) {
-      // Points are loaded and showing — mark as loaded
-      // Meshes will load on demand when zoomed in
-      setIsLayersLoaded(true);
+      // The loading overlay is cleared by the chunk statistics (onLayerLoadingChange)
+      // once the points have arrived; meshes load on demand when zoomed in.
       updateVisibleSegmentsRef.current();
     }
   }, [annotationReadyIteration]);
@@ -2045,7 +2027,7 @@ export function NeuroglancerSubscriber(props) {
               pointMultiIndicesData={pointMultiIndicesData}
             />
           </div>
-          {isMeshLoading ? (
+          {isMeshLoading && isOnDemandMeshes ? (
             <Chip
               label="Loading meshes..."
               size="small"
@@ -2062,6 +2044,7 @@ export function NeuroglancerSubscriber(props) {
             setViewerState={handleStateUpdate}
             onLayerLoadingChange={handleLayerLoadingChange}
             onAnnotationSourceReady={onAnnotationSourceReady}
+            onMeshLoadingChange={setIsMeshLoading}
             onViewerReady={(getFn) => { getViewProjectionMatRef.current = getFn; }}
             getMeshIdToCellId={meshId => meshIdToCellIdRef.current[meshId]}
             centroidAnnotationUrlsByLayerName={centroidAnnotationUrlsByLayerName}
