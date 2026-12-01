@@ -2,6 +2,7 @@
 /* eslint-disable max-len */
 /* eslint-disable no-unused-vars */
 import React, { useEffect, useMemo, useCallback, useRef, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import {
   TitleInfo,
   useDeckCanvasSize,
@@ -39,6 +40,7 @@ import {
   useAnnotationFrameCoordination,
   useAnnotationEditingForView,
 } from '@vitessce/vit-s';
+import { log } from '@vitessce/globals';
 import { COMPONENT_COORDINATION_TYPES, ViewType, CoordinationType, ViewHelpMapping } from '@vitessce/constants-internal';
 import { commaNumber, pluralize, getAnnotationFrameCoordinationValues } from '@vitessce/utils';
 import { useAnnotationFrameTransition } from '@vitessce/scatterplot';
@@ -153,6 +155,16 @@ export function SpatialSubscriber(props) {
     bitmaskValueIsIndex = false, // TODO: move to coordination type
     three: threeFor3d = false,
     accelerated: acceleratedFor3d = false,
+    // Z reduction of coarse levels in the accelerated 3D view:
+    // 'auto' | 'none' | 'sample' | 'mean' | 'max'. Read once when the volume loads.
+    volumeZReduction = 'auto',
+    // Maximum number of bricks the accelerated 3D view fetches at once: a positive
+    // integer, or Infinity for no limit. Unset uses the default (6). Batches grow
+    // with it (at least 40 bricks, at most a quarter of the brick cache).
+    volumeMaxConcurrentBrickRequests = 6,
+    // Opt in to the accelerated 3D view loading the missing coarser levels of a
+    // region before the requested level, so that zooming in refines gradually.
+    volumeProgressiveLoading = false,
     helpText = ViewHelpMapping.SPATIAL_BETA,
     // Passed down from the ancestor <Vitessce/> or <VitS/> component.
     areAnnotationsEditable,
@@ -246,8 +258,8 @@ export function SpatialSubscriber(props) {
     COMPONENT_COORDINATION_TYPES[ViewType.SPATIAL_BETA], coordinationScopes,
   );
 
-  // A non-null camera snapshot in the coordination space indicates
-  // that a neuroglancer view is present and is publishing its camera state.
+  // A non-null camera snapshot in the coordination space indicates that
+  // another 3D view (neuroglancer, accelerated spatialBeta) is publishing its camera state.
   const hasSpatialCameraSnapshot = Boolean(spatialCameraSnapshot) && spatialRenderingMode === '3D';
   const requestCameraReset = useCallback(() => {
     setSpatialCameraSnapshot(null);
@@ -467,6 +479,24 @@ export function SpatialSubscriber(props) {
 
   const is3dMode = spatialRenderingMode === '3D';
   const shouldUseThree = threeFor3d && is3dMode;
+  // spatialAxisFixed is only read by the DeckGL renderer.
+  const hasCameraAxisOption = !shouldUseThree;
+  const hasVolumeLoadingOptions = threeFor3d && acceleratedFor3d;
+
+  // Brick loading options of the accelerated 3D view. The props set the initial
+  // values; the options menu changes them for this view (until the props change).
+  const [maxConcurrentBrickRequests, setMaxConcurrentBrickRequests] = useState(
+    volumeMaxConcurrentBrickRequests,
+  );
+  const [isProgressiveLoadingEnabled, setIsProgressiveLoadingEnabled] = useState(
+    volumeProgressiveLoading,
+  );
+  useEffect(() => {
+    setMaxConcurrentBrickRequests(volumeMaxConcurrentBrickRequests);
+  }, [volumeMaxConcurrentBrickRequests]);
+  useEffect(() => {
+    setIsProgressiveLoadingEnabled(volumeProgressiveLoading);
+  }, [volumeProgressiveLoading]);
 
   const [deckWidth, deckHeight, deckRef] = useDeckCanvasSize();
   const [threeWidth, threeHeight, threeRef] = useGridItemSize();
@@ -579,6 +609,57 @@ export function SpatialSubscriber(props) {
     coordinationScopes, coordinationScopesBy, loaders, dataset,
     mergeCoordination, uuid,
   );
+
+  // Initialize the windows of image channels that do not have one
+  // (the loader leaves them null when the image metadata lacks a window),
+  // using the channel's value statistics: [q1, max].
+  const queryClient = useQueryClient();
+  const [imageChannelValues, imageChannelSetters] = imageChannelCoordination;
+  useEffect(() => {
+    const channelsWithoutWindow = (imageLayerScopes ?? []).flatMap(layerScope => (
+      (imageChannelScopesByLayer?.[layerScope] ?? []).map(channelScope => ({
+        layerScope,
+        channelScope,
+        image: imageData?.[layerScope]?.image?.instance,
+        channelValues: imageChannelValues?.[layerScope]?.[channelScope],
+      }))
+    )).filter(({ image, channelValues }) => (
+      image
+      && channelValues
+      && channelValues.spatialChannelWindow == null
+      && channelValues.spatialTargetC != null
+    ));
+    if (channelsWithoutWindow.length === 0) {
+      return undefined;
+    }
+    let isCancelled = false;
+    Promise.all(channelsWithoutWindow.map(({ image, channelValues }) => (
+      image.getChannelWindow(
+        queryClient, channelValues.spatialTargetC, targetZ, targetT, is3dMode,
+      )
+    ))).then((statsList) => {
+      if (isCancelled) {
+        return;
+      }
+      statsList.forEach((stats, i) => {
+        const { layerScope, channelScope } = channelsWithoutWindow[i];
+        if (stats) {
+          imageChannelSetters?.[layerScope]?.[channelScope]
+            ?.setSpatialChannelWindow([stats.iqr[0], stats.minMax[1]]);
+        }
+      });
+    }).catch((e) => {
+      log.error('Failed to initialize image channel windows.', e);
+    });
+    return () => {
+      isCancelled = true;
+    };
+    // Deliberate dependency omission: imageChannelSetters,
+    // which is not referentially stable across renders.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [imageData, imageLayerScopes, imageChannelScopesByLayer, imageChannelValues,
+    queryClient, targetZ, targetT, is3dMode,
+  ]);
 
   // The loaded story is only used to initialize the annotationStory
   // coordination value (when it is currently null), so the data is not needed here.
@@ -733,7 +814,11 @@ export function SpatialSubscriber(props) {
         if (notYetInitialized || stillDefaultInitialized) {
           setTargetX(defaultTargetX);
           setTargetY(defaultTargetY);
-          setTargetZ(defaultTargetZ);
+          // In 2D, spatialTargetZ is the selected slice rather than part of the camera,
+          // so it keeps its value from the view config or the image loader.
+          if (is3dMode) {
+            setTargetZ(defaultTargetZ);
+          }
           setZoom(defaultZoom);
         }
         setOriginalViewState(
@@ -763,6 +848,8 @@ export function SpatialSubscriber(props) {
   // explicitly whenever its resolution select moved between 2D and a 3D
   // resolution (see LayerOptions in @vitessce/layer-controller).
   const prevIs3dMode = useRef(is3dMode);
+  // The 2D slice to return to after leaving 3D, where spatialTargetZ is the camera target.
+  const sliceBefore3d = useRef(null);
   useEffect(() => {
     if (prevIs3dMode.current === is3dMode) {
       return;
@@ -782,7 +869,13 @@ export function SpatialSubscriber(props) {
     prevIs3dMode.current = is3dMode;
     setTargetX(defaultTargetX);
     setTargetY(defaultTargetY);
-    setTargetZ(defaultTargetZ);
+    if (is3dMode) {
+      sliceBefore3d.current = targetZ;
+      setTargetZ(defaultTargetZ);
+    } else {
+      const firstImage = Object.values(imageData ?? {})[0]?.image?.instance;
+      setTargetZ(sliceBefore3d.current ?? firstImage?.getDefaultTargetZ() ?? 0);
+    }
     setZoom(defaultZoom);
     // Rotation is meaningless outside of the OrbitView used in 3D.
     setRotationX(is3dMode ? 0 : null);
@@ -1072,6 +1165,12 @@ export function SpatialSubscriber(props) {
           spatialAxisFixed={spatialAxisFixed}
           setSpatialAxisFixed={setSpatialAxisFixed}
           use3d={is3dMode}
+          hasCameraAxisOption={hasCameraAxisOption}
+          hasVolumeLoadingOptions={hasVolumeLoadingOptions}
+          volumeMaxConcurrentBrickRequests={maxConcurrentBrickRequests}
+          setVolumeMaxConcurrentBrickRequests={setMaxConcurrentBrickRequests}
+          volumeProgressiveLoading={isProgressiveLoadingEnabled}
+          setVolumeProgressiveLoading={setIsProgressiveLoadingEnabled}
           spatialBackgroundTheme={spatialBackgroundTheme ?? 'dark'}
           setSpatialBackgroundTheme={setSpatialBackgroundTheme}
         />
@@ -1088,6 +1187,7 @@ export function SpatialSubscriber(props) {
               width={width}
               height={height}
               theme={theme}
+              spatialBackgroundTheme={spatialBackgroundTheme ?? 'dark'}
               hideTools={!isSelectable}
               rotation={[rotationX, rotationY, rotationZ]}
               setRotationX={setRotationX}
@@ -1095,21 +1195,22 @@ export function SpatialSubscriber(props) {
               setRotationZ={setRotationZ}
               targetT={targetT}
               targetZ={targetZ}
-              viewState={isValidViewState ? ({
-                zoom,
-                target: [targetX, targetY, targetZ],
-                rotationX,
-                rotationOrbit,
-              }) : DEFAULT_VIEW_STATE}
+              // The camera is shared with the other 3D views (spatialBeta,
+              // Neuroglancer) via the snapshot, which the view converts to
+              // the units of its scene, rather than via spatialZoom etc.
+              spatialCameraSnapshot={is3dMode ? spatialCameraSnapshot : null}
+              setSpatialCameraSnapshot={is3dMode ? setSpatialCameraSnapshot : null}
               orbitAxis={orbitAxis}
               spatialAxisFixed={spatialAxisFixed}
-              setViewState={isValidViewState ? setViewState : SET_VIEW_STATE_NOOP}
               originalViewState={originalViewState}
               spatialRenderingMode={spatialRenderingMode}
               updateViewInfo={setComponentViewInfo}
               delegateHover={delegateHover}
               onEntitySelected={onEntitySelected}
               onVolumeLoadingUpdate={handleVolumeLoadingUpdate}
+              volumeZReduction={volumeZReduction}
+              volumeMaxConcurrentBrickRequests={maxConcurrentBrickRequests}
+              volumeProgressiveLoading={isProgressiveLoadingEnabled}
               obsPoints={obsPointsData}
               pointLayerScopes={pointLayerScopes}
               pointLayerCoordination={pointLayerCoordination}

@@ -1,7 +1,7 @@
 {
   "name": "demo",
   "private": true,
-  "version": "3.3.103",
+  "version": "3.3.107",
   "scripts": {
     "start": "vite --port 3000",
     "build-demo": "vite build",
@@ -26,7 +26,7 @@
   },
   "devDependencies": {
     "@vitejs/plugin-react": "catalog:",
-    "cypress": "^13.14.1",
+    "cypress": "^15.21.2",
     "sass": "^1.71.0",
     "vite": "catalog:",
     "@vitejs/plugin-basic-ssl": "^2.0.0"

@@ -57,6 +57,8 @@ import {
   cellsJsonSchema,
   imageOmeZarrSchema,
   imageOmeTiffSchema,
+  imageDicomSeriesSchema,
+  imageRadiologySchema,
   imageSpatialdataSchema,
   obsSegmentationsOmeTiffSchema,
   obsSegmentationsOmeZarrSchema,
@@ -204,6 +206,14 @@ import {
   OmeTiffSource,
 } from '@vitessce/ome-tiff';
 import {
+  NiftiLoader,
+  DicomLoader,
+  DicomSeriesLoader,
+  DicomSeriesZipLoader,
+  DicomWebLoader,
+  RadiologySource,
+} from '@vitessce/radiology';
+import {
   GlbSource,
   GlbLoader,
 } from '@vitessce/glb';
@@ -258,7 +268,7 @@ function makeZarrFileTypes<T1 extends DataLoader, T2 extends DataSource>(name: s
     new PluginFileType(name, dataType, dataLoaderClass as T1, dataSourceClass as T2, optionsSchema),
     ...Object.entries(altFileTypes).map(([key, fileType]) => {
       const extendedOptionsSchema = key === 'h5ad' ? optionsSchema.extend({
-        refSpecUrl: z.string(),
+        refSpecUrl: z.string().optional(),
       }) : optionsSchema;
       return new PluginFileType(fileType, dataType, dataLoaderClass as T1, dataSourceClass as T2, extendedOptionsSchema);
     }),
@@ -349,6 +359,12 @@ export const baseFileTypes = [
   makeFileType(FileType.IMAGE_OME_TIFF, DataType.IMAGE, OmeTiffLoader, OmeTiffSource, imageOmeTiffSchema),
   ...makeZarrFileTypes(FileType.OBS_SEGMENTATIONS_OME_ZARR, DataType.OBS_SEGMENTATIONS, OmeZarrAsObsSegmentationsLoader, ZarrDataSource, obsSegmentationsOmeZarrSchema),
   makeFileType(FileType.OBS_SEGMENTATIONS_OME_TIFF, DataType.OBS_SEGMENTATIONS, OmeTiffAsObsSegmentationsLoader, OmeTiffSource, obsSegmentationsOmeTiffSchema),
+  // Radiology file types
+  makeFileType(FileType.IMAGE_NIFTI, DataType.IMAGE, NiftiLoader, RadiologySource, imageRadiologySchema),
+  makeFileType(FileType.IMAGE_DICOMWEB, DataType.IMAGE, DicomWebLoader, RadiologySource, imageRadiologySchema),
+  makeFileType(FileType.IMAGE_DICOM, DataType.IMAGE, DicomLoader, RadiologySource, imageRadiologySchema),
+  makeFileType(FileType.IMAGE_DICOM_SERIES, DataType.IMAGE, DicomSeriesLoader, RadiologySource, imageDicomSeriesSchema),
+  makeFileType(FileType.IMAGE_DICOM_SERIES_ZIP, DataType.IMAGE, DicomSeriesZipLoader, RadiologySource, imageRadiologySchema),
   // SpatialData file types
   ...makeZarrFileTypes(FileType.IMAGE_SPATIALDATA_ZARR, DataType.IMAGE, SpatialDataImageLoader, ZarrDataSource, imageSpatialdataSchema),
   ...makeZarrFileTypes(FileType.LABELS_SPATIALDATA_ZARR, DataType.OBS_SEGMENTATIONS, SpatialDataLabelsLoader, ZarrDataSource, obsSegmentationsSpatialdataSchema),
@@ -450,13 +466,15 @@ export const baseCoordinationTypes = [
   new PluginCoordinationType(CoordinationType.SPATIAL_ROTATION_ORBIT, 0, z.number().nullable()),
   new PluginCoordinationType(CoordinationType.SPATIAL_ORBIT_AXIS, 'Y', z.string().nullable()),
   new PluginCoordinationType(CoordinationType.SPATIAL_AXIS_FIXED, false, z.boolean().nullable()),
-  // A raw 3D camera state, shared between spatialBeta and neuroglancer views.
-  // A non-null value indicates that both views are present and should be synchronized.
+  // A raw 3D camera state, shared between 3D views: neuroglancer, and spatialBeta
+  // in 3D mode (both the Deck.gl and the accelerated volume rendering).
+  // A non-null value indicates that the views should be synchronized.
   new PluginCoordinationType(
     CoordinationType.SPATIAL_CAMERA_SNAPSHOT,
     null,
     z.object({
-      // Orbit target / pivot point.
+      // Orbit target / pivot point, in the physical units of the data
+      // (see metersPerUnit, which neuroglancer and spatialBeta also set).
       position: z.array(z.number()).length(3),
       // Camera orientation [x, y, z, w], in the Y-up frame used by spatialBeta.
       quaternion: z.array(z.number()).length(4),

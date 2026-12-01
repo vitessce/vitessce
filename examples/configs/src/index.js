@@ -43,6 +43,10 @@ import { visiumSpatialViewer } from './view-configs/visium-spatial-viewer.js';
 import { blinOop2019, blinOop2019Zip, blinSideBySide2019 } from './view-configs/spatial-beta/blin.js';
 import { codexOop2023 } from './view-configs/spatial-beta/codex.js';
 import { visiumImageOop2023 } from './view-configs/spatial-beta/visium-image.js';
+import { niftiCtAbdomen, niftiMni152 } from './view-configs/radiology/nifti.js';
+import { dicomwebNlstCt, dicomwebJpegLsCt } from './view-configs/radiology/dicomweb.js';
+import { dicomNlstCt, dicomJpeg2000Mr, dicomJpegLosslessCt } from './view-configs/radiology/dicom.js';
+import { syntheaBrainMri, syntheaBrainMriComparison } from './view-configs/radiology/synthea.js';
 import { visiumSpotsOop2023 } from './view-configs/spatial-beta/visium-spots.js';
 import { codeluppiOop2018 } from './view-configs/spatial-beta/codeluppi.js';
 import { kpmp2023 } from './view-configs/spatial-beta/kpmp.js';
@@ -97,7 +101,16 @@ import { melanomaNeuroglancerSegments } from './view-configs/3d-maps/melanoma-ne
 import { neuroglancerMerfish } from './view-configs/3d-maps/neuroglancer-merfish.js';
 import { sorgerBiggerNeighborhood } from './view-configs/3d-maps/sorger-bigger.js';
 import { cellNeighborhood } from './view-configs/3d-maps/cell-neighborhood-named.js';
-import { saGloria, saKingsnake, saLsp1, saLsp2, saLsp3 } from './view-configs/3d-maps/three-spatial-accelerated.js';
+import {
+  saGloria, saKingsnake, saLsp1, saLsp2, saLsp3,
+  saIdr0062A, saIdr0101A, saIdr0048A, saIdr0048ANone, saIdr0048AMean, saIdr0106,
+  saIdr0106Tiff, saBrainTiff, saLucaTiff,
+  saWashuKidneyTiff, saIdr0048A9846152, saHubmapLymphNodeTiff, saIdr0066, saIdr0044A,
+  saHubmapThymusTiff, saIdr0157, saHubmapSpleenTiff, saIdr0062A6001257, saIdr0077Angles,
+  saHubmapLymphNodeImcTiff, saKiemenHeTiff, saHubmapSample1620xTiff, saHubmapSample165xTiff,
+  saZebrahub, saScivis, saRandom,
+} from './view-configs/3d-maps/three-spatial-accelerated.js';
+import { saFigures } from './view-configs/3d-maps/three-spatial-accelerated-figures.js';
 import { threeMinimal } from './view-configs/3d-maps/three-minimal.js';
 import { anisotropicVolume } from './view-configs/3d-maps/anisotropic-volume.js';
 import { threeMinimalLight } from './view-configs/3d-maps/three-minimal-light.js';
@@ -113,9 +126,13 @@ import { neuroglancerMacosko } from './view-configs/3d-maps/neuroglancer-macosko
 import { neuroglancerKiemenTissueClasses } from './view-configs/3d-maps/neuroglancer-kiemen-tissue-class.js';
 import { testCubeNeuroglancer } from './view-configs/3d-maps/neuroglancer-cube.js';
 import { neuroglancerTwoPointsLayers } from './view-configs/3d-maps/neuroglancer-multiple-points-layer.js';
+import { neuroglancerMisGzmb } from './view-configs/3d-maps/neuroglancer-mis-gzmb.js';
+import { neuroglancerInvGzmb } from './view-configs/3d-maps/neuroglancer-inv-gzmb.js';
 import { neuroglancerWashuKidney } from './view-configs/3d-maps/neuroglancer-washu-kidney.js';
 import { neuroglancerKiemenPanin } from './view-configs/3d-maps/neuroglancer-kiemen-panin.js';
+import { neuroglancerMetastatic } from './view-configs/3d-maps/neuroglancer-metastatic.js';
 import { neuroglancerKiemenTissueClassesDetailed } from './view-configs/3d-maps/neuroglancer-kiemen-tissue-class-detailed.js';
+import { neuroglancerSkin } from './view-configs/3d-maps/neuroglancer-skin.js';
 // Nature Methods figures
 import { citeSeq } from './view-configs/paper-figures/cite-seq.js';
 import { codex } from './view-configs/paper-figures/codex.js';
@@ -213,6 +230,15 @@ export const configs = {
   'blin-2019-3': blinSideBySide2019,
   'codex-2023': codexOop2023,
   'visium-2023-image-only': visiumImageOop2023,
+  'nifti-ct-abdomen': niftiCtAbdomen,
+  'nifti-mni152': niftiMni152,
+  'dicomweb-nlst-ct': dicomwebNlstCt,
+  'dicom-nlst-ct': dicomNlstCt,
+  'dicomweb-jpegls-ct': dicomwebJpegLsCt,
+  'dicom-jpeg2000-mr': dicomJpeg2000Mr,
+  'dicom-jpeg-lossless-ct': dicomJpegLosslessCt,
+  'synthea-brain-mri': syntheaBrainMri,
+  'synthea-brain-mri-comparison': syntheaBrainMriComparison,
   'visium-2023': visiumSpotsOop2023,
   'codeluppi-2018-2': codeluppiOop2018,
   'kpmp-2023': kpmp2023,
@@ -247,6 +273,7 @@ export const configs = {
   'neuroglancer-merfish': neuroglancerMerfish,
   'neuroglancer-two-layers': neuroglancerTwoLayers,
   'neuroglancer-sorger': neuroglancerSorger,
+  'neuroglancer-skin': neuroglancerSkin,
   'neuroglancer-invasive': neuroglancerInvasive,
   'neuroglancer-mis-cell-only': neuroglancerMisCellOnly,
   'neuroglancer-interscellar': neuroglancerInterscellar,
@@ -255,8 +282,11 @@ export const configs = {
   'neuroglancer-kiemen-tissue-classes': neuroglancerKiemenTissueClasses,
   'neuroglancer-cube': testCubeNeuroglancer,
   'neuroglancer-two-point-layers': neuroglancerTwoPointsLayers,
+  'neuroglancer-mis-gzmb': neuroglancerMisGzmb,
+  'neuroglancer-inv-gzmb': neuroglancerInvGzmb,
   'neuroglancer-washu-kidney': neuroglancerWashuKidney,
   'neuroglancer-kiemen-panin': neuroglancerKiemenPanin,
+  'neuroglancer-metastatic': neuroglancerMetastatic,
   'neuroglancer-kiemen-detailed': neuroglancerKiemenTissueClassesDetailed,
   // Spatial Accelerated
   's-a-lsp1': saLsp1,
@@ -264,6 +294,33 @@ export const configs = {
   's-a-lsp3': saLsp3,
   's-a-kingsnake': saKingsnake,
   's-a-gloria': saGloria,
+  's-a-idr0062A': saIdr0062A,
+  's-a-idr0101A': saIdr0101A,
+  's-a-idr0048A': saIdr0048A,
+  's-a-idr0048A-none': saIdr0048ANone,
+  's-a-idr0048A-mean': saIdr0048AMean,
+  's-a-idr0106': saIdr0106,
+  's-a-idr0106-tiff': saIdr0106Tiff,
+  's-a-brain-tiff': saBrainTiff,
+  's-a-luca-tiff': saLucaTiff,
+  's-a-washu-kidney-tiff': saWashuKidneyTiff,
+  's-a-idr0048A-9846152': saIdr0048A9846152,
+  's-a-hubmap-lymph-node-tiff': saHubmapLymphNodeTiff,
+  's-a-idr0066': saIdr0066,
+  's-a-idr0044A': saIdr0044A,
+  's-a-hubmap-thymus-tiff': saHubmapThymusTiff,
+  's-a-idr0157': saIdr0157,
+  's-a-hubmap-spleen-tiff': saHubmapSpleenTiff,
+  's-a-idr0062A-6001257': saIdr0062A6001257,
+  ...saIdr0077Angles,
+  's-a-hubmap-lymph-node-imc-tiff': saHubmapLymphNodeImcTiff,
+  's-a-kiemen-he-tiff': saKiemenHeTiff,
+  's-a-hubmap-sample16-20x-tiff': saHubmapSample1620xTiff,
+  's-a-hubmap-sample16-5x-tiff': saHubmapSample165xTiff,
+  ...saZebrahub,
+  ...saScivis,
+  's-a-random': saRandom,
+  ...saFigures,
   // Nature Methods figures
   'figure-cite-seq': citeSeq,
   'figure-codex': codex,
