@@ -319,7 +319,7 @@ class Scatterplot extends AbstractSpatialOrScatterplot {
       getLineWidth: 0,
       extensions: [
         new ScaledExpressionExtension(),
-        new SelectionExtension({ instanced: true }),
+        new SelectionExtension(),
       ],
       colorScaleLo: geneExpressionColormapRange[0],
       colorScaleHi: geneExpressionColormapRange[1],

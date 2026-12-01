@@ -376,7 +376,10 @@ class Spatial extends AbstractSpatialOrScatterplot {
           unit,
           size,
           snap: true,
-          viewState: { ...viewState, width, height },
+          // Rendered in a screen-space view (see AbstractSpatialOrScatterplot).
+          imageViewState: { ...viewState, width, height },
+          width,
+          height,
         });
       }
       return null;
