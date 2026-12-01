@@ -8,6 +8,12 @@ import { capitalize } from '@vitessce/utils';
 
 const FEATURE_AGGREGATION_STRATEGIES = ['first', 'last', 'sum', 'mean'];
 
+const FEATURE_VALUE_OUTLIER_MODES = [
+  { value: 'stdDev', name: 'Remove beyond mean ± 3 SD' },
+  { value: 'iqr', name: 'Remove beyond 1.5 × IQR' },
+  { value: 'keepAll', name: 'Keep all values' },
+];
+
 export default function CellSetExpressionPlotOptions(props) {
   const {
     featureValueTransform,
@@ -21,6 +27,8 @@ export default function CellSetExpressionPlotOptions(props) {
     setFeatureValueColormap,
     featureAggregationStrategy,
     setFeatureAggregationStrategy,
+    featureValueOutlierMode,
+    setFeatureValueOutlierMode,
   } = props;
 
   const cellSetExpressionPlotOptionsId = useId();
@@ -37,6 +45,10 @@ export default function CellSetExpressionPlotOptions(props) {
 
   function handleFeatureAggregationStrategyChange(event) {
     setFeatureAggregationStrategy(event.target.value);
+  }
+
+  function handleFeatureValueOutlierModeChange(event) {
+    setFeatureValueOutlierMode(event.target.value);
   }
 
   function handlePositivityThresholdChange(event, value) {
@@ -148,6 +160,33 @@ export default function CellSetExpressionPlotOptions(props) {
               {FEATURE_AGGREGATION_STRATEGIES.map(opt => (
                 <option key={opt} value={opt}>
                   {capitalize(opt)}
+                </option>
+              ))}
+            </OptionSelect>
+          </TableCell>
+        </TableRow>
+      ) : null}
+      {setFeatureValueOutlierMode ? (
+        <TableRow>
+          <TableCell className={classes.labelCell} variant="head" scope="row">
+            <label
+              htmlFor={`feature-value-outlier-mode-${cellSetExpressionPlotOptionsId}`}
+            >
+              Outliers
+            </label>
+          </TableCell>
+          <TableCell className={classes.inputCell} variant="body">
+            <OptionSelect
+              className={classes.select}
+              value={featureValueOutlierMode ?? 'stdDev'}
+              onChange={handleFeatureValueOutlierModeChange}
+              inputProps={{
+                id: `feature-value-outlier-mode-${cellSetExpressionPlotOptionsId}`,
+              }}
+            >
+              {FEATURE_VALUE_OUTLIER_MODES.map(opt => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.name}
                 </option>
               ))}
             </OptionSelect>

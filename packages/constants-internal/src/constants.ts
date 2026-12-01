@@ -312,6 +312,7 @@ export const CoordinationType = {
   FEATURE_VALUE_TRANSFORM: 'featureValueTransform',
   FEATURE_VALUE_COLORMAP_RANGE: 'featureValueColormapRange',
   FEATURE_AGGREGATION_STRATEGY: 'featureAggregationStrategy',
+  FEATURE_VALUE_OUTLIER_MODE: 'featureValueOutlierMode',
   OBS_COLOR_ENCODING: 'obsColorEncoding',
   SPATIAL_IMAGE_LAYER: 'spatialImageLayer',
   SPATIAL_SEGMENTATION_LAYER: 'spatialSegmentationLayer',

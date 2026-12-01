@@ -76,7 +76,7 @@ function useExpressionByCellSet(
   geneSelection, cellSetSelection, cellSetColor,
   featureValueTransform, featureValueTransformCoefficient,
   theme, yMinProp, featureAggregationStrategy,
-  obsSetsColumns,
+  obsSetsColumns, featureValueOutlierMode,
 ) {
   const mergedCellSets = useMemo(
     () => mergeObsSets(cellSets, additionalCellSets),
@@ -99,7 +99,7 @@ function useExpressionByCellSet(
         stratifiedData, geneSelection, featureAggregationStrategy,
       );
       const summarizedData = summarizeStratifiedExpressionData(
-        aggregateData, true,
+        aggregateData, true, featureValueOutlierMode,
       );
       const histogramData = histogramStratifiedExpressionData(
         summarizedData, 16, yMinProp,
@@ -111,7 +111,7 @@ function useExpressionByCellSet(
     mergedCellSets, cellSetSelection, cellSetColor,
     featureValueTransform, featureValueTransformCoefficient,
     yMinProp, sampleEdges, sampleSets, sampleSetSelection,
-    featureAggregationStrategy, obsSetsColumns,
+    featureAggregationStrategy, obsSetsColumns, featureValueOutlierMode,
   ]);
 
   // From the cell sets hierarchy and the list of selected cell sets,
@@ -171,11 +171,13 @@ export function CellSetExpressionPlotSubscriber(props) {
     sampleSetSelection,
     sampleSetColor,
     featureAggregationStrategy,
+    featureValueOutlierMode,
   }, {
     setFeatureValueTransform,
     setFeatureValueTransformCoefficient,
     setSampleSetColor,
     setFeatureAggregationStrategy,
+    setFeatureValueOutlierMode,
   }] = useCoordination(
     COMPONENT_COORDINATION_TYPES[ViewType.OBS_SET_FEATURE_VALUE_DISTRIBUTION],
     coordinationScopes,
@@ -272,7 +274,7 @@ export function CellSetExpressionPlotSubscriber(props) {
     geneSelection, cellSetSelection, cellSetColor,
     featureValueTransform, featureValueTransformCoefficient,
     theme, yMin, featureAggregationStrategyToUse,
-    obsSetsColumns,
+    obsSetsColumns, featureValueOutlierMode,
   );
 
   const featureSuffix = useMemo(() => {
@@ -316,6 +318,8 @@ export function CellSetExpressionPlotSubscriber(props) {
           transformOptions={transformOptions}
           featureAggregationStrategy={featureAggregationStrategy}
           setFeatureAggregationStrategy={setFeatureAggregationStrategy}
+          featureValueOutlierMode={featureValueOutlierMode}
+          setFeatureValueOutlierMode={setFeatureValueOutlierMode}
         />
       )}
     >
