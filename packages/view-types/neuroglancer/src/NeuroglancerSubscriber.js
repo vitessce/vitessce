@@ -1984,7 +1984,9 @@ export function NeuroglancerSubscriber(props) {
             title="On-demand mesh loading: meshes load only for the area in view, once zoomed in."
             placement="bottom-start"
           >
-            <span className={classes.onDemandBadge}>⚡ on-demand</span>
+            <span className={classes.onDemandBadge}>
+              <span role="img" aria-label="lightning">⚡</span> on-demand
+            </span>
           </Tooltip>
         </>
       ) : title}
