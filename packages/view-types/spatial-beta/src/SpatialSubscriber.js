@@ -2,6 +2,7 @@
 /* eslint-disable max-len */
 /* eslint-disable no-unused-vars */
 import React, { useEffect, useMemo, useCallback, useRef, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import {
   TitleInfo,
   useDeckCanvasSize,
@@ -39,6 +40,7 @@ import {
   useAnnotationFrameCoordination,
   useAnnotationEditingForView,
 } from '@vitessce/vit-s';
+import { log } from '@vitessce/globals';
 import { COMPONENT_COORDINATION_TYPES, ViewType, CoordinationType, ViewHelpMapping } from '@vitessce/constants-internal';
 import { commaNumber, pluralize, getAnnotationFrameCoordinationValues } from '@vitessce/utils';
 import { useAnnotationFrameTransition } from '@vitessce/scatterplot';
@@ -606,6 +608,57 @@ export function SpatialSubscriber(props) {
     coordinationScopes, coordinationScopesBy, loaders, dataset,
     mergeCoordination, uuid,
   );
+
+  // Initialize the windows of image channels that do not have one
+  // (the loader leaves them null when the image metadata lacks a window),
+  // using the channel's value statistics: [q1, max].
+  const queryClient = useQueryClient();
+  const [imageChannelValues, imageChannelSetters] = imageChannelCoordination;
+  useEffect(() => {
+    const channelsWithoutWindow = (imageLayerScopes ?? []).flatMap(layerScope => (
+      (imageChannelScopesByLayer?.[layerScope] ?? []).map(channelScope => ({
+        layerScope,
+        channelScope,
+        image: imageData?.[layerScope]?.image?.instance,
+        channelValues: imageChannelValues?.[layerScope]?.[channelScope],
+      }))
+    )).filter(({ image, channelValues }) => (
+      image
+      && channelValues
+      && channelValues.spatialChannelWindow == null
+      && channelValues.spatialTargetC != null
+    ));
+    if (channelsWithoutWindow.length === 0) {
+      return undefined;
+    }
+    let isCancelled = false;
+    Promise.all(channelsWithoutWindow.map(({ image, channelValues }) => (
+      image.getChannelWindow(
+        queryClient, channelValues.spatialTargetC, targetZ, targetT, is3dMode,
+      )
+    ))).then((statsList) => {
+      if (isCancelled) {
+        return;
+      }
+      statsList.forEach((stats, i) => {
+        const { layerScope, channelScope } = channelsWithoutWindow[i];
+        if (stats) {
+          imageChannelSetters?.[layerScope]?.[channelScope]
+            ?.setSpatialChannelWindow([stats.iqr[0], stats.minMax[1]]);
+        }
+      });
+    }).catch((e) => {
+      log.error('Failed to initialize image channel windows.', e);
+    });
+    return () => {
+      isCancelled = true;
+    };
+    // Deliberate dependency omission: imageChannelSetters,
+    // which is not referentially stable across renders.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [imageData, imageLayerScopes, imageChannelScopesByLayer, imageChannelValues,
+    queryClient, targetZ, targetT, is3dMode,
+  ]);
 
   // The loaded story is only used to initialize the annotationStory
   // coordination value (when it is currently null), so the data is not needed here.

@@ -1,4 +1,30 @@
 
+## 4.3.1
+
+### Patch Changes
+
+- Update sync-cdn script to write ThreeJS and related dependencies to the cdn bucket. (`vitessce`) ([#2707](https://github.com/vitessce/vitessce/pull/2707))
+
+
+## 4.3.0
+
+### Minor Changes
+
+- Add the `image.nifti`, `image.dicomweb`, `image.dicom` (a single `.dcm` file), `image.dicom-series` (a directory of `.dcm` files listed in `options.files`), and `image.dicom-series.zip` (a zip file of a series) file types for radiology volumes (such as CT and MR) in the `spatialBeta` and `layerControllerBeta` views. DICOM pixel data can be uncompressed or compressed with lossy JPEG, JPEG Lossless, JPEG-LS, JPEG 2000, HTJ2K, or RLE Lossless. The DICOM file types also read multi-frame images (such as Enhanced CT and MR), big-endian files, `MONOCHROME1` images such as radiographs, and color images such as ultrasound cine loops (shown as RGB, with frames as time points). All of these file types accept an optional `name`. Compressed frames are decoded in a pool of web workers from the new `@vitessce/radiology-workers` package. The `Pool` class in `@vitessce/utils` accepts an optional number of workers. `ImageWrapper` accepts an optional image type, and `getType()` returns `'radiology'` for these images. (`@vitessce/radiology`, `@vitessce/radiology-workers`, `@vitessce/utils`, `@vitessce/image-utils`, `@vitessce/types`, `@vitessce/constants-internal`, `@vitessce/schemas`, `@vitessce/all`) ([#2685](https://github.com/vitessce/vitessce/pull/2685))
+
+### Patch Changes
+
+- Bump Cypress to 15.21.2, so that e2e runs with more than one spec work in Chrome 158. (`demo`, `html`) ([#2722](https://github.com/vitessce/vitessce/pull/2722))
+
+- Add `ImageWrapper.getChannelWindow`, which computes (and caches with React Query) the value range and IQR of an image channel. The `spatial` and `spatialBeta` views use it to initialize image channel windows that are missing from the image metadata to [q1, max], instead of the dtype range or [0, 255]. The OME-TIFF loader now leaves these windows null, like the OME-Zarr loader. (`@vitessce/image-utils`, `@vitessce/ome-tiff`, `@vitessce/types`, `@vitessce/spatial-beta`, `@vitessce/spatial`, `@vitessce/layer-controller-beta`) ([#2721](https://github.com/vitessce/vitessce/pull/2721))
+
+- Fix the initial camera of the `spatialBeta` view. The zoom backoff was applied twice, so 3D volumes started about eight times too small. In 2D, the initial Z slice from the view config or the image loader is no longer overwritten when the camera is initialized, and switching from 3D back to 2D returns to the previous slice. (`@vitessce/spatial-beta`) ([#2685](https://github.com/vitessce/vitessce/pull/2685))
+
+  Fix the 3D clipping planes of the `spatialBeta` view. The clipping plane sliders use physical units, but the values were passed to Viv as voxel indices, so most of each slider's range clipped the whole volume.
+
+- Fixes the neuroglancer loading issue on Safari (`@vitessce/neuroglancer`) ([#2715](https://github.com/vitessce/vitessce/pull/2715))
+
+
 ## 4.2.2
 
 ### Patch Changes

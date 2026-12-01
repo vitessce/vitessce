@@ -70,8 +70,8 @@ async function getSingleSelectionStats3D({ loader, selection }) {
         statsTop.contrastLimits[1],
       ),
     ],
-    q1: Math.min(stats0.q1[0], statsMid.q1[0], statsTop.q1[0]),
-    q3: Math.max(stats0.q3[1], statsMid.q3[1], statsTop.q3[1]),
+    q1: Math.min(stats0.q1, statsMid.q1, statsTop.q1),
+    q3: Math.max(stats0.q3, statsMid.q3, statsTop.q3),
   };
 }
 
