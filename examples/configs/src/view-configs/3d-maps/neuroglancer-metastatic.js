@@ -143,7 +143,7 @@ function generateNeuroglancerMetastatic() {
   featureSelectionScope.setValue(['MX1SPOTS']);
 
   const [obsColorEncodingScope] = config.addCoordination('obsColorEncoding');
-  obsColorEncodingScope.setValue('geneSelection');
+  obsColorEncodingScope.setValue('cellSetSelection');
 
   const [obsSetSelectionScope, obsSetColorScope] = config.addCoordination(
     'obsSetSelection',
@@ -204,7 +204,7 @@ function generateNeuroglancerMetastatic() {
             spatialChannelOpacity: 1.0,
             obsHighlight: null,
             spatialChannelColor: [255, 165, 0],
-            obsColorEncoding: 'cellSetSelection',
+            obsColorEncoding: obsColorEncodingScope,
             obsSetColor: obsSetColorScope,
             featureSelection: featureSelectionScope,
             obsSetSelection: obsSetSelectionScope,
@@ -221,7 +221,7 @@ function generateNeuroglancerMetastatic() {
   config.linkViews([featureList, violin, obsSets], ['obsType', 'featureType', 'featureValueType'], ['cell', 'gene', 'expression']);
 
   featureList.useCoordination(featureSelectionScope, obsColorEncodingScope);
-  violin.useCoordination(featureSelectionScope, obsSetColorScope);
+  violin.useCoordination(featureSelectionScope, obsSetColorScope, obsSetColorScope);
   obsSets.useCoordination(obsColorEncodingScope, obsSetSelectionScope, obsSetColorScope);
 
   config.layout(hconcat(

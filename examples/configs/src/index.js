@@ -281,7 +281,7 @@ export const configs = {
   'neuroglancer-macosko': neuroglancerMacosko,
   'neuroglancer-kiemen-tissue-classes': neuroglancerKiemenTissueClasses,
   'neuroglancer-cube': testCubeNeuroglancer,
-  'neuroglancer-two-point-layers': neuroglancerTwoPointsLayers,
+  'neuroglancer-multiple-point-layers': neuroglancerTwoPointsLayers,
   'neuroglancer-mis-gzmb': neuroglancerMisGzmb,
   'neuroglancer-inv-gzmb': neuroglancerInvGzmb,
   'neuroglancer-washu-kidney': neuroglancerWashuKidney,

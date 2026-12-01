@@ -968,7 +968,7 @@ export function NeuroglancerSubscriber(props) {
       observer.observe(node);
       resizeObserverRef.current = observer;
     }
-  }, []);
+  }, [containerRef]);
 
   // Core viewport culling function — determines which mesh segments are visible
   // in the current camera view and updates visibleSegmentIdsBySegLayerRef accordingly.
@@ -1325,7 +1325,7 @@ export function NeuroglancerSubscriber(props) {
         `: based on selected segments ${value}`,
       );
     }
-  }, [additionalCellSets, cellSetColor, setAdditionalCellSets,
+  }, [additionalCellSets, cellSetColor, setAdditionalCellSets, cellSetSelection,
     setCellColorEncoding, setCellSetColor, setCellSetSelection,
   ]);
 
@@ -1396,6 +1396,9 @@ export function NeuroglancerSubscriber(props) {
       ids.add(toMeshId(lastHoveredIdRef.current));
     }
     return [...ids].sort();
+    // cellHighlight and csvLoaded are read through refs (lastHoveredIdRef,
+    // cellIdToMeshIdRef): listed so the ids are recomputed when those refs change.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [detailMode, detailUseSelection, segmentationLayerScopes, segmentationChannelScopesByLayer,
     segmentationChannelCoordination, cellSetSelection, additionalCellSets,
     obsSegmentationsSetsData, cellHighlight, csvLoaded]);
@@ -1459,6 +1462,8 @@ export function NeuroglancerSubscriber(props) {
       return String(cellIdToMeshIdRef.current?.[stripped] ?? stripped);
     },
     theme,
+    // csvLoaded: cellIdToMeshIdRef is filled when the CSV loads.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }), [centroidSources, segmentationLayerCoordination, segmentationChannelCoordination,
     obsSegmentationsSetsData, obsSetColumnsByName, theme, csvLoaded]);
 
@@ -1748,9 +1753,12 @@ export function NeuroglancerSubscriber(props) {
     };
 
     return updated;
-  }, [cellColorMappingByLayer, spatialZoom, spatialRotationX, spatialRotationY,
+    // latestViewerStateIteration: latestViewerStateRef changed (e.g. culling committed
+    // new visible ids); listed so the derived state is recomputed.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cellColorMappingByLayer, spatialZoom, spatialRotationX, spatialRotationY, spatialRotationOrbit,
     spatialRotationZ, spatialTargetX, spatialTargetY, initialViewerState,
-    latestViewerStateIteration, detailMode, detailSegmentIds,
+    latestViewerStateIteration, detailMode, detailSegmentIds, segmentationLayerScopes,
     is3dMode, centroidLayerRoles, centroidsHiddenByMeshes, centroidOverlaySpecs, centroidVisibilityByName]);
 
   // Same pattern as spatialBeta's delegateHover: highlight + hoverCoord + component hover.
@@ -1764,7 +1772,7 @@ export function NeuroglancerSubscriber(props) {
       setHoverCoord(null);
     }
     setCellHighlight(next);
-  }, [setCellHighlight, cellHighlight, setComponentHover, uuid]);
+  }, [setCellHighlight, setComponentHover, uuid]);
 
   // obsId (cell id) -> centroid position in viewer coordinates, or null.
   const getObsPosition = useCallback((obsId) => {
@@ -1840,7 +1848,7 @@ export function NeuroglancerSubscriber(props) {
     }),
   ], [
     pointLayerScopes, pointLayerCoordination, derivedViewerState, centroidSources,
-    segmentationChannelCoordination, segmentationLayerCoordination,
+    segmentationChannelCoordination,
   ]);
 
 
