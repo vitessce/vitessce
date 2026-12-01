@@ -12,13 +12,13 @@ import {
   quantileSorted,
 } from 'd3-array';
 
-export const DEFAULT_FEATURE_VALUE_OUTLIER_MODE = 'stdDev';
+export const DEFAULT_FEATURE_VALUE_OUTLIER_MODE = 'keepWithinChauvenetFences';
 
 /**
  * Get the [min, max] interval of values to retain,
  * according to the outlier mode.
  * @param {object} stats
- * @param {string|null} outlierMode One of 'keepAll', 'stdDev', 'iqr'.
+ * @param {string|null} outlierMode One of 'keepAll', 'keepWithinChauvenetFences', 'keepWithinInnerTukeyFences'.
  * @returns {[number, number]} The interval of retained values.
  */
 function getRetainedRange({ chauvenetRange, quartiles }, outlierMode) {
@@ -26,13 +26,13 @@ function getRetainedRange({ chauvenetRange, quartiles }, outlierMode) {
   if (mode === 'keepAll') {
     return [-Infinity, Infinity];
   }
-  if (mode === 'iqr') {
+  if (mode === 'keepWithinInnerTukeyFences') {
     // Tukey's fences.
     const [q1, , q3] = quartiles;
     const iqr = q3 - q1;
     return [q1 - 1.5 * iqr, q3 + 1.5 * iqr];
   }
-  // 'stdDev'
+  // 'keepWithinChauvenetFences'
   return chauvenetRange;
 }
 
@@ -115,8 +115,8 @@ export function dotStratifiedExpressionData(
  * @param {*} stratifiedResult
  * @param {*} keepZeros
  * @param {string|null} outlierMode How to handle outliers
- * within each group: 'keepAll', 'stdDev' (mean +/- 3 SD), or
- * 'iqr' (Q1 - 1.5 * IQR, Q3 + 1.5 * IQR). Defaults to 'stdDev'.
+ * within each group: 'keepAll', 'keepWithinChauvenetFences' (mean +/- 3 SD), or
+ * 'keepWithinInnerTukeyFences' (Q1 - 1.5 * IQR, Q3 + 1.5 * IQR). Defaults to 'keepWithinChauvenetFences'.
  * @returns
  */
 export function summarizeStratifiedExpressionData(

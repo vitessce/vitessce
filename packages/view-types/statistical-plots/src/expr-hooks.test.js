@@ -128,14 +128,14 @@ describe('Utility functions for processing expression data for statistical plots
     it('removes values beyond mean +/- 3 SD by default', () => {
       const defaultResult = getNonOutliers(undefined);
       expect(defaultResult).toEqual(getNonOutliers(null));
-      expect(defaultResult).toEqual(getNonOutliers('stdDev'));
+      expect(defaultResult).toEqual(getNonOutliers('keepWithinChauvenetFences'));
       expect(defaultResult).toContain(50);
       expect(defaultResult).not.toContain(1000);
       expect(defaultResult.length).toEqual(21);
     });
 
     it('removes values beyond 1.5 IQR in iqr mode', () => {
-      const result = getNonOutliers('iqr');
+      const result = getNonOutliers('keepWithinInnerTukeyFences');
       expect(result).not.toContain(50);
       expect(result).not.toContain(1000);
       expect(result.length).toEqual(20);

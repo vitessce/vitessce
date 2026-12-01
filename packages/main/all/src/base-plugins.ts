@@ -575,10 +575,10 @@ export const baseCoordinationTypes = [
     CoordinationType.FEATURE_VALUE_OUTLIER_MODE,
     null,
     // keepAll: show every value (e.g., matching the Scanpy violin plot default).
-    // stdDev: remove values beyond mean +/- 3 standard deviations.
-    // iqr: remove values beyond [Q1 - 1.5 * IQR, Q3 + 1.5 * IQR].
-    // null is treated as 'stdDev'.
-    z.enum(['keepAll', 'stdDev', 'iqr']).nullable(),
+    // keepWithinChauvenetFences: remove values beyond mean +/- 3 standard deviations.
+    // keepWithinInnerTukeyFences: remove values beyond [Q1 - 1.5 * IQR, Q3 + 1.5 * IQR].
+    // null is treated as 'keepWithinChauvenetFences'.
+    z.enum(['keepAll', 'keepWithinChauvenetFences', 'keepWithinInnerTukeyFences']).nullable(),
   ),
   new PluginCoordinationType(
     CoordinationType.FEATURE_SET_SELECTION,

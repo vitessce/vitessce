@@ -9,8 +9,8 @@ import { capitalize } from '@vitessce/utils';
 const FEATURE_AGGREGATION_STRATEGIES = ['first', 'last', 'sum', 'mean'];
 
 const FEATURE_VALUE_OUTLIER_MODES = [
-  { value: 'stdDev', name: 'Remove beyond mean ± 3 SD' },
-  { value: 'iqr', name: 'Remove beyond 1.5 × IQR' },
+  { value: 'keepWithinInnerTukeyFences', name: 'Keep within inner Tukey fences' },
+  { value: 'keepWithinChauvenetFences', name: 'Keep within Chauvenet fences' },
   { value: 'keepAll', name: 'Keep all values' },
 ];
 
@@ -172,13 +172,13 @@ export default function CellSetExpressionPlotOptions(props) {
             <label
               htmlFor={`feature-value-outlier-mode-${cellSetExpressionPlotOptionsId}`}
             >
-              Outliers
+              Outlier Handling
             </label>
           </TableCell>
           <TableCell className={classes.inputCell} variant="body">
             <OptionSelect
               className={classes.select}
-              value={featureValueOutlierMode ?? 'stdDev'}
+              value={featureValueOutlierMode ?? 'keepWithinChauvenetFences'}
               onChange={handleFeatureValueOutlierModeChange}
               inputProps={{
                 id: `feature-value-outlier-mode-${cellSetExpressionPlotOptionsId}`,
