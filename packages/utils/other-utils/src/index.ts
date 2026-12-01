@@ -24,7 +24,6 @@ export {
   PATHOLOGY_PALETTE,
   LARGE_PATHOLOGY_PALETTE,
   COLORMAP_OPTIONS,
-  DEFAULT_GL_OPTIONS,
   createDefaultUpdateStatus,
   createDefaultUpdateCellsSelection,
   createDefaultUpdateCellsHover,

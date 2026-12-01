@@ -25,7 +25,8 @@ const defaultProps = {
   cellSize: { type: 'number', min: 1, max: 1000, value: 1000 },
   getPosition: { type: 'accessor', value: x => x.position },
   getWeight: { type: 'accessor', value: 1 },
-  gpuAggregation: true,
+  // See the comment where Scatterplot.js sets gpuAggregation.
+  gpuAggregation: false,
   aggregation: 'SUM',
 
   // contour lines
@@ -87,7 +88,7 @@ function getMaxAreaPolygon(levelToUse) {
  * the "polygon of maximum area". (Not actually maximum
  * among all levels but the max within a given level)
  * @param {{contour, vertices}[]} contourPolygons The
- * contourPolygons value within state.contourData
+ * contour polygons, with vertices in world coordinates.
  * @returns {[number, object, number]} A tuple of
  * [area value, Turf polygon object, level index].
  */
@@ -107,7 +108,25 @@ function getMaxAreaPolygonAndLevel(contourPolygons) {
   return [l0area, l0polygon, 0];
 }
 
-// Reference: https://github.com/visgl/deck.gl/blob/v8.9.36/modules/aggregation-layers/src/contour-layer/contour-layer.ts
+/**
+ * Convert the contour polygons from grid cell units
+ * (in which deck.gl ContourLayer stores them) to world coordinates.
+ * Assumes a non-geospatial view, where common space equals world space.
+ * @param {{contour, vertices}[]} gridPolygons
+ * @param {[number, number]} cellOriginCommon
+ * @param {[number, number]} cellSizeCommon
+ * @returns {{contour, vertices}[]}
+ */
+function getWorldContourPolygons(gridPolygons, cellOriginCommon, cellSizeCommon) {
+  const [ox, oy] = cellOriginCommon;
+  const [sx, sy] = cellSizeCommon;
+  return gridPolygons.map(d => ({
+    ...d,
+    vertices: d.vertices.map(([x, y]) => [ox + x * sx, oy + y * sy]),
+  }));
+}
+
+// Reference: https://github.com/visgl/deck.gl/blob/v9.4.2/modules/aggregation-layers/src/contour-layer/contour-layer.ts
 export default class ContourLayerWithText extends ContourLayer {
   /**
    * Construct line and text layers to render.
@@ -116,7 +135,10 @@ export default class ContourLayerWithText extends ContourLayer {
   getLineAndTextLayers() {
     const lineAndTextLayers = [];
 
-    const { contourPolygons } = this.state.contourData;
+    const { contourData, cellOriginCommon, cellSizeCommon } = this.state;
+    const contourPolygons = contourData?.polygons
+      ? getWorldContourPolygons(contourData.polygons, cellOriginCommon, cellSizeCommon)
+      : null;
     const { obsSetPath, contours, circleInfo, circlePointSet, obsSetLabelSize } = this.props;
 
     if (!circleInfo) {
@@ -240,7 +262,7 @@ export default class ContourLayerWithText extends ContourLayer {
    */
   renderLayers() {
     const { obsSetLabelsVisible } = this.props;
-    const contourLayers = super.renderLayers();
+    const contourLayers = super.renderLayers() || [];
     const lineAndTextLayers = obsSetLabelsVisible
       ? this.getLineAndTextLayers()
       : [];

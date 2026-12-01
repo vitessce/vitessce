@@ -8,7 +8,7 @@ export { default as HeatmapCompositeTextLayer } from './HeatmapCompositeTextLaye
 export { default as PaddedExpressionHeatmapBitmapLayer } from './PaddedExpressionHeatmapBitmapLayer.js';
 
 export {
-  GLSL_COLORMAPS, GLSL_COLORMAP_DEFAULT, DEFAULT_GL_OPTIONS, SELECTION_TYPE,
+  GLSL_COLORMAPS, GLSL_COLORMAP_DEFAULT, SELECTION_TYPE,
 } from './constants.js';
 export { colormaps } from './glsl/index.js';
 

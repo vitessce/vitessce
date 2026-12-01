@@ -187,6 +187,10 @@ export function renderSubBitmaskLayers(props) {
   ];
   return new BitmaskLayer(props, {
     channelData: data,
+    // Do not inherit the Viv extensions (e.g., ColorPaletteExtension)
+    // that MultiscaleImageLayer passes to sublayers by default,
+    // since the bitmask layers use their own shaders.
+    extensions: [],
     // Uncomment to help debugging - shades the tile being hovered over.
     // autoHighlight: true,
     // highlightColor: [80, 80, 80, 50],

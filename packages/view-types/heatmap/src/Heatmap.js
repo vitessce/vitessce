@@ -4,7 +4,7 @@ import React, {
 } from 'react';
 import { v4 as uuidv4 } from 'uuid';
 import {
-  deck, luma,
+  deck,
   HeatmapCompositeTextLayer,
   PixelatedBitmapLayer,
   PaddedExpressionHeatmapBitmapLayer,
@@ -20,7 +20,6 @@ import {
 import { range, clamp, isEqual } from 'lodash-es';
 import {
   getLongestString,
-  DEFAULT_GL_OPTIONS,
   createDefaultUpdateCellsHover,
   createDefaultUpdateGenesHover,
   createDefaultUpdateTracksHover,
@@ -102,8 +101,10 @@ const Heatmap = forwardRef((props, deckRef) => {
     theme,
     viewState: rawViewState,
     setViewState,
-    width: viewWidth,
-    height: viewHeight,
+    // The size is unknown until the canvas has been measured.
+    // deck.gl views do not accept NaN positions, so default to zero.
+    width: viewWidth = 0,
+    height: viewHeight = 0,
     uint8ObsFeatureMatrix,
     cellColors,
     cellColorLabels = [''],
@@ -235,13 +236,13 @@ const Heatmap = forwardRef((props, deckRef) => {
     transpose, longestGeneLabel, longestCellLabel,
     hideObservationLabels, hideVariableLabels,
   );
-  const [gl, setGlContext] = useState(null);
+  const [device, setDevice] = useState(null);
 
   const offsetTop = axisOffsetTop + COLOR_BAR_SIZE * (transpose ? numCellColorTracks : 0);
   const offsetLeft = axisOffsetLeft + COLOR_BAR_SIZE * (transpose ? 0 : numCellColorTracks);
 
-  const matrixWidth = viewWidth - offsetLeft;
-  const matrixHeight = viewHeight - offsetTop;
+  const matrixWidth = Math.max(0, viewWidth - offsetLeft);
+  const matrixHeight = Math.max(0, viewHeight - offsetTop);
 
   const matrixLeft = -matrixWidth / 2;
   const matrixRight = matrixWidth / 2;
@@ -383,7 +384,7 @@ const Heatmap = forwardRef((props, deckRef) => {
   const paddedExpressions = useMemo(() => {
     const cellOrdering = transpose ? axisTopLabels : axisLeftLabels;
     if (uint8ObsFeatureMatrix && cellOrdering.length
-      && gl && shouldUsePaddedImplementation(uint8ObsFeatureMatrix.length)) {
+      && device && shouldUsePaddedImplementation(uint8ObsFeatureMatrix.length)) {
       let newIndex = 0;
       for (
         let cellOrderingIndex = 0;
@@ -406,16 +407,12 @@ const Heatmap = forwardRef((props, deckRef) => {
         }
       }
     }
-    return gl ? new luma.Texture2D(gl, {
+    // Upload once, and share the texture across all tiles.
+    // Each texel contains a single value, sampled as the red channel.
+    return device ? device.createTexture({
       data: paddedExpressionContainer,
-      mipmaps: false,
-      parameters: PIXELATED_TEXTURE_PARAMETERS,
-      // Each color contains a single luminance value.
-      // When sampled, rgb are all set to this luminance, alpha is 1.0.
-      // Reference: https://luma.gl/docs/api-reference/webgl/texture#texture-formats
-      format: luma.GL.LUMINANCE,
-      dataFormat: luma.GL.LUMINANCE,
-      type: luma.GL.UNSIGNED_BYTE,
+      sampler: PIXELATED_TEXTURE_PARAMETERS,
+      format: 'r8unorm',
       width: DATA_TEXTURE_SIZE,
       height: DATA_TEXTURE_SIZE,
     }) : paddedExpressionContainer;
@@ -426,8 +423,15 @@ const Heatmap = forwardRef((props, deckRef) => {
     uint8ObsFeatureMatrix,
     expressionRowLookUp,
     featureIndex,
-    gl,
+    device,
   ]);
+
+  // The layers do not own the shared texture, so destroy it here when it is replaced.
+  useEffect(() => () => {
+    if (paddedExpressions && !ArrayBuffer.isView(paddedExpressions)) {
+      paddedExpressions.destroy();
+    }
+  }, [paddedExpressions]);
 
   // Update the heatmap tiles if:
   // - new tiles are available (`tileIteration` has changed), or
@@ -832,7 +836,7 @@ const Heatmap = forwardRef((props, deckRef) => {
     <deck.DeckGL
       id={`deckgl-overlay-${uuid}`}
       ref={deckRef}
-      onWebGLInitialized={setGlContext}
+      onDeviceInitialized={setDevice}
       views={[
         // Note that there are multiple views here,
         // but only one viewState.
@@ -873,7 +877,6 @@ const Heatmap = forwardRef((props, deckRef) => {
       layers={layers}
       layerFilter={layerFilter}
       getCursor={interactionState => (interactionState.isDragging ? 'grabbing' : cursorType)}
-      glOptions={DEFAULT_GL_OPTIONS}
       onViewStateChange={onViewStateChange}
       viewState={viewState}
       onHover={onHover}
