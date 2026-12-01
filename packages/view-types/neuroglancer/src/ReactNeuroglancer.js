@@ -890,7 +890,7 @@ export default class Neuroglancer extends React.Component {
         if (isSegmentation || layer.layer instanceof AnnotationUserLayer) {
           // Data sources (info files) loaded.
           allReady = (allReady ?? true) && layer.isReady();
-          (layer.layer.renderLayers ?? []).forEach(({ layerChunkProgressInfo: p }) => {
+          for (const { layerChunkProgressInfo: p } of layer.layer.renderLayers ?? []) {
             const { numVisibleChunksNeeded = 0, numVisibleChunksAvailable = 0 } = p || {};
             needed += numVisibleChunksNeeded;
             available += numVisibleChunksAvailable;
@@ -898,9 +898,10 @@ export default class Neuroglancer extends React.Component {
               meshNeeded += numVisibleChunksNeeded;
               meshAvailable += numVisibleChunksAvailable;
             }
+          }
         }
-    }
-    const isLoaded = (n, a) => n - a <= Math.max(1, Math.ceil(n * 0.02));
+      }
+      const isLoaded = (n, a) => n - a <= Math.max(1, Math.ceil(n * 0.02));
 
       // Meshes (and segmentation chunks) needed for the current view.
       const nextMeshesLoading = meshNeeded > 0 && !isLoaded(meshNeeded, meshAvailable);
@@ -918,7 +919,6 @@ export default class Neuroglancer extends React.Component {
           this.props.onLayerLoadingChange?.(true);
         }));
       }
-    }
     };
 
     // Subscribe to future changes, i.e., chunk arrival, chunk statistics, source readiness.
