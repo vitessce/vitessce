@@ -1412,7 +1412,7 @@ export function NeuroglancerSubscriber(props) {
     Object.fromEntries(centroidSources.map(({ name, layerScope, channelScope }) => [
       name,
       segmentationChannelCoordination?.[0]?.[layerScope]?.[channelScope]
-        ?.spatialCentroidsVisibility ?? 'auto',
+        ?.spatialCentroidsVisible ?? 'auto',
     ])),
   ), [centroidSources, segmentationChannelCoordination]);
 
@@ -1717,7 +1717,6 @@ export function NeuroglancerSubscriber(props) {
         objectAlpha: cellColorMappingByLayer?.[layerScope]?.opacity ?? 1.0,
       };
     }) ?? [];
-    const layersChanged = !isEqual(current.layers, updatedLayers);
     // Centroids of selected sets the centroid shader can't color (see centroid-overlay.js).
     // Each overlay follows the final visibility of its base centroid layer
     // (layer/channel visibility, Show/Auto/Hide, auto-hidden while meshes are shown).
@@ -1727,6 +1726,7 @@ export function NeuroglancerSubscriber(props) {
       current.dimensions,
       baseName => Boolean(updatedLayers.find(l => l.name === baseName)?.visible),
     ));
+    const layersChanged = !isEqual(current.layers, updatedLayers);
     const updated = {
       ...current,
       projectionScale: nextProjectionScale,
