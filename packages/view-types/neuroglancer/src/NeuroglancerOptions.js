@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useId } from 'react';
-import { Checkbox, Slider, TableCell, TableRow } from '@vitessce/styles';
+import { Checkbox, Slider, TableCell, TableRow, Tooltip } from '@vitessce/styles';
 import { usePlotOptionsStyles, OptionsContainer, OptionSelect } from '@vitessce/vit-s';
 
 // Projection spacing slider on a log2 scale: 2^-4 = 0.0625 (NG minimum, all points) .. 2^4 = 16.
@@ -7,9 +7,14 @@ const MIN_EXP = -4;
 const MAX_EXP = 4;
 const MIN_POINT_RADIUS = 0.1;
 const VISIBILITY_OPTIONS = [
-  { value: 'show', label: 'Show' },
-  { value: 'auto', label: 'Auto (hide when meshes are shown)' },
-  { value: 'hide', label: 'Hide' },
+  { value: 'show', label: 'Show', description: 'Centroids are always shown.' },
+  {
+    value: 'auto',
+    label: 'Auto',
+    description: 'Centroids are hidden when meshes are shown (when zoomed in), '
+      + 'and shown again when meshes are unloaded.',
+  },
+  { value: 'hide', label: 'Hide', description: 'Centroids are always hidden.' },
 ];
 
 const toExp = v => Math.min(MAX_EXP, Math.max(MIN_EXP, Math.log2(v)));
@@ -96,16 +101,23 @@ function PointLayerRows({ layer, baseId }) {
     <>
       {setVisible ? (
         <SliderRow label={label} id={`${baseId}-visibility`}>
-          <OptionSelect
-            className={classes.select}
-            value={visible}
-            onChange={e => setVisible(e.target.value)}
-            inputProps={{ id: `${baseId}-visibility`, 'aria-label': `${label} visibility` }}
+          <Tooltip
+            title={VISIBILITY_OPTIONS.find(o => o.value === visible)?.description ?? ''}
+            placement="left"
           >
-            {VISIBILITY_OPTIONS.map(({ value, label: optionLabel }) => (
-              <option key={value} value={value}>{optionLabel}</option>
-            ))}
-          </OptionSelect>
+            <span>
+              <OptionSelect
+                className={classes.select}
+                value={visible}
+                onChange={e => setVisible(e.target.value)}
+                inputProps={{ id: `${baseId}-visibility`, 'aria-label': `${label} visibility` }}
+              >
+                {VISIBILITY_OPTIONS.map(({ value, label: optionLabel, description }) => (
+                  <option key={value} value={value} title={description}>{optionLabel}</option>
+                ))}
+              </OptionSelect>
+            </span>
+          </Tooltip>
         </SliderRow>
       ) : null}
       {setSpacing ? (
