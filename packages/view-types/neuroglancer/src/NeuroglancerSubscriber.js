@@ -1978,15 +1978,15 @@ export function NeuroglancerSubscriber(props) {
 
     <TitleInfo
       title={isOnDemandMeshes ? (
-      <>
-        {title}
-        <Tooltip
-          title="On-demand mesh loading: meshes load only for the area in view, once zoomed in."
-          placement="bottom-start"
-        >
-          <span className={classes.onDemandBadge}>⚡ on-demand</span>
-        </Tooltip>
-      </>
+        <>
+          {title}
+          <Tooltip
+            title="On-demand mesh loading: meshes load only for the area in view, once zoomed in."
+            placement="bottom-start"
+          >
+            <span className={classes.onDemandBadge}>⚡ on-demand</span>
+          </Tooltip>
+        </>
       ) : title}
 
       info={infoText}

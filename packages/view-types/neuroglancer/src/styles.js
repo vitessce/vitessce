@@ -15,12 +15,12 @@ export const useStyles = makeStyles()(() => ({
   },
 
   onDemandBadge: {
-      marginLeft: 8,
-      fontSize: '0.8em',
-      opacity: 0.7,
-      whiteSpace: 'nowrap',
-      cursor: 'help',
-    },
+    marginLeft: 8,
+    fontSize: '0.8em',
+    opacity: 0.7,
+    whiteSpace: 'nowrap',
+    cursor: 'help',
+  },
 }));
 
 // Styles converted from the CSS files that neuroglancer@2.41.2 imports

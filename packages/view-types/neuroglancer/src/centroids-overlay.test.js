@@ -4,7 +4,7 @@ import {
   buildCentroidOverlayLayers,
   isCentroidOverlayLayer,
   CENTROID_OVERLAY_SUFFIX,
-} from './centroid-overlay.js';
+} from './centroids-overlay.js';
 import { getUnresolvedObsSetPaths, getObsSetAnnotationColumns } from './data-hook-ng-utils.js';
 
 // One enum property (`phenotype`) holding the "Cell Types" categories.

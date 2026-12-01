@@ -7,9 +7,9 @@ const MIN_EXP = -4;
 const MAX_EXP = 4;
 const MIN_POINT_RADIUS = 0.1;
 const VISIBILITY_OPTIONS = [
-    { value: 'show', label: 'Show' },
-    { value: 'auto', label: 'Auto (hide when meshes are shown)' },
-    { value: 'hide', label: 'Hide' },
+  { value: 'show', label: 'Show' },
+  { value: 'auto', label: 'Auto (hide when meshes are shown)' },
+  { value: 'hide', label: 'Hide' },
 ];
 
 const toExp = v => Math.min(MAX_EXP, Math.max(MIN_EXP, Math.log2(v)));
@@ -107,7 +107,7 @@ function PointLayerRows({ layer, baseId }) {
             ))}
           </OptionSelect>
         </SliderRow>
-      ) : null} 
+      ) : null}
       {setSpacing ? (
         <SliderRow label={`${label} spacing (3D)`} id={spacingId}>
           <Slider
