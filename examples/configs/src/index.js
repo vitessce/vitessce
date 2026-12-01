@@ -117,7 +117,7 @@ import { threeMinimalLight } from './view-configs/3d-maps/three-minimal-light.js
 import { linkControllerDemo } from './view-configs/3d-maps/link-controller.js';
 import { linkControllerMinimal } from './view-configs/3d-maps/link-controller-minimal.js';
 import { neuroglancerTwoLayers } from './view-configs/3d-maps/neuroglancer-two-layers.js';
-import { neuroglancerSorger } from './view-configs/3d-maps/neuroglancer-sorger.js';
+import { neuroglancerSorgerMis } from './view-configs/3d-maps/neuroglancer-sorger-mis.js';
 import { neuroglancerInvasive } from './view-configs/3d-maps/neuroglancer-invasive.js';
 import { neuroglancerMisCellOnly } from './view-configs/3d-maps/neuroglancer-mis-cell-only.js';
 import { neuroglancerInterscellar } from './view-configs/3d-maps/neuroglancer-mis-interscellar.js';
@@ -272,7 +272,7 @@ export const configs = {
   'melanoma-neuroglancer-segments': melanomaNeuroglancerSegments,
   'neuroglancer-merfish': neuroglancerMerfish,
   'neuroglancer-two-layers': neuroglancerTwoLayers,
-  'neuroglancer-sorger': neuroglancerSorger,
+  'neuroglancer-sorger-mis': neuroglancerSorgerMis,
   'neuroglancer-skin': neuroglancerSkin,
   'neuroglancer-invasive': neuroglancerInvasive,
   'neuroglancer-mis-cell-only': neuroglancerMisCellOnly,

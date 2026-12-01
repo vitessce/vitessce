@@ -142,6 +142,7 @@ function generateNeuroglancerSorgerOnDemandLoadingConfig() {
     // Maximum projectionScale at which meshes start loading.
     // Higher = meshes load at lower zoom levels. Lower = requires more zoom before meshes appear.
     meshLoadProjectionScaleThreshold: 1200,
+    // title: "Spatial - meshes load on-demand"
   });
 
   const spatialView = config.addView(dataset, 'spatialBeta');
@@ -223,4 +224,4 @@ function generateNeuroglancerSorgerOnDemandLoadingConfig() {
   return configJSON;
 }
 
-export const neuroglancerSorger = generateNeuroglancerSorgerOnDemandLoadingConfig();
+export const neuroglancerSorgerMis = generateNeuroglancerSorgerOnDemandLoadingConfig();

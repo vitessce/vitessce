@@ -33,7 +33,7 @@ import {
   CoordinationType,
   COMPONENT_COORDINATION_TYPES,
 } from '@vitessce/constants-internal';
-import { Chip } from '@vitessce/styles';
+import { Chip, Tooltip } from '@vitessce/styles';
 import { ToolMenu } from '@vitessce/gl';
 import {
   mergeObsSets, getCellColors, setObsSelection, colorArrayToString as rgbToHex,
@@ -1969,11 +1969,26 @@ export function NeuroglancerSubscriber(props) {
     pointLayerScopes, pointLayerCoordination, pointMultiIndicesData,
   ]);
   const infoText = [countsSubtitle, subtitle].filter(Boolean).join(' | ');
+  // Meshes are loaded on demand (viewport culling) for every segmentation layer
+  // with a centroid layer; not in the detail view.
+  const isOnDemandMeshes = !detailMode
+    && Object.keys(centroidLayerRoles.centroidToSegLayers).length > 0;
 
   return (
 
     <TitleInfo
-      title={title}
+      title={isOnDemandMeshes ? (
+      <>
+        {title}
+        <Tooltip
+          title="On-demand mesh loading: meshes load only for the area in view, once zoomed in."
+          placement="bottom-start"
+        >
+          <span className={classes.onDemandBadge}>⚡ on-demand</span>
+        </Tooltip>
+      </>
+      ) : title}
+
       info={infoText}
       helpText={helpText}
       isSpatial
