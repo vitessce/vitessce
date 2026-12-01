@@ -2682,6 +2682,9 @@ importers:
 
   packages/view-types/spatial:
     dependencies:
+      '@tanstack/react-query':
+        specifier: 'catalog:'
+        version: 5.80.2(react@19.2.6)
       '@vitessce/constants-internal':
         specifier: workspace:*
         version: link:../../constants-internal
@@ -2834,6 +2837,9 @@ importers:
 
   packages/view-types/spatial-beta:
     dependencies:
+      '@tanstack/react-query':
+        specifier: 'catalog:'
+        version: 5.80.2(react@19.2.6)
       '@vitessce/constants-internal':
         specifier: workspace:*
         version: link:../../constants-internal

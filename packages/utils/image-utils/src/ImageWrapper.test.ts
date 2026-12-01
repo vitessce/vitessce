@@ -228,6 +228,112 @@ describe('ImageWrapper', () => {
     });
   });
 
+  describe('getChannelWindow', () => {
+    // Pixel source with one Float32Array per channel. Records the selections read.
+    function createRasterSource(labels: string[], shape: number[], channelData: number[][]) {
+      const selections: Record<string, number>[] = [];
+      return {
+        selections,
+        source: {
+          labels,
+          shape,
+          async getRaster({ selection }: { selection: Record<string, number> }) {
+            selections.push(selection);
+            return { data: Float32Array.from(channelData[selection.c]) };
+          },
+        },
+      };
+    }
+
+    // Minimal stand-in for a react-query QueryClient: caches by query key.
+    function createQueryClient() {
+      const cache = new Map<string, Promise<unknown>>();
+      return {
+        fetchQuery({ queryKey, queryFn }: {
+          queryKey: unknown[], queryFn: () => Promise<unknown>,
+        }) {
+          const key = JSON.stringify(queryKey);
+          if (!cache.has(key)) {
+            cache.set(key, queryFn());
+          }
+          return cache.get(key) as Promise<unknown>;
+        },
+      };
+    }
+
+    const ramp = (lo: number, hi: number) => (
+      Array.from({ length: 100 }, (_, i) => lo + (i * (hi - lo)) / 99)
+    );
+
+    it('returns the data range and IQR of a float channel', async () => {
+      const { source, selections } = createRasterSource(
+        ['t', 'c', 'z', 'y', 'x'], [1, 2, 1, 10, 10], [ramp(28, 601), ramp(412, 5453)],
+      );
+      const wrapper = createTiffWrapper([source], { Type: 'float' });
+      const stats = await wrapper.getChannelWindow(createQueryClient(), 1, null, null, false);
+      expect(stats?.minMax[0]).toBeCloseTo(412, 0);
+      expect(stats?.minMax[1]).toBeCloseTo(5453, 0);
+      expect(stats?.iqr[0]).toBeGreaterThan(412);
+      expect(stats?.iqr[1]).toBeLessThan(5453);
+      expect(stats?.iqr[1]).toBeGreaterThan(stats?.iqr[0] as number);
+      expect(selections).toEqual([{ t: 0, c: 1, z: 0 }]);
+    });
+
+    it('accepts a channel name and clamps Z', async () => {
+      const { source, selections } = createRasterSource(
+        ['t', 'c', 'z', 'y', 'x'], [1, 2, 1, 10, 10], [ramp(0, 1), ramp(5, 9)],
+      );
+      const wrapper = createTiffWrapper([source]);
+      const stats = await wrapper.getChannelWindow(createQueryClient(), 'B', 7, 0, false);
+      expect(stats?.minMax).toEqual([5, 9]);
+      expect(selections).toEqual([{ t: 0, c: 1, z: 0 }]);
+    });
+
+    it('reads the pixels once for repeated requests', async () => {
+      const { source, selections } = createRasterSource(
+        ['c', 'y', 'x'], [1, 10, 10], [ramp(1, 100)],
+      );
+      const wrapper = createZarrWrapper({
+        multiscales: [{ axes: zarrAxes, datasets: [{ path: '0' }] }],
+      }, [source]);
+      const queryClient = createQueryClient();
+      const [first, second] = await Promise.all([
+        wrapper.getChannelWindow(queryClient, 0, 0, null, false),
+        wrapper.getChannelWindow(queryClient, 0, 0, 0, false),
+      ]);
+      expect(second).toBe(first);
+      expect(selections).toEqual([{ c: 0 }]);
+    });
+
+    it('falls back to the dtype extent when the quartiles are not finite', async () => {
+      const { source } = createRasterSource(
+        ['c', 'y', 'x'], [1, 10, 10], [new Array(100).fill(NaN)],
+      );
+      const wrapper = createZarrWrapper({
+        multiscales: [{ axes: zarrAxes, datasets: [{ path: '0' }] }],
+      }, [{ ...source, dtype: 'Uint16' }]);
+      expect(await wrapper.getChannelWindow(createQueryClient(), 0, 0, 0, false))
+        .toEqual({ minMax: [0, 65535], iqr: [0, 65535] });
+    });
+
+    it('falls back to the dtype extent for interleaved images', async () => {
+      const rgb = createTiffPixelSource({ labels: ['t', 'c', 'z', 'y', 'x', '_c'], shape: [1, 1, 1, 64, 64, 3] });
+      const wrapper = createTiffWrapper([{ ...rgb, dtype: 'Uint8' }]);
+      expect(await wrapper.getChannelWindow(createQueryClient(), 0, 0, 0, false))
+        .toEqual({ minMax: [0, 255], iqr: [0, 255] });
+    });
+
+    it('is null when the dtype extent is unknown', async () => {
+      const { source } = createRasterSource(
+        ['c', 'y', 'x'], [1, 10, 10], [new Array(100).fill(NaN)],
+      );
+      const wrapper = createZarrWrapper({
+        multiscales: [{ axes: zarrAxes, datasets: [{ path: '0' }] }],
+      }, [source]);
+      expect(await wrapper.getChannelWindow(createQueryClient(), 0, 0, 0, false)).toBeNull();
+    });
+  });
+
   describe('isInterleaved', () => {
     it('detects viv\'s interleaved _c dimension', () => {
       const rgb = createTiffPixelSource({ labels: ['t', 'c', 'z', 'y', 'x', '_c'], shape: [1, 1, 1, 64, 64, 3] });

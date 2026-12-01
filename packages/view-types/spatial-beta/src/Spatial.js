@@ -1348,7 +1348,6 @@ class Spatial extends AbstractSpatialOrScatterplot {
     ]) : channelScopes.map(cScope => (
       channelCoordination[cScope][CoordinationType.SPATIAL_CHANNEL_COLOR]
     ));
-    // TODO: figure out how to initialize the channel windows in the loader.
     // TODO: is [0, 255] the right fallback?
     const contrastLimits = isRgb ? ([
       [0, 255],
