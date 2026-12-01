@@ -869,7 +869,6 @@ export default class Neuroglancer extends React.Component {
         }
       }
     };
-    let meshesLoading = false;
     // Loading state from NG's visible-chunk statistics (what NG's own layer-bar
     // progress uses). A chunk that fails (e.g. "not found") never becomes
     // available, so up to 2% (at least 1) missing chunks count as loaded.
@@ -903,12 +902,9 @@ export default class Neuroglancer extends React.Component {
       }
       const isLoaded = (n, a) => n - a <= Math.max(1, Math.ceil(n * 0.02));
 
-      // Meshes (and segmentation chunks) needed for the current view.
-      const nextMeshesLoading = meshNeeded > 0 && !isLoaded(meshNeeded, meshAvailable);
-      if (nextMeshesLoading !== meshesLoading) {
-        meshesLoading = nextMeshesLoading;
-        this.props.onMeshLoadingChange?.(meshesLoading);
-      }
+      // Meshes (and segmentation chunks) needed for the current view. Reported on
+      // every check: React ignores an unchanged value.
+      this.props.onMeshLoadingChange?.(meshNeeded > 0 && !isLoaded(meshNeeded, meshAvailable));
 
       // Initial load: every segmentation/annotation source is ready and the chunks
       // needed for the first view (meshes and points) have arrived.
