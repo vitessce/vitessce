@@ -1,4 +1,11 @@
 
+## 4.3.1
+
+### Patch Changes
+
+- Update sync-cdn script to write ThreeJS and related dependencies to the cdn bucket. (`vitessce`) ([#2707](https://github.com/vitessce/vitessce/pull/2707))
+
+
 ## 4.3.0
 
 ### Minor Changes
