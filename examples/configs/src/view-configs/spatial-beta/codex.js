@@ -8,6 +8,7 @@ import {
 // Reference: https://portal.hubmapconsortium.org/browse/dataset/8d86e6c899e80d0f5f95604eb4ad492e
 
 function generateCodexConfig() {
+  const anndataUrl = 'https://assets.hubmapconsortium.org/8d86e6c899e80d0f5f95604eb4ad492e/anndata-zarr/reg001_expr-anndata.zarr.zip';
   const config = new VitessceConfig({
     schemaVersion: '1.0.16',
     name: 'HBM634.MSKL.575',
@@ -42,7 +43,7 @@ function generateCodexConfig() {
       fileUid: 'reg001_mask',
     },
   }).addFile({
-    fileType: 'anndata.zarr',
+    fileType: 'anndata.zarr.zip',
     options: {
       /*
       "obsEmbedding": [
@@ -95,10 +96,10 @@ function generateCodexConfig() {
         */
       ],
     },
-    url: 'https://assets.hubmapconsortium.org/8d86e6c899e80d0f5f95604eb4ad492e/anndata-zarr/reg001_expr-anndata.zarr',
+    url: anndataUrl,
   })
     .addFile({
-      fileType: 'anndata.zarr',
+      fileType: 'anndata.zarr.zip',
       options: {
         obsSets: [
           {
@@ -107,7 +108,7 @@ function generateCodexConfig() {
           },
         ],
       },
-      url: 'https://assets.hubmapconsortium.org/8d86e6c899e80d0f5f95604eb4ad492e/anndata-zarr/reg001_expr-anndata.zarr',
+      url: anndataUrl,
       coordinationValues: {
         obsType: 'nucleus',
       },
