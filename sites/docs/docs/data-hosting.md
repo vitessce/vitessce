@@ -10,27 +10,18 @@ Vitessce is a "serverless" tool, and can read data hosted in object stores or st
 
 Keep private datasets behind an authenticated endpoint. If storage credentials need to stay on your server, serve the viewer and data from the same origin and have the data endpoint check the user's session. Examples below for AWS S3 and Google Cloud describe public buckets.
 
-An embedded Vitessce viewer can send an access token for a file through the file definition's `requestInit` option. Use a short-lived, read-only token issued to the signed-in user for the data they are allowed to view. Build the file definition in memory after sign-in and add it to the dataset's `files` array.
+For example, have the user sign in before opening the viewer. The browser sends the session cookie to a same-origin data endpoint. The endpoint checks which data the user may read and uses a short-lived, read-only access token to fetch those files from storage. Add the endpoint to the dataset's `files` array:
 
 ```js
-import { setLogLevel } from '@vitessce/globals';
-
-// Set this before mounting the viewer so the initial configuration is not logged.
-setLogLevel('warn');
-
-function makePrivateFile(accessToken) {
-  return {
-    fileType: 'obsEmbedding.csv',
-    url: 'https://data.example.org/private/embedding.csv',
-    options: { obsIndex: 'id', obsEmbedding: ['x', 'y'] },
-    requestInit: {
-      headers: { Authorization: `Bearer ${accessToken}` },
-    },
-  };
-}
+const privateFile = {
+  fileType: 'obsEmbedding.csv',
+  url: '/data/embedding.csv',
+  options: { obsIndex: 'id', obsEmbedding: ['x', 'y'] },
+  requestInit: { credentials: 'same-origin' },
+};
 ```
 
-When rendering `<Vitessce>`, also set its `logLevel` prop to `"warn"` to keep configuration logging disabled. The browser can inspect credentials it uses. Keep tokens and signed URLs out of static configs, share links, exports, and application logs. If a dataset uses multiple protected URLs, such as an OME-TIFF and its offsets file, verify that each request reaches an endpoint authorized for that user.
+Some file loaders also accept an `Authorization` header through [`requestInit.headers`](/docs/view-config-js/). A bearer token in the configuration can be inspected in the browser, copied into exports or share links, or recorded in logs. Set the public [`logLevel` prop](/docs/js-react-vitessce/#loglevel) to `"warn"` to reduce logging. It can take effect after the initial configuration has already been logged, so keep tokens and signed URLs out of the configuration. If a dataset uses multiple protected URLs, such as an OME-TIFF and its offsets file, verify that each request reaches an endpoint authorized for that user.
 
 For a cross-origin endpoint, configure [CORS](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/CORS) to allow the viewer's origin and the methods used by the loader, typically `GET` and sometimes `HEAD`. Allow the `Authorization` header explicitly in preflight responses. If the format uses byte ranges, allow `Range` and expose response headers the loader reads, such as `Content-Range` and `Accept-Ranges`. CORS lets the browser read the response after the server authorizes the request.
 
