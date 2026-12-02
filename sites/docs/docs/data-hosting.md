@@ -6,6 +6,34 @@ slug: /data-hosting
 
 Vitessce is a "serverless" tool, and can read data hosted in object stores or static web servers, such as AWS S3. In fact, this means that both the Vitessce viewer static web app and your data resources can be hosted in this way.
 
+## Private data
+
+Keep private datasets behind an authenticated endpoint. If storage credentials need to stay on your server, serve the viewer and data from the same origin and have the data endpoint check the user's session. Examples below for AWS S3 and Google Cloud describe public buckets.
+
+An embedded Vitessce viewer can send an access token for a file through the file definition's `requestInit` option. Use a short-lived, read-only token issued to the signed-in user for the data they are allowed to view. Build the file definition in memory after sign-in and add it to the dataset's `files` array.
+
+```js
+import { setLogLevel } from '@vitessce/globals';
+
+// Set this before mounting the viewer so the initial configuration is not logged.
+setLogLevel('warn');
+
+function makePrivateFile(accessToken) {
+  return {
+    fileType: 'obsEmbedding.csv',
+    url: 'https://data.example.org/private/embedding.csv',
+    options: { obsIndex: 'id', obsEmbedding: ['x', 'y'] },
+    requestInit: {
+      headers: { Authorization: `Bearer ${accessToken}` },
+    },
+  };
+}
+```
+
+When rendering `<Vitessce>`, also set its `logLevel` prop to `"warn"` to keep configuration logging disabled. The browser can inspect credentials it uses. Keep tokens and signed URLs out of static configs, share links, exports, and application logs. If a dataset uses multiple protected URLs, such as an OME-TIFF and its offsets file, verify that each request reaches an endpoint authorized for that user.
+
+For a cross-origin endpoint, configure [CORS](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/CORS) to allow the viewer's origin and the methods used by the loader, typically `GET` and sometimes `HEAD`. Allow the `Authorization` header explicitly in preflight responses. If the format uses byte ranges, allow `Range` and expose response headers the loader reads, such as `Content-Range` and `Accept-Ranges`. CORS lets the browser read the response after the server authorizes the request.
+
 ## AWS S3
 
 When using AWS S3, you will need to ensure that your bucket objects are readable by the outside world.
