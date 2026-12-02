@@ -100,6 +100,18 @@ Note: OME-TIFF files hosted on GitHub Pages are currently not supported, as GitH
 
 The Vitessce web application (in addition to the data) can be hosted using GitHub Pages. For more details, see the [tutorial](/docs/tutorial-gh-pages/).
 
+## Hugging Face
+
+When hosting a Zarr store in a public Hugging Face dataset repository, upload the store as a directory and preserve its internal layout. Use the URL for file contents as the store's base URL. In a Hugging Face folder link, replace `/tree/<revision>/` with `/resolve/<revision>/`, keeping the revision and the rest of the path the same.
+
+For example, this [SpatialData folder](https://huggingface.co/datasets/cornhundred/SpatialData_with_spatial_tiles/tree/main/pancreas_full.zarr) has this store URL:
+
+```text
+https://huggingface.co/datasets/cornhundred/SpatialData_with_spatial_tiles/resolve/main/pancreas_full.zarr
+```
+
+[Open the example in the Vitessce App](https://app.vitessce.io/#?edit=false&source=https%3A%2F%2Fhuggingface.co%2Fdatasets%2Fcornhundred%2FSpatialData_with_spatial_tiles%2Fresolve%2Fmain%2Fpancreas_full.zarr%24spatialdata.zarr). The App's `source` parameter uses the store URL followed by `$spatialdata.zarr` to identify the file type. In a view config, set `fileType` to [`spatialdata.zarr`](/docs/data-file-types/#spatialdatazarr), put the resolved store URL in `url`, and set the file options for the SpatialData elements you want to display.
+
 ## Local
 
 Before uploading data to a cloud object store, you may want to work with the data locally.
