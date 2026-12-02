@@ -40,4 +40,22 @@ describe('getMultiSelectionStats()', () => {
     expect(q1s[0]).toBe(25);
     expect(q3s[0]).toBe(275);
   });
+
+  it('ignores NaN values', async () => {
+    // A ramp from 1 to 100, followed by as many NaN values.
+    const source = {
+      labels: ['c', 'y', 'x'],
+      shape: [1, 20, 10],
+      async getRaster() {
+        return { data: Float32Array.from({ length: 200 }, (_, i) => (i < 100 ? i + 1 : NaN)) };
+      },
+    };
+    const { domains, sliders, q1s, q3s } = await getMultiSelectionStats({
+      loader: [source], selections: [{ c: 0 }], use3d: false,
+    });
+    expect(domains[0]).toEqual([1, 100]);
+    expect(sliders[0]).toEqual([1, 100]);
+    expect(q1s[0]).toBe(26);
+    expect(q3s[0]).toBe(76);
+  });
 });
