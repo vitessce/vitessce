@@ -112,6 +112,8 @@ https://huggingface.co/datasets/cornhundred/SpatialData_with_spatial_tiles/resol
 
 [Open the example in the Vitessce App](https://app.vitessce.io/#?edit=false&source=https%3A%2F%2Fhuggingface.co%2Fdatasets%2Fcornhundred%2FSpatialData_with_spatial_tiles%2Fresolve%2Fmain%2Fpancreas_full.zarr%24spatialdata.zarr). The App's `source` parameter uses the store URL followed by `$spatialdata.zarr` to identify the file type. In a view config, set `fileType` to [`spatialdata.zarr`](/docs/data-file-types/#spatialdatazarr), put the resolved store URL in `url`, and set the file options for the SpatialData elements you want to display.
 
+In the App's `source` parameter, append `$anndata.zarr` for [AnnData stores](/docs/data-file-types/#anndatazarr) or `$image.ome-zarr` for [OME-Zarr images](/docs/data-file-types/#imageome-zarr).
+
 ## Local
 
 Before uploading data to a cloud object store, you may want to work with the data locally.
