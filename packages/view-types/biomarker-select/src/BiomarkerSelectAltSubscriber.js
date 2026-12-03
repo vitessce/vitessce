@@ -32,6 +32,7 @@ export function BiomarkerSelectAltSubscriber(props) {
     uuid,
     coordinationScopes: coordinationScopesRaw,
     biomarkerSelection = null,
+    omittedSampleSetsByModality,
   } = props;
 
   const loaders = useLoaders();
@@ -179,6 +180,7 @@ export function BiomarkerSelectAltSubscriber(props) {
         autocompleteNode={autocompleteNode}
         getEdges={getEdges}
         stratifications={stratificationOptions}
+        omittedSampleSets={omittedSampleSetsByModality?.[dataset]}
         datasetOptions={datasetOptions}
         dataset={dataset}
         setDataset={setDataset}
