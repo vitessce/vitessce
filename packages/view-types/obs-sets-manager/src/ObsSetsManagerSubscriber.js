@@ -121,8 +121,12 @@ export function ObsSetsManagerSubscriber(props) {
   const visibleObsIds = useMemo(() => {
     if (!sampleSetSelection?.length || !sampleSets || !sampleEdges) return null;
     const samples = treeToSelectedSetMap(sampleSets, sampleSetSelection);
-    return new Set((obsIndex || []).filter(id => samples.has(sampleEdges.get(id))));
-  }, [obsIndex, sampleSets, sampleEdges, sampleSetSelection]);
+    const visible = new Set();
+    for (const [obsId, sampleId] of sampleEdges) {
+      if (samples.has(sampleId)) visible.add(obsId);
+    }
+    return visible;
+  }, [sampleSets, sampleEdges, sampleSetSelection]);
   const errors = [
     obsSetsError,
   ];
