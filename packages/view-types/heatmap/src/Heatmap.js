@@ -329,12 +329,13 @@ const Heatmap = forwardRef((props, deckRef) => {
       return;
     }
     if (focusedFeature.current?.id === selectedFeature
-        && focusedFeature.current?.index === featureIndex) return;
+        && focusedFeature.current?.index === featureIndex
+        && focusedFeature.current?.transpose === transpose) return;
     const nextViewState = getFeatureFocusViewState(
       selectedFeature, featureIndex, transpose, matrixWidth, matrixHeight, viewState,
     );
     if (nextViewState) {
-      focusedFeature.current = { id: selectedFeature, index: featureIndex };
+      focusedFeature.current = { id: selectedFeature, index: featureIndex, transpose };
       onViewStateChange({ viewState: nextViewState });
     }
   }, [selectedFeature, featureIndex, transpose, matrixWidth, matrixHeight,

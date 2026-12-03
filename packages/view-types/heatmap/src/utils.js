@@ -14,10 +14,14 @@ export function getFeatureFocusViewState(
   feature, featureIndex, transpose, matrixWidth, matrixHeight, viewState,
 ) {
   const index = featureIndex?.indexOf(feature) ?? -1;
-  const extent = transpose ? matrixHeight : matrixWidth;
-  if (index < 0 || extent <= 0) return null;
+  if (index < 0
+      || !Number.isFinite(matrixWidth) || matrixWidth <= 0
+      || !Number.isFinite(matrixHeight) || matrixHeight <= 0) return null;
+  if (!Number.isFinite(viewState.zoom) || !viewState.target.every(Number.isFinite)) return null;
 
-  const labelZoom = Math.log2((AXIS_LABEL_TEXT_SIZE * featureIndex.length) / extent);
+  const extent = transpose ? matrixHeight : matrixWidth;
+  // Keep labels visible when floating-point rounding falls just below the size threshold.
+  const labelZoom = Math.log2((AXIS_LABEL_TEXT_SIZE * featureIndex.length) / extent) + 1e-6;
   const zoom = Math.max(viewState.zoom, labelZoom, 0);
   const position = ((index + 0.5) / featureIndex.length - 0.5) * extent;
   const target = [...viewState.target];
