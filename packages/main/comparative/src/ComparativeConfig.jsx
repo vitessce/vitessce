@@ -191,6 +191,8 @@ function isValidBiomarkerSelection(value) {
  * @param {string[][]|null} params.sampleSetSelection
  * @param {{ label: string, nodeType: string } | null} params.biomarkerSelection
  * @param {string} params.selectedModality
+ * @param {Object<string, string[][]>} [params.omittedSampleSetsByModality]
+ * Sample-set paths to hide in the dropdowns for each modality UID.
  * @param {() => string} params.createUid Function that returns a new unique config uid.
  * @returns {object} The merged config. Returns currentConfig itself
  * if it already reflects all of the outside selections.
