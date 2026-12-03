@@ -278,6 +278,7 @@ export function HeatmapSubscriber(props) {
         featureLabelsMap={featureLabelsMap}
         obsIndex={obsIndex}
         featureIndex={featureIndex}
+        featureSelection={geneSelection}
         setTrackHighlight={setTrackHighlight}
         setComponentHover={() => {
           setComponentHover(uuid);

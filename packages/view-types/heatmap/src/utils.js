@@ -8,6 +8,24 @@ import {
 } from '@vitessce/gl';
 
 /**
+ * Center a selected feature and enlarge its row or column to label size.
+ */
+export function getFeatureFocusViewState(
+  feature, featureIndex, transpose, matrixWidth, matrixHeight, viewState,
+) {
+  const index = featureIndex?.indexOf(feature) ?? -1;
+  const extent = transpose ? matrixHeight : matrixWidth;
+  if (index < 0 || extent <= 0) return null;
+
+  const labelZoom = Math.log2((AXIS_LABEL_TEXT_SIZE * featureIndex.length) / extent);
+  const zoom = Math.max(viewState.zoom, labelZoom, 0);
+  const position = ((index + 0.5) / featureIndex.length - 0.5) * extent;
+  const target = [...viewState.target];
+  target[transpose ? 1 : 0] = position;
+  return { zoom, target };
+}
+
+/**
  * Called before a layer is drawn to determine whether it should be rendered.
  * Reference: https://deck.gl/docs/api-reference/core/deck#layerfilter
  * @param {object} params A viewport, layer pair.
