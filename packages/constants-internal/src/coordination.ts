@@ -415,6 +415,8 @@ export const COMPONENT_COORDINATION_TYPES = {
   [ViewType.OBS_SETS]: [
     CoordinationType.DATASET,
     CoordinationType.OBS_TYPE,
+    CoordinationType.SAMPLE_TYPE,
+    CoordinationType.SAMPLE_SET_SELECTION,
     CoordinationType.OBS_SET_SELECTION,
     CoordinationType.OBS_SET_FILTER,
     CoordinationType.OBS_SET_EXPANSION,

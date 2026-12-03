@@ -14,6 +14,8 @@ vi.mock('@vitessce/vit-s', () => ({
   useUrls: () => [],
   useReady: () => true,
   useObsSetsData: () => [{ obsIndex: [], obsSets: null }, 'success', [], null],
+  useSampleSetsData: () => [{}],
+  useSampleEdgesData: () => [{}],
   useCoordinationScopes: scopes => scopes,
 }));
 vi.mock('./SetsManager.js', () => ({ default: vi.fn(() => null) }));

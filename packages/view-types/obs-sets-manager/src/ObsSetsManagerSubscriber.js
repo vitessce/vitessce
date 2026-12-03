@@ -10,6 +10,8 @@ import {
   TitleInfo,
   useUrls, useReady,
   useObsSetsData,
+  useSampleSetsData,
+  useSampleEdgesData,
   useCoordinationScopes,
 } from '@vitessce/vit-s';
 import { COMPONENT_COORDINATION_TYPES, ViewType, ViewHelpMapping } from '@vitessce/constants-internal';
@@ -21,6 +23,7 @@ import {
   treeToIntersection,
   treeToUnion,
   treeToComplement,
+  treeToSelectedSetMap,
   treeFindNodeByNamePath,
   treesConflict,
   nodeTransform,
@@ -84,6 +87,8 @@ export function ObsSetsManagerSubscriber(props) {
   const [{
     dataset,
     obsType,
+    sampleType,
+    sampleSetSelection,
     obsSetSelection,
     obsSetExpansion,
     obsSetColor,
@@ -109,6 +114,15 @@ export function ObsSetsManagerSubscriber(props) {
     { obsSetSelection, obsSetColor, obsSetExpansion },
     { obsType },
   );
+  const [{ sampleSets }] = useSampleSetsData(loaders, dataset, false, {}, {}, { sampleType });
+  const [{ sampleEdges }] = useSampleEdgesData(
+    loaders, dataset, false, {}, {}, { obsType, sampleType },
+  );
+  const visibleObsIds = useMemo(() => {
+    if (!sampleSetSelection?.length || !sampleSets || !sampleEdges) return null;
+    const samples = treeToSelectedSetMap(sampleSets, sampleSetSelection);
+    return new Set((obsIndex || []).filter(id => samples.has(sampleEdges.get(id))));
+  }, [obsIndex, sampleSets, sampleEdges, sampleSetSelection]);
   const errors = [
     obsSetsError,
   ];
@@ -595,6 +609,7 @@ export function ObsSetsManagerSubscriber(props) {
       setColor={obsSetColor}
       sets={cellSets}
       additionalSets={additionalObsSets}
+      visibleObsIds={visibleObsIds}
       levelSelection={checkedLevel}
       setSelection={obsSetSelection}
       setExpansion={obsSetExpansion}
@@ -628,7 +643,7 @@ export function ObsSetsManagerSubscriber(props) {
     cellSets, checkedLevel, onCheckLevel, onCheckNode, onComplement, onCreateLevelZeroNode,
     onDropNode, onExpandNode, onExportLevelZeroNodeJSON, onExportLevelZeroNodeTabular,
     onExportSetJSON, onImportTree, onIntersection, onNodeCheckNewName, onNodeRemove, onNodeSetColor,
-    onNodeSetName, onNodeView, onUnion, setWarning, theme,
+    onNodeSetName, onNodeView, onUnion, setWarning, theme, visibleObsIds,
   ]);
 
 
