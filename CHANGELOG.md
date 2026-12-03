@@ -1,4 +1,11 @@
 
+## 4.3.2
+
+### Patch Changes
+
+- Ignore NaN pixel values when computing image channel statistics, so that initial channel windows of float images with NaN backgrounds are no longer set to the full float32 range. (`@vitessce/spatial-utils`) ([#2735](https://github.com/vitessce/vitessce/pull/2735))
+
+
 ## 4.3.1
 
 ### Patch Changes
