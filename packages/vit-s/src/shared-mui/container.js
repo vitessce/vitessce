@@ -8,15 +8,21 @@ export const useVitessceContainerStyles = makeStyles()(theme => ({
     margin: '0',
     textAlign: 'left',
     backgroundColor: theme.palette.gridLayoutBackground,
-    scrollbarColor: `${theme.palette.grayMid} ${theme.palette.primaryBackground}`,
-    '@supports not (scrollbar-color: auto)': {
-      '&::-webkit-scrollbar-track, & *::-webkit-scrollbar-track': {
-        backgroundColor: theme.palette.primaryBackground,
+    ...(theme.palette.grayMid && theme.palette.primaryBackground ? {
+      scrollbarColor: `${theme.palette.grayMid} ${theme.palette.primaryBackground}`,
+      '@supports not (scrollbar-color: auto)': {
+        '&::-webkit-scrollbar, & *::-webkit-scrollbar': {
+          width: '12px',
+          height: '12px',
+        },
+        '&::-webkit-scrollbar-track, & *::-webkit-scrollbar-track': {
+          backgroundColor: theme.palette.primaryBackground,
+        },
+        '&::-webkit-scrollbar-thumb, & *::-webkit-scrollbar-thumb': {
+          backgroundColor: theme.palette.grayMid,
+        },
       },
-      '&::-webkit-scrollbar-thumb, & *::-webkit-scrollbar-thumb': {
-        backgroundColor: theme.palette.grayMid,
-      },
-    },
+    } : {}),
     '& div': {
       fontFamily: '-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,"Noto Sans",sans-serif,"Apple Color Emoji","Segoe UI Emoji","Segoe UI Symbol","Noto Color Emoji"',
       fontSize: '16px',
