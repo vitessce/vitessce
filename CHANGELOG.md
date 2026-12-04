@@ -1,4 +1,21 @@
 
+## 4.3.3
+
+### Patch Changes
+
+- Use `raw/obs` and `raw/var` as the observation and feature indices for elements within `adata.raw`, such as `raw/X` or `raw/layers/<name>`, for AnnData, MuData, and SpatialData tables. When `raw/obs` or `raw/var` is missing, the root `obs` or `var` is used instead, and an error is raised if its length does not match the number of rows or columns (respectively) of the raw matrix. (`@vitessce/zarr`, `@vitessce/spatial-zarr`) ([#2730](https://github.com/vitessce/vitessce/pull/2730))
+
+- Fixed bugs in Neuroglancer on-demand mesh loading with glitches in mesh visibility and color-encoding not matching the scatterplots. (`@vitessce/neuroglancer`, `@vitessce/constants-internal`, `@vitessce/all`, `@vitessce/example-configs`) ([#2719](https://github.com/vitessce/vitessce/pull/2719))
+  Added a local point-annotation overlay logic to handle the lasso selections for centroids - currently only works when zoomed in.
+  Added hide/show/auto options to display centroids.
+  Added an `on-demand` icon and text to show the view supports on-demand mesh loading.
+  Updated the mesh loading overlay logic to use chunk-statistics from the updated NG package.
+
+- Add the `featureValueOutlierMode` coordination type to configure outlier handling in the `obsSetFeatureValueDistribution` violin plot (`keepWithinChauvenetFences` (default), `keepWithinTukeyInnerFences`, or `keepAll`), exposed via a dropdown in the plot options. (`@vitessce/statistical-plots`, `@vitessce/constants-internal`, `@vitessce/all`) ([#2733](https://github.com/vitessce/vitessce/pull/2733))
+
+- Added support for a helpView plugin api (`@vitessce/layer-controller-beta`, `@vitessce/scatterplot-embedding`, `@vitessce/scatterplot-gating`, `@vitessce/statistical-plots`, `@vitessce/genomic-profiles`, `@vitessce/obs-sets-manager`, `@vitessce/feature-list`, `@vitessce/neuroglancer`, `@vitessce/spatial-beta`, `@vitessce/description`, `@vitessce/heatmap`, `@vitessce/spatial`, `@vitessce/status`, `@vitessce/all`) ([#2517](https://github.com/vitessce/vitessce/pull/2517))
+
+
 ## 4.3.2
 
 ### Patch Changes
