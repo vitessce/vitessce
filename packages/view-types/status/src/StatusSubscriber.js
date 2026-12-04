@@ -26,7 +26,7 @@ export function StatusSubscriber(props) {
     theme,
     title = 'Status',
     helpText = ViewHelpMapping.STATUS,
-    helpViews,
+    helpViewTypes,
   } = props;
 
   const coordinationScopes = useCoordinationScopes(coordinationScopesRaw);
@@ -65,8 +65,8 @@ export function StatusSubscriber(props) {
       isScroll
       isReady
       helpText={helpText}
-      helpViews={helpViews}
-      componentType={ViewType.STATUS}
+      helpViewTypes={helpViewTypes}
+      viewType={ViewType.STATUS}
     >
       <Status warn={warn} info={info} />
     </TitleInfo>

@@ -1,7 +1,7 @@
 /* eslint-disable react-refresh/only-export-components */
 import React from 'react';
 import {
-  PluginHelpView,
+  PluginHelpViewType,
 } from '@vitessce/plugins';
 
 // A custom React component to render in place of the default
@@ -11,7 +11,7 @@ function MySpatialHelp() {
     <div>
       <h4 style={{ margin: '0 0 8px' }}>Spatial View (Custom Help)</h4>
       <p style={{ margin: 0 }}>
-        This help content was provided by a portal-defined PluginHelpView,
+        This help content was provided by a portal-defined PluginHelpViewType,
         overriding the default Vitessce tooltip for this view.
       </p>
     </div>
@@ -24,23 +24,23 @@ function MyDescriptionHelp() {
   return (
     <p style={{ margin: 0 }}>
       Custom help text for the description panel, registered via
-      <code> new PluginHelpView(&apos;description&apos;, MyDescriptionHelp) </code>.
+      <code> new PluginHelpViewType(&apos;description&apos;, MyDescriptionHelp) </code>.
     </p>
   );
 }
 
 
 export const pluginHelpViewProps = {
-  pluginHelpViews: [
-    new PluginHelpView('spatial', MySpatialHelp),
-    new PluginHelpView('description', MyDescriptionHelp),
+  pluginHelpViewTypes: [
+    new PluginHelpViewType('spatial', MySpatialHelp),
+    new PluginHelpViewType('description', MyDescriptionHelp),
   ],
 };
 
 export const pluginHelpView = {
   name: 'Test plugin help views',
   version: '1.0.9',
-  description: 'Demonstration of the PluginHelpView plugin API: click the ? button on the Description or Spatial views to see custom help content.',
+  description: 'Demonstration of the PluginHelpViewType plugin API: click the ? button on the Description or Spatial views to see custom help content.',
   datasets: [
     {
       uid: 'plugin-test-dataset',

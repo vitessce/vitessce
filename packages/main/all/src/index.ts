@@ -5,7 +5,7 @@ export {
   PluginCoordinationType,
   PluginJointFileType,
   PluginAsyncFunction,
-  PluginHelpView,
+  PluginHelpViewType,
 } from '@vitessce/plugins';
 export { z } from '@vitessce/schemas';
 export {

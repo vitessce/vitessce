@@ -168,7 +168,7 @@ export function SpatialSubscriber(props) {
     helpText = ViewHelpMapping.SPATIAL_BETA,
     // Passed down from the ancestor <Vitessce/> or <VitS/> component.
     areAnnotationsEditable,
-    helpViews,
+    helpViewTypes,
   } = props;
 
   const loaders = useLoaders();
@@ -1175,8 +1175,8 @@ export function SpatialSubscriber(props) {
           setSpatialBackgroundTheme={setSpatialBackgroundTheme}
         />
       )}
-      helpViews={helpViews}
-      componentType={ViewType.SPATIAL_BETA}
+      helpViewTypes={helpViewTypes}
+      viewType={ViewType.SPATIAL_BETA}
     >
       {
         shouldUseThree ? (

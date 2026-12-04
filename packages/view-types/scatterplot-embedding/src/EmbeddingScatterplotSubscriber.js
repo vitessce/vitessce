@@ -86,7 +86,7 @@ export function EmbeddingScatterplotSubscriber(props) {
     circleScaleFactor = 0.8,
     // Passed down from the ancestor <Vitessce/> or <VitS/> component.
     areAnnotationsEditable,
-    helpViews,
+    helpViewTypes,
   } = props;
 
   const viewUid = viewUidFromProps ?? uuid;
@@ -663,8 +663,8 @@ export function EmbeddingScatterplotSubscriber(props) {
       isReady={isReady && !isSelectionPending}
       helpText={helpText}
       errors={errors}
-      helpViews={helpViews}
-      componentType={ViewType.SCATTERPLOT}
+      helpViewTypes={helpViewTypes}
+      viewType={ViewType.SCATTERPLOT}
       options={(
         <ScatterplotOptions
           observationsLabel={observationsLabel}

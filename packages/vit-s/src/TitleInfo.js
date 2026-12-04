@@ -234,15 +234,16 @@ export function TitleInfo(props) {
     helpText, withPadding = true, errors: errorsProp, guideUrl,
     // 'dark' (default) or 'light'; only applies when isSpatial.
     spatialBackgroundTheme = 'dark',
-    helpViews, componentType,
+    helpViewTypes,
+    viewType,
   } = props;
 
   const errors = errorsProp?.filter(Boolean);
   // Look up plugin help component for this view type
   const helpComponent = useMemo(() => {
-    if (!helpViews || !componentType) return null;
-    return helpViews.find(h => h.viewType === componentType)?.component ?? null;
-  }, [helpViews, componentType]);
+    if (!helpViewTypes || !viewType) return null;
+    return helpViewTypes.find(h => h.viewType === viewType)?.component ?? null;
+  }, [helpViewTypes, viewType]);
 
 
   const { classes } = useTitleStyles();

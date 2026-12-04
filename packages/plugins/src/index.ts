@@ -108,11 +108,11 @@ export class PluginAsyncFunction {
  * view whose type matches viewType.
  *
  * @example
- * const pluginHelpViews = [
- *   new PluginHelpView('spatialBeta', MyHelpComponent),
+ * const pluginHelpViewTypes = [
+ *   new PluginHelpViewType('spatialBeta', MyHelpComponent),
  * ];
  */
-export class PluginHelpView {
+export class PluginHelpViewType {
   viewType: string;
 
   component: ComponentType;

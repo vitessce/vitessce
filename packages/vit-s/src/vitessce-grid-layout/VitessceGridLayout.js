@@ -25,7 +25,7 @@ export function VitessceGridLayout(props) {
     onRemoveComponent, onLayoutChange: onLayoutChangeProp,
     isBounded, areAnnotationsEditable,
     pageMode, children,
-    helpViews,
+    helpViewTypes,
   } = props;
 
   const getComponent = useCallback((viewType) => {
@@ -148,7 +148,7 @@ export function VitessceGridLayout(props) {
               coordinationTypes={coordinationTypes}
               stores={stores}
               areAnnotationsEditable={areAnnotationsEditable}
-              helpViews={helpViews}
+              helpViewTypes={helpViewTypes}
             />
           </ErrorBoundary>
         </div>
@@ -178,13 +178,13 @@ export function VitessceGridLayout(props) {
               coordinationTypes={coordinationTypes}
               stores={stores}
               areAnnotationsEditable={areAnnotationsEditable}
-              helpViews={helpViews}
+              helpViewTypes={helpViewTypes}
             />
           </ErrorBoundary>
         </div>
       );
     }), contextValue];
-  }, [gridComponents, getComponent, onRemoveComponent, theme, areAnnotationsEditable, helpViews]);
+  }, [gridComponents, getComponent, onRemoveComponent, theme, areAnnotationsEditable, helpViewTypes]);
 
   return (pageMode
     ? (
