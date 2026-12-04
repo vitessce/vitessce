@@ -1,10 +1,22 @@
 import React, { useEffect, useState, useId } from 'react';
-import { Checkbox, Slider, TableCell, TableRow } from '@vitessce/styles';
-import { usePlotOptionsStyles, OptionsContainer } from '@vitessce/vit-s';
+import { Checkbox, Slider, TableCell, TableRow, Tooltip } from '@vitessce/styles';
+import { usePlotOptionsStyles, OptionsContainer, OptionSelect } from '@vitessce/vit-s';
 
 // Projection spacing slider on a log2 scale: 2^-4 = 0.0625 (NG minimum, all points) .. 2^4 = 16.
 const MIN_EXP = -4;
 const MAX_EXP = 4;
+const MIN_POINT_RADIUS = 0.1;
+const VISIBILITY_OPTIONS = [
+  { value: 'show', label: 'Show', description: 'Centroids are always shown.' },
+  {
+    value: 'auto',
+    label: 'Auto',
+    description: 'Centroids are hidden when meshes are shown (when zoomed in), '
+      + 'and shown again when meshes are unloaded.',
+  },
+  { value: 'hide', label: 'Hide', description: 'Centroids are always hidden.' },
+];
+
 const toExp = v => Math.min(MAX_EXP, Math.max(MIN_EXP, Math.log2(v)));
 
 function CheckboxRow({ label, checked, onChange, id, disabled = false }) {
@@ -78,6 +90,7 @@ function PointLayerRows({ layer, baseId }) {
   const {
     label, spacing, setSpacing,
     showMarkerControls, strokeWidth, setStrokeWidth, pointRadius, setPointRadius,
+    visible, setVisible,
   } = layer;
   // Local state so dragging is smooth; spacing commits on release (may load finer chunks).
   const [exp, setExp] = useState(toExp(spacing ?? 1.0));
@@ -86,6 +99,27 @@ function PointLayerRows({ layer, baseId }) {
 
   return (
     <>
+      {setVisible ? (
+        <SliderRow label={label} id={`${baseId}-visibility`}>
+          <Tooltip
+            title={VISIBILITY_OPTIONS.find(o => o.value === visible)?.description ?? ''}
+            placement="left"
+          >
+            <span>
+              <OptionSelect
+                className={classes.select}
+                value={visible}
+                onChange={e => setVisible(e.target.value)}
+                inputProps={{ id: `${baseId}-visibility`, 'aria-label': `${label} visibility` }}
+              >
+                {VISIBILITY_OPTIONS.map(({ value, label: optionLabel, description }) => (
+                  <option key={value} value={value} title={description}>{optionLabel}</option>
+                ))}
+              </OptionSelect>
+            </span>
+          </Tooltip>
+        </SliderRow>
+      ) : null}
       {setSpacing ? (
         <SliderRow label={`${label} spacing (3D)`} id={spacingId}>
           <Slider
@@ -126,12 +160,11 @@ function PointLayerRows({ layer, baseId }) {
           id={`${baseId}-point-size`}
           value={pointRadius}
           setValue={setPointRadius}
-          // 0 hides the centroids without affecting the meshes.
-          min={0.0}
+          min={MIN_POINT_RADIUS}
           max={20.0}
           step={0.1}
-          valueLabelFormat={v => (v <= 0 ? 'hidden' : v.toFixed(1))}
-          ariaLabel={`${label} point size (0 hides the centroids)`}
+          valueLabelFormat={v => v.toFixed(1)}
+          ariaLabel={`${label} point size`}
         />
       ) : null}
     </>

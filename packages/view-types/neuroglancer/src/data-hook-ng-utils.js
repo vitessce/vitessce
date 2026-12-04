@@ -169,6 +169,26 @@ export function getObsSetAnnotationColumns(
     }).filter(Boolean);
 }
 
+// Resolve one selected set path to its annotation column and enum codes.
+// codes is empty when no enum annotation property contains the set's categories.
+function resolveObsSetPathCodes(columns, obsSets, setNamePath) {
+  const column = columns.find(({ path }) => (
+    path.length <= setNamePath.length
+    && path.every((part, k) => part === setNamePath[k])
+  ));
+  const node = obsSets ? treeFindNodeByNamePath(obsSets, setNamePath) : null;
+  const leafNames = node
+    ? treeToLeafSets({ tree: [node] }).map(({ path }) => String(path[path.length - 1]))
+    : [String(setNamePath[setNamePath.length - 1])];
+  const codes = column
+    ? leafNames
+      .map(name => column.categories.indexOf(name))
+      .filter(i => i >= 0)
+      .map(i => column.values[i])
+    : [];
+  return { column, codes };
+}
+
 /**
  * The centroid-shader analog of colorIndicesFromCodes: map the selected
  * set paths onto (annotation property, enum values) rules, so that the
@@ -177,6 +197,7 @@ export function getObsSetAnnotationColumns(
  * Unlike colorIndicesFromCodes, a selected non-leaf node resolves to the
  * codes of all its leaf sets. Paths which do not resolve (e.g.,
  * user-defined selections from additionalObsSets) are skipped,
+ * * see getUnresolvedObsSetPaths and the centroid overlay layer.
  * since there is no tree-based fallback for annotation points.
  * @param {object} params
  * @param {object[]} params.columns See getObsSetAnnotationColumns.
@@ -189,36 +210,32 @@ export function getObsSetAnnotationColumns(
 export function obsSetRulesFromCodes({
   columns, obsSets, selectedNamePaths, cellSetColor, theme,
 }) {
-  const unresolved = [];
   const rules = (selectedNamePaths || []).map((setNamePath) => {
-    const column = columns.find(({ path }) => (
-      path.length <= setNamePath.length
-      && path.every((part, k) => part === setNamePath[k])
-    ));
-    const node = obsSets ? treeFindNodeByNamePath(obsSets, setNamePath) : null;
-    const leafNames = node
-      ? treeToLeafSets({ tree: [node] }).map(({ path }) => String(path[path.length - 1]))
-      : [String(setNamePath[setNamePath.length - 1])];
-    const codes = column
-      ? leafNames
-        .map(name => column.categories.indexOf(name))
-        .filter(i => i >= 0)
-        .map(i => column.values[i])
-      : [];
-    if (codes.length === 0) {
-      unresolved.push(setNamePath.join(' / '));
-      return null;
-    }
+    const { column, codes } = resolveObsSetPathCodes(columns, obsSets, setNamePath);
+    if (codes.length === 0) return null;
     const color = cellSetColor?.find(d => isEqual(d.path, setNamePath))?.color
       || getDefaultColor(theme);
     return { prop: column.prop, codes, color };
   }).filter(Boolean);
-  if (unresolved.length > 0) {
-    console.warn(`Segmentation centroids cannot be colored for the sets [${unresolved.join(', ')}]: no enum annotation property contains these categories.`);
-  }
   return rules;
 }
 
+
+/**
+ * The selected set paths which obsSetRulesFromCodes cannot express as
+ * enum-code rules (e.g., user-defined selections from additionalObsSets).
+ * These are drawn by the centroid overlay layer instead (centroid-overlay.js).
+ * @param {object} params
+ * @param {object[]} params.columns See getObsSetAnnotationColumns.
+ * @param {object} params.obsSets The (merged) obsSets tree object.
+ * @param {string[][]} params.selectedNamePaths
+ * @returns {string[][]}
+ */
+export function getUnresolvedObsSetPaths({ columns, obsSets, selectedNamePaths }) {
+  return (selectedNamePaths || []).filter(setNamePath => (
+    resolveObsSetPathCodes(columns, obsSets, setNamePath).codes.length === 0
+  ));
+}
 
 /**
  * Validate initialNgCameraState field by field. Invalid values fall back to a
@@ -442,7 +459,13 @@ export function getCentroidShaderParams(layerCoordination, channelCoordination) 
     spatialSegmentationStrokeWidth,
     spatialPointStrokeWidth,
     spatialPointRadius,
+    spatialLayerOpacityUnselected,
   } = channelCoordination || {};
+  // obsSet coloring follows the meshes: with "Hide unselected" (unselected
+  // opacity 0) unselected centroids are hidden, otherwise they are drawn in
+  // the default (grey) color.
+  const showUnselectedObsSetCentroids = obsColorEncoding === 'cellSetSelection'
+    && spatialLayerOpacityUnselected !== 0;
   return {
     spatialLayerOpacity: (spatialLayerOpacity ?? 1.0) * (spatialChannelOpacity ?? 1.0),
     // Segmentation channels use 'spatialChannelColor' for a static color,
@@ -456,8 +479,9 @@ export function getCentroidShaderParams(layerCoordination, channelCoordination) 
     obsSetColor,
     obsSetSelection,
     additionalObsSets,
-    // Only show the centroids of the selected obsSets.
-    featureFilterMode: 'featureSelection',
+    // Otherwise, only show the centroids of the selected obsSets / features.
+    featureFilterMode: showUnselectedObsSetCentroids ? null : 'featureSelection',
+    spatialLayerOpacityUnselected: showUnselectedObsSetCentroids ? 1.0 : undefined,
     // Gear menu value (spatialPointStrokeWidth) first, as for point layers;
     // spatialSegmentationStrokeWidth is kept as a fallback for existing configs.
     pointMarkerBorderWidth: spatialPointStrokeWidth
@@ -658,11 +682,12 @@ export function useNeuroglancerViewerState(
             shader,
             name,
             // Both layer and channel visibility must be true, as for the segmentation layer.
-            // A centroid point size of 0 (gear menu) hides only the centroids:
-            // the layer is made invisible, so NG also stops loading its chunks.
+            // A hide centroid checkbox (gear menu) hides only the centroids:
+            // the layer is made invisible, so NG also stops loading its chunks. 'auto' is
+            // applied in NeuroglancerSubscriber (hidden while meshes are shown).
             visible: Boolean(layerCoordination?.spatialLayerVisible
               && channelCoordination?.spatialChannelVisible
-              && (channelCoordination?.spatialPointRadius ?? 1) > 0),
+              && (channelCoordination?.spatialCentroidsVisible !== 'hide')),
             // Coordination value (gear menu) > file option > 1.0, as for point layers.
             projectionAnnotationSpacing: Math.min(MAX_ANNOTATION_SPACING, Math.max(
               MIN_ANNOTATION_SPACING,

@@ -36,12 +36,12 @@ function generateNeuroglancerInvPairTypesConfig() {
   gradientPairTypes.forEach(({ obsType, prefix }) => {
     dataset.addFile({
       fileType: 'obsFeatureMatrix.csv',
-      url: `${BASE}/${prefix}_ids.csv`,
+      url: `${BASE}/with_white_gradient/${prefix}_ids.csv`,
       coordinationValues: { obsType, featureType: 'gzmbGradient', featureValueType: 'expression' },
     });
     dataset.addFile({
       fileType: 'obsColors.csv',
-      url: `${BASE}/${prefix}_colors.csv`,
+      url: `${BASE}/with_white_gradient/${prefix}_colors.csv`,
       options: { obsIndex: 'id', obsColors: 'color' },
       coordinationValues: { obsType, featureType: 'gzmbGradient', featureValueType: 'expression' },
     });

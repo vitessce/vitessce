@@ -142,6 +142,7 @@ function generateNeuroglancerSorgerOnDemandLoadingConfig() {
     // Maximum projectionScale at which meshes start loading.
     // Higher = meshes load at lower zoom levels. Lower = requires more zoom before meshes appear.
     meshLoadProjectionScaleThreshold: 1200,
+    // title: "Spatial - meshes load on-demand"
   });
 
   const spatialView = config.addView(dataset, 'spatialBeta');
@@ -150,7 +151,7 @@ function generateNeuroglancerSorgerOnDemandLoadingConfig() {
   const scatterView = config.addView(dataset, 'scatterplot', { mapping: 'TSNE' });
   config.linkViews([scatterView], ['embeddingObsRadiusMode', 'embeddingObsRadius'], ['manual', 4]);
 
-  config.linkViewsByObject([obsSets], {
+  config.linkViewsByObject([obsSets, scatterView, neuroglancerView], {
     obsType: 'cell',
     obsSetColor: cellTypeColors,
   }, { meta: false });
@@ -193,7 +194,7 @@ function generateNeuroglancerSorgerOnDemandLoadingConfig() {
         fileUid: 'sorger-meshes',
         spatialLayerOpacity: 1,
         spatialLayerVisible: true,
-        spatialLayerLabel: 'Meshes',
+        spatialLayerLabel: 'Meshes & Centroids',
         segmentationChannel: CL([
           {
             obsType: 'cell',
@@ -203,7 +204,6 @@ function generateNeuroglancerSorgerOnDemandLoadingConfig() {
             spatialChannelOpacity: 0.6,
             obsHighlight: null,
             obsColorEncoding: 'cellSetSelection',
-            obsSetColor: cellTypeColors,
             featureSelection: ['MX1_SPOTS'],
             // TODO: viridis colormap is inconsistent between points and meshes.
             // NG GLSL viridis ends at yellow (#fde725), but Vitessce's applyColormap('viridis')
@@ -224,4 +224,4 @@ function generateNeuroglancerSorgerOnDemandLoadingConfig() {
   return configJSON;
 }
 
-export const neuroglancerSorger = generateNeuroglancerSorgerOnDemandLoadingConfig();
+export const neuroglancerSorgerMis = generateNeuroglancerSorgerOnDemandLoadingConfig();

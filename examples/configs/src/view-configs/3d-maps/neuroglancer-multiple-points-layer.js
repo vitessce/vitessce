@@ -77,7 +77,7 @@ function generateNeuroglancerMisTwoLayersConfig() {
       position: [2727000, 1377000, 97000], // centre of the segmentation volume
       projectionScale: 2700000,
     },
-    meshLoadProjectionScaleThreshold: 300000,
+    meshLoadProjectionScaleThreshold: 800000,
     showAxisLines: false,
   });
   const layerController = config.addView(dataset, 'layerControllerBeta').setProps({ forceEnable3d: true });

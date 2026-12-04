@@ -33,7 +33,7 @@ import {
   CoordinationType,
   COMPONENT_COORDINATION_TYPES,
 } from '@vitessce/constants-internal';
-import { Chip } from '@vitessce/styles';
+import { Chip, Tooltip } from '@vitessce/styles';
 import { ToolMenu } from '@vitessce/gl';
 import {
   mergeObsSets, getCellColors, setObsSelection, colorArrayToString as rgbToHex,
@@ -50,6 +50,12 @@ import {
   countSelectedObs,
 } from './data-hook-ng-utils.js';
 import { DEFAULT_POINT_MARKER_SIZE } from './shader-utils.js';
+import {
+  getCentroidOverlaySpecs,
+  buildCentroidOverlayLayers,
+  isCentroidOverlayLayer,
+} from './centroids-overlay.js';
+
 import { customIsEqualForCellColors } from './use-memo-custom-equals.js';
 import NeuroglancerTooltipSubscriber from './NeuroglancerTooltipSubscriber.js';
 import { useStyles } from './styles.js';
@@ -152,7 +158,7 @@ export function NeuroglancerSubscriber(props) {
 
   // Track layer loading state for showing loading indicator
   const [isLayersLoaded, setIsLayersLoaded] = useState(false);
-  // For overlay when meshes are loaded on demand
+  // For overlay when meshes are loaded on demand (from NG's chunk stats)
   const [isMeshLoading, setIsMeshLoading] = useState(false);
 
   // Incremented whenever a centroid point layer has both its info JSON and
@@ -160,6 +166,8 @@ export function NeuroglancerSubscriber(props) {
   const [annotationReadyIteration, bumpAnnotationReady] = useReducer(x => x + 1, 0);
   const [csvLoaded, setCsvLoaded] = useState(false);
   const updateVisibleSegmentsThrottledRef = useRef(null);
+  // Monotonic id so a slow, stale updateVisibleSegments call can't overwrite a newer result.
+  const visibleSegReqIdRef = useRef(0);
   const viewportSizeRef = useRef({ width: 0, height: 0 });
   // Counter that forces derivedViewerState to re-run when visibleSegmentIdsBySegLayerRef changes.
   // Since refs don't trigger re-renders, incrementing this value (used as a dep in the useMemo)
@@ -288,6 +296,7 @@ export function NeuroglancerSubscriber(props) {
       CoordinationType.SPATIAL_POINT_PROJECTION_SPACING,
       CoordinationType.SPATIAL_POINT_STROKE_WIDTH,
       CoordinationType.SPATIAL_POINT_RADIUS,
+      CoordinationType.SPATIAL_CENTROIDS_VISIBLE,
     ],
     coordinationScopes,
     coordinationScopesBy,
@@ -847,7 +856,9 @@ export function NeuroglancerSubscriber(props) {
           finalizeChannelColors(ngCellColors, spatialChannelOpacity);
           // Hide unselected meshes when unselected opacity is 0 (NG can't fade individual segments).
           const { spatialLayerOpacityUnselected } = segmentationChannelCoordination[0][layerScope][channelScope];
-          if (spatialLayerOpacityUnselected === 0 && obsSetSelection?.length > 0) {
+          // An empty selection ([]) must hide everything too; only a null/undefined
+          // (not yet initialized) selection shows all meshes.
+          if (spatialLayerOpacityUnselected === 0 && Array.isArray(obsSetSelection)) {
             // Same cell -> mesh id remap as remapCellColors.
             result[layerScope].visibleMeshIds = new Set(
               selectedCellIds.map(id => String(cellIdToMeshIdRef.current?.[String(id)] ?? id)),
@@ -957,7 +968,7 @@ export function NeuroglancerSubscriber(props) {
       observer.observe(node);
       resizeObserverRef.current = observer;
     }
-  }, []);
+  }, [containerRef]);
 
   // Core viewport culling function — determines which mesh segments are visible
   // in the current camera view and updates visibleSegmentIdsBySegLayerRef accordingly.
@@ -982,6 +993,7 @@ export function NeuroglancerSubscriber(props) {
     // if (window.__disableCulling) return;
     if (detailMode) return;
     if (!segmentationLayerScopes?.length) return;
+    const reqId = ++visibleSegReqIdRef.current;
     const { centroidToSegLayers } = centroidLayerRoles;
     const infoByScope = annotationInfoByScopeRef.current;
     const transformByScope = annotationTransformByScopeRef.current;
@@ -1018,7 +1030,6 @@ export function NeuroglancerSubscriber(props) {
     const maxProjectionScale = meshLoadProjectionScaleThreshold ?? MESH_LOAD_THRESHOLD;
     if (projectionScale > maxProjectionScale) {
       commitVisibleIds({});
-      setIsMeshLoading(false);
       return;
     }
     const { width, height } = viewportSizeRef.current;
@@ -1090,7 +1101,8 @@ export function NeuroglancerSubscriber(props) {
 
     try {
       const entriesByScope = await Promise.all(readyScopes.map(collectEntriesForScope));
-
+      // A newer call (e.g. zoomed out past the threshold) has started since; drop this result.
+      if (reqId !== visibleSegReqIdRef.current) return;
       // Get current view-projection matrix from NG panel
       const mat = getViewProjectionMatRef.current?.();
       if (!mat) {
@@ -1145,26 +1157,10 @@ export function NeuroglancerSubscriber(props) {
         });
       });
       // obsIdToMeshIdRef.current = obsIdToMeshIdByScope;
-
-      const addedIdsCount = commitVisibleIds(nextBySegLayer);
-      const totalVisible = Object.values(nextBySegLayer)
-        .reduce((acc, ids) => acc + ids.length, 0);
-
-      // If panned into an empty area
-      if (totalVisible === 0) {
-        setIsMeshLoading(false);
-        return;
-      }
-
-      // Only show overlay if significant number of new meshes need loading
-      const hasSignificantChange = addedIdsCount > 20;
-      if (hasSignificantChange) {
-        setIsMeshLoading(true);
-        setTimeout(() => setIsMeshLoading(false), MESH_LOADING_OVERLAY_TIMEOUT);
-      }
+      // The "Loading meshes..." chip follows NG's chunk statistics (onMeshLoadingChange).
+      commitVisibleIds(nextBySegLayer);
     } catch (e) {
       console.warn('[updateVisibleSegments] error:', e);
-      setIsMeshLoading(false);
     }
   }, [segmentationLayerScopes, centroidLayerRoles, meshLoadProjectionScaleThreshold, detailMode]);
 
@@ -1234,15 +1230,14 @@ export function NeuroglancerSubscriber(props) {
   }, [centroidLayerRoles, centroidLayerUrls, annotationInfoByScope, segmentIdPropByScope, markScopeReadyIfComplete]);
 
 
-  // Whenever a centroid layer becomes ready (info + transform), mark loaded and
+  // Whenever a centroid layer becomes ready (info + transform),
   // re-run culling so its meshes are included. Keyed only on the ready contouner.
   const updateVisibleSegmentsRef = useRef(updateVisibleSegments);
   updateVisibleSegmentsRef.current = updateVisibleSegments;
   useEffect(() => {
     if (annotationReadyIteration > 0) {
-      // Points are loaded and showing — mark as loaded
-      // Meshes will load on demand when zoomed in
-      setIsLayersLoaded(true);
+      // The loading overlay is cleared by the chunk statistics (onLayerLoadingChange)
+      // once the points have arrived; meshes load on demand when zoomed in.
       updateVisibleSegmentsRef.current();
     }
   }, [annotationReadyIteration]);
@@ -1330,7 +1325,7 @@ export function NeuroglancerSubscriber(props) {
         `: based on selected segments ${value}`,
       );
     }
-  }, [additionalCellSets, cellSetColor, setAdditionalCellSets,
+  }, [additionalCellSets, cellSetColor, setAdditionalCellSets, cellSetSelection,
     setCellColorEncoding, setCellSetColor, setCellSetSelection,
   ]);
 
@@ -1401,9 +1396,76 @@ export function NeuroglancerSubscriber(props) {
       ids.add(toMeshId(lastHoveredIdRef.current));
     }
     return [...ids].sort();
+    // cellHighlight and csvLoaded are read through refs (lastHoveredIdRef,
+    // cellIdToMeshIdRef): listed so the ids are recomputed when those refs change.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [detailMode, detailUseSelection, segmentationLayerScopes, segmentationChannelScopesByLayer,
     segmentationChannelCoordination, cellSetSelection, additionalCellSets,
     obsSegmentationsSetsData, cellHighlight, csvLoaded]);
+
+  // Centroid layer name -> true while its meshes are shown (on-demand meshes are
+  // loaded once zoomed in past the mesh-load threshold). Centroids are hidden
+  // after a delay, to give the meshes time to load, and shown again immediately
+  // once the meshes are unloaded (zoomed out, or panned to an empty area).
+  const [centroidsHiddenByMeshes, setCentroidsHiddenByMeshes] = useState({});
+  // Centroid layer name -> 'show' | 'auto' | 'hide' (gear menu).
+  const centroidVisibilityByNameRef = useRef({});
+  const centroidVisibilityByName = useMemo(() => reuseIfShallowEqual(
+    centroidVisibilityByNameRef,
+    Object.fromEntries(centroidSources.map(({ name, layerScope, channelScope }) => [
+      name,
+      segmentationChannelCoordination?.[0]?.[layerScope]?.[channelScope]
+        ?.spatialCentroidsVisible ?? 'auto',
+    ])),
+  ), [centroidSources, segmentationChannelCoordination]);
+
+  const hideCentroidsTimerRef = useRef(null);
+  useEffect(() => {
+    const meshesShownNames = Object.entries(centroidLayerRoles.centroidToSegLayers)
+      .filter(([, segLayers]) => segLayers.some(
+        segLayer => (visibleSegmentIdsBySegLayerRef.current?.[segLayer]?.length ?? 0) > 0,
+      ))
+      .map(([name]) => name);
+    // Show immediately.
+    setCentroidsHiddenByMeshes((prev) => {
+      const next = Object.fromEntries(
+        Object.entries(prev).filter(([name]) => meshesShownNames.includes(name)),
+      );
+      return isEqual(prev, next) ? prev : next;
+    });
+    // Hide after a delay.
+    clearTimeout(hideCentroidsTimerRef.current);
+    if (meshesShownNames.length > 0) {
+      hideCentroidsTimerRef.current = setTimeout(() => {
+        setCentroidsHiddenByMeshes((prev) => {
+          const next = { ...prev };
+          meshesShownNames.forEach((name) => { next[name] = true; });
+          return isEqual(prev, next) ? prev : next;
+        });
+      }, 100);
+    }
+  }, [latestViewerStateIteration, centroidLayerRoles]);
+  useEffect(() => () => clearTimeout(hideCentroidsTimerRef.current), []);
+
+
+  // Selected sets the centroid shader can't color (e.g. lasso selections):
+  // mesh id -> color, drawn by a local annotation overlay in derivedViewerState.
+  const centroidOverlaySpecs = useMemo(() => getCentroidOverlaySpecs({
+    centroidSources,
+    segmentationLayerCoordination,
+    segmentationChannelCoordination,
+    obsSegmentationsSetsData,
+    obsSetColumnsByName,
+    // Same cell -> mesh id lookup as getObsPosition.
+    cellIdToMeshId: (cellId) => {
+      const stripped = String(cellId).replace(/^.*_/, '');
+      return String(cellIdToMeshIdRef.current?.[stripped] ?? stripped);
+    },
+    theme,
+    // csvLoaded: cellIdToMeshIdRef is filled when the CSV loads.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }), [centroidSources, segmentationLayerCoordination, segmentationChannelCoordination,
+    obsSegmentationsSetsData, obsSetColumnsByName, theme, csvLoaded]);
 
   // TODO: try to simplify using useMemoCustomComparison?
   // This would allow us to refactor a lot of the checking-for-changes logic into a comparison function,
@@ -1602,7 +1664,20 @@ export function NeuroglancerSubscriber(props) {
       lastInteractionSource.current = null;
     }
 
-    const updatedLayers = current?.layers?.map((layer, idx) => {
+    // Overlay layers are rebuilt below, not carried over.
+    const baseLayers = current?.layers?.filter(layer => !isCentroidOverlayLayer(layer));
+    const updatedLayers = baseLayers?.map((layer, idx) => {
+      if (layer.type === 'annotation' && centroidLayerRoles.centroidToSegLayers[layer.name]) {
+        // 'auto': centroids hide while their meshes are shown ('show'/'hide' are
+        // already in the base visibility). Recomputed from the initial state each
+        // time: `current` already holds the last output.
+        const baseVisible = initialViewerState?.layers
+          ?.find(l => l.name === layer.name)?.visible ?? true;
+        const hiddenByMeshes = centroidVisibilityByName[layer.name] === 'auto'
+          && Boolean(centroidsHiddenByMeshes[layer.name]);
+        const visible = Boolean(baseVisible) && !hiddenByMeshes;
+        return layer.visible === visible ? layer : { ...layer, visible };
+      }
       if (layer.type !== 'segmentation') return layer;
 
       const layerScope = segmentationLayerScopes?.find(
@@ -1647,6 +1722,15 @@ export function NeuroglancerSubscriber(props) {
         objectAlpha: cellColorMappingByLayer?.[layerScope]?.opacity ?? 1.0,
       };
     }) ?? [];
+    // Centroids of selected sets the centroid shader can't color (see centroid-overlay.js).
+    // Each overlay follows the final visibility of its base centroid layer
+    // (layer/channel visibility, Show/Auto/Hide, auto-hidden while meshes are shown).
+    updatedLayers.push(...buildCentroidOverlayLayers(
+      centroidOverlaySpecs,
+      meshId => centroidPosByMeshIdRef.current.get(meshId) ?? null,
+      current.dimensions,
+      baseName => Boolean(updatedLayers.find(l => l.name === baseName)?.visible),
+    ));
     const layersChanged = !isEqual(current.layers, updatedLayers);
     const updated = {
       ...current,
@@ -1669,10 +1753,13 @@ export function NeuroglancerSubscriber(props) {
     };
 
     return updated;
-  }, [cellColorMappingByLayer, spatialZoom, spatialRotationX, spatialRotationY,
+    // latestViewerStateIteration: latestViewerStateRef changed (e.g. culling committed
+    // new visible ids); listed so the derived state is recomputed.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cellColorMappingByLayer, spatialZoom, spatialRotationX, spatialRotationY, spatialRotationOrbit,
     spatialRotationZ, spatialTargetX, spatialTargetY, initialViewerState,
-    latestViewerStateIteration, detailMode, detailSegmentIds,
-    is3dMode, centroidLayerRoles]);
+    latestViewerStateIteration, detailMode, detailSegmentIds, segmentationLayerScopes,
+    is3dMode, centroidLayerRoles, centroidsHiddenByMeshes, centroidOverlaySpecs, centroidVisibilityByName]);
 
   // Same pattern as spatialBeta's delegateHover: highlight + hoverCoord + component hover.
   const onSegmentHighlight = useCallback((obsId, coord = null) => {
@@ -1685,7 +1772,7 @@ export function NeuroglancerSubscriber(props) {
       setHoverCoord(null);
     }
     setCellHighlight(next);
-  }, [setCellHighlight, cellHighlight, setComponentHover, uuid]);
+  }, [setCellHighlight, setComponentHover, uuid]);
 
   // obsId (cell id) -> centroid position in viewer coordinates, or null.
   const getObsPosition = useCallback((obsId) => {
@@ -1754,12 +1841,14 @@ export function NeuroglancerSubscriber(props) {
         setStrokeWidth: setters.setSpatialPointStrokeWidth,
         pointRadius: values.spatialPointRadius ?? DEFAULT_POINT_MARKER_SIZE / 2,
         setPointRadius: setters.setSpatialPointRadius,
+        visible: values.spatialCentroidsVisible ?? 'auto',
+        setVisible: setters.setSpatialCentroidsVisible,
         showMarkerControls: true,
       };
     }),
   ], [
     pointLayerScopes, pointLayerCoordination, derivedViewerState, centroidSources,
-    segmentationChannelCoordination, segmentationLayerCoordination,
+    segmentationChannelCoordination,
   ]);
 
 
@@ -1870,11 +1959,28 @@ export function NeuroglancerSubscriber(props) {
     pointLayerScopes, pointLayerCoordination, pointMultiIndicesData,
   ]);
   const infoText = [countsSubtitle, subtitle].filter(Boolean).join(' | ');
+  // Meshes are loaded on demand (viewport culling) for every segmentation layer
+  // with a centroid layer; not in the detail view.
+  const isOnDemandMeshes = !detailMode
+    && Object.keys(centroidLayerRoles.centroidToSegLayers).length > 0;
 
   return (
 
     <TitleInfo
-      title={title}
+      title={isOnDemandMeshes ? (
+        <>
+          {title}
+          <Tooltip
+            title="On-demand mesh loading: meshes load only for the area in view, once zoomed in."
+            placement="bottom-start"
+          >
+            <span className={classes.onDemandBadge}>
+              <span role="img" aria-label="lightning">⚡</span> on-demand
+            </span>
+          </Tooltip>
+        </>
+      ) : title}
+
       info={infoText}
       helpText={helpText}
       isSpatial
@@ -1929,7 +2035,7 @@ export function NeuroglancerSubscriber(props) {
               pointMultiIndicesData={pointMultiIndicesData}
             />
           </div>
-          {isMeshLoading ? (
+          {isMeshLoading && isOnDemandMeshes ? (
             <Chip
               label="Loading meshes..."
               size="small"
@@ -1946,6 +2052,7 @@ export function NeuroglancerSubscriber(props) {
             setViewerState={handleStateUpdate}
             onLayerLoadingChange={handleLayerLoadingChange}
             onAnnotationSourceReady={onAnnotationSourceReady}
+            onMeshLoadingChange={setIsMeshLoading}
             onViewerReady={(getFn) => { getViewProjectionMatRef.current = getFn; }}
             getMeshIdToCellId={meshId => meshIdToCellIdRef.current[meshId]}
             centroidAnnotationUrlsByLayerName={centroidAnnotationUrlsByLayerName}
