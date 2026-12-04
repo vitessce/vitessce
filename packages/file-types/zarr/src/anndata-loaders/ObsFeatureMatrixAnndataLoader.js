@@ -155,6 +155,26 @@ export default class ObsFeatureMatrixAnndataLoader extends AbstractTwoStepLoader
   }
 
   /**
+   * Load the obs index for the matrix.
+   * @returns {Promise<string[]>} A promise for the obs index.
+   */
+  loadObsIndex() {
+    return this._memoized('obsIndex', async () => {
+      const { path } = this.getOptions();
+      const obsIndex = await this.dataSource.loadObsIndex(path);
+      if (RAW_PATH_REGEX.test(path)) {
+        // A raw matrix can have different observations than X. When raw/obs is
+        // missing, the root obs is used, which is only valid if it matches.
+        const [numRows] = await this._loadMatrixShape();
+        if (obsIndex.length !== numRows) {
+          throw new Error(`The number of observations (${obsIndex.length}) does not match the number of rows (${numRows}) of the matrix at "${path}". Note: when "raw/obs" is missing, the root "obs" is used for matrices within "raw".`);
+        }
+      }
+      return obsIndex;
+    });
+  }
+
+  /**
    * Load the shape of the matrix, from the attributes of a sparse
    * matrix group (AnnData 0.8+ uses "shape", 0.7 uses "h5sparse_shape"),
    * or from the dense array itself.
@@ -192,8 +212,7 @@ export default class ObsFeatureMatrixAnndataLoader extends AbstractTwoStepLoader
    * @returns {Number} The number of cells.
    */
   async _getNumCells() {
-    const { path } = this.getOptions();
-    const cells = await this.dataSource.loadObsIndex(path);
+    const cells = await this.loadObsIndex();
     return cells.length;
   }
 
@@ -609,8 +628,7 @@ export default class ObsFeatureMatrixAnndataLoader extends AbstractTwoStepLoader
    * @returns {Object} { data: { rows, cols }, url } containing row and col labels for the matrix.
    */
   loadAttrs() {
-    const { path } = this.getOptions();
-    return Promise.all([this.dataSource.loadObsIndex(path), this.loadFilteredGeneNames()])
+    return Promise.all([this.loadObsIndex(), this.loadFilteredGeneNames()])
       .then((d) => {
         const [cellNames, geneNames] = d;
         const attrs = { rows: cellNames, cols: geneNames };
@@ -638,9 +656,8 @@ export default class ObsFeatureMatrixAnndataLoader extends AbstractTwoStepLoader
   }
 
   async load() {
-    const { path } = this.getOptions();
     const [obsIndex, featureIndex, obsFeatureMatrix] = await Promise.all([
-      this.dataSource.loadObsIndex(path),
+      this.loadObsIndex(),
       this.loadInitialFilteredGeneNames(),
       this.loadCellXGene(),
     ]);

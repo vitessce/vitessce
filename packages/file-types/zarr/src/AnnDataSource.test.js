@@ -263,12 +263,14 @@ describe('AnnDataSource obs/var resolution for raw elements', () => {
 
   /**
    * Create an AnnData-like store with 3 obs and 2 var,
-   * and a raw/X matrix with 3 obs and `numRawVars` var.
-   * Optionally, add layers to the root and to raw,
+   * and a raw/X matrix with `numRawObs` (default 3) obs and `numRawVars` var.
+   * Optionally, add raw/obs and raw/var dataframes,
+   * and layers to the root and to raw,
    * as `{ name: shape }` objects, with dense or sparse encodings.
    */
   async function createStore({
-    prefix = '', numRawVars, hasRawVar, layers = {}, rawLayers = {}, isSparse = false,
+    prefix = '', numRawObs = 3, numRawVars, hasRawObs = false, hasRawVar,
+    layers = {}, rawLayers = {}, isSparse = false,
   }) {
     const store = new Map();
     const root = zarrRoot(store);
@@ -282,7 +284,10 @@ describe('AnnDataSource obs/var resolution for raw elements', () => {
     await createDataFrame(root, `${p}var`, [20, 21]);
     await createMatrix(root, `${p}X`, [3, 2]);
     await zarrCreate(root.resolve(`${p}raw`));
-    await createMatrix(root, `${p}raw/X`, [3, numRawVars]);
+    await createMatrix(root, `${p}raw/X`, [numRawObs, numRawVars]);
+    if (hasRawObs) {
+      await createDataFrame(root, `${p}raw/obs`, Array.from({ length: numRawObs }, (_, i) => 40 + i));
+    }
     if (hasRawVar) {
       await createDataFrame(root, `${p}raw/var`, Array.from({ length: numRawVars }, (_, i) => 30 + i));
     }
@@ -314,8 +319,29 @@ describe('AnnDataSource obs/var resolution for raw elements', () => {
     expect(await dataSource.loadVarIndex('raw/X')).toEqual(['30', '31', '32', '33']);
     expect(await dataSource.loadVarIndex('X')).toEqual(['20', '21']);
     expect(await dataSource.loadVarIndex('raw/var/_index')).toEqual(['30', '31', '32', '33']);
-    // AnnData stores no raw/obs, so raw uses the root obs.
+    // AnnData stores no raw/obs, so raw falls back to the root obs.
     expect(await dataSource.loadObsIndex('raw/X')).toEqual(['10', '11', '12']);
+  });
+
+  it('uses raw/obs for raw/X when raw/obs exists', async () => {
+    const store = await createStore({
+      numRawObs: 2, numRawVars: 4, hasRawObs: true, hasRawVar: true,
+    });
+    const dataSource = new AnnDataSource({ url, store });
+    expect(await dataSource.loadObsIndex('raw/X')).toEqual(['40', '41']);
+    expect(await dataSource.loadObsIndex('X')).toEqual(['10', '11', '12']);
+    expect(await dataSource.loadObsIndex('raw/obs/_index')).toEqual(['40', '41']);
+    const { data } = await createLoader(dataSource, 'raw/X').loadAttrs();
+    expect(data).toEqual({ rows: ['40', '41'], cols: ['30', '31', '32', '33'] });
+  });
+
+  it('throws when raw/obs is missing and the root obs length does not match', async () => {
+    const store = await createStore({ numRawObs: 2, numRawVars: 4, hasRawVar: true });
+    const dataSource = new AnnDataSource({ url, store });
+    await expect(createLoader(dataSource, 'raw/X').loadAttrs())
+      .rejects.toThrow(/number of observations \(3\) does not match the number of rows \(2\) of the matrix at "raw\/X"/);
+    await expect(createLoader(dataSource, 'raw/X').load())
+      .rejects.toThrow(/number of rows \(2\)/);
   });
 
   it('shares the root obs index between raw and non-raw elements', async () => {
@@ -354,6 +380,15 @@ describe('AnnDataSource obs/var resolution for raw elements', () => {
     expect(await dataSource.loadVarIndex('mod/rna/raw/X')).toEqual(['30', '31', '32']);
     expect(await dataSource.loadVarIndex('mod/rna/X')).toEqual(['20', '21']);
     expect(await dataSource.loadObsIndex('mod/rna/raw/X')).toEqual(['10', '11', '12']);
+  });
+
+  it('uses raw/obs within a MuData modality when it exists', async () => {
+    const store = await createStore({
+      prefix: 'mod/rna', numRawObs: 2, numRawVars: 3, hasRawObs: true, hasRawVar: true,
+    });
+    const dataSource = new MuDataSource({ url, store });
+    expect(await dataSource.loadObsIndex('mod/rna/raw/X')).toEqual(['40', '41']);
+    expect(await dataSource.loadObsIndex('mod/rna/X')).toEqual(['10', '11', '12']);
   });
 
   describe('layers', () => {

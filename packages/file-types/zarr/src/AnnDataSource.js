@@ -1,23 +1,16 @@
 /* eslint-disable no-underscore-dangle */
 import { get as zarrGet, slice as zarrSlice } from 'zarrita';
 import { log } from '@vitessce/globals';
-import { dirname, getDataFramePath } from './utils.js';
+import {
+  dirname,
+  getDataFramePath,
+  getNonRawDataFramePath,
+  isNodeNotFoundError,
+} from './utils.js';
 import ZarrDataSource from './ZarrDataSource.js';
 import { maybeDowncastInt64 } from './anndata-loaders/utils.js';
 /** @import { DataSourceParams } from '@vitessce/types' */
 /** @import { TypedArray as ZarrTypedArray, Chunk, ByteStringArray } from 'zarrita' */
-
-/**
- * Whether an error indicates that a zarr node does not exist.
- * Depending on the zarrita version, the error may be named
- * NotFoundError or NodeNotFoundError, and ZarrDataSource.getJson
- * may have re-thrown it as a ZarrNodeNotFoundError.
- * @param {any} e
- * @returns {boolean}
- */
-function isNodeNotFoundError(e) {
-  return ['NotFoundError', 'NodeNotFoundError', 'ZarrNodeNotFoundError'].includes(e?.name);
-}
 
 function prependSlash(path) {
   if (typeof path === 'string' && path.length >= 1) {
@@ -309,7 +302,8 @@ export default class AnnDataSource extends ZarrDataSource {
   }
 
   /**
-   * Get the path to the obs dataframe for an element.
+   * Get the path to the obs dataframe for an element,
+   * like "obs" for "obsm/X_umap" or "raw/obs" for "raw/X".
    * Subclasses override this to support AnnData objects nested within
    * a larger store (e.g., MuData modalities or SpatialData tables).
    * @param {string|undefined} path A path to an element, like "obsm/X_umap".
@@ -359,7 +353,30 @@ export default class AnnDataSource extends ZarrDataSource {
    * containing the indices.
    */
   loadObsIndex(path = undefined) {
-    return this._loadDataFrameIndexAt(this.getObsPath(path));
+    return this._loadDataFrameIndexWithRawFallback(this.getObsPath(path));
+  }
+
+  /**
+   * Load the index of a dataframe. For a dataframe within `raw`
+   * (like "raw/obs" or "raw/var") which does not exist, fall back to
+   * the corresponding dataframe of the parent AnnData object.
+   * AnnData writes raw/var alongside raw/X but does not write raw/obs,
+   * and other writers may write neither.
+   * ObsFeatureMatrixAnndataLoader checks that the length of the fallback
+   * index matches the corresponding dimension of the raw matrix.
+   * @param {string} dfPath A path to a dataframe, like "obs" or "raw/var".
+   * @returns {Promise<string[]>} A promise for the index values.
+   */
+  async _loadDataFrameIndexWithRawFallback(dfPath) {
+    try {
+      return await this._loadDataFrameIndexAt(dfPath);
+    } catch (e) {
+      const rootDfPath = getNonRawDataFramePath(dfPath);
+      if (!rootDfPath || !isNodeNotFoundError(e)) {
+        throw e;
+      }
+      return this._loadDataFrameIndexAt(rootDfPath);
+    }
   }
 
   /**
@@ -383,20 +400,8 @@ export default class AnnDataSource extends ZarrDataSource {
    * var index is being loaded, like "X" or "raw/X".
    * @returns {Promise<string[]>} An promise for a zarr array containing the indices.
    */
-  async loadVarIndex(path = undefined) {
-    const varPath = this.getVarPath(path);
-    try {
-      return await this._loadDataFrameIndexAt(varPath);
-    } catch (e) {
-      const rootVarPath = varPath.replace(/raw\/var$/, 'var');
-      if (rootVarPath === varPath || !isNodeNotFoundError(e)) {
-        throw e;
-      }
-      // AnnData writes raw/var alongside raw/X, but other writers may not,
-      // so fall back to the root var. ObsFeatureMatrixAnndataLoader checks
-      // that its length matches the number of columns of the raw matrix.
-      return this._loadDataFrameIndexAt(rootVarPath);
-    }
+  loadVarIndex(path = undefined) {
+    return this._loadDataFrameIndexWithRawFallback(this.getVarPath(path));
   }
 
   /**

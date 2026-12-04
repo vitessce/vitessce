@@ -3,7 +3,12 @@
 /* eslint-disable camelcase */
 /* eslint-disable import/no-unresolved */
 import { tableFromIPC } from 'apache-arrow';
-import { AnnDataSource, getDataFramePath } from '@vitessce/zarr';
+import {
+  AnnDataSource,
+  getDataFramePath,
+  getNonRawDataFramePath,
+  isNodeNotFoundError,
+} from '@vitessce/zarr';
 import { log } from '@vitessce/globals';
 import { range } from 'lodash-es';
 import {
@@ -434,11 +439,32 @@ export default class SpatialDataTableSource extends AnnDataSource {
 
   /**
    * Class method for loading the obs index.
+   * For elements within `raw` (like "tables/table/raw/X"), "raw/obs" is used
+   * if it exists, otherwise the root obs of the table is used.
    * @param {string|undefined} path
    * @returns {Promise<string[]>} An promise for a zarr array containing the indices.
    */
   async loadObsIndex(path = undefined) {
     const obsPath = getObsPath(path);
+    try {
+      return await this._loadObsIndexAt(obsPath, path);
+    } catch (e) {
+      const rootObsPath = getNonRawDataFramePath(obsPath);
+      if (!rootObsPath || !isNodeNotFoundError(e)) {
+        throw e;
+      }
+      return this._loadObsIndexAt(rootObsPath, path);
+    }
+  }
+
+  /**
+   * Load (and cache) the obs index of the obs dataframe at a path.
+   * @param {string} obsPath The path to the obs dataframe.
+   * @param {string|undefined} path The path to the element for which the
+   * obs index is being loaded, used to find the table's spatialdata_attrs.
+   * @returns {Promise<string[]>} A promise for the obs index.
+   */
+  async _loadObsIndexAt(obsPath, path) {
     const { _index } = await this.getJson(`${obsPath}/.zattrs`);
     let indexPath;
     if (_index) {
@@ -464,8 +490,13 @@ export default class SpatialDataTableSource extends AnnDataSource {
     if (!indexPath) {
       throw new Error(`No index path found for obs index at ${path}`);
     }
-    this.obsIndices[indexPath] = this._loadColumn(indexPath);
-    return this.obsIndices[indexPath];
+    const cacheKey = indexPath;
+    this.obsIndices[cacheKey] = this._loadColumn(indexPath).catch((err) => {
+      // Clear from cache if the promise rejects, then propagate.
+      delete this.obsIndices[cacheKey];
+      throw err;
+    });
+    return this.obsIndices[cacheKey];
   }
 
   async _supportsTiledPoints(parquetPath, featureIndexColumnName, mortonCodeColumn) {
