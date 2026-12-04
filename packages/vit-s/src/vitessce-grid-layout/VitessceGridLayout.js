@@ -184,7 +184,9 @@ export function VitessceGridLayout(props) {
         </div>
       );
     }), contextValue];
-  }, [gridComponents, getComponent, onRemoveComponent, theme, areAnnotationsEditable, helpViewTypes]);
+  }, [gridComponents, getComponent, onRemoveComponent, theme,
+    areAnnotationsEditable, helpViewTypes,
+  ]);
 
   return (pageMode
     ? (
