@@ -1,12 +1,16 @@
 /* eslint-disable no-underscore-dangle */
 import { get as zarrGet, slice as zarrSlice } from 'zarrita';
 import { log } from '@vitessce/globals';
-import { dirname } from './utils.js';
+import {
+  dirname,
+  getDataFramePath,
+  getNonRawDataFramePath,
+  isNodeNotFoundError,
+} from './utils.js';
 import ZarrDataSource from './ZarrDataSource.js';
 import { maybeDowncastInt64 } from './anndata-loaders/utils.js';
 /** @import { DataSourceParams } from '@vitessce/types' */
 /** @import { TypedArray as ZarrTypedArray, Chunk, ByteStringArray } from 'zarrita' */
-
 
 function prependSlash(path) {
   if (typeof path === 'string' && path.length >= 1) {
@@ -32,6 +36,10 @@ export default class AnnDataSource extends ZarrDataSource {
     super(params);
     /** @type {Map<string, Promise<(undefined | string[] | string[][])>>} */
     this.promises = new Map();
+    /** @type {Map<string, Promise<string[]>>} Dataframe indices, keyed by dataframe path. */
+    this.dataFrameIndices = new Map();
+    /** @type {Map<string, Promise<string[]>>} */
+    this.varAliases = new Map();
   }
 
   /**
@@ -294,21 +302,81 @@ export default class AnnDataSource extends ZarrDataSource {
   }
 
   /**
+   * Get the path to the obs dataframe for an element,
+   * like "obs" for "obsm/X_umap" or "raw/obs" for "raw/X".
+   * Subclasses override this to support AnnData objects nested within
+   * a larger store (e.g., MuData modalities or SpatialData tables).
+   * @param {string|undefined} path A path to an element, like "obsm/X_umap".
+   * @returns {string} The path to the obs dataframe.
+   */
+  // eslint-disable-next-line class-methods-use-this
+  getObsPath(path) {
+    return getDataFramePath(path, 'obs');
+  }
+
+  /**
+   * Get the path to the var dataframe for an element,
+   * like "var" for "X" or "raw/var" for "raw/X".
+   * Subclasses override this to support nested AnnData objects.
+   * @param {string|undefined} path A path to an element, like "X".
+   * @returns {string} The path to the var dataframe.
+   */
+  // eslint-disable-next-line class-methods-use-this
+  getVarPath(path) {
+    return getDataFramePath(path, 'var');
+  }
+
+  /**
+   * Load (and cache) the index of the dataframe located at a path.
+   * @param {string} dfPath A path to a dataframe, like "obs" or "raw/var".
+   * @returns {Promise<string[]>} A promise for the index values.
+   */
+  _loadDataFrameIndexAt(dfPath) {
+    const key = dfPath.replace(/^\/+/, '');
+    if (!this.dataFrameIndices.has(key)) {
+      const promise = this.getJson(`${key}/.zattrs`)
+        .then(({ _index }) => this._loadColumn(`/${key}/${_index}`))
+        .catch((err) => {
+          this.dataFrameIndices.delete(key);
+          throw err;
+        });
+      this.dataFrameIndices.set(key, promise);
+    }
+    return /** @type {Promise<string[]>} */ (this.dataFrameIndices.get(key));
+  }
+
+  /**
    * Class method for loading the obs index.
-   * @param {string|undefined} path Used by subclasses.
+   * @param {string|undefined} path The path to the element for which the
+   * obs index is being loaded, like "obsm/X_umap" or "raw/X".
    * @returns {Promise<string[]>} An promise for a zarr array
    * containing the indices.
    */
-  loadObsIndex(
-    // eslint-disable-next-line no-unused-vars
-    path = undefined,
-  ) {
-    if (this.obsIndex) {
-      return this.obsIndex;
+  loadObsIndex(path = undefined) {
+    return this._loadDataFrameIndexWithRawFallback(this.getObsPath(path));
+  }
+
+  /**
+   * Load the index of a dataframe. For a dataframe within `raw`
+   * (like "raw/obs" or "raw/var") which does not exist, fall back to
+   * the corresponding dataframe of the parent AnnData object.
+   * AnnData writes raw/var alongside raw/X but does not write raw/obs,
+   * and other writers may write neither.
+   * ObsFeatureMatrixAnndataLoader checks that the length of the fallback
+   * index matches the corresponding dimension of the raw matrix.
+   * @param {string} dfPath A path to a dataframe, like "obs" or "raw/var".
+   * @returns {Promise<string[]>} A promise for the index values.
+   */
+  async _loadDataFrameIndexWithRawFallback(dfPath) {
+    try {
+      return await this._loadDataFrameIndexAt(dfPath);
+    } catch (e) {
+      const rootDfPath = getNonRawDataFramePath(dfPath);
+      if (!rootDfPath || !isNodeNotFoundError(e)) {
+        throw e;
+      }
+      return this._loadDataFrameIndexAt(rootDfPath);
     }
-    this.obsIndex = this.getJson('obs/.zattrs')
-      .then(({ _index }) => this._loadColumn(`/obs/${_index}`));
-    return this.obsIndex;
   }
 
   /**
@@ -328,42 +396,39 @@ export default class AnnDataSource extends ZarrDataSource {
 
   /**
    * Class method for loading the var index.
-   * @param {string|undefined} path Used by subclasses.
+   * @param {string|undefined} path The path to the element for which the
+   * var index is being loaded, like "X" or "raw/X".
    * @returns {Promise<string[]>} An promise for a zarr array containing the indices.
    */
-  loadVarIndex(
-    // eslint-disable-next-line no-unused-vars
-    path = undefined,
-  ) {
-    if (this.varIndex) {
-      return this.varIndex;
-    }
-    this.varIndex = this.getJson('var/.zattrs')
-      .then(({ _index }) => this._loadColumn(`/var/${_index}`));
-    return this.varIndex;
+  loadVarIndex(path = undefined) {
+    return this._loadDataFrameIndexWithRawFallback(this.getVarPath(path));
   }
 
   /**
    * Class method for loading the var alias.
-   * @param {string} varPath
-   * @param {string|undefined} matrixPath
+   * @param {string} varPath The path to the var column containing the aliases.
+   * @param {string|undefined} matrixPath The path to the matrix whose
+   * columns are being aliased.
    * @returns {Promise<string[]>} An promise for a zarr array containing the aliased names.
    */
-  async loadVarAlias(
-    varPath,
-    // eslint-disable-next-line no-unused-vars
-    matrixPath = undefined,
-  ) {
-    if (this.varAlias) {
-      return this.varAlias;
+  loadVarAlias(varPath, matrixPath = undefined) {
+    const key = `${varPath}::${matrixPath}`;
+    if (!this.varAliases.has(key)) {
+      const promise = Promise.all([
+        this.loadVarColumns([varPath]),
+        this.loadVarIndex(matrixPath ?? varPath),
+      ]).then(([[varAliasData], index]) => (
+        /** @type {string[]} */ (varAliasData).map(
+          /** @type {(val: string, ind: number) => string} */
+          (val, ind) => (val ? val.concat(` (${index[ind]})`) : index[ind]),
+        )
+      )).catch((err) => {
+        this.varAliases.delete(key);
+        throw err;
+      });
+      this.varAliases.set(key, promise);
     }
-    [this.varAlias] = await this.loadVarColumns([varPath]);
-    const index = await this.loadVarIndex();
-    this.varAlias = this.varAlias.map(
-      /** @type {(val: string, ind: number) => string} */
-      (val, ind) => (val ? val.concat(` (${index[ind]})`) : index[ind]),
-    );
-    return this.varAlias;
+    return /** @type {Promise<string[]>} */ (this.varAliases.get(key));
   }
 
   /**
