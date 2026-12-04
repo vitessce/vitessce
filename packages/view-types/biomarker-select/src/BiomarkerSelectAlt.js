@@ -21,6 +21,7 @@ export function BiomarkerSelectAlt(props) {
     getEdges,
 
     stratifications,
+    omittedSampleSets,
 
     datasetOptions,
     dataset,
@@ -82,6 +83,7 @@ export function BiomarkerSelectAlt(props) {
             sampleSetSelection={sampleSetSelection}
 
             stratifications={stratifications}
+            omittedSampleSets={omittedSampleSets}
           />
         </Grid>
       </Grid>

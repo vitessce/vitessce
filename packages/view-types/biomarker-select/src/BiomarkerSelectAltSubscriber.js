@@ -25,6 +25,8 @@ import { BiomarkerSelectAlt } from './BiomarkerSelectAlt.js';
  * @param {{ label: string, nodeType: string } | null} [props.biomarkerSelection] The selected
  * modality-agnostic item (e.g., a gene or pathway), stored in the view config `props` of this view.
  * Internally, it is transformed into the list of genes for the featureSelection coordination value.
+ * @param {Object<string, string[][]>} [props.omittedSampleSetsByModality]
+ * Sample-set paths to hide in the dropdowns, keyed by dataset UID.
  * @returns
  */
 export function BiomarkerSelectAltSubscriber(props) {
@@ -32,6 +34,7 @@ export function BiomarkerSelectAltSubscriber(props) {
     uuid,
     coordinationScopes: coordinationScopesRaw,
     biomarkerSelection = null,
+    omittedSampleSetsByModality,
   } = props;
 
   const loaders = useLoaders();
@@ -179,6 +182,7 @@ export function BiomarkerSelectAltSubscriber(props) {
         autocompleteNode={autocompleteNode}
         getEdges={getEdges}
         stratifications={stratificationOptions}
+        omittedSampleSets={omittedSampleSetsByModality?.[dataset]}
         datasetOptions={datasetOptions}
         dataset={dataset}
         setDataset={setDataset}

@@ -22,6 +22,8 @@ const MODALITY_UIDS = COMPARATIVE_MODALITIES.map(m => m.uid);
  * @param {string} [props.singleCellDatasetUrl] URL of the single-cell
  * dataset to load, which should point to the root of an anndata-zarr store,
  * containing comparative metadata.
+ * @param {Object<string, string[][]>} [props.omittedSampleSetsByModality]
+ * Sample-set paths to omit from the dropdowns, keyed by modality UID.
  * @param {string} [props.singleNucleusDatasetUrl] URL of the single-nucleus
  * dataset to load, which should point to the root of an anndata-zarr store,
  * containing comparative metadata.
@@ -36,6 +38,7 @@ function UncontrolledComparativeInner(props) {
   const {
     singleCellDatasetUrl,
     singleNucleusDatasetUrl,
+    omittedSampleSetsByModality,
     enableQueryParams = true,
   } = props;
 
@@ -92,6 +95,7 @@ function UncontrolledComparativeInner(props) {
       <BiomarkerSelect
         singleCellDatasetUrl={singleCellDatasetUrl}
         singleNucleusDatasetUrl={singleNucleusDatasetUrl}
+        omittedSampleSetsByModality={omittedSampleSetsByModality}
         selectedModality={selectedModality}
         setSelectedModality={setSelectedModality}
         biomarkerSelection={biomarkerSelection}

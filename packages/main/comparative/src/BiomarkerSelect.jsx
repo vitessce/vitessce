@@ -28,6 +28,7 @@ export function BiomarkerSelect(props) {
   const {
     singleCellDatasetUrl,
     singleNucleusDatasetUrl,
+    omittedSampleSetsByModality,
     selectedModality: selectedModalityProp,
     setSelectedModality,
     biomarkerSelection,
@@ -61,8 +62,9 @@ export function BiomarkerSelect(props) {
     sampleSetSelection,
     biomarkerSelection,
     selectedModality,
+    omittedSampleSetsByModality,
     createUid: () => `biomarker-select-${Date.now()}`,
-  }), [initialConfig, currentConfig, biomarkerSelection, geneSelection, sampleSetSelection, selectedModality]);
+  }), [initialConfig, currentConfig, biomarkerSelection, geneSelection, sampleSetSelection, selectedModality, omittedSampleSetsByModality]);
 
   const onConfigChange = useCallback((newConfig) => {
     // Listen for changes to the config from inside vITESSCE
