@@ -1,4 +1,5 @@
 import AnnDataSource from './AnnDataSource.js';
+import { getDataFramePath } from './utils.js';
 
 // If the array path starts with mod/something/rest
 // capture mod/something.
@@ -13,23 +14,23 @@ function getModPrefix(arrPath) {
   }
   return '';
 }
+
 export function getObsPath(arrPath) {
-  return `${getModPrefix(arrPath)}obs`;
+  return getDataFramePath(arrPath, 'obs', getModPrefix(arrPath));
 }
 
 export function getVarPath(arrPath) {
-  return `${getModPrefix(arrPath)}var`;
+  return getDataFramePath(arrPath, 'var', getModPrefix(arrPath));
 }
 
 export default class MuDataSource extends AnnDataSource {
-  /**
-   * The AnnData object for a modality-specific element
-   * (e.g., "mod/rna/X") is located at "mod/rna/".
-   * @param {string|undefined} path
-   * @returns {string}
-   */
   // eslint-disable-next-line class-methods-use-this
-  getAnnDataPrefix(path) {
-    return getModPrefix(path);
+  getObsPath(path) {
+    return getObsPath(path);
+  }
+
+  // eslint-disable-next-line class-methods-use-this
+  getVarPath(path) {
+    return getVarPath(path);
   }
 }

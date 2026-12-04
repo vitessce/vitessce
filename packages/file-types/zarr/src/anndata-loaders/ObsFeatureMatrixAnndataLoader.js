@@ -37,6 +37,10 @@ const SCAN_READ_OPTS = { [UNCACHED_READ]: true };
 // value returned from the load function.
 const toObject = data => ({ data });
 
+// Matches paths to elements within the raw attribute of an AnnData object,
+// like "raw/X", "raw/layers/counts", or "mod/rna/raw/X".
+const RAW_PATH_REGEX = /(^|\/)raw\//;
+
 const describeShape = shape => `[${shape.join(', ')}]`;
 const describeBytes = bytes => (
   Number.isFinite(bytes) ? formatBytes(bytes) : 'more memory than can be addressed'
@@ -135,8 +139,30 @@ export default class ObsFeatureMatrixAnndataLoader extends AbstractTwoStepLoader
           : this.dataSource.loadVarIndex(path),
         geneFilterZarr ? this.dataSource.getFlatArrDecompressed(geneFilterZarr) : null,
       ]);
-      return geneFilter ? geneNames.filter((_, j) => geneFilter[j]) : geneNames;
+      const filteredGeneNames = geneFilter
+        ? geneNames.filter((_, j) => geneFilter[j])
+        : geneNames;
+      if (RAW_PATH_REGEX.test(path)) {
+        // A raw matrix can have different features than X. When raw/var is
+        // missing, the root var is used, which is only valid if it matches.
+        const [, numCols] = await this._loadMatrixShape();
+        if (filteredGeneNames.length !== numCols) {
+          throw new Error(`The number of features (${filteredGeneNames.length}) does not match the number of columns (${numCols}) of the matrix at "${path}". Note: when "raw/var" is missing, the root "var" is used for matrices within "raw".`);
+        }
+      }
+      return filteredGeneNames;
     });
+  }
+
+  /**
+   * Load the shape of the matrix, from the attributes of a sparse
+   * matrix group (AnnData 0.8+ uses "shape", 0.7 uses "h5sparse_shape"),
+   * or from the dense array itself.
+   * @returns {Promise<number[]>} The shape.
+   */
+  async _loadMatrixShape() {
+    const { shape, h5sparse_shape: h5sparseShape } = await this._loadMatrixZattrs();
+    return shape ?? h5sparseShape ?? (await this._openDenseArray()).shape;
   }
 
   /**

@@ -3,7 +3,7 @@
 /* eslint-disable camelcase */
 /* eslint-disable import/no-unresolved */
 import { tableFromIPC } from 'apache-arrow';
-import { AnnDataSource } from '@vitessce/zarr';
+import { AnnDataSource, getDataFramePath } from '@vitessce/zarr';
 import { log } from '@vitessce/globals';
 import { range } from 'lodash-es';
 import {
@@ -92,6 +92,34 @@ function getTableElementPath(arrPath) {
     }
   }
   return ''; // TODO: throw an error?
+}
+
+/**
+ * @param {string|undefined} arrPath
+ * @returns {string} The location of the table's AnnData object,
+ * with a trailing slash (or empty if the path is not within a table).
+ */
+function getTablePrefix(arrPath) {
+  const tablePath = getTableElementPath(arrPath);
+  return tablePath ? `${tablePath}/` : '';
+}
+
+/**
+ *
+ * @param {string|undefined} arrPath
+ * @returns {string}
+ */
+function getObsPath(arrPath) {
+  return getDataFramePath(arrPath, 'obs', getTablePrefix(arrPath));
+}
+
+/**
+ *
+ * @param {string|undefined} arrPath
+ * @returns {string}
+ */
+function getVarPath(arrPath) {
+  return getDataFramePath(arrPath, 'var', getTablePrefix(arrPath));
 }
 
 /**
@@ -394,15 +422,14 @@ export default class SpatialDataTableSource extends AnnDataSource {
 
   // TABLE-SPECIFIC METHODS
 
-  /**
-   * The AnnData object for a table-specific element
-   * (e.g., "tables/table/X") is located at "tables/table/".
-   * @param {string|undefined} path
-   * @returns {string}
-   */
   // eslint-disable-next-line class-methods-use-this
-  getAnnDataPrefix(path) {
-    return `${getTableElementPath(path)}/`;
+  getObsPath(path) {
+    return getObsPath(path);
+  }
+
+  // eslint-disable-next-line class-methods-use-this
+  getVarPath(path) {
+    return getVarPath(path);
   }
 
   /**
@@ -411,7 +438,7 @@ export default class SpatialDataTableSource extends AnnDataSource {
    * @returns {Promise<string[]>} An promise for a zarr array containing the indices.
    */
   async loadObsIndex(path = undefined) {
-    const obsPath = await this.resolveDataFramePath(path, 'obs');
+    const obsPath = getObsPath(path);
     const { _index } = await this.getJson(`${obsPath}/.zattrs`);
     let indexPath;
     if (_index) {

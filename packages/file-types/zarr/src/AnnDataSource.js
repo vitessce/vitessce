@@ -1,23 +1,11 @@
 /* eslint-disable no-underscore-dangle */
-import { get as zarrGet, slice as zarrSlice, Array as ZarrArray } from 'zarrita';
+import { get as zarrGet, slice as zarrSlice } from 'zarrita';
 import { log } from '@vitessce/globals';
-import { dirname } from './utils.js';
+import { dirname, getDataFramePath } from './utils.js';
 import ZarrDataSource from './ZarrDataSource.js';
 import { maybeDowncastInt64 } from './anndata-loaders/utils.js';
 /** @import { DataSourceParams } from '@vitessce/types' */
 /** @import { TypedArray as ZarrTypedArray, Chunk, ByteStringArray } from 'zarrita' */
-
-const RAW_PREFIX = 'raw/';
-// Matches a layer within raw, like "raw/layers/counts" (or a sub-path of one).
-const RAW_LAYER_REGEX = /^raw\/layers\/[^/]+/;
-
-/**
- * @param {string} path
- * @returns {string}
- */
-function stripLeadingSlash(path) {
-  return path.replace(/^\/+/, '');
-}
 
 /**
  * Whether an error indicates that a zarr node does not exist.
@@ -57,8 +45,6 @@ export default class AnnDataSource extends ZarrDataSource {
     this.promises = new Map();
     /** @type {Map<string, Promise<string[]>>} Dataframe indices, keyed by dataframe path. */
     this.dataFrameIndices = new Map();
-    /** @type {Map<string, Promise<string>>} Resolved raw dataframe paths. */
-    this.dataFramePaths = new Map();
     /** @type {Map<string, Promise<string[]>>} */
     this.varAliases = new Map();
   }
@@ -323,58 +309,27 @@ export default class AnnDataSource extends ZarrDataSource {
   }
 
   /**
-   * Get the location of the AnnData object which contains the element at
-   * a given path, relative to the store root. Subclasses override this to
-   * support AnnData objects nested within a larger store (e.g., MuData
-   * modalities or SpatialData tables).
+   * Get the path to the obs dataframe for an element.
+   * Subclasses override this to support AnnData objects nested within
+   * a larger store (e.g., MuData modalities or SpatialData tables).
    * @param {string|undefined} path A path to an element, like "obsm/X_umap".
-   * @returns {string} The AnnData prefix, either empty or with a trailing slash.
+   * @returns {string} The path to the obs dataframe.
    */
-  // eslint-disable-next-line class-methods-use-this, no-unused-vars
-  getAnnDataPrefix(path) {
-    return '';
+  // eslint-disable-next-line class-methods-use-this
+  getObsPath(path) {
+    return getDataFramePath(path, 'obs');
   }
 
   /**
-   * Determine whether the element at a path lives within the `raw`
-   * attribute of its AnnData object (e.g., "raw/X" or "raw/var/symbol").
-   * @param {string|undefined} path A path to an element.
-   * @returns {boolean}
+   * Get the path to the var dataframe for an element,
+   * like "var" for "X" or "raw/var" for "raw/X".
+   * Subclasses override this to support nested AnnData objects.
+   * @param {string|undefined} path A path to an element, like "X".
+   * @returns {string} The path to the var dataframe.
    */
-  isRawPath(path) {
-    return this._getPathWithinAnnData(path).startsWith(RAW_PREFIX);
-  }
-
-  /**
-   * Get the path of an element relative to its AnnData object,
-   * e.g., "raw/X" for "mod/rna/raw/X" within a MuData store.
-   * @param {string|undefined} path A path to an element.
-   * @returns {string} The relative path, or empty if no path is provided.
-   */
-  _getPathWithinAnnData(path) {
-    if (typeof path !== 'string') {
-      return '';
-    }
-    const prefix = stripLeadingSlash(this.getAnnDataPrefix(path));
-    return stripLeadingSlash(path).substring(prefix.length);
-  }
-
-  /**
-   * For an element within `raw`, get the path to the matrix whose shape
-   * determines whether the root obs/var dataframes can be used in place of
-   * missing raw-specific ones. This is the element itself for raw layers
-   * (e.g., "raw/layers/counts"), or "raw/X" otherwise
-   * (e.g., for "raw/X" itself or for a column like "raw/var/symbol").
-   * @param {string} path A path to an element within `raw`.
-   * @returns {string} The path to the matrix, relative to the store root.
-   */
-  _getRawMatrixPath(path) {
-    const prefix = stripLeadingSlash(this.getAnnDataPrefix(path));
-    const layerMatch = this._getPathWithinAnnData(path).match(RAW_LAYER_REGEX);
-    if (layerMatch) {
-      return `${prefix}${layerMatch[0]}`;
-    }
-    return `${prefix}${RAW_PREFIX}X`;
+  // eslint-disable-next-line class-methods-use-this
+  getVarPath(path) {
+    return getDataFramePath(path, 'var');
   }
 
   /**
@@ -383,7 +338,7 @@ export default class AnnDataSource extends ZarrDataSource {
    * @returns {Promise<string[]>} A promise for the index values.
    */
   _loadDataFrameIndexAt(dfPath) {
-    const key = stripLeadingSlash(dfPath);
+    const key = dfPath.replace(/^\/+/, '');
     if (!this.dataFrameIndices.has(key)) {
       const promise = this.getJson(`${key}/.zattrs`)
         .then(({ _index }) => this._loadColumn(`/${key}/${_index}`))
@@ -397,86 +352,14 @@ export default class AnnDataSource extends ZarrDataSource {
   }
 
   /**
-   * Get the shape of the matrix at a path, for either a dense array or
-   * a sparse (csr/csc) group.
-   * @param {string} matrixPath
-   * @returns {Promise<number[]|undefined>}
-   */
-  async _loadMatrixShape(matrixPath) {
-    const node = await this.openNode(matrixPath);
-    if (node instanceof ZarrArray) {
-      return node.shape;
-    }
-    // Sparse matrices: AnnData 0.8+ uses "shape", 0.7 uses "h5sparse_shape".
-    return node.attrs?.shape ?? node.attrs?.h5sparse_shape;
-  }
-
-  /**
-   * Resolve the path to the obs or var dataframe which corresponds to the
-   * element at a path. For elements within `raw` (e.g., "raw/X"), the
-   * raw-specific dataframe (e.g., "raw/var") is preferred.
-   * If it does not exist, the root dataframe (e.g., "var") is used instead,
-   * but only if its length matches the corresponding dimension of the raw
-   * matrix (`raw/X`, or the layer itself for raw layers like
-   * `raw/layers/counts`). Non-raw layers (e.g., `layers/counts`) share the
-   * shape of `X`, so they always use the root dataframes.
-   * @param {string|undefined} path A path to an element.
-   * @param {'obs'|'var'} axis
-   * @returns {Promise<string>} The path to the dataframe.
-   */
-  resolveDataFramePath(path, axis) {
-    const prefix = stripLeadingSlash(this.getAnnDataPrefix(path));
-    const rootDfPath = `${prefix}${axis}`;
-    if (!this.isRawPath(path)) {
-      return Promise.resolve(rootDfPath);
-    }
-    const rawDfPath = `${prefix}${RAW_PREFIX}${axis}`;
-    const rawMatrixPath = this._getRawMatrixPath(/** @type {string} */ (path));
-    // The fallback is validated against a specific matrix,
-    // so the resolution is cached per dataframe and matrix.
-    const cacheKey = `${rawDfPath}::${rawMatrixPath}`;
-    if (!this.dataFramePaths.has(cacheKey)) {
-      const promise = (async () => {
-        try {
-          await this.getJson(`${rawDfPath}/.zattrs`);
-          return rawDfPath;
-        } catch (e) {
-          if (!isNodeNotFoundError(e)) {
-            throw e;
-          }
-        }
-        // The raw-specific dataframe does not exist,
-        // so try to fall back to the root dataframe.
-        // Note: AnnData does not store raw/obs, since raw shares obs with the
-        // root AnnData object, so this is the typical case for obs.
-        const [rawShape, rootIndex] = await Promise.all([
-          this._loadMatrixShape(rawMatrixPath),
-          this._loadDataFrameIndexAt(rootDfPath),
-        ]);
-        const axisLength = rawShape?.[axis === 'obs' ? 0 : 1];
-        if (axisLength !== rootIndex.length) {
-          throw new Error(`Unable to determine the ${axis} index for "${path}": "${rawDfPath}" does not exist, and the length of "${rootDfPath}" (${rootIndex.length}) does not match the ${axis === 'obs' ? 'number of rows' : 'number of columns'} of "${rawMatrixPath}" (${axisLength}).`);
-        }
-        return rootDfPath;
-      })().catch((err) => {
-        this.dataFramePaths.delete(cacheKey);
-        throw err;
-      });
-      this.dataFramePaths.set(cacheKey, promise);
-    }
-    return /** @type {Promise<string>} */ (this.dataFramePaths.get(cacheKey));
-  }
-
-  /**
    * Class method for loading the obs index.
    * @param {string|undefined} path The path to the element for which the
    * obs index is being loaded, like "obsm/X_umap" or "raw/X".
    * @returns {Promise<string[]>} An promise for a zarr array
    * containing the indices.
    */
-  async loadObsIndex(path = undefined) {
-    const dfPath = await this.resolveDataFramePath(path, 'obs');
-    return this._loadDataFrameIndexAt(dfPath);
+  loadObsIndex(path = undefined) {
+    return this._loadDataFrameIndexAt(this.getObsPath(path));
   }
 
   /**
@@ -501,8 +384,19 @@ export default class AnnDataSource extends ZarrDataSource {
    * @returns {Promise<string[]>} An promise for a zarr array containing the indices.
    */
   async loadVarIndex(path = undefined) {
-    const dfPath = await this.resolveDataFramePath(path, 'var');
-    return this._loadDataFrameIndexAt(dfPath);
+    const varPath = this.getVarPath(path);
+    try {
+      return await this._loadDataFrameIndexAt(varPath);
+    } catch (e) {
+      const rootVarPath = varPath.replace(/raw\/var$/, 'var');
+      if (rootVarPath === varPath || !isNodeNotFoundError(e)) {
+        throw e;
+      }
+      // AnnData writes raw/var alongside raw/X, but other writers may not,
+      // so fall back to the root var. ObsFeatureMatrixAnndataLoader checks
+      // that its length matches the number of columns of the raw matrix.
+      return this._loadDataFrameIndexAt(rootVarPath);
+    }
   }
 
   /**

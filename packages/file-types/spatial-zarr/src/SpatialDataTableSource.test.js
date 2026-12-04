@@ -246,15 +246,22 @@ describe('SpatialDataTableSource obs/var resolution for raw elements', () => {
     expect(await dataSource.loadObsIndex(`${TABLE}/X`)).toBe(rawObsIndex);
   });
 
-  it('falls back to the root var when raw/var is missing and the lengths match', async () => {
+  const createLoader = (dataSource, path) => {
+    const config = { url, fileType: 'obsFeatureMatrix.spatialdata.zarr', options: { path } };
+    return new ObsFeatureMatrixAnndataLoader(dataSource, config);
+  };
+
+  it('falls back to the root var when raw/var is missing', async () => {
     const dataSource = createDataSource(await createStore({ numRawVars: 2, hasRawVar: false }));
     expect(await dataSource.loadVarIndex(`${TABLE}/raw/X`)).toEqual(['20', '21']);
+    const { data } = await createLoader(dataSource, `${TABLE}/raw/X`).loadAttrs();
+    expect(data.cols).toEqual(['20', '21']);
   });
 
   it('throws when raw/var is missing and the root var length does not match', async () => {
     const dataSource = createDataSource(await createStore({ numRawVars: 4, hasRawVar: false }));
-    await expect(dataSource.loadVarIndex(`${TABLE}/raw/X`))
-      .rejects.toThrow(/does not match the number of columns of "tables\/table\/raw\/X" \(4\)/);
+    await expect(createLoader(dataSource, `${TABLE}/raw/X`).loadAttrs())
+      .rejects.toThrow(/number of columns \(4\) of the matrix at "tables\/table\/raw\/X"/);
   });
 
   it('resolves layers within raw', async () => {
@@ -265,7 +272,8 @@ describe('SpatialDataTableSource obs/var resolution for raw elements', () => {
     const withoutRawVar = createDataSource(await createStore({
       numRawVars: 4, hasRawVar: false, rawLayers: { counts: [3, 2] },
     }));
-    expect(await withoutRawVar.loadVarIndex(`${TABLE}/raw/layers/counts`)).toEqual(['20', '21']);
+    const { data } = await createLoader(withoutRawVar, `${TABLE}/raw/layers/counts`).loadAttrs();
+    expect(data.cols).toEqual(['20', '21']);
   });
 
   it('uses raw/var for var aliases of raw/X', async () => {
@@ -284,9 +292,7 @@ describe('SpatialDataTableSource obs/var resolution for raw elements', () => {
       [`${TABLE}/raw/layers/counts`]: ['30', '31', '32', '33'],
     };
     await Promise.all(Object.entries(expected).map(async ([path, cols]) => {
-      const config = { url, fileType: 'obsFeatureMatrix.spatialdata.zarr', options: { path } };
-      const loader = new ObsFeatureMatrixAnndataLoader(createDataSource(store), config);
-      const { data } = await loader.loadAttrs();
+      const { data } = await createLoader(createDataSource(store), path).loadAttrs();
       expect(data).toEqual({ rows: ['1', '2', '3'], cols });
     }));
   });

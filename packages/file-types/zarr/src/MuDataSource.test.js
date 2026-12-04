@@ -53,5 +53,10 @@ describe('sources/MuDataSource', () => {
     expect(getVarPath('mod/rna/obsm/X_umap')).toEqual('mod/rna/var');
     expect(getVarPath('mod/rna/X')).toEqual('mod/rna/var');
     expect(getVarPath('obsm/X_umap')).toEqual('var');
+    expect(getVarPath('mod/rna/raw/X')).toEqual('mod/rna/raw/var');
+    expect(getVarPath('mod/rna/raw/layers/counts')).toEqual('mod/rna/raw/var');
+    expect(getVarPath('mod/rna/layers/raw')).toEqual('mod/rna/var');
+    expect(getVarPath('raw/X')).toEqual('raw/var');
+    expect(getObsPath('mod/rna/raw/X')).toEqual('mod/rna/obs');
   });
 });
