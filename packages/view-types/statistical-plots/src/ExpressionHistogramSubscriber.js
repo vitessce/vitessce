@@ -32,6 +32,7 @@ export function ExpressionHistogramSubscriber(props) {
     removeGridComponent,
     theme,
     helpText = ViewHelpMapping.FEATURE_VALUE_HISTOGRAM,
+    helpViewTypes,
   } = props;
 
   const { classes } = useStyles();
@@ -170,6 +171,8 @@ export function ExpressionHistogramSubscriber(props) {
       isReady={isReady}
       helpText={helpText}
       errors={errors}
+      helpViewTypes={helpViewTypes}
+      viewType={ViewType.FEATURE_VALUE_HISTOGRAM}
     >
       <div ref={containerRef} className={classes.vegaContainer}>
         <ExpressionHistogram

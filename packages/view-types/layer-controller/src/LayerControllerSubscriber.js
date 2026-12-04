@@ -85,6 +85,7 @@ const LayerControllerMemoized = React.memo(
       channelsSortOrder,
       setChannelsSortOrder,
       helpText,
+      helpViewTypes,
     } = props;
     const shouldShowImageLayerButton = Boolean(
       enableLayerButtonsWithOneLayer || imageLayerLoaders?.length > 1,
@@ -100,6 +101,8 @@ const LayerControllerMemoized = React.memo(
         isReady={isReady}
         helpText={helpText}
         errors={errors}
+        helpViewTypes={helpViewTypes}
+        viewType={ViewType.LAYER_CONTROLLER}
       >
         <div className="layer-controller-container" ref={ref}>
           {moleculesLayer && (

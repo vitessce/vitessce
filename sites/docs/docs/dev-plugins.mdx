@@ -3,10 +3,11 @@ id: dev-plugins
 title: Plugin development
 ---
 
-Vitessce supports plugin view types, coordination types, and file types.
+Vitessce supports plugin view types, coordination types, file types, and help view types.
 
 Plugin view types and coordination types can enable development of interactive visualizations to support custom use cases (i.e., use cases beyond those supported by existing view types).
 Plugin file types can enable loading data that is stored in custom file formats.
+Plugin help view types can enable overriding the help/informational content that is displayed for existing view types.
 
 :::caution
 
@@ -33,7 +34,7 @@ Hopefully we can make this possible in the future.
 
 ## Plugins via props
 
-Plugin view types, coordination types, and file types can be passed via props to the [`<Vitessce>`](/docs/js-react-vitessce/#pluginviewtypes) React component.
+Plugin view types, coordination types, file types, and help view types can be passed via props to the [`<Vitessce>`](/docs/js-react-vitessce/#pluginviewtypes) React component.
 
 ```jsx
 <Vitessce
@@ -42,6 +43,7 @@ Plugin view types, coordination types, and file types can be passed via props to
   pluginFileTypes={/* array of PluginFileType */}
   pluginJointFileTypes={/* array of PluginJointFileType */}
   pluginCoordinationTypes={/* array of PluginCoordinationType */}
+  pluginHelpViewTypes={/* array of PluginHelpViewType */}
 />
 ```
 
@@ -197,3 +199,43 @@ const pluginJointFileTypes = [
   ),
 ];
 ```
+
+
+## Plugin help view types
+
+By default, clicking the help button (`?` icon) in the title bar of a view displays an informational popup with a brief description of the view type (with its purpose, hints for usage, etc).
+Plugin help view types can be used to replace the contents of this popup interface with custom content (e.g., to provide documentation that is specific to a particular portal or use case).
+The custom content must be implemented as a React component, passed to Vitessce via an instance of the `PluginHelpViewType` class.
+The `PluginHelpViewType` class associates the help-view React component with the name of the targeted Vitessce view type whose help content should be overridden.
+
+### `PluginHelpViewType(viewType, reactComponent)`
+
+#### Parameters:
+- `viewType` (`string`) - The name of an existing view type (i.e., a value used for the field [`layout[].component`](/docs/view-config-json/#layout) in the view config, such as `'scatterplot'` or `'spatialBeta'`).
+- `reactComponent` (`function`) - A React function component.
+
+```jsx
+import { PluginHelpViewType } from 'vitessce';
+
+function MySpatialHelp() {
+  return (
+    <div>
+      <h4>Spatial view</h4>
+      <p>Scroll to zoom, click and drag to pan.</p>
+    </div>
+  );
+}
+
+const pluginHelpViewTypes = [
+  new PluginHelpViewType('spatial', MySpatialHelp),
+];
+```
+
+The help component applies to all views of the matching view type.
+
+:::note
+
+The `helpViewTypes` array is passed as a prop to every view.
+Plugin view types can support help view types by forwarding the `helpViewTypes` prop and their own view type name (via the `viewType` prop) to the `TitleInfo` component.
+
+:::

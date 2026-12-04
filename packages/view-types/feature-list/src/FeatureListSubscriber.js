@@ -64,6 +64,7 @@ export function FeatureListSubscriber(props) {
     closeButtonVisible,
     downloadButtonVisible,
     helpText = ViewHelpMapping.FEATURE_LIST,
+    helpViewTypes,
   } = props;
 
   const loaders = useLoaders();
@@ -150,6 +151,8 @@ export function FeatureListSubscriber(props) {
       urls={urls}
       helpText={helpText}
       errors={errors}
+      helpViewTypes={helpViewTypes}
+      viewType={ViewType.FEATURE_LIST}
       options={(
         <FeatureListOptions
           featureListSort={featureListSort}

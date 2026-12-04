@@ -51,6 +51,7 @@ export function HeatmapSubscriber(props) {
     variablesLabelOverride,
     title = 'Heatmap',
     helpText = ViewHelpMapping.HEATMAP,
+    helpViewTypes,
   } = props;
 
   const loaders = useLoaders();
@@ -242,6 +243,8 @@ export function HeatmapSubscriber(props) {
       downloadButtonVisible={downloadButtonVisible}
       removeGridComponent={removeGridComponent}
       isReady={isReady && !isRendering}
+      helpViewTypes={helpViewTypes}
+      viewType={ViewType.HEATMAP}
       options={(
         <HeatmapOptions
           geneExpressionColormap={geneExpressionColormap}
