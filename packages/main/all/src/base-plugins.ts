@@ -572,6 +572,15 @@ export const baseCoordinationTypes = [
     z.string(),
   ]).nullable()),
   new PluginCoordinationType(
+    CoordinationType.FEATURE_VALUE_OUTLIER_MODE,
+    null,
+    // keepAll: show every value (e.g., matching the Scanpy violin plot default).
+    // keepWithinChauvenetFences: remove values beyond mean +/- 3 standard deviations.
+    // keepWithinTukeyInnerFences: remove values beyond [Q1 - 1.5 * IQR, Q3 + 1.5 * IQR].
+    // null is treated as 'keepWithinChauvenetFences'.
+    z.enum(['keepAll', 'keepWithinChauvenetFences', 'keepWithinTukeyInnerFences']).nullable(),
+  ),
+  new PluginCoordinationType(
     CoordinationType.FEATURE_SET_SELECTION,
     null,
     z.array(obsSetPath).nullable(),

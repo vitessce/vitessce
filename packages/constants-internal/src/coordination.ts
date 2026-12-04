@@ -462,6 +462,7 @@ export const COMPONENT_COORDINATION_TYPES = {
     CoordinationType.FEATURE_VALUE_TRANSFORM,
     CoordinationType.FEATURE_VALUE_TRANSFORM_COEFFICIENT,
     CoordinationType.FEATURE_AGGREGATION_STRATEGY,
+    CoordinationType.FEATURE_VALUE_OUTLIER_MODE,
     CoordinationType.OBS_SET_SELECTION,
     CoordinationType.OBS_SET_FILTER,
     CoordinationType.OBS_SET_HIGHLIGHT,
