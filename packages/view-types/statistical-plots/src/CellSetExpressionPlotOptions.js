@@ -9,7 +9,7 @@ import { capitalize } from '@vitessce/utils';
 const FEATURE_AGGREGATION_STRATEGIES = ['first', 'last', 'sum', 'mean'];
 
 const FEATURE_VALUE_OUTLIER_MODES = [
-  { value: 'keepWithinInnerTukeyFences', name: 'Keep within inner Tukey fences' },
+  { value: 'keepWithinTukeyInnerFences', name: 'Keep within inner Tukey fences' },
   { value: 'keepWithinChauvenetFences', name: 'Keep within Chauvenet fences' },
   { value: 'keepAll', name: 'Keep all values' },
 ];

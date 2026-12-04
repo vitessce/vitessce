@@ -135,7 +135,7 @@ describe('Utility functions for processing expression data for statistical plots
     });
 
     it('removes values beyond 1.5 IQR in iqr mode', () => {
-      const result = getNonOutliers('keepWithinInnerTukeyFences');
+      const result = getNonOutliers('keepWithinTukeyInnerFences');
       expect(result).not.toContain(50);
       expect(result).not.toContain(1000);
       expect(result.length).toEqual(20);
