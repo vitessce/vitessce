@@ -31,7 +31,11 @@ describe('Inclusion of Vitessce in plain HTML pages', () => {
     cy.get('.higlass .tiled-plot-div', { timeout: 5000 });
   });
   */
-  it('Works when loaded in same page as CCF UI components', () => {
+  // TODO: Re-enable once the CCF UI components use deck.gl/luma.gl v9.4.
+  // luma.gl throws when multiple versions are loaded on the same page
+  // (the CCF components can be placed in an iframe in the meantime).
+  // Reference: https://github.com/hubmapconsortium/ccf-ui/issues/1260
+  it.skip('Works when loaded in same page as CCF UI components', () => {
     // Tests for vitessce display
     cy.visit('/sites/html/src/ccf-ui.html');
     cy.contains('Demo of Vitessce');

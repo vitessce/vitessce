@@ -1,6 +1,4 @@
-/* eslint-disable no-underscore-dangle */
 /* eslint-disable import/no-extraneous-dependencies */
-import GL from '@luma.gl/constants';
 import { LayerExtension } from '@deck.gl/core';
 import module from './shader-module.js';
 
@@ -12,19 +10,17 @@ export default class SelectionExtension extends LayerExtension {
     };
   }
 
-  initializeState(context, extension) {
+  initializeState() {
     const attributeManager = this.getAttributeManager();
     if (attributeManager) {
       attributeManager.add({
         isSelected: {
-          type: GL.FLOAT,
           size: 1,
+          // Instanced for ScatterplotLayer, per-vertex for PolygonLayer fills.
+          stepMode: 'dynamic',
           transition: true,
           accessor: 'getCellIsSelected',
           defaultValue: 1,
-          // PolygonLayer needs not-intsanced attribute but
-          // ScatterplotLayer needs instanced.
-          divisor: Number(extension.opts.instanced),
         },
       });
     }

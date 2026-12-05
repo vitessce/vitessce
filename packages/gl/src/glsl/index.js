@@ -339,3 +339,24 @@ vec4 winter (float x_12) {
   return mix(v0,v1,a0)*step(e0,x_12)*step(x_12,e1);
 }
 `;
+
+// Selects a colormap by its index in GLSL_COLORMAPS (../constants.js).
+// Must be included after the colormaps string.
+export const colormapFunc = `
+vec4 colormapFunc(float x, int colormapIndex) {
+  // 0: 'plasma' (also matches -1, a failed Array.indexOf lookup)
+  // 1: 'viridis'
+  // 2: 'jet'
+  // 3: 'greys'
+  if (colormapIndex == 1) {
+    return viridis(x);
+  }
+  if (colormapIndex == 2) {
+    return jet(x);
+  }
+  if (colormapIndex == 3) {
+    return greys(x);
+  }
+  return plasma(x);
+}
+`;

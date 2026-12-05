@@ -1,9 +1,18 @@
 import React, { PureComponent } from 'react';
-import { deck, DEFAULT_GL_OPTIONS, ToolMenu } from '@vitessce/gl';
+import { deck, ToolMenu } from '@vitessce/gl';
 import { Matrix4 } from 'math.gl';
 import { OrbitControls, PerspectiveCamera } from '../vendor/index.js';
 import { RawView } from './rawView.js';
 import { getCursor, getCursorWithTool } from './cursor.js';
+
+// The id that Spatial views use for Viv's ScaleBarLayer.
+const SCALEBAR_LAYER_ID = 'scalebar-layer';
+const SCALEBAR_VIEW_ID = 'scalebar';
+
+// Draw the scale bar only in its own view, and everything else only in the main view.
+function scaleBarLayerFilter({ layer, viewport }) {
+  return (viewport.id === SCALEBAR_VIEW_ID) === (layer.id === SCALEBAR_LAYER_ID);
+}
 
 const ROTATION_THRESHOLD = 1;
 const ZOOM_THRESHOLD = 0.01;
@@ -26,7 +35,7 @@ export default class AbstractSpatialOrScatterplot extends PureComponent {
     super(props);
 
     this.state = {
-      gl: null,
+      device: null,
       tool: null,
       // The current mouse position (in view coordinates)
       // while an annotation shape is being drawn.
@@ -56,7 +65,7 @@ export default class AbstractSpatialOrScatterplot extends PureComponent {
     this.onTransitionEnd = this.onTransitionEnd.bind(this);
     this.onTransitionInterrupt = this.onTransitionInterrupt.bind(this);
     this.onInitializeViewInfo = this.onInitializeViewInfo.bind(this);
-    this.onWebGLInitialized = this.onWebGLInitialized.bind(this);
+    this.onDeviceInitialized = this.onDeviceInitialized.bind(this);
     this.onToolChange = this.onToolChange.bind(this);
     this.onHover = this.onHover.bind(this);
     this.onClick = this.onClick.bind(this);
@@ -209,10 +218,10 @@ export default class AbstractSpatialOrScatterplot extends PureComponent {
    * Called by DeckGL upon initialization,
    * helps to understand when to pass layers
    * to the DeckGL component.
-   * @param {object} gl The WebGL context object.
+   * @param {object} device The luma.gl device.
    */
-  onWebGLInitialized(gl) {
-    this.setState({ gl });
+  onDeviceInitialized(device) {
+    this.setState({ device });
   }
 
   /**
@@ -361,7 +370,7 @@ export default class AbstractSpatialOrScatterplot extends PureComponent {
     if (this.orbitControls) return; // already set up
     const { deckRef, spatialCameraSnapshot } = this.props;
     if (!this.use3d()) return; // only for the RawView/3D path
-    const canvas = deckRef?.current?.deck?.canvas;
+    const canvas = deckRef?.current?.deck?.getCanvas();
     if (!canvas || !spatialCameraSnapshot) return;
     const { fovDegrees, projectionScale } = spatialCameraSnapshot;
     const camera = new PerspectiveCamera(
@@ -514,9 +523,9 @@ export default class AbstractSpatialOrScatterplot extends PureComponent {
   render() {
     const {
       deckRef, viewState, uuid, hideTools, hideRecenter, orbitAxis,
-      spatialCameraSnapshot, annotationActiveTool,
+      spatialCameraSnapshot, annotationActiveTool, width, height,
     } = this.props;
-    const { gl, tool } = this.state;
+    const { device, tool } = this.state;
     const hasActiveTool = Boolean(tool || annotationActiveTool);
     const layers = this.getLayers();
     const use3d = this.use3d();
@@ -573,6 +582,16 @@ export default class AbstractSpatialOrScatterplot extends PureComponent {
       activeView = new deck.OrthographicView({ id: 'ortho' });
     }
 
+    // Viv's ScaleBarLayer draws in screen pixels, so it needs its own fixed view.
+    const views = [activeView];
+    if (!use3d && layers.some(l => l?.id === SCALEBAR_LAYER_ID)) {
+      views.push(new deck.OrthographicView({
+        id: SCALEBAR_VIEW_ID,
+        controller: false,
+        viewState: { target: [width / 2, height / 2, 0], zoom: 0 },
+      }));
+    }
+
     const showCellSelectionTools = this.obsSegmentationsData !== null;
     const showPanTool = layers.length > 0;
     // For large datasets or ray casting, the visual quality takes only a small
@@ -609,14 +628,14 @@ export default class AbstractSpatialOrScatterplot extends PureComponent {
         <deck.DeckGL
           id={`deckgl-overlay-${uuid}`}
           ref={deckRef}
-          views={[activeView]}
+          views={views}
+          layerFilter={scaleBarLayerFilter}
           layers={
-            gl && viewState.target.slice(0, 2).every(i => typeof i === 'number')
+            device && viewState.target.slice(0, 2).every(i => typeof i === 'number')
               ? layers
               : []
           }
-          glOptions={DEFAULT_GL_OPTIONS}
-          onWebGLInitialized={this.onWebGLInitialized}
+          onDeviceInitialized={this.onDeviceInitialized}
           onViewStateChange={this.onViewStateChange}
           viewState={this.getDeckViewState()}
           useDevicePixels={useDevicePixels}
