@@ -54,8 +54,8 @@ function generateNeuroglancerWashUKidneyConfig() {
       obsIndex: 'id',
       obsSets: [
         {
-          name: 'Glom',
-          column: 'id',
+          name: 'Gloms',
+          column: 'cell_type',
         },
 
       ],
@@ -72,8 +72,8 @@ function generateNeuroglancerWashUKidneyConfig() {
       obsIndex: 'id',
       obsSets: [
         {
-          name: 'Nerve',
-          column: 'id',
+          name: 'Nerves',
+          column: 'cell_type',
         },
 
       ],

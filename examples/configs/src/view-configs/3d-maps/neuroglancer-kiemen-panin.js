@@ -14,9 +14,9 @@ function generateNeuroglancerPaninConfiguration() {
   });
   const dataset = config.addDataset('My dataset').addFile({
     fileType: 'image.ome-tiff',
-    url: 'https://data-2.vitessce.io/data/kiemenetal/5xPanIn.ome.tiff',
+    url: 'https://data-2.vitessce.io/data/kiemenetal/5xHE_HE_norm.ome.tiff',
     options: {
-      offsetsUrl: 'https://data-2.vitessce.io/data/kiemenetal/5xPanIn.offsets.json',
+      offsetsUrl: 'https://data-2.vitessce.io/data/kiemenetal/5xHE_HE_norm.offsets.json',
     },
     coordinationValues: {
       fileUid: 'PanIn',
@@ -70,13 +70,25 @@ function generateNeuroglancerPaninConfiguration() {
       {
         fileUid: 'PanIn',
         spatialLayerOpacity: 1,
-        spatialTargetResolution: null,
+        spatialTargetResolution: 5,
+        photometricInterpretation: 'BlackIsZero',
+        volumetricRenderingAlgorithm: 'additive',
         imageChannel: CL([
           {
+            // Hematoxylin (nuclei): blue-purple
             spatialTargetC: 0,
-            spatialChannelColor: [255, 0, 0],
+            spatialChannelColor: [90, 60, 220],
             spatialChannelVisible: true,
             spatialChannelOpacity: 1.0,
+            spatialChannelWindow: [30, 220],
+          },
+          {
+            // Eosin (cytoplasm / stroma): pink
+            spatialTargetC: 1,
+            spatialChannelColor: [255, 80, 170],
+            spatialChannelVisible: true,
+            spatialChannelOpacity: 1.0,
+            spatialChannelWindow: [30, 255],
           },
         ]),
       },
