@@ -47,7 +47,8 @@
     "react": "catalog:",
     "react-dom": "catalog:",
     "vite": "catalog:",
-    "vitest": "catalog:"
+    "vitest": "catalog:",
+    "@vitessce/types": "workspace:*"
   },
   "peerDependencies": {
     "three": ">=0.162.0"

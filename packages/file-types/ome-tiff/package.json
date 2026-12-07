@@ -42,5 +42,8 @@
     "@vitessce/utils": "workspace:*",
     "d3-array": "catalog:",
     "lodash-es": "catalog:"
+  },
+  "devDependencies": {
+    "@vitessce/types": "workspace:*"
   }
 }

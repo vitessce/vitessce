@@ -6,6 +6,8 @@ import {
 } from '@vitessce/spatial-utils';
 import { ImageWrapper } from '@vitessce/image-utils';
 import { AbstractTwoStepLoader, LoaderResult } from '@vitessce/abstract';
+// Lets TypeScript name the inherited constructor parameter type in the declaration file.
+/** @import { LoaderParams } from '@vitessce/types' */
 import { CoordinationLevel as CL } from '@vitessce/config';
 import { getDebugMode, log } from '@vitessce/globals';
 
