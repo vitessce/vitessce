@@ -35,10 +35,10 @@
     "jpeg-lossless-decoder-js": "catalog:"
   },
   "devDependencies": {
-    "@rollup/plugin-commonjs": "^23.0.0",
-    "@rollup/plugin-node-resolve": "^15.0.0",
+    "@rollup/plugin-commonjs": "^29.1.0",
+    "@rollup/plugin-node-resolve": "^16.0.3",
     "rimraf": "^3.0.2",
-    "rollup": "^2.0.0",
-    "rollup-plugin-web-worker-loader": "^1.0.0"
+    "rollup": "^4.70.0",
+    "rollup-plugin-web-worker-loader": "^1.7.0"
   }
 }
