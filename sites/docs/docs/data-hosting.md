@@ -110,7 +110,9 @@ For example, this [SpatialData folder](https://huggingface.co/datasets/cornhundr
 https://huggingface.co/datasets/cornhundred/SpatialData_with_spatial_tiles/resolve/main/pancreas_full.zarr
 ```
 
-[Open the example in the Vitessce App](https://app.vitessce.io/#?edit=false&source=https%3A%2F%2Fhuggingface.co%2Fdatasets%2Fcornhundred%2FSpatialData_with_spatial_tiles%2Fresolve%2Fmain%2Fpancreas_full.zarr%24spatialdata.zarr). The App's `source` parameter uses the store URL followed by `$spatialdata.zarr` to identify the file type. In a view config, set `fileType` to [`spatialdata.zarr`](/docs/data-file-types/#spatialdatazarr), put the resolved store URL in `url`, and set the file options for the SpatialData elements you want to display.
+[Open the example in the Vitessce App](https://app.vitessce.io/#?edit=false&source=https%3A%2F%2Fhuggingface.co%2Fdatasets%2Fcornhundred%2FSpatialData_with_spatial_tiles%2Fresolve%2Fmain%2Fpancreas_full.zarr%24spatialdata.zarr).
+
+Here, because the `.zarr` suffix is ambiguous regarding which type of object it contains (e.g., it does not use the more specific `.sdata.zarr` suffix), the App's `source` parameter specifies the store URL followed by `$spatialdata.zarr`. (This suffix handling is not HuggingFace-specific and would similarly apply to the other hosting platforms).
 
 In the App's `source` parameter, append `$anndata.zarr` for [AnnData stores](/docs/data-file-types/#anndatazarr) or `$image.ome-zarr` for [OME-Zarr images](/docs/data-file-types/#imageome-zarr).
 
