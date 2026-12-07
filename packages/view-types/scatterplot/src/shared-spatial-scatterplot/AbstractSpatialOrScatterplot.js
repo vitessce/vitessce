@@ -5,15 +5,6 @@ import { OrbitControls, PerspectiveCamera } from '../vendor/index.js';
 import { RawView } from './rawView.js';
 import { getCursor, getCursorWithTool } from './cursor.js';
 
-// The id that Spatial views use for Viv's ScaleBarLayer.
-const SCALEBAR_LAYER_ID = 'scalebar-layer';
-const SCALEBAR_VIEW_ID = 'scalebar';
-
-// Draw the scale bar only in its own view, and everything else only in the main view.
-function scaleBarLayerFilter({ layer, viewport }) {
-  return (viewport.id === SCALEBAR_VIEW_ID) === (layer.id === SCALEBAR_LAYER_ID);
-}
-
 const ROTATION_THRESHOLD = 1;
 const ZOOM_THRESHOLD = 0.01;
 const TRANSLATION_THRESHOLD = 2;
@@ -523,7 +514,7 @@ export default class AbstractSpatialOrScatterplot extends PureComponent {
   render() {
     const {
       deckRef, viewState, uuid, hideTools, hideRecenter, orbitAxis,
-      spatialCameraSnapshot, annotationActiveTool, width, height,
+      spatialCameraSnapshot, annotationActiveTool,
     } = this.props;
     const { device, tool } = this.state;
     const hasActiveTool = Boolean(tool || annotationActiveTool);
@@ -582,16 +573,6 @@ export default class AbstractSpatialOrScatterplot extends PureComponent {
       activeView = new deck.OrthographicView({ id: 'ortho' });
     }
 
-    // Viv's ScaleBarLayer draws in screen pixels, so it needs its own fixed view.
-    const views = [activeView];
-    if (!use3d && layers.some(l => l?.id === SCALEBAR_LAYER_ID)) {
-      views.push(new deck.OrthographicView({
-        id: SCALEBAR_VIEW_ID,
-        controller: false,
-        viewState: { target: [width / 2, height / 2, 0], zoom: 0 },
-      }));
-    }
-
     const showCellSelectionTools = this.obsSegmentationsData !== null;
     const showPanTool = layers.length > 0;
     // For large datasets or ray casting, the visual quality takes only a small
@@ -628,8 +609,7 @@ export default class AbstractSpatialOrScatterplot extends PureComponent {
         <deck.DeckGL
           id={`deckgl-overlay-${uuid}`}
           ref={deckRef}
-          views={views}
-          layerFilter={scaleBarLayerFilter}
+          views={[activeView]}
           layers={
             device && viewState.target.slice(0, 2).every(i => typeof i === 'number')
               ? layers

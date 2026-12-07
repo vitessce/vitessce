@@ -5,6 +5,7 @@ import { isEqual } from 'lodash-es';
 import { Matrix4 } from 'math.gl';
 import {
   deck, viv, getSelectionLayer, ScaledExpressionExtension, AnnotationLayer, SpotLayer,
+  ScaleBarLayer,
 } from '@vitessce/gl';
 import { filterSelection } from '@vitessce/spatial-utils';
 import { PALETTE, getDefaultColor } from '@vitessce/utils';
@@ -1094,12 +1095,12 @@ class Spatial extends AbstractSpatialOrScatterplot {
     // Just get the first layer/loader since they should all be spatially
     // resolved and therefore have the same unit size scale.
     if (!viewState || !width || !height || use3d) return null;
-    return new viv.ScaleBarLayer({
+    return new ScaleBarLayer({
       id: 'scalebar-layer',
       unit: 'um',
       size: 1,
       snap: true,
-      // Rendered in a screen-space view (see AbstractSpatialOrScatterplot).
+      // Drawn in screen pixels: see ScaleBarLayer in @vitessce/gl.
       imageViewState: { ...viewState, width, height },
       width,
       height,
