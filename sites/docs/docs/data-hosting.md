@@ -114,7 +114,6 @@ https://huggingface.co/datasets/cornhundred/SpatialData_with_spatial_tiles/resol
 
 Here, because the `.zarr` suffix is ambiguous regarding which type of object it contains (e.g., it does not use the more specific `.sdata.zarr` suffix), the App's `source` parameter specifies the store URL followed by `$spatialdata.zarr`. (This suffix handling is not HuggingFace-specific and would similarly apply to the other hosting platforms).
 
-In the App's `source` parameter, append `$anndata.zarr` for [AnnData stores](/docs/data-file-types/#anndatazarr) or `$image.ome-zarr` for [OME-Zarr images](/docs/data-file-types/#imageome-zarr).
 
 ## Local
 
