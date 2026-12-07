@@ -17,6 +17,27 @@ Vitessce still bundles these libraries, so most apps need no changes.
 - The `luma` namespace of `@vitessce/gl` no longer exports `Texture2D`. Create textures with `device.createTexture()` instead (see the [luma.gl upgrade guide](https://luma.gl/docs/upgrade-guide)).
 - Plugins with custom deck.gl layers must follow the [deck.gl v9 upgrade guide](https://deck.gl/docs/upgrade-guide). In particular, shaders must use GLSL 3.00 and uniform buffers.
 
+### React 19 only
+
+Vitessce v5 requires React 19 (`react` and `react-dom` `^19.0.0`). React 18 is no longer supported.
+For the ThreeJS-based views, the peer dependencies are now `@react-three/fiber` v9 and `@react-three/drei` v10.
+
+If you load Vitessce with an import map, point `react`, `react/jsx-runtime`, `react-dom` and `react-dom/client` to React 19 builds, for example `https://esm.sh/react@19.2.6`.
+
+### Zod 4
+
+The `z` export of `vitessce` is now [Zod 4](https://zod.dev/v4) (previously Zod 3).
+This affects plugins that define schemas, such as the `valueSchema` of a `PluginCoordinationType` or the `optionsSchema` of a `PluginFileType`.
+See the [Zod 4 migration guide](https://zod.dev/v4/changelog). The most common change is that `z.record()` requires both a key schema and a value schema:
+
+```diff
+- z.record(z.number())
++ z.record(z.string(), z.number())
+```
+
+Validation error messages also changed (for example, `Unrecognized key: "x"` instead of `Unrecognized key(s) in object: 'x'`).
+The JSON schemas in `@vitessce/json-schema` are now generated with Zod's built-in `z.toJSONSchema` (still JSON Schema draft 7, in the same file layout).
+
 ## v3 to v4
 
 ### React 19
