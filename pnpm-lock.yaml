@@ -126,8 +126,8 @@ catalogs:
       specifier: 0.2.0
       version: 0.2.0
     apache-arrow:
-      specifier: ^17.0.0
-      version: 17.0.0
+      specifier: ^21.2.0
+      version: 21.2.0
     clsx:
       specifier: ^2.1.1
       version: 2.1.1
@@ -356,10 +356,10 @@ importers:
         version: 5.59.7(eslint@8.25.0)(typescript@5.5.3)
       '@vitejs/plugin-react':
         specifier: 'catalog:'
-        version: 4.7.0(vite@7.1.4(jiti@1.21.7)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0))
+        version: 4.7.0(vite@7.1.4(@types/node@25.9.12)(jiti@1.21.7)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0))
       '@vitest/coverage-v8':
         specifier: 'catalog:'
-        version: 3.2.4(vitest@3.2.4(@types/debug@4.1.12)(@vitest/ui@3.2.4)(jiti@1.21.7)(jsdom@26.1.0)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0))
+        version: 3.2.4(vitest@3.2.4(@types/debug@4.1.12)(@types/node@25.9.12)(@vitest/ui@3.2.4)(jiti@1.21.7)(jsdom@26.1.0)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0))
       '@vitest/ui':
         specifier: 'catalog:'
         version: 3.2.4(vitest@3.2.4)
@@ -449,13 +449,13 @@ importers:
         version: 8.4.2
       vite:
         specifier: 'catalog:'
-        version: 7.1.4(jiti@1.21.7)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
+        version: 7.1.4(@types/node@25.9.12)(jiti@1.21.7)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
       vitest:
         specifier: 'catalog:'
-        version: 3.2.4(@types/debug@4.1.12)(@vitest/ui@3.2.4)(jiti@1.21.7)(jsdom@26.1.0)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
+        version: 3.2.4(@types/debug@4.1.12)(@types/node@25.9.12)(@vitest/ui@3.2.4)(jiti@1.21.7)(jsdom@26.1.0)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
       vitest-canvas-mock:
         specifier: ^0.3.3
-        version: 0.3.3(vitest@3.2.4(@types/debug@4.1.12)(@vitest/ui@3.2.4)(jiti@1.21.7)(jsdom@26.1.0)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0))
+        version: 0.3.3(vitest@3.2.4(@types/debug@4.1.12)(@types/node@25.9.12)(@vitest/ui@3.2.4)(jiti@1.21.7)(jsdom@26.1.0)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0))
 
   examples/configs:
     dependencies:
@@ -559,10 +559,10 @@ importers:
     devDependencies:
       vite:
         specifier: 'catalog:'
-        version: 7.1.4(jiti@1.21.7)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
+        version: 7.1.4(@types/node@25.9.12)(jiti@1.21.7)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
       vitest:
         specifier: 'catalog:'
-        version: 3.2.4(@types/debug@4.1.12)(@vitest/ui@3.2.4)(jiti@1.21.7)(jsdom@26.1.0)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
+        version: 3.2.4(@types/debug@4.1.12)(@types/node@25.9.12)(@vitest/ui@3.2.4)(jiti@1.21.7)(jsdom@26.1.0)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
 
   packages/error:
     devDependencies:
@@ -574,10 +574,10 @@ importers:
         version: 19.2.6(react@19.2.6)
       vite:
         specifier: 'catalog:'
-        version: 7.1.4(jiti@1.21.7)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
+        version: 7.1.4(@types/node@25.9.12)(jiti@1.21.7)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
       vitest:
         specifier: 'catalog:'
-        version: 3.2.4(@types/debug@4.1.12)(@vitest/ui@3.2.4)(jiti@1.21.7)(jsdom@26.1.0)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
+        version: 3.2.4(@types/debug@4.1.12)(@types/node@25.9.12)(@vitest/ui@3.2.4)(jiti@1.21.7)(jsdom@26.1.0)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
 
   packages/file-types/abstract:
     dependencies:
@@ -666,10 +666,10 @@ importers:
         version: 0.162.0
       vite:
         specifier: 'catalog:'
-        version: 7.1.4(jiti@1.21.7)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
+        version: 7.1.4(@types/node@25.9.12)(jiti@1.21.7)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
       vitest:
         specifier: 'catalog:'
-        version: 3.2.4(@types/debug@4.1.12)(@vitest/ui@3.2.4)(jiti@1.21.7)(jsdom@26.1.0)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
+        version: 3.2.4(@types/debug@4.1.12)(@types/node@25.9.12)(@vitest/ui@3.2.4)(jiti@1.21.7)(jsdom@26.1.0)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
 
   packages/file-types/json:
     dependencies:
@@ -805,10 +805,10 @@ importers:
         version: 2.4.11
       vite:
         specifier: 'catalog:'
-        version: 7.1.4(jiti@1.21.7)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
+        version: 7.1.4(@types/node@25.9.12)(jiti@1.21.7)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
       vitest:
         specifier: 'catalog:'
-        version: 3.2.4(@types/debug@4.1.12)(@vitest/ui@3.2.4)(jiti@1.21.7)(jsdom@26.1.0)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
+        version: 3.2.4(@types/debug@4.1.12)(@types/node@25.9.12)(@vitest/ui@3.2.4)(jiti@1.21.7)(jsdom@26.1.0)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
 
   packages/file-types/spatial-zarr:
     dependencies:
@@ -841,7 +841,7 @@ importers:
         version: link:../../utils/zarr-utils
       apache-arrow:
         specifier: 'catalog:'
-        version: 17.0.0
+        version: 21.2.0
       d3-array:
         specifier: 'catalog:'
         version: 3.2.5
@@ -899,7 +899,7 @@ importers:
         version: link:../../utils/zarr-utils
       apache-arrow:
         specifier: 'catalog:'
-        version: 17.0.0
+        version: 21.2.0
       d3-array:
         specifier: 'catalog:'
         version: 3.2.5
@@ -1055,7 +1055,7 @@ importers:
     devDependencies:
       '@vitejs/plugin-react':
         specifier: 'catalog:'
-        version: 4.7.0(vite@7.1.4(jiti@1.21.7)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0))
+        version: 4.7.0(vite@7.1.4(@types/node@25.9.12)(jiti@1.21.7)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0))
       cross-env:
         specifier: ^7.0.0
         version: 7.0.3
@@ -1064,10 +1064,10 @@ importers:
         version: 3.0.2
       vite:
         specifier: 'catalog:'
-        version: 7.1.4(jiti@1.21.7)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
+        version: 7.1.4(@types/node@25.9.12)(jiti@1.21.7)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
       vite-plugin-svgr:
         specifier: ^2.2.1
-        version: 2.2.2(rollup@3.23.0)(vite@7.1.4(jiti@1.21.7)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0))
+        version: 2.2.2(rollup@3.23.0)(vite@7.1.4(@types/node@25.9.12)(jiti@1.21.7)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0))
 
   packages/json-schema:
     dependencies:
@@ -1083,7 +1083,7 @@ importers:
         version: 26.1.0
       vite-node:
         specifier: 'catalog:'
-        version: 3.2.4(jiti@1.21.7)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
+        version: 3.2.4(@types/node@25.9.12)(jiti@1.21.7)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
 
   packages/launcher:
     dependencies:
@@ -1126,10 +1126,10 @@ importers:
         version: 19.2.6
       vite:
         specifier: 'catalog:'
-        version: 7.1.4(jiti@1.21.7)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
+        version: 7.1.4(@types/node@25.9.12)(jiti@1.21.7)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
       vitest:
         specifier: 'catalog:'
-        version: 3.2.4(@types/debug@4.1.12)(@vitest/ui@3.2.4)(jiti@1.21.7)(jsdom@26.1.0)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
+        version: 3.2.4(@types/debug@4.1.12)(@types/node@25.9.12)(@vitest/ui@3.2.4)(jiti@1.21.7)(jsdom@26.1.0)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
 
   packages/legend:
     dependencies:
@@ -1202,10 +1202,10 @@ importers:
         version: 19.2.6
       vite:
         specifier: 'catalog:'
-        version: 7.1.4(jiti@1.21.7)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
+        version: 7.1.4(@types/node@25.9.12)(jiti@1.21.7)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
       vitest:
         specifier: 'catalog:'
-        version: 3.2.4(@types/debug@4.1.12)(@vitest/ui@3.2.4)(jiti@1.21.7)(jsdom@26.1.0)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
+        version: 3.2.4(@types/debug@4.1.12)(@types/node@25.9.12)(@vitest/ui@3.2.4)(jiti@1.21.7)(jsdom@26.1.0)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
 
   packages/main/all:
     dependencies:
@@ -1338,7 +1338,7 @@ importers:
         version: 19.2.6(react@19.2.6)
       vitest:
         specifier: 'catalog:'
-        version: 3.2.4(@types/debug@4.1.12)(@vitest/ui@3.2.4)(jiti@1.21.7)(jsdom@26.1.0)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
+        version: 3.2.4(@types/debug@4.1.12)(@types/node@25.9.12)(@vitest/ui@3.2.4)(jiti@1.21.7)(jsdom@26.1.0)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
 
   packages/main/comparative:
     dependencies:
@@ -1411,7 +1411,7 @@ importers:
     devDependencies:
       '@vitejs/plugin-react':
         specifier: 'catalog:'
-        version: 4.7.0(vite@7.1.4(jiti@1.21.7)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0))
+        version: 4.7.0(vite@7.1.4(@types/node@25.9.12)(jiti@1.21.7)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0))
       cross-env:
         specifier: ^7.0.0
         version: 7.0.3
@@ -1423,10 +1423,10 @@ importers:
         version: 5.8.3(rollup@3.23.0)
       vite:
         specifier: 'catalog:'
-        version: 7.1.4(jiti@1.21.7)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
+        version: 7.1.4(@types/node@25.9.12)(jiti@1.21.7)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
       vitest:
         specifier: 'catalog:'
-        version: 3.2.4(@types/debug@4.1.12)(@vitest/ui@3.2.4)(jiti@1.21.7)(jsdom@26.1.0)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
+        version: 3.2.4(@types/debug@4.1.12)(@types/node@25.9.12)(@vitest/ui@3.2.4)(jiti@1.21.7)(jsdom@26.1.0)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
 
   packages/main/dev:
     dependencies:
@@ -1451,7 +1451,7 @@ importers:
     devDependencies:
       '@vitejs/plugin-react':
         specifier: 'catalog:'
-        version: 4.7.0(vite@7.1.4(jiti@1.21.7)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0))
+        version: 4.7.0(vite@7.1.4(@types/node@25.9.12)(jiti@1.21.7)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0))
       cross-env:
         specifier: ^7.0.0
         version: 7.0.3
@@ -1460,7 +1460,7 @@ importers:
         version: 3.0.2
       vite:
         specifier: 'catalog:'
-        version: 7.1.4(jiti@1.21.7)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
+        version: 7.1.4(@types/node@25.9.12)(jiti@1.21.7)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
 
   packages/main/prod:
     dependencies:
@@ -1503,7 +1503,7 @@ importers:
     devDependencies:
       '@vitejs/plugin-react':
         specifier: 'catalog:'
-        version: 4.7.0(vite@7.1.4(jiti@1.21.7)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0))
+        version: 4.7.0(vite@7.1.4(@types/node@25.9.12)(jiti@1.21.7)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0))
       cross-env:
         specifier: ^7.0.0
         version: 7.0.3
@@ -1515,7 +1515,7 @@ importers:
         version: 5.8.3(rollup@3.23.0)
       vite:
         specifier: 'catalog:'
-        version: 7.1.4(jiti@1.21.7)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
+        version: 7.1.4(@types/node@25.9.12)(jiti@1.21.7)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
 
   packages/neuroglancer-workers:
     devDependencies:
@@ -1543,10 +1543,10 @@ importers:
         version: 19.1.6
       vite:
         specifier: 'catalog:'
-        version: 7.1.4(jiti@1.21.7)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
+        version: 7.1.4(@types/node@25.9.12)(jiti@1.21.7)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
       vitest:
         specifier: 'catalog:'
-        version: 3.2.4(@types/debug@4.1.12)(@vitest/ui@3.2.4)(jiti@1.21.7)(jsdom@26.1.0)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
+        version: 3.2.4(@types/debug@4.1.12)(@types/node@25.9.12)(@vitest/ui@3.2.4)(jiti@1.21.7)(jsdom@26.1.0)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
 
   packages/radiology-workers:
     dependencies:
@@ -1620,10 +1620,10 @@ importers:
     devDependencies:
       vite:
         specifier: 'catalog:'
-        version: 7.1.4(jiti@1.21.7)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
+        version: 7.1.4(@types/node@25.9.12)(jiti@1.21.7)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
       vitest:
         specifier: 'catalog:'
-        version: 3.2.4(@types/debug@4.1.12)(@vitest/ui@3.2.4)(jiti@1.21.7)(jsdom@26.1.0)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
+        version: 3.2.4(@types/debug@4.1.12)(@types/node@25.9.12)(@vitest/ui@3.2.4)(jiti@1.21.7)(jsdom@26.1.0)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
 
   packages/styles:
     dependencies:
@@ -1669,10 +1669,10 @@ importers:
         version: 19.2.6(react@19.2.6)
       vite:
         specifier: 'catalog:'
-        version: 7.1.4(jiti@1.21.7)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
+        version: 7.1.4(@types/node@25.9.12)(jiti@1.21.7)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
       vitest:
         specifier: 'catalog:'
-        version: 3.2.4(@types/debug@4.1.12)(@vitest/ui@3.2.4)(jiti@1.21.7)(jsdom@26.1.0)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
+        version: 3.2.4(@types/debug@4.1.12)(@types/node@25.9.12)(@vitest/ui@3.2.4)(jiti@1.21.7)(jsdom@26.1.0)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
 
   packages/tooltip:
     dependencies:
@@ -1700,10 +1700,10 @@ importers:
         version: 19.2.6(react@19.2.6)
       vite:
         specifier: 'catalog:'
-        version: 7.1.4(jiti@1.21.7)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
+        version: 7.1.4(@types/node@25.9.12)(jiti@1.21.7)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
       vitest:
         specifier: 'catalog:'
-        version: 3.2.4(@types/debug@4.1.12)(@vitest/ui@3.2.4)(jiti@1.21.7)(jsdom@26.1.0)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
+        version: 3.2.4(@types/debug@4.1.12)(@types/node@25.9.12)(@vitest/ui@3.2.4)(jiti@1.21.7)(jsdom@26.1.0)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
 
   packages/types:
     dependencies:
@@ -1719,10 +1719,10 @@ importers:
         version: 19.1.6
       vite:
         specifier: 'catalog:'
-        version: 7.1.4(jiti@1.21.7)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
+        version: 7.1.4(@types/node@25.9.12)(jiti@1.21.7)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
       vitest:
         specifier: 'catalog:'
-        version: 3.2.4(@types/debug@4.1.12)(@vitest/ui@3.2.4)(jiti@1.21.7)(jsdom@26.1.0)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
+        version: 3.2.4(@types/debug@4.1.12)(@types/node@25.9.12)(@vitest/ui@3.2.4)(jiti@1.21.7)(jsdom@26.1.0)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
 
   packages/utils/export-utils:
     dependencies:
@@ -1756,10 +1756,10 @@ importers:
     devDependencies:
       vite:
         specifier: 'catalog:'
-        version: 7.1.4(jiti@1.21.7)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
+        version: 7.1.4(@types/node@25.9.12)(jiti@1.21.7)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
       vitest:
         specifier: 'catalog:'
-        version: 3.2.4(@types/debug@4.1.12)(@vitest/ui@3.2.4)(jiti@1.21.7)(jsdom@26.1.0)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
+        version: 3.2.4(@types/debug@4.1.12)(@types/node@25.9.12)(@vitest/ui@3.2.4)(jiti@1.21.7)(jsdom@26.1.0)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
 
   packages/utils/other-utils:
     dependencies:
@@ -1914,10 +1914,10 @@ importers:
         version: 19.2.6
       vite:
         specifier: 'catalog:'
-        version: 7.1.4(jiti@1.21.7)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
+        version: 7.1.4(@types/node@25.9.12)(jiti@1.21.7)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
       vitest:
         specifier: 'catalog:'
-        version: 3.2.4(@types/debug@4.1.12)(@vitest/ui@3.2.4)(jiti@1.21.7)(jsdom@26.1.0)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
+        version: 3.2.4(@types/debug@4.1.12)(@types/node@25.9.12)(@vitest/ui@3.2.4)(jiti@1.21.7)(jsdom@26.1.0)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
 
   packages/view-types/annotation-controller:
     dependencies:
@@ -1954,10 +1954,10 @@ importers:
         version: 19.2.6(react@19.2.6)
       vite:
         specifier: 'catalog:'
-        version: 7.1.4(jiti@1.21.7)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
+        version: 7.1.4(@types/node@25.9.12)(jiti@1.21.7)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
       vitest:
         specifier: 'catalog:'
-        version: 3.2.4(@types/debug@4.1.12)(@vitest/ui@3.2.4)(jiti@1.21.7)(jsdom@26.1.0)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
+        version: 3.2.4(@types/debug@4.1.12)(@types/node@25.9.12)(@vitest/ui@3.2.4)(jiti@1.21.7)(jsdom@26.1.0)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
 
   packages/view-types/biomarker-select:
     dependencies:
@@ -2006,10 +2006,10 @@ importers:
         version: 19.2.6(react@19.2.6)
       vite:
         specifier: 'catalog:'
-        version: 7.1.4(jiti@1.21.7)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
+        version: 7.1.4(@types/node@25.9.12)(jiti@1.21.7)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
       vitest:
         specifier: 'catalog:'
-        version: 3.2.4(@types/debug@4.1.12)(@vitest/ui@3.2.4)(jiti@1.21.7)(jsdom@26.1.0)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
+        version: 3.2.4(@types/debug@4.1.12)(@types/node@25.9.12)(@vitest/ui@3.2.4)(jiti@1.21.7)(jsdom@26.1.0)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
 
   packages/view-types/description:
     dependencies:
@@ -2040,10 +2040,10 @@ importers:
         version: 19.2.6(react@19.2.6)
       vite:
         specifier: 'catalog:'
-        version: 7.1.4(jiti@1.21.7)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
+        version: 7.1.4(@types/node@25.9.12)(jiti@1.21.7)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
       vitest:
         specifier: 'catalog:'
-        version: 3.2.4(@types/debug@4.1.12)(@vitest/ui@3.2.4)(jiti@1.21.7)(jsdom@26.1.0)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
+        version: 3.2.4(@types/debug@4.1.12)(@types/node@25.9.12)(@vitest/ui@3.2.4)(jiti@1.21.7)(jsdom@26.1.0)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
 
   packages/view-types/feature-list:
     dependencies:
@@ -2092,10 +2092,10 @@ importers:
         version: 19.2.6(react@19.2.6)
       vite:
         specifier: 'catalog:'
-        version: 7.1.4(jiti@1.21.7)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
+        version: 7.1.4(@types/node@25.9.12)(jiti@1.21.7)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
       vitest:
         specifier: 'catalog:'
-        version: 3.2.4(@types/debug@4.1.12)(@vitest/ui@3.2.4)(jiti@1.21.7)(jsdom@26.1.0)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
+        version: 3.2.4(@types/debug@4.1.12)(@types/node@25.9.12)(@vitest/ui@3.2.4)(jiti@1.21.7)(jsdom@26.1.0)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
 
   packages/view-types/genomic-profiles:
     dependencies:
@@ -2135,10 +2135,10 @@ importers:
         version: 19.2.6(react@19.2.6)
       vite:
         specifier: 'catalog:'
-        version: 7.1.4(jiti@1.21.7)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
+        version: 7.1.4(@types/node@25.9.12)(jiti@1.21.7)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
       vitest:
         specifier: 'catalog:'
-        version: 3.2.4(@types/debug@4.1.12)(@vitest/ui@3.2.4)(jiti@1.21.7)(jsdom@26.1.0)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
+        version: 3.2.4(@types/debug@4.1.12)(@types/node@25.9.12)(@vitest/ui@3.2.4)(jiti@1.21.7)(jsdom@26.1.0)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
 
   packages/view-types/heatmap:
     dependencies:
@@ -2193,10 +2193,10 @@ importers:
         version: 19.2.6(react@19.2.6)
       vite:
         specifier: 'catalog:'
-        version: 7.1.4(jiti@1.21.7)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
+        version: 7.1.4(@types/node@25.9.12)(jiti@1.21.7)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
       vitest:
         specifier: 'catalog:'
-        version: 3.2.4(@types/debug@4.1.12)(@vitest/ui@3.2.4)(jiti@1.21.7)(jsdom@26.1.0)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
+        version: 3.2.4(@types/debug@4.1.12)(@types/node@25.9.12)(@vitest/ui@3.2.4)(jiti@1.21.7)(jsdom@26.1.0)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
 
   packages/view-types/layer-controller:
     dependencies:
@@ -2236,10 +2236,10 @@ importers:
         version: 19.2.6(react@19.2.6)
       vite:
         specifier: 'catalog:'
-        version: 7.1.4(jiti@1.21.7)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
+        version: 7.1.4(@types/node@25.9.12)(jiti@1.21.7)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
       vitest:
         specifier: 'catalog:'
-        version: 3.2.4(@types/debug@4.1.12)(@vitest/ui@3.2.4)(jiti@1.21.7)(jsdom@26.1.0)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
+        version: 3.2.4(@types/debug@4.1.12)(@types/node@25.9.12)(@vitest/ui@3.2.4)(jiti@1.21.7)(jsdom@26.1.0)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
 
   packages/view-types/layer-controller-beta:
     dependencies:
@@ -2303,10 +2303,10 @@ importers:
         version: 19.2.6(react@19.2.6)
       vite:
         specifier: 'catalog:'
-        version: 7.1.4(jiti@1.21.7)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
+        version: 7.1.4(@types/node@25.9.12)(jiti@1.21.7)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
       vitest:
         specifier: 'catalog:'
-        version: 3.2.4(@types/debug@4.1.12)(@vitest/ui@3.2.4)(jiti@1.21.7)(jsdom@26.1.0)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
+        version: 3.2.4(@types/debug@4.1.12)(@types/node@25.9.12)(@vitest/ui@3.2.4)(jiti@1.21.7)(jsdom@26.1.0)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
 
   packages/view-types/link-controller:
     dependencies:
@@ -2340,10 +2340,10 @@ importers:
         version: 19.2.6(react@19.2.6)
       vite:
         specifier: 'catalog:'
-        version: 7.1.4(jiti@1.21.7)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
+        version: 7.1.4(@types/node@25.9.12)(jiti@1.21.7)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
       vitest:
         specifier: 'catalog:'
-        version: 3.2.4(@types/debug@4.1.12)(@vitest/ui@3.2.4)(jiti@1.21.7)(jsdom@26.1.0)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
+        version: 3.2.4(@types/debug@4.1.12)(@types/node@25.9.12)(@vitest/ui@3.2.4)(jiti@1.21.7)(jsdom@26.1.0)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
 
   packages/view-types/neuroglancer:
     dependencies:
@@ -2395,16 +2395,16 @@ importers:
         version: 19.2.6(react@19.2.6)
       vite:
         specifier: 'catalog:'
-        version: 7.1.4(jiti@1.21.7)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
+        version: 7.1.4(@types/node@25.9.12)(jiti@1.21.7)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
       vitest:
         specifier: 'catalog:'
-        version: 3.2.4(@types/debug@4.1.12)(@vitest/ui@3.2.4)(jiti@1.21.7)(jsdom@26.1.0)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
+        version: 3.2.4(@types/debug@4.1.12)(@types/node@25.9.12)(@vitest/ui@3.2.4)(jiti@1.21.7)(jsdom@26.1.0)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
 
   packages/view-types/obs-sets-manager:
     dependencies:
       '@rc-component/tooltip':
         specifier: 1.2.0
-        version: 1.2.0(father@4.5.5(@babel/core@7.28.0)(styled-components@6.1.18(react-dom@19.2.6(react@19.2.6))(react@19.2.6))(type-fest@2.19.0)(webpack-dev-server@4.15.2(webpack@5.99.9))(webpack@5.99.9))(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
+        version: 1.2.0(father@4.5.5(@babel/core@7.28.0)(@types/node@25.9.12)(styled-components@6.1.18(react-dom@19.2.6(react@19.2.6))(react@19.2.6))(type-fest@2.19.0)(webpack-dev-server@4.15.2(webpack@5.99.9))(webpack@5.99.9))(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
       '@vitessce/constants-internal':
         specifier: workspace:*
         version: link:../../constants-internal
@@ -2444,10 +2444,10 @@ importers:
         version: 19.2.6(react@19.2.6)
       vite:
         specifier: 'catalog:'
-        version: 7.1.4(jiti@1.21.7)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
+        version: 7.1.4(@types/node@25.9.12)(jiti@1.21.7)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
       vitest:
         specifier: 'catalog:'
-        version: 3.2.4(@types/debug@4.1.12)(@vitest/ui@3.2.4)(jiti@1.21.7)(jsdom@26.1.0)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
+        version: 3.2.4(@types/debug@4.1.12)(@types/node@25.9.12)(@vitest/ui@3.2.4)(jiti@1.21.7)(jsdom@26.1.0)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
 
   packages/view-types/scatterplot:
     dependencies:
@@ -2505,10 +2505,10 @@ importers:
         version: 19.2.6(react@19.2.6)
       vite:
         specifier: 'catalog:'
-        version: 7.1.4(jiti@1.21.7)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
+        version: 7.1.4(@types/node@25.9.12)(jiti@1.21.7)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
       vitest:
         specifier: 'catalog:'
-        version: 3.2.4(@types/debug@4.1.12)(@vitest/ui@3.2.4)(jiti@1.21.7)(jsdom@26.1.0)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
+        version: 3.2.4(@types/debug@4.1.12)(@types/node@25.9.12)(@vitest/ui@3.2.4)(jiti@1.21.7)(jsdom@26.1.0)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
 
   packages/view-types/scatterplot-embedding:
     dependencies:
@@ -2554,10 +2554,10 @@ importers:
         version: 19.2.6(react@19.2.6)
       vite:
         specifier: 'catalog:'
-        version: 7.1.4(jiti@1.21.7)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
+        version: 7.1.4(@types/node@25.9.12)(jiti@1.21.7)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
       vitest:
         specifier: 'catalog:'
-        version: 3.2.4(@types/debug@4.1.12)(@vitest/ui@3.2.4)(jiti@1.21.7)(jsdom@26.1.0)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
+        version: 3.2.4(@types/debug@4.1.12)(@types/node@25.9.12)(@vitest/ui@3.2.4)(jiti@1.21.7)(jsdom@26.1.0)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
 
   packages/view-types/scatterplot-gating:
     dependencies:
@@ -2597,10 +2597,10 @@ importers:
         version: 19.2.6(react@19.2.6)
       vite:
         specifier: 'catalog:'
-        version: 7.1.4(jiti@1.21.7)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
+        version: 7.1.4(@types/node@25.9.12)(jiti@1.21.7)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
       vitest:
         specifier: 'catalog:'
-        version: 3.2.4(@types/debug@4.1.12)(@vitest/ui@3.2.4)(jiti@1.21.7)(jsdom@26.1.0)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
+        version: 3.2.4(@types/debug@4.1.12)(@types/node@25.9.12)(@vitest/ui@3.2.4)(jiti@1.21.7)(jsdom@26.1.0)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
 
   packages/view-types/spatial:
     dependencies:
@@ -2667,10 +2667,10 @@ importers:
         version: 19.2.6(react@19.2.6)
       vite:
         specifier: 'catalog:'
-        version: 7.1.4(jiti@1.21.7)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
+        version: 7.1.4(@types/node@25.9.12)(jiti@1.21.7)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
       vitest:
         specifier: 'catalog:'
-        version: 3.2.4(@types/debug@4.1.12)(@vitest/ui@3.2.4)(jiti@1.21.7)(jsdom@26.1.0)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
+        version: 3.2.4(@types/debug@4.1.12)(@types/node@25.9.12)(@vitest/ui@3.2.4)(jiti@1.21.7)(jsdom@26.1.0)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
 
   packages/view-types/spatial-accelerated:
     dependencies:
@@ -2746,10 +2746,10 @@ importers:
         version: 0.162.0
       vite:
         specifier: 'catalog:'
-        version: 7.1.4(jiti@1.21.7)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
+        version: 7.1.4(@types/node@25.9.12)(jiti@1.21.7)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
       vitest:
         specifier: 'catalog:'
-        version: 3.2.4(@types/debug@4.1.12)(@vitest/ui@3.2.4)(jiti@1.21.7)(jsdom@26.1.0)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
+        version: 3.2.4(@types/debug@4.1.12)(@types/node@25.9.12)(@vitest/ui@3.2.4)(jiti@1.21.7)(jsdom@26.1.0)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
 
   packages/view-types/spatial-beta:
     dependencies:
@@ -2822,10 +2822,10 @@ importers:
         version: 19.2.6(react@19.2.6)
       vite:
         specifier: 'catalog:'
-        version: 7.1.4(jiti@1.21.7)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
+        version: 7.1.4(@types/node@25.9.12)(jiti@1.21.7)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
       vitest:
         specifier: 'catalog:'
-        version: 3.2.4(@types/debug@4.1.12)(@vitest/ui@3.2.4)(jiti@1.21.7)(jsdom@26.1.0)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
+        version: 3.2.4(@types/debug@4.1.12)(@types/node@25.9.12)(@vitest/ui@3.2.4)(jiti@1.21.7)(jsdom@26.1.0)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
 
   packages/view-types/spatial-three:
     dependencies:
@@ -2898,10 +2898,10 @@ importers:
         version: 0.162.0
       vite:
         specifier: 'catalog:'
-        version: 7.1.4(jiti@1.21.7)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
+        version: 7.1.4(@types/node@25.9.12)(jiti@1.21.7)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
       vitest:
         specifier: 'catalog:'
-        version: 3.2.4(@types/debug@4.1.12)(@vitest/ui@3.2.4)(jiti@1.21.7)(jsdom@26.1.0)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
+        version: 3.2.4(@types/debug@4.1.12)(@types/node@25.9.12)(@vitest/ui@3.2.4)(jiti@1.21.7)(jsdom@26.1.0)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
 
   packages/view-types/statistical-plots:
     dependencies:
@@ -2971,10 +2971,10 @@ importers:
         version: 19.2.6(react@19.2.6)
       vite:
         specifier: 'catalog:'
-        version: 7.1.4(jiti@1.21.7)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
+        version: 7.1.4(@types/node@25.9.12)(jiti@1.21.7)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
       vitest:
         specifier: 'catalog:'
-        version: 3.2.4(@types/debug@4.1.12)(@vitest/ui@3.2.4)(jiti@1.21.7)(jsdom@26.1.0)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
+        version: 3.2.4(@types/debug@4.1.12)(@types/node@25.9.12)(@vitest/ui@3.2.4)(jiti@1.21.7)(jsdom@26.1.0)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
 
   packages/view-types/status:
     dependencies:
@@ -3005,10 +3005,10 @@ importers:
         version: 19.2.6(react@19.2.6)
       vite:
         specifier: 'catalog:'
-        version: 7.1.4(jiti@1.21.7)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
+        version: 7.1.4(@types/node@25.9.12)(jiti@1.21.7)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
       vitest:
         specifier: 'catalog:'
-        version: 3.2.4(@types/debug@4.1.12)(@vitest/ui@3.2.4)(jiti@1.21.7)(jsdom@26.1.0)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
+        version: 3.2.4(@types/debug@4.1.12)(@types/node@25.9.12)(@vitest/ui@3.2.4)(jiti@1.21.7)(jsdom@26.1.0)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
 
   packages/vit-s:
     dependencies:
@@ -3108,10 +3108,10 @@ importers:
         version: 19.2.6(react@19.2.6)
       vite:
         specifier: 'catalog:'
-        version: 7.1.4(jiti@1.21.7)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
+        version: 7.1.4(@types/node@25.9.12)(jiti@1.21.7)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
       vitest:
         specifier: 'catalog:'
-        version: 3.2.4(@types/debug@4.1.12)(@vitest/ui@3.2.4)(jiti@1.21.7)(jsdom@26.1.0)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
+        version: 3.2.4(@types/debug@4.1.12)(@types/node@25.9.12)(@vitest/ui@3.2.4)(jiti@1.21.7)(jsdom@26.1.0)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
 
   packages/workers:
     dependencies:
@@ -3173,10 +3173,10 @@ importers:
     devDependencies:
       '@vitejs/plugin-react':
         specifier: 'catalog:'
-        version: 4.7.0(vite@7.1.4(jiti@1.21.7)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0))
+        version: 4.7.0(vite@7.1.4(@types/node@25.9.12)(jiti@1.21.7)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0))
       vite:
         specifier: 'catalog:'
-        version: 7.1.4(jiti@1.21.7)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
+        version: 7.1.4(@types/node@25.9.12)(jiti@1.21.7)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
 
   sites/demo:
     dependencies:
@@ -3222,10 +3222,10 @@ importers:
     devDependencies:
       '@vitejs/plugin-basic-ssl':
         specifier: ^2.0.0
-        version: 2.2.0(vite@7.1.4(jiti@1.21.7)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0))
+        version: 2.2.0(vite@7.1.4(@types/node@25.9.12)(jiti@1.21.7)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0))
       '@vitejs/plugin-react':
         specifier: 'catalog:'
-        version: 4.7.0(vite@7.1.4(jiti@1.21.7)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0))
+        version: 4.7.0(vite@7.1.4(@types/node@25.9.12)(jiti@1.21.7)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0))
       cypress:
         specifier: ^15.21.2
         version: 15.21.2
@@ -3234,7 +3234,7 @@ importers:
         version: 1.89.1
       vite:
         specifier: 'catalog:'
-        version: 7.1.4(jiti@1.21.7)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
+        version: 7.1.4(@types/node@25.9.12)(jiti@1.21.7)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
 
   sites/docs:
     dependencies:
@@ -7812,6 +7812,9 @@ packages:
   '@types/node@20.16.10':
     resolution: {integrity: sha512-vQUKgWTjEIRFCvK6CyriPH3MZYiYlNy0fKiEYHWbcoWLEgs4opurGGKlebrTLqdSMIbXImH6XExNiIyNUv3WpA==}
 
+  '@types/node@25.9.12':
+    resolution: {integrity: sha512-49uWGmIcvfuuEnFIm83Pn7MGcDvdY8UQ3v3DF4O0ouWbElWTaT/HudacSntQwFrnLAgiMoKtXEVV5dFC+DZ2cQ==}
+
   '@types/normalize-package-data@2.4.1':
     resolution: {integrity: sha512-Gj7cI7z+98M282Tqmp2K5EIsoouUEzbBJhQQzDE3jSIRk6r9gsz0oUokqIUR4u1R3dMHo0pDHM7sNOHyhulypw==}
 
@@ -8399,6 +8402,10 @@ packages:
 
   apache-arrow@17.0.0:
     resolution: {integrity: sha512-X0p7auzdnGuhYMVKYINdQssS4EcKec9TCXyez/qtJt32DrIMGbzqiaMiQ0X6fQlQpw8Fl0Qygcv4dfRAr5Gu9Q==}
+    hasBin: true
+
+  apache-arrow@21.2.0:
+    resolution: {integrity: sha512-Hxe6Agq26gQOM954qpzYSllJBPJl+e16U5CkfuMUhLrNba+5nKkttIVlflaovN6oaTratqMGAO8H5u/aNhmHWQ==}
     hasBin: true
 
   arch@3.0.0:
@@ -10666,6 +10673,9 @@ packages:
   flatbuffers@24.3.25:
     resolution: {integrity: sha512-3HDgPbgiwWMI9zVB7VYBHaMrbOO7Gm0v+yD2FV/sCKj+9NDeVL7BOBYUuhWAQGKWOzBo8S9WdMvV0eixO233XQ==}
 
+  flatbuffers@25.9.23:
+    resolution: {integrity: sha512-MI1qs7Lo4Syw0EOzUl0xjs2lsoeqFku44KpngfIduHBYvzm8h2+7K8YMQh1JtVVVrUvhLpNwqVi4DERegUJhPQ==}
+
   flatted@2.0.2:
     resolution: {integrity: sha512-r5wGx7YeOwNWNlCA0wQ86zKyDLMQr+/RB8xy74M4hTphfmjlijTSSXGuH8rnvKZnfT9i+75zmd8jcKdMR4O6jA==}
 
@@ -11826,6 +11836,9 @@ packages:
 
   json-stringify-safe@5.0.1:
     resolution: {integrity: sha512-ZClg6AaYvamvYEE82d3Iyd3vSSIjQ+odgjaTzRuO3s7toCdFKczob2i0zCh7JE8kWn17yvAWhUVxvqGwUalsRA==}
+
+  json-with-bigint@3.5.13:
+    resolution: {integrity: sha512-kNq8c0VHwiWTX8JjrEWtav+XbzVp4Du/Oiv5gYoz43fU9f42FNi8JXpNnqC+FHfu54VSxsfrJ+1ObKcQ2r5DGQ==}
 
   json5@1.0.2:
     resolution: {integrity: sha512-g1MWMLBiz8FKi1e4w0UyVL3w+iJceWAFBAaBnnGKOpNa5f8TLktkbre1+s6oICydWAm+HRUGTmI+//xv2hvXYA==}
@@ -15612,6 +15625,9 @@ packages:
 
   undici-types@6.19.8:
     resolution: {integrity: sha512-ve2KP6f/JnbPBFyobGHuerC9g1FYGn/F8n1LWTwNxCEzd6IfqTwUQcNXgEtmmQ6DlRrC1hrSrBnCZPokRrDHjw==}
+
+  undici-types@7.24.6:
+    resolution: {integrity: sha512-WRNW+sJgj5OBN4/0JpHFqtqzhpbnV0GuB+OozA9gCL7a993SmU+1JBZCzLNxYsbMfIeDL+lTsphD5jN5N+n0zg==}
 
   unherit@1.1.3:
     resolution: {integrity: sha512-Ft16BJcnapDKp0+J/rqFC3Rrk6Y/Ng4nzsC028k2jdDII/rdZ7Wd3pPT/6+vIIxRagwRc9K0IUX0Ra4fKvw+WQ==}
@@ -20171,23 +20187,23 @@ snapshots:
 
   '@mediapipe/tasks-vision@0.10.17': {}
 
-  '@microsoft/api-extractor-model@7.28.17':
+  '@microsoft/api-extractor-model@7.28.17(@types/node@25.9.12)':
     dependencies:
       '@microsoft/tsdoc': 0.14.2
       '@microsoft/tsdoc-config': 0.16.2
-      '@rushstack/node-core-library': 4.3.0
+      '@rushstack/node-core-library': 4.3.0(@types/node@25.9.12)
     transitivePeerDependencies:
       - '@types/node'
 
-  '@microsoft/api-extractor@7.43.7':
+  '@microsoft/api-extractor@7.43.7(@types/node@25.9.12)':
     dependencies:
-      '@microsoft/api-extractor-model': 7.28.17
+      '@microsoft/api-extractor-model': 7.28.17(@types/node@25.9.12)
       '@microsoft/tsdoc': 0.14.2
       '@microsoft/tsdoc-config': 0.16.2
-      '@rushstack/node-core-library': 4.3.0
+      '@rushstack/node-core-library': 4.3.0(@types/node@25.9.12)
       '@rushstack/rig-package': 0.5.2
-      '@rushstack/terminal': 0.11.0
-      '@rushstack/ts-command-line': 4.21.0
+      '@rushstack/terminal': 0.11.0(@types/node@25.9.12)
+      '@rushstack/ts-command-line': 4.21.0(@types/node@25.9.12)
       lodash: 4.17.21
       minimatch: 3.0.8
       resolve: 1.22.10
@@ -20842,10 +20858,10 @@ snapshots:
 
   '@probe.gl/stats@4.1.2': {}
 
-  '@rc-component/father-plugin@2.1.3(father@4.5.5(@babel/core@7.28.0)(styled-components@6.1.18(react-dom@19.2.6(react@19.2.6))(react@19.2.6))(type-fest@2.19.0)(webpack-dev-server@4.15.2(webpack@5.99.9))(webpack@5.99.9))':
+  '@rc-component/father-plugin@2.1.3(father@4.5.5(@babel/core@7.28.0)(@types/node@25.9.12)(styled-components@6.1.18(react-dom@19.2.6(react@19.2.6))(react@19.2.6))(type-fest@2.19.0)(webpack-dev-server@4.15.2(webpack@5.99.9))(webpack@5.99.9))':
     dependencies:
       chalk: 4.1.2
-      father: 4.5.5(@babel/core@7.28.0)(styled-components@6.1.18(react-dom@19.2.6(react@19.2.6))(react@19.2.6))(type-fest@2.19.0)(webpack-dev-server@4.15.2(webpack@5.99.9))(webpack@5.99.9)
+      father: 4.5.5(@babel/core@7.28.0)(@types/node@25.9.12)(styled-components@6.1.18(react-dom@19.2.6(react@19.2.6))(react@19.2.6))(type-fest@2.19.0)(webpack-dev-server@4.15.2(webpack@5.99.9))(webpack@5.99.9)
       fs-extra: 11.3.0
 
   '@rc-component/motion@1.1.4(react-dom@19.2.6(react@19.2.6))(react@19.2.6)':
@@ -20869,9 +20885,9 @@ snapshots:
       react: 19.2.6
       react-dom: 19.2.6(react@19.2.6)
 
-  '@rc-component/tooltip@1.2.0(father@4.5.5(@babel/core@7.28.0)(styled-components@6.1.18(react-dom@19.2.6(react@19.2.6))(react@19.2.6))(type-fest@2.19.0)(webpack-dev-server@4.15.2(webpack@5.99.9))(webpack@5.99.9))(react-dom@19.2.6(react@19.2.6))(react@19.2.6)':
+  '@rc-component/tooltip@1.2.0(father@4.5.5(@babel/core@7.28.0)(@types/node@25.9.12)(styled-components@6.1.18(react-dom@19.2.6(react@19.2.6))(react@19.2.6))(type-fest@2.19.0)(webpack-dev-server@4.15.2(webpack@5.99.9))(webpack@5.99.9))(react-dom@19.2.6(react@19.2.6))(react@19.2.6)':
     dependencies:
-      '@rc-component/father-plugin': 2.1.3(father@4.5.5(@babel/core@7.28.0)(styled-components@6.1.18(react-dom@19.2.6(react@19.2.6))(react@19.2.6))(type-fest@2.19.0)(webpack-dev-server@4.15.2(webpack@5.99.9))(webpack@5.99.9))
+      '@rc-component/father-plugin': 2.1.3(father@4.5.5(@babel/core@7.28.0)(@types/node@25.9.12)(styled-components@6.1.18(react-dom@19.2.6(react@19.2.6))(react@19.2.6))(type-fest@2.19.0)(webpack-dev-server@4.15.2(webpack@5.99.9))(webpack@5.99.9))
       '@rc-component/trigger': 3.4.0(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
       '@rc-component/util': 1.2.1(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
       classnames: 2.3.2
@@ -22164,7 +22180,7 @@ snapshots:
   '@rollup/rollup-win32-x64-msvc@4.50.0':
     optional: true
 
-  '@rushstack/node-core-library@4.3.0':
+  '@rushstack/node-core-library@4.3.0(@types/node@25.9.12)':
     dependencies:
       fs-extra: 7.0.1
       import-lazy: 4.0.0
@@ -22172,20 +22188,24 @@ snapshots:
       resolve: 1.22.10
       semver: 7.5.4
       z-schema: 5.0.5
+    optionalDependencies:
+      '@types/node': 25.9.12
 
   '@rushstack/rig-package@0.5.2':
     dependencies:
       resolve: 1.22.10
       strip-json-comments: 3.1.1
 
-  '@rushstack/terminal@0.11.0':
+  '@rushstack/terminal@0.11.0(@types/node@25.9.12)':
     dependencies:
-      '@rushstack/node-core-library': 4.3.0
+      '@rushstack/node-core-library': 4.3.0(@types/node@25.9.12)
       supports-color: 8.1.1
+    optionalDependencies:
+      '@types/node': 25.9.12
 
-  '@rushstack/ts-command-line@4.21.0':
+  '@rushstack/ts-command-line@4.21.0(@types/node@25.9.12)':
     dependencies:
-      '@rushstack/terminal': 0.11.0
+      '@rushstack/terminal': 0.11.0(@types/node@25.9.12)
       '@types/argparse': 1.0.38
       argparse: 1.0.10
       string-argv: 0.3.2
@@ -23062,6 +23082,10 @@ snapshots:
     dependencies:
       undici-types: 6.19.8
 
+  '@types/node@25.9.12':
+    dependencies:
+      undici-types: 7.24.6
+
   '@types/normalize-package-data@2.4.1': {}
 
   '@types/offscreencanvas@2019.7.0': {}
@@ -23443,11 +23467,11 @@ snapshots:
 
   '@vercel/ncc@0.33.3': {}
 
-  '@vitejs/plugin-basic-ssl@2.2.0(vite@7.1.4(jiti@1.21.7)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0))':
+  '@vitejs/plugin-basic-ssl@2.2.0(vite@7.1.4(@types/node@25.9.12)(jiti@1.21.7)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0))':
     dependencies:
-      vite: 7.1.4(jiti@1.21.7)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
+      vite: 7.1.4(@types/node@25.9.12)(jiti@1.21.7)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
 
-  '@vitejs/plugin-react@4.7.0(vite@7.1.4(jiti@1.21.7)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0))':
+  '@vitejs/plugin-react@4.7.0(vite@7.1.4(@types/node@25.9.12)(jiti@1.21.7)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0))':
     dependencies:
       '@babel/core': 7.28.0
       '@babel/plugin-transform-react-jsx-self': 7.27.1(@babel/core@7.28.0)
@@ -23455,11 +23479,11 @@ snapshots:
       '@rolldown/pluginutils': 1.0.0-beta.27
       '@types/babel__core': 7.20.5
       react-refresh: 0.17.0
-      vite: 7.1.4(jiti@1.21.7)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
+      vite: 7.1.4(@types/node@25.9.12)(jiti@1.21.7)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
     transitivePeerDependencies:
       - supports-color
 
-  '@vitest/coverage-v8@3.2.4(vitest@3.2.4(@types/debug@4.1.12)(@vitest/ui@3.2.4)(jiti@1.21.7)(jsdom@26.1.0)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0))':
+  '@vitest/coverage-v8@3.2.4(vitest@3.2.4(@types/debug@4.1.12)(@types/node@25.9.12)(@vitest/ui@3.2.4)(jiti@1.21.7)(jsdom@26.1.0)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0))':
     dependencies:
       '@ampproject/remapping': 2.3.0
       '@bcoe/v8-coverage': 1.0.2
@@ -23474,7 +23498,7 @@ snapshots:
       std-env: 3.9.0
       test-exclude: 7.0.1
       tinyrainbow: 2.0.0
-      vitest: 3.2.4(@types/debug@4.1.12)(@vitest/ui@3.2.4)(jiti@1.21.7)(jsdom@26.1.0)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
+      vitest: 3.2.4(@types/debug@4.1.12)(@types/node@25.9.12)(@vitest/ui@3.2.4)(jiti@1.21.7)(jsdom@26.1.0)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
     transitivePeerDependencies:
       - supports-color
 
@@ -23486,13 +23510,13 @@ snapshots:
       chai: 5.2.0
       tinyrainbow: 2.0.0
 
-  '@vitest/mocker@3.2.4(vite@7.1.4(jiti@1.21.7)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0))':
+  '@vitest/mocker@3.2.4(vite@7.1.4(@types/node@25.9.12)(jiti@1.21.7)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0))':
     dependencies:
       '@vitest/spy': 3.2.4
       estree-walker: 3.0.3
       magic-string: 0.30.17
     optionalDependencies:
-      vite: 7.1.4(jiti@1.21.7)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
+      vite: 7.1.4(@types/node@25.9.12)(jiti@1.21.7)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
 
   '@vitest/pretty-format@3.2.4':
     dependencies:
@@ -23523,7 +23547,7 @@ snapshots:
       sirv: 3.0.1
       tinyglobby: 0.2.14
       tinyrainbow: 2.0.0
-      vitest: 3.2.4(@types/debug@4.1.12)(@vitest/ui@3.2.4)(jiti@1.21.7)(jsdom@26.1.0)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
+      vitest: 3.2.4(@types/debug@4.1.12)(@types/node@25.9.12)(@vitest/ui@3.2.4)(jiti@1.21.7)(jsdom@26.1.0)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
 
   '@vitest/utils@3.2.4':
     dependencies:
@@ -23921,6 +23945,13 @@ snapshots:
       command-line-usage: 7.0.3
       flatbuffers: 24.3.25
       json-bignum: 0.0.3
+      tslib: 2.8.1
+
+  apache-arrow@21.2.0:
+    dependencies:
+      '@types/node': 25.9.12
+      flatbuffers: 25.9.23
+      json-with-bigint: 3.5.13
       tslib: 2.8.1
 
   arch@3.0.0: {}
@@ -25000,7 +25031,7 @@ snapshots:
       postcss-modules-scope: 3.2.1(postcss@8.5.6)
       postcss-modules-values: 4.0.0(postcss@8.5.6)
       postcss-value-parser: 4.2.0
-      semver: 7.6.3
+      semver: 7.8.6
       webpack: 5.99.9
 
   css-minimizer-webpack-plugin@5.0.1(clean-css@5.3.3)(lightningcss@1.22.1)(webpack@5.99.9):
@@ -25728,7 +25759,7 @@ snapshots:
       '@one-ini/wasm': 0.1.1
       commander: 10.0.1
       minimatch: 9.0.1
-      semver: 7.6.3
+      semver: 7.8.6
 
   ee-first@1.1.1: {}
 
@@ -26575,9 +26606,9 @@ snapshots:
     dependencies:
       reusify: 1.0.4
 
-  father@4.5.5(@babel/core@7.28.0)(styled-components@6.1.18(react-dom@19.2.6(react@19.2.6))(react@19.2.6))(type-fest@2.19.0)(webpack-dev-server@4.15.2(webpack@5.99.9))(webpack@5.99.9):
+  father@4.5.5(@babel/core@7.28.0)(@types/node@25.9.12)(styled-components@6.1.18(react-dom@19.2.6(react@19.2.6))(react@19.2.6))(type-fest@2.19.0)(webpack-dev-server@4.15.2(webpack@5.99.9))(webpack@5.99.9):
     dependencies:
-      '@microsoft/api-extractor': 7.43.7
+      '@microsoft/api-extractor': 7.43.7(@types/node@25.9.12)
       '@umijs/babel-preset-umi': 4.4.11
       '@umijs/bundler-utils': 4.4.11
       '@umijs/bundler-webpack': 4.4.11(type-fest@2.19.0)(typescript@5.4.2)(webpack-dev-server@4.15.2(webpack@5.99.9))(webpack@5.99.9)
@@ -26757,6 +26788,8 @@ snapshots:
 
   flatbuffers@24.3.25: {}
 
+  flatbuffers@25.9.23: {}
+
   flatted@2.0.2: {}
 
   flatted@3.3.3: {}
@@ -26786,7 +26819,7 @@ snapshots:
       minimatch: 3.1.2
       node-abort-controller: 3.1.1
       schema-utils: 3.1.1
-      semver: 7.6.3
+      semver: 7.8.6
       tapable: 2.2.1
       typescript: 5.4.2
       webpack: 5.99.9
@@ -28172,6 +28205,8 @@ snapshots:
   json-stringify-pretty-compact@4.0.0: {}
 
   json-stringify-safe@5.0.1: {}
+
+  json-with-bigint@3.5.13: {}
 
   json5@1.0.2:
     dependencies:
@@ -32712,6 +32747,8 @@ snapshots:
 
   undici-types@6.19.8: {}
 
+  undici-types@7.24.6: {}
+
   unherit@1.1.3:
     dependencies:
       inherits: 2.0.4
@@ -33262,13 +33299,13 @@ snapshots:
       unist-util-stringify-position: 4.0.0
       vfile-message: 4.0.2
 
-  vite-node@3.2.4(jiti@1.21.7)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0):
+  vite-node@3.2.4(@types/node@25.9.12)(jiti@1.21.7)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0):
     dependencies:
       cac: 6.7.14
       debug: 4.4.1(supports-color@8.1.1)
       es-module-lexer: 1.7.0
       pathe: 2.0.3
-      vite: 7.1.4(jiti@1.21.7)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
+      vite: 7.1.4(@types/node@25.9.12)(jiti@1.21.7)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
     transitivePeerDependencies:
       - '@types/node'
       - jiti
@@ -33283,16 +33320,16 @@ snapshots:
       - tsx
       - yaml
 
-  vite-plugin-svgr@2.2.2(rollup@3.23.0)(vite@7.1.4(jiti@1.21.7)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)):
+  vite-plugin-svgr@2.2.2(rollup@3.23.0)(vite@7.1.4(@types/node@25.9.12)(jiti@1.21.7)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)):
     dependencies:
       '@rollup/pluginutils': 5.0.1(rollup@3.23.0)
       '@svgr/core': 6.5.1
-      vite: 7.1.4(jiti@1.21.7)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
+      vite: 7.1.4(@types/node@25.9.12)(jiti@1.21.7)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
     transitivePeerDependencies:
       - rollup
       - supports-color
 
-  vite@7.1.4(jiti@1.21.7)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0):
+  vite@7.1.4(@types/node@25.9.12)(jiti@1.21.7)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0):
     dependencies:
       esbuild: 0.25.5
       fdir: 6.5.0(picomatch@4.0.3)
@@ -33301,22 +33338,23 @@ snapshots:
       rollup: 4.50.0
       tinyglobby: 0.2.14
     optionalDependencies:
+      '@types/node': 25.9.12
       fsevents: 2.3.3
       jiti: 1.21.7
       lightningcss: 1.22.1
       sass: 1.89.1
       terser: 5.40.0
 
-  vitest-canvas-mock@0.3.3(vitest@3.2.4(@types/debug@4.1.12)(@vitest/ui@3.2.4)(jiti@1.21.7)(jsdom@26.1.0)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)):
+  vitest-canvas-mock@0.3.3(vitest@3.2.4(@types/debug@4.1.12)(@types/node@25.9.12)(@vitest/ui@3.2.4)(jiti@1.21.7)(jsdom@26.1.0)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)):
     dependencies:
       jest-canvas-mock: 2.5.0
-      vitest: 3.2.4(@types/debug@4.1.12)(@vitest/ui@3.2.4)(jiti@1.21.7)(jsdom@26.1.0)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
+      vitest: 3.2.4(@types/debug@4.1.12)(@types/node@25.9.12)(@vitest/ui@3.2.4)(jiti@1.21.7)(jsdom@26.1.0)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
 
-  vitest@3.2.4(@types/debug@4.1.12)(@vitest/ui@3.2.4)(jiti@1.21.7)(jsdom@26.1.0)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0):
+  vitest@3.2.4(@types/debug@4.1.12)(@types/node@25.9.12)(@vitest/ui@3.2.4)(jiti@1.21.7)(jsdom@26.1.0)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0):
     dependencies:
       '@types/chai': 5.2.2
       '@vitest/expect': 3.2.4
-      '@vitest/mocker': 3.2.4(vite@7.1.4(jiti@1.21.7)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0))
+      '@vitest/mocker': 3.2.4(vite@7.1.4(@types/node@25.9.12)(jiti@1.21.7)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0))
       '@vitest/pretty-format': 3.2.4
       '@vitest/runner': 3.2.4
       '@vitest/snapshot': 3.2.4
@@ -33334,11 +33372,12 @@ snapshots:
       tinyglobby: 0.2.14
       tinypool: 1.1.1
       tinyrainbow: 2.0.0
-      vite: 7.1.4(jiti@1.21.7)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
-      vite-node: 3.2.4(jiti@1.21.7)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
+      vite: 7.1.4(@types/node@25.9.12)(jiti@1.21.7)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
+      vite-node: 3.2.4(@types/node@25.9.12)(jiti@1.21.7)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
       why-is-node-running: 2.3.0
     optionalDependencies:
       '@types/debug': 4.1.12
+      '@types/node': 25.9.12
       '@vitest/ui': 3.2.4(vitest@3.2.4)
       jsdom: 26.1.0
     transitivePeerDependencies:

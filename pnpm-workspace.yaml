@@ -72,7 +72,7 @@ catalog:
   "semver": ^7.3.8
   "@types/semver": ^7.3.13
   # Arrow/Parquet/DuckDB
-  "apache-arrow": ^17.0.0
+  "apache-arrow": ^21.2.0
   "parquet-wasm": ^0.6.1
   # Material UI
   "@mui/material": ^9.4.0
