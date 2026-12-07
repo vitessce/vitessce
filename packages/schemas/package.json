@@ -32,7 +32,6 @@
   "dependencies": {
     "@types/lodash-es": "catalog:",
     "@types/semver": "catalog:",
-    "@types/uuid": "catalog:",
     "@vitessce/constants": "workspace:*",
     "@vitessce/constants-internal": "workspace:*",
     "@vitessce/plugins": "workspace:*",

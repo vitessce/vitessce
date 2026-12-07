@@ -39,7 +39,7 @@
     "@vitessce/vit-s": "workspace:*",
     "@vitessce/config": "workspace:*",
     "clsx": "catalog:",
-    "use-query-params": "^1.1.9",
+    "use-query-params": "^2.2.2",
     "@tanstack/react-query": "catalog:"
   },
   "devDependencies": {
