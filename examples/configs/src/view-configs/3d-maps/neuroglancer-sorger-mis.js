@@ -33,9 +33,13 @@ function generateNeuroglancerSorgerOnDemandLoadingConfig() {
 
   dataset.addFile({
     fileType: 'image.ome-tiff',
-    url: 'https://data-2.vitessce.io/data/sorger/melanoma_mask.ome.tiff',
+    url: 'https://data-2.vitessce.io/data/sorger/Dataset1-LSP13626-melanoma-in-situ.ome.tiff',
     options: {
-      offsetsUrl: 'https://data-2.vitessce.io/data/sorger/melanoma_mask.offsets.json',
+      offsetsUrl: 'https://data-2.vitessce.io/data/sorger/Dataset1-LSP13626-melanoma-in-situ.offsets.json',
+      coordinateTransformations: [
+        // DimensionOrder XYZCT → [x, y, z, c, t]
+        { type: 'scale', scale: [1 / 0.28, 1 / 0.28, 1 / 0.28, 1, 1] },
+      ],
     },
     coordinationValues: {
       fileUid: 'melanoma-mask',
