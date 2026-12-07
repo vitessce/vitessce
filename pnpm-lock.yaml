@@ -350,10 +350,10 @@ importers:
         version: 3.2.1
       '@typescript-eslint/eslint-plugin':
         specifier: ^5.59.2
-        version: 5.59.7(@typescript-eslint/parser@5.59.7(eslint@8.25.0)(typescript@5.5.3))(eslint@8.25.0)(typescript@5.5.3)
+        version: 5.59.7(@typescript-eslint/parser@5.59.7(eslint@8.25.0)(typescript@6.0.3))(eslint@8.25.0)(typescript@6.0.3)
       '@typescript-eslint/parser':
         specifier: ^5.59.2
-        version: 5.59.7(eslint@8.25.0)(typescript@5.5.3)
+        version: 5.59.7(eslint@8.25.0)(typescript@6.0.3)
       '@vitejs/plugin-react':
         specifier: 'catalog:'
         version: 6.3.1(vite@8.4.1(@types/node@25.9.12)(jiti@1.21.7)(sass@1.89.1)(terser@5.40.0))
@@ -371,7 +371,7 @@ importers:
         version: 8.25.0
       eslint-plugin-import:
         specifier: ^2.27.5
-        version: 2.27.5(@typescript-eslint/parser@5.59.7(eslint@8.25.0)(typescript@5.5.3))(eslint@8.25.0)
+        version: 2.27.5(@typescript-eslint/parser@5.59.7(eslint@8.25.0)(typescript@6.0.3))(eslint@8.25.0)
       eslint-plugin-jsx-a11y:
         specifier: ^6.7.1
         version: 6.7.1(eslint@8.25.0)
@@ -442,8 +442,8 @@ importers:
         specifier: ^5.40.0
         version: 5.40.0
       typescript:
-        specifier: ^5.5.3
-        version: 5.5.3
+        specifier: ^6.0.3
+        version: 6.0.3
       unified:
         specifier: ^8.3.2
         version: 8.4.2
@@ -483,6 +483,10 @@ importers:
       react-sticky-el:
         specifier: ^2.1.1
         version: 2.1.1(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
+    devDependencies:
+      '@types/react':
+        specifier: 'catalog:'
+        version: 19.1.6
 
   examples/plugins:
     dependencies:
@@ -618,6 +622,10 @@ importers:
       d3-dsv:
         specifier: 'catalog:'
         version: 3.0.2
+    devDependencies:
+      '@vitessce/types':
+        specifier: workspace:*
+        version: link:../../types
 
   packages/file-types/glb:
     dependencies:
@@ -655,6 +663,9 @@ importers:
       '@types/three':
         specifier: 'catalog:'
         version: 0.162.0
+      '@vitessce/types':
+        specifier: workspace:*
+        version: link:../../types
       react:
         specifier: 'catalog:'
         version: 19.2.6
@@ -757,6 +768,10 @@ importers:
       lodash-es:
         specifier: 'catalog:'
         version: 4.17.21
+    devDependencies:
+      '@vitessce/types':
+        specifier: workspace:*
+        version: link:../../types
 
   packages/file-types/radiology:
     dependencies:
@@ -1067,7 +1082,7 @@ importers:
         version: 8.4.1(@types/node@25.9.12)(jiti@1.21.7)(sass@1.89.1)(terser@5.40.0)
       vite-plugin-svgr:
         specifier: ^5.2.0
-        version: 5.2.0(rollup@4.50.0)(typescript@5.5.3)(vite@8.4.1(@types/node@25.9.12)(jiti@1.21.7)(sass@1.89.1)(terser@5.40.0))
+        version: 5.2.0(rollup@4.50.0)(typescript@6.0.3)(vite@8.4.1(@types/node@25.9.12)(jiti@1.21.7)(sass@1.89.1)(terser@5.40.0))
 
   packages/json-schema:
     dependencies:
@@ -1524,7 +1539,7 @@ importers:
         version: 15.0.0(rollup@2.79.1)
       neuroglancer:
         specifier: 2.41.2
-        version: 2.41.2(patch_hash=xgkjojorp5ymcxvecnai3gq3ke)(typescript@5.5.3)
+        version: 2.41.2(patch_hash=xgkjojorp5ymcxvecnai3gq3ke)(typescript@6.0.3)
       rollup:
         specifier: ^2.0.0
         version: 2.79.1
@@ -2373,7 +2388,7 @@ importers:
         version: 4.17.21
       neuroglancer:
         specifier: 2.41.2
-        version: 2.41.2(patch_hash=xgkjojorp5ymcxvecnai3gq3ke)(typescript@5.5.3)
+        version: 2.41.2(patch_hash=xgkjojorp5ymcxvecnai3gq3ke)(typescript@6.0.3)
     devDependencies:
       '@testing-library/jest-dom':
         specifier: 'catalog:'
@@ -3237,28 +3252,28 @@ importers:
         version: 7.27.4
       '@docusaurus/core':
         specifier: ^3.0.0
-        version: 3.8.0(@mdx-js/react@3.1.0(@types/react@19.1.6)(react@19.2.6))(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@5.5.3)
+        version: 3.8.0(@mdx-js/react@3.1.0(@types/react@19.1.6)(react@19.2.6))(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@6.0.3)
       '@docusaurus/mdx-loader':
         specifier: ^3.0.0
         version: 3.8.0(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
       '@docusaurus/plugin-content-blog':
         specifier: ^3.0.0
-        version: 3.8.0(@docusaurus/plugin-content-docs@3.8.0(@mdx-js/react@3.1.0(@types/react@19.1.6)(react@19.2.6))(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@5.5.3))(@mdx-js/react@3.1.0(@types/react@19.1.6)(react@19.2.6))(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@5.5.3)
+        version: 3.8.0(@docusaurus/plugin-content-docs@3.8.0(@mdx-js/react@3.1.0(@types/react@19.1.6)(react@19.2.6))(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@6.0.3))(@mdx-js/react@3.1.0(@types/react@19.1.6)(react@19.2.6))(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@6.0.3)
       '@docusaurus/preset-classic':
         specifier: ^3.0.0
-        version: 3.8.0(@algolia/client-search@5.25.0)(@mdx-js/react@3.1.0(@types/react@19.1.6)(react@19.2.6))(@types/react@19.1.6)(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(search-insights@2.17.3)(typescript@5.5.3)
+        version: 3.8.0(@algolia/client-search@5.25.0)(@mdx-js/react@3.1.0(@types/react@19.1.6)(react@19.2.6))(@types/react@19.1.6)(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(search-insights@2.17.3)(typescript@6.0.3)
       '@docusaurus/theme-classic':
         specifier: ^3.0.0
-        version: 3.8.0(@types/react@19.1.6)(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@5.5.3)
+        version: 3.8.0(@types/react@19.1.6)(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@6.0.3)
       '@docusaurus/theme-common':
         specifier: ^3.0.0
-        version: 3.8.0(@docusaurus/plugin-content-docs@3.8.0(@mdx-js/react@3.1.0(@types/react@19.1.6)(react@19.2.6))(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@5.5.3))(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
+        version: 3.8.0(@docusaurus/plugin-content-docs@3.8.0(@mdx-js/react@3.1.0(@types/react@19.1.6)(react@19.2.6))(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@6.0.3))(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
       '@docusaurus/theme-live-codeblock':
         specifier: ^3.0.0
-        version: 3.8.0(@docusaurus/plugin-content-docs@3.8.0(@mdx-js/react@3.1.0(@types/react@19.1.6)(react@19.2.6))(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@5.5.3))(@mdx-js/react@3.1.0(@types/react@19.1.6)(react@19.2.6))(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@5.5.3)
+        version: 3.8.0(@docusaurus/plugin-content-docs@3.8.0(@mdx-js/react@3.1.0(@types/react@19.1.6)(react@19.2.6))(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@6.0.3))(@mdx-js/react@3.1.0(@types/react@19.1.6)(react@19.2.6))(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@6.0.3)
       '@docusaurus/theme-search-algolia':
         specifier: ^3.0.0
-        version: 3.8.0(@algolia/client-search@5.25.0)(@mdx-js/react@3.1.0(@types/react@19.1.6)(react@19.2.6))(@types/react@19.1.6)(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(search-insights@2.17.3)(typescript@5.5.3)
+        version: 3.8.0(@algolia/client-search@5.25.0)(@mdx-js/react@3.1.0(@types/react@19.1.6)(react@19.2.6))(@types/react@19.1.6)(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(search-insights@2.17.3)(typescript@6.0.3)
       '@docusaurus/types':
         specifier: ^3.0.0
         version: 3.8.0(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
@@ -3315,7 +3330,7 @@ importers:
         version: 2.2.0
       docusaurus-plugin-sass:
         specifier: ^0.2.6
-        version: 0.2.6(@docusaurus/core@3.8.0(@mdx-js/react@3.1.0(@types/react@19.1.6)(react@19.2.6))(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@5.5.3))(sass@1.89.1)(webpack@5.99.9)
+        version: 0.2.6(@docusaurus/core@3.8.0(@mdx-js/react@3.1.0(@types/react@19.1.6)(react@19.2.6))(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@6.0.3))(sass@1.89.1)(webpack@5.99.9)
       lodash-es:
         specifier: ^4.17.21
         version: 4.17.21
@@ -3361,10 +3376,10 @@ importers:
         version: 6.8.0
       eslint-config-airbnb:
         specifier: ^17.1.0
-        version: 17.1.1(eslint-plugin-import@2.20.0(@typescript-eslint/parser@5.59.7(eslint@6.8.0)(typescript@5.5.3))(eslint@6.8.0))(eslint-plugin-jsx-a11y@6.2.3(eslint@6.8.0))(eslint-plugin-react@7.18.0(eslint@6.8.0))(eslint@6.8.0)
+        version: 17.1.1(eslint-plugin-import@2.20.0(@typescript-eslint/parser@5.59.7(eslint@6.8.0)(typescript@6.0.3))(eslint@6.8.0))(eslint-plugin-jsx-a11y@6.2.3(eslint@6.8.0))(eslint-plugin-react@7.18.0(eslint@6.8.0))(eslint@6.8.0)
       eslint-config-react-app:
         specifier: ^5.2.0
-        version: 5.2.1(@typescript-eslint/eslint-plugin@5.59.7(@typescript-eslint/parser@5.59.7(eslint@6.8.0)(typescript@5.5.3))(eslint@6.8.0)(typescript@5.5.3))(@typescript-eslint/parser@5.59.7(eslint@6.8.0)(typescript@5.5.3))(babel-eslint@10.1.0(eslint@6.8.0))(eslint-plugin-flowtype@4.6.0(eslint@6.8.0))(eslint-plugin-import@2.20.0(@typescript-eslint/parser@5.59.7(eslint@6.8.0)(typescript@5.5.3))(eslint@6.8.0))(eslint-plugin-jsx-a11y@6.2.3(eslint@6.8.0))(eslint-plugin-react-hooks@1.7.0(eslint@6.8.0))(eslint-plugin-react@7.18.0(eslint@6.8.0))(eslint@6.8.0)(typescript@5.5.3)
+        version: 5.2.1(@typescript-eslint/eslint-plugin@5.59.7(@typescript-eslint/parser@5.59.7(eslint@6.8.0)(typescript@6.0.3))(eslint@6.8.0)(typescript@6.0.3))(@typescript-eslint/parser@5.59.7(eslint@6.8.0)(typescript@6.0.3))(babel-eslint@10.1.0(eslint@6.8.0))(eslint-plugin-flowtype@4.6.0(eslint@6.8.0))(eslint-plugin-import@2.20.0(@typescript-eslint/parser@5.59.7(eslint@6.8.0)(typescript@6.0.3))(eslint@6.8.0))(eslint-plugin-jsx-a11y@6.2.3(eslint@6.8.0))(eslint-plugin-react-hooks@1.7.0(eslint@6.8.0))(eslint-plugin-react@7.18.0(eslint@6.8.0))(eslint@6.8.0)(typescript@6.0.3)
       eslint-loader:
         specifier: 3.0.3
         version: 3.0.3(eslint@6.8.0)(webpack@5.99.9)
@@ -3376,7 +3391,7 @@ importers:
         version: 4.6.0(eslint@6.8.0)
       eslint-plugin-import:
         specifier: 2.20.0
-        version: 2.20.0(@typescript-eslint/parser@5.59.7(eslint@6.8.0)(typescript@5.5.3))(eslint@6.8.0)
+        version: 2.20.0(@typescript-eslint/parser@5.59.7(eslint@6.8.0)(typescript@6.0.3))(eslint@6.8.0)
       eslint-plugin-jsx-a11y:
         specifier: 6.2.3
         version: 6.2.3(eslint@6.8.0)
@@ -15582,8 +15597,8 @@ packages:
     engines: {node: '>=14.17'}
     hasBin: true
 
-  typescript@5.5.3:
-    resolution: {integrity: sha512-/hreyEujaB0w76zKo6717l3L0o/qEUtRgdvUBvlkhoWeOVMjMuHNHk0BRBzikzuGDqNmPQbg5ifMEqsHLiIUcQ==}
+  typescript@6.0.3:
+    resolution: {integrity: sha512-y2TvuxSZPDyQakkFRPZHKFm+KKVqIisdg9/CZwm9ftvKXLP8NRWj38/ODjNbr43SsoXqNuAisEf1GdCxqWcdBw==}
     engines: {node: '>=14.17'}
     hasBin: true
 
@@ -17665,10 +17680,10 @@ snapshots:
       postcss: 8.5.6
       postcss-selector-parser: 7.1.0
 
-  '@csstools/postcss-color-function@1.1.1(postcss@8.5.6)':
+  '@csstools/postcss-color-function@1.1.1(postcss@8.5.34)':
     dependencies:
-      '@csstools/postcss-progressive-custom-properties': 1.3.0(postcss@8.5.6)
-      postcss: 8.5.6
+      '@csstools/postcss-progressive-custom-properties': 1.3.0(postcss@8.5.34)
+      postcss: 8.5.34
       postcss-value-parser: 4.2.0
 
   '@csstools/postcss-color-function@4.0.10(postcss@8.5.6)':
@@ -17713,9 +17728,9 @@ snapshots:
       '@csstools/css-tokenizer': 3.0.4
       postcss: 8.5.6
 
-  '@csstools/postcss-font-format-keywords@1.0.1(postcss@8.5.6)':
+  '@csstools/postcss-font-format-keywords@1.0.1(postcss@8.5.34)':
     dependencies:
-      postcss: 8.5.6
+      postcss: 8.5.34
       postcss-value-parser: 4.2.0
 
   '@csstools/postcss-font-format-keywords@4.0.0(postcss@8.5.6)':
@@ -17740,9 +17755,9 @@ snapshots:
       '@csstools/utilities': 2.0.0(postcss@8.5.6)
       postcss: 8.5.6
 
-  '@csstools/postcss-hwb-function@1.0.2(postcss@8.5.6)':
+  '@csstools/postcss-hwb-function@1.0.2(postcss@8.5.34)':
     dependencies:
-      postcss: 8.5.6
+      postcss: 8.5.34
       postcss-value-parser: 4.2.0
 
   '@csstools/postcss-hwb-function@4.0.10(postcss@8.5.6)':
@@ -17754,10 +17769,10 @@ snapshots:
       '@csstools/utilities': 2.0.0(postcss@8.5.6)
       postcss: 8.5.6
 
-  '@csstools/postcss-ic-unit@1.0.1(postcss@8.5.6)':
+  '@csstools/postcss-ic-unit@1.0.1(postcss@8.5.34)':
     dependencies:
-      '@csstools/postcss-progressive-custom-properties': 1.3.0(postcss@8.5.6)
-      postcss: 8.5.6
+      '@csstools/postcss-progressive-custom-properties': 1.3.0(postcss@8.5.34)
+      postcss: 8.5.34
       postcss-value-parser: 4.2.0
 
   '@csstools/postcss-ic-unit@4.0.2(postcss@8.5.6)':
@@ -17771,10 +17786,10 @@ snapshots:
     dependencies:
       postcss: 8.5.6
 
-  '@csstools/postcss-is-pseudo-class@2.0.7(postcss@8.5.6)':
+  '@csstools/postcss-is-pseudo-class@2.0.7(postcss@8.5.34)':
     dependencies:
       '@csstools/selector-specificity': 2.2.0(postcss-selector-parser@6.1.2)
-      postcss: 8.5.6
+      postcss: 8.5.34
       postcss-selector-parser: 6.1.2
 
   '@csstools/postcss-is-pseudo-class@5.0.1(postcss@8.5.6)':
@@ -17835,9 +17850,9 @@ snapshots:
       postcss: 8.5.6
       postcss-value-parser: 4.2.0
 
-  '@csstools/postcss-normalize-display-values@1.0.1(postcss@8.5.6)':
+  '@csstools/postcss-normalize-display-values@1.0.1(postcss@8.5.34)':
     dependencies:
-      postcss: 8.5.6
+      postcss: 8.5.34
       postcss-value-parser: 4.2.0
 
   '@csstools/postcss-normalize-display-values@4.0.0(postcss@8.5.6)':
@@ -17845,10 +17860,10 @@ snapshots:
       postcss: 8.5.6
       postcss-value-parser: 4.2.0
 
-  '@csstools/postcss-oklab-function@1.1.1(postcss@8.5.6)':
+  '@csstools/postcss-oklab-function@1.1.1(postcss@8.5.34)':
     dependencies:
-      '@csstools/postcss-progressive-custom-properties': 1.3.0(postcss@8.5.6)
-      postcss: 8.5.6
+      '@csstools/postcss-progressive-custom-properties': 1.3.0(postcss@8.5.34)
+      postcss: 8.5.34
       postcss-value-parser: 4.2.0
 
   '@csstools/postcss-oklab-function@4.0.10(postcss@8.5.6)':
@@ -17860,9 +17875,9 @@ snapshots:
       '@csstools/utilities': 2.0.0(postcss@8.5.6)
       postcss: 8.5.6
 
-  '@csstools/postcss-progressive-custom-properties@1.3.0(postcss@8.5.6)':
+  '@csstools/postcss-progressive-custom-properties@1.3.0(postcss@8.5.34)':
     dependencies:
-      postcss: 8.5.6
+      postcss: 8.5.34
       postcss-value-parser: 4.2.0
 
   '@csstools/postcss-progressive-custom-properties@4.1.0(postcss@8.5.6)':
@@ -17898,9 +17913,9 @@ snapshots:
       '@csstools/css-tokenizer': 3.0.4
       postcss: 8.5.6
 
-  '@csstools/postcss-stepped-value-functions@1.0.1(postcss@8.5.6)':
+  '@csstools/postcss-stepped-value-functions@1.0.1(postcss@8.5.34)':
     dependencies:
-      postcss: 8.5.6
+      postcss: 8.5.34
       postcss-value-parser: 4.2.0
 
   '@csstools/postcss-stepped-value-functions@4.0.9(postcss@8.5.6)':
@@ -17923,9 +17938,9 @@ snapshots:
       '@csstools/css-tokenizer': 3.0.4
       postcss: 8.5.6
 
-  '@csstools/postcss-unset-value@1.0.2(postcss@8.5.6)':
+  '@csstools/postcss-unset-value@1.0.2(postcss@8.5.34)':
     dependencies:
-      postcss: 8.5.6
+      postcss: 8.5.34
 
   '@csstools/postcss-unset-value@4.0.0(postcss@8.5.6)':
     dependencies:
@@ -18271,7 +18286,7 @@ snapshots:
       - uglify-js
       - webpack-cli
 
-  '@docusaurus/bundler@3.8.0(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@5.5.3)':
+  '@docusaurus/bundler@3.8.0(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@6.0.3)':
     dependencies:
       '@babel/core': 7.28.0
       '@docusaurus/babel': 3.8.0(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
@@ -18290,7 +18305,7 @@ snapshots:
       mini-css-extract-plugin: 2.9.2(webpack@5.99.9)
       null-loader: 4.0.1(webpack@5.99.9)
       postcss: 8.5.6
-      postcss-loader: 7.3.4(postcss@8.5.6)(typescript@5.5.3)(webpack@5.99.9)
+      postcss-loader: 7.3.4(postcss@8.5.6)(typescript@6.0.3)(webpack@5.99.9)
       postcss-preset-env: 10.2.0(postcss@8.5.6)
       terser-webpack-plugin: 5.3.14(webpack@5.99.9)
       tslib: 2.8.1
@@ -18313,10 +18328,10 @@ snapshots:
       - uglify-js
       - webpack-cli
 
-  '@docusaurus/core@3.8.0(@mdx-js/react@3.1.0(@types/react@19.1.6)(react@19.2.6))(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@5.5.3)':
+  '@docusaurus/core@3.8.0(@mdx-js/react@3.1.0(@types/react@19.1.6)(react@19.2.6))(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@6.0.3)':
     dependencies:
       '@docusaurus/babel': 3.8.0(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
-      '@docusaurus/bundler': 3.8.0(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@5.5.3)
+      '@docusaurus/bundler': 3.8.0(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@6.0.3)
       '@docusaurus/logger': 3.8.0
       '@docusaurus/mdx-loader': 3.8.0(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
       '@docusaurus/utils': 3.8.0(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
@@ -18445,13 +18460,13 @@ snapshots:
       - uglify-js
       - webpack-cli
 
-  '@docusaurus/plugin-content-blog@3.8.0(@docusaurus/plugin-content-docs@3.8.0(@mdx-js/react@3.1.0(@types/react@19.1.6)(react@19.2.6))(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@5.5.3))(@mdx-js/react@3.1.0(@types/react@19.1.6)(react@19.2.6))(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@5.5.3)':
+  '@docusaurus/plugin-content-blog@3.8.0(@docusaurus/plugin-content-docs@3.8.0(@mdx-js/react@3.1.0(@types/react@19.1.6)(react@19.2.6))(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@6.0.3))(@mdx-js/react@3.1.0(@types/react@19.1.6)(react@19.2.6))(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@6.0.3)':
     dependencies:
-      '@docusaurus/core': 3.8.0(@mdx-js/react@3.1.0(@types/react@19.1.6)(react@19.2.6))(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@5.5.3)
+      '@docusaurus/core': 3.8.0(@mdx-js/react@3.1.0(@types/react@19.1.6)(react@19.2.6))(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@6.0.3)
       '@docusaurus/logger': 3.8.0
       '@docusaurus/mdx-loader': 3.8.0(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
-      '@docusaurus/plugin-content-docs': 3.8.0(@mdx-js/react@3.1.0(@types/react@19.1.6)(react@19.2.6))(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@5.5.3)
-      '@docusaurus/theme-common': 3.8.0(@docusaurus/plugin-content-docs@3.8.0(@mdx-js/react@3.1.0(@types/react@19.1.6)(react@19.2.6))(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@5.5.3))(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
+      '@docusaurus/plugin-content-docs': 3.8.0(@mdx-js/react@3.1.0(@types/react@19.1.6)(react@19.2.6))(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@6.0.3)
+      '@docusaurus/theme-common': 3.8.0(@docusaurus/plugin-content-docs@3.8.0(@mdx-js/react@3.1.0(@types/react@19.1.6)(react@19.2.6))(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@6.0.3))(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
       '@docusaurus/types': 3.8.0(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
       '@docusaurus/utils': 3.8.0(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
       '@docusaurus/utils-common': 3.8.0(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
@@ -18487,13 +18502,13 @@ snapshots:
       - utf-8-validate
       - webpack-cli
 
-  '@docusaurus/plugin-content-docs@3.8.0(@mdx-js/react@3.1.0(@types/react@19.1.6)(react@19.2.6))(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@5.5.3)':
+  '@docusaurus/plugin-content-docs@3.8.0(@mdx-js/react@3.1.0(@types/react@19.1.6)(react@19.2.6))(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@6.0.3)':
     dependencies:
-      '@docusaurus/core': 3.8.0(@mdx-js/react@3.1.0(@types/react@19.1.6)(react@19.2.6))(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@5.5.3)
+      '@docusaurus/core': 3.8.0(@mdx-js/react@3.1.0(@types/react@19.1.6)(react@19.2.6))(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@6.0.3)
       '@docusaurus/logger': 3.8.0
       '@docusaurus/mdx-loader': 3.8.0(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
       '@docusaurus/module-type-aliases': 3.8.0(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
-      '@docusaurus/theme-common': 3.8.0(@docusaurus/plugin-content-docs@3.8.0(@mdx-js/react@3.1.0(@types/react@19.1.6)(react@19.2.6))(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@5.5.3))(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
+      '@docusaurus/theme-common': 3.8.0(@docusaurus/plugin-content-docs@3.8.0(@mdx-js/react@3.1.0(@types/react@19.1.6)(react@19.2.6))(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@6.0.3))(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
       '@docusaurus/types': 3.8.0(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
       '@docusaurus/utils': 3.8.0(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
       '@docusaurus/utils-common': 3.8.0(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
@@ -18528,9 +18543,9 @@ snapshots:
       - utf-8-validate
       - webpack-cli
 
-  '@docusaurus/plugin-content-pages@3.8.0(@mdx-js/react@3.1.0(@types/react@19.1.6)(react@19.2.6))(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@5.5.3)':
+  '@docusaurus/plugin-content-pages@3.8.0(@mdx-js/react@3.1.0(@types/react@19.1.6)(react@19.2.6))(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@6.0.3)':
     dependencies:
-      '@docusaurus/core': 3.8.0(@mdx-js/react@3.1.0(@types/react@19.1.6)(react@19.2.6))(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@5.5.3)
+      '@docusaurus/core': 3.8.0(@mdx-js/react@3.1.0(@types/react@19.1.6)(react@19.2.6))(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@6.0.3)
       '@docusaurus/mdx-loader': 3.8.0(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
       '@docusaurus/types': 3.8.0(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
       '@docusaurus/utils': 3.8.0(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
@@ -18559,9 +18574,9 @@ snapshots:
       - utf-8-validate
       - webpack-cli
 
-  '@docusaurus/plugin-css-cascade-layers@3.8.0(@mdx-js/react@3.1.0(@types/react@19.1.6)(react@19.2.6))(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@5.5.3)':
+  '@docusaurus/plugin-css-cascade-layers@3.8.0(@mdx-js/react@3.1.0(@types/react@19.1.6)(react@19.2.6))(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@6.0.3)':
     dependencies:
-      '@docusaurus/core': 3.8.0(@mdx-js/react@3.1.0(@types/react@19.1.6)(react@19.2.6))(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@5.5.3)
+      '@docusaurus/core': 3.8.0(@mdx-js/react@3.1.0(@types/react@19.1.6)(react@19.2.6))(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@6.0.3)
       '@docusaurus/types': 3.8.0(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
       '@docusaurus/utils-validation': 3.8.0(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
       tslib: 2.8.1
@@ -18586,9 +18601,9 @@ snapshots:
       - utf-8-validate
       - webpack-cli
 
-  '@docusaurus/plugin-debug@3.8.0(@mdx-js/react@3.1.0(@types/react@19.1.6)(react@19.2.6))(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@5.5.3)':
+  '@docusaurus/plugin-debug@3.8.0(@mdx-js/react@3.1.0(@types/react@19.1.6)(react@19.2.6))(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@6.0.3)':
     dependencies:
-      '@docusaurus/core': 3.8.0(@mdx-js/react@3.1.0(@types/react@19.1.6)(react@19.2.6))(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@5.5.3)
+      '@docusaurus/core': 3.8.0(@mdx-js/react@3.1.0(@types/react@19.1.6)(react@19.2.6))(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@6.0.3)
       '@docusaurus/types': 3.8.0(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
       '@docusaurus/utils': 3.8.0(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
       fs-extra: 11.3.0
@@ -18615,9 +18630,9 @@ snapshots:
       - utf-8-validate
       - webpack-cli
 
-  '@docusaurus/plugin-google-analytics@3.8.0(@mdx-js/react@3.1.0(@types/react@19.1.6)(react@19.2.6))(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@5.5.3)':
+  '@docusaurus/plugin-google-analytics@3.8.0(@mdx-js/react@3.1.0(@types/react@19.1.6)(react@19.2.6))(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@6.0.3)':
     dependencies:
-      '@docusaurus/core': 3.8.0(@mdx-js/react@3.1.0(@types/react@19.1.6)(react@19.2.6))(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@5.5.3)
+      '@docusaurus/core': 3.8.0(@mdx-js/react@3.1.0(@types/react@19.1.6)(react@19.2.6))(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@6.0.3)
       '@docusaurus/types': 3.8.0(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
       '@docusaurus/utils-validation': 3.8.0(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
       react: 19.2.6
@@ -18642,9 +18657,9 @@ snapshots:
       - utf-8-validate
       - webpack-cli
 
-  '@docusaurus/plugin-google-gtag@3.8.0(@mdx-js/react@3.1.0(@types/react@19.1.6)(react@19.2.6))(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@5.5.3)':
+  '@docusaurus/plugin-google-gtag@3.8.0(@mdx-js/react@3.1.0(@types/react@19.1.6)(react@19.2.6))(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@6.0.3)':
     dependencies:
-      '@docusaurus/core': 3.8.0(@mdx-js/react@3.1.0(@types/react@19.1.6)(react@19.2.6))(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@5.5.3)
+      '@docusaurus/core': 3.8.0(@mdx-js/react@3.1.0(@types/react@19.1.6)(react@19.2.6))(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@6.0.3)
       '@docusaurus/types': 3.8.0(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
       '@docusaurus/utils-validation': 3.8.0(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
       '@types/gtag.js': 0.0.12
@@ -18670,9 +18685,9 @@ snapshots:
       - utf-8-validate
       - webpack-cli
 
-  '@docusaurus/plugin-google-tag-manager@3.8.0(@mdx-js/react@3.1.0(@types/react@19.1.6)(react@19.2.6))(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@5.5.3)':
+  '@docusaurus/plugin-google-tag-manager@3.8.0(@mdx-js/react@3.1.0(@types/react@19.1.6)(react@19.2.6))(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@6.0.3)':
     dependencies:
-      '@docusaurus/core': 3.8.0(@mdx-js/react@3.1.0(@types/react@19.1.6)(react@19.2.6))(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@5.5.3)
+      '@docusaurus/core': 3.8.0(@mdx-js/react@3.1.0(@types/react@19.1.6)(react@19.2.6))(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@6.0.3)
       '@docusaurus/types': 3.8.0(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
       '@docusaurus/utils-validation': 3.8.0(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
       react: 19.2.6
@@ -18697,9 +18712,9 @@ snapshots:
       - utf-8-validate
       - webpack-cli
 
-  '@docusaurus/plugin-sitemap@3.8.0(@mdx-js/react@3.1.0(@types/react@19.1.6)(react@19.2.6))(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@5.5.3)':
+  '@docusaurus/plugin-sitemap@3.8.0(@mdx-js/react@3.1.0(@types/react@19.1.6)(react@19.2.6))(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@6.0.3)':
     dependencies:
-      '@docusaurus/core': 3.8.0(@mdx-js/react@3.1.0(@types/react@19.1.6)(react@19.2.6))(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@5.5.3)
+      '@docusaurus/core': 3.8.0(@mdx-js/react@3.1.0(@types/react@19.1.6)(react@19.2.6))(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@6.0.3)
       '@docusaurus/logger': 3.8.0
       '@docusaurus/types': 3.8.0(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
       '@docusaurus/utils': 3.8.0(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
@@ -18729,14 +18744,14 @@ snapshots:
       - utf-8-validate
       - webpack-cli
 
-  '@docusaurus/plugin-svgr@3.8.0(@mdx-js/react@3.1.0(@types/react@19.1.6)(react@19.2.6))(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@5.5.3)':
+  '@docusaurus/plugin-svgr@3.8.0(@mdx-js/react@3.1.0(@types/react@19.1.6)(react@19.2.6))(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@6.0.3)':
     dependencies:
-      '@docusaurus/core': 3.8.0(@mdx-js/react@3.1.0(@types/react@19.1.6)(react@19.2.6))(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@5.5.3)
+      '@docusaurus/core': 3.8.0(@mdx-js/react@3.1.0(@types/react@19.1.6)(react@19.2.6))(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@6.0.3)
       '@docusaurus/types': 3.8.0(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
       '@docusaurus/utils': 3.8.0(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
       '@docusaurus/utils-validation': 3.8.0(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
-      '@svgr/core': 8.1.0(typescript@5.5.3)
-      '@svgr/webpack': 8.1.0(typescript@5.5.3)
+      '@svgr/core': 8.1.0(typescript@6.0.3)
+      '@svgr/webpack': 8.1.0(typescript@6.0.3)
       react: 19.2.6
       react-dom: 19.2.6(react@19.2.6)
       tslib: 2.8.1
@@ -18760,22 +18775,22 @@ snapshots:
       - utf-8-validate
       - webpack-cli
 
-  '@docusaurus/preset-classic@3.8.0(@algolia/client-search@5.25.0)(@mdx-js/react@3.1.0(@types/react@19.1.6)(react@19.2.6))(@types/react@19.1.6)(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(search-insights@2.17.3)(typescript@5.5.3)':
+  '@docusaurus/preset-classic@3.8.0(@algolia/client-search@5.25.0)(@mdx-js/react@3.1.0(@types/react@19.1.6)(react@19.2.6))(@types/react@19.1.6)(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(search-insights@2.17.3)(typescript@6.0.3)':
     dependencies:
-      '@docusaurus/core': 3.8.0(@mdx-js/react@3.1.0(@types/react@19.1.6)(react@19.2.6))(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@5.5.3)
-      '@docusaurus/plugin-content-blog': 3.8.0(@docusaurus/plugin-content-docs@3.8.0(@mdx-js/react@3.1.0(@types/react@19.1.6)(react@19.2.6))(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@5.5.3))(@mdx-js/react@3.1.0(@types/react@19.1.6)(react@19.2.6))(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@5.5.3)
-      '@docusaurus/plugin-content-docs': 3.8.0(@mdx-js/react@3.1.0(@types/react@19.1.6)(react@19.2.6))(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@5.5.3)
-      '@docusaurus/plugin-content-pages': 3.8.0(@mdx-js/react@3.1.0(@types/react@19.1.6)(react@19.2.6))(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@5.5.3)
-      '@docusaurus/plugin-css-cascade-layers': 3.8.0(@mdx-js/react@3.1.0(@types/react@19.1.6)(react@19.2.6))(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@5.5.3)
-      '@docusaurus/plugin-debug': 3.8.0(@mdx-js/react@3.1.0(@types/react@19.1.6)(react@19.2.6))(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@5.5.3)
-      '@docusaurus/plugin-google-analytics': 3.8.0(@mdx-js/react@3.1.0(@types/react@19.1.6)(react@19.2.6))(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@5.5.3)
-      '@docusaurus/plugin-google-gtag': 3.8.0(@mdx-js/react@3.1.0(@types/react@19.1.6)(react@19.2.6))(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@5.5.3)
-      '@docusaurus/plugin-google-tag-manager': 3.8.0(@mdx-js/react@3.1.0(@types/react@19.1.6)(react@19.2.6))(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@5.5.3)
-      '@docusaurus/plugin-sitemap': 3.8.0(@mdx-js/react@3.1.0(@types/react@19.1.6)(react@19.2.6))(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@5.5.3)
-      '@docusaurus/plugin-svgr': 3.8.0(@mdx-js/react@3.1.0(@types/react@19.1.6)(react@19.2.6))(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@5.5.3)
-      '@docusaurus/theme-classic': 3.8.0(@types/react@19.1.6)(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@5.5.3)
-      '@docusaurus/theme-common': 3.8.0(@docusaurus/plugin-content-docs@3.8.0(@mdx-js/react@3.1.0(@types/react@19.1.6)(react@19.2.6))(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@5.5.3))(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
-      '@docusaurus/theme-search-algolia': 3.8.0(@algolia/client-search@5.25.0)(@mdx-js/react@3.1.0(@types/react@19.1.6)(react@19.2.6))(@types/react@19.1.6)(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(search-insights@2.17.3)(typescript@5.5.3)
+      '@docusaurus/core': 3.8.0(@mdx-js/react@3.1.0(@types/react@19.1.6)(react@19.2.6))(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@6.0.3)
+      '@docusaurus/plugin-content-blog': 3.8.0(@docusaurus/plugin-content-docs@3.8.0(@mdx-js/react@3.1.0(@types/react@19.1.6)(react@19.2.6))(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@6.0.3))(@mdx-js/react@3.1.0(@types/react@19.1.6)(react@19.2.6))(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@6.0.3)
+      '@docusaurus/plugin-content-docs': 3.8.0(@mdx-js/react@3.1.0(@types/react@19.1.6)(react@19.2.6))(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@6.0.3)
+      '@docusaurus/plugin-content-pages': 3.8.0(@mdx-js/react@3.1.0(@types/react@19.1.6)(react@19.2.6))(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@6.0.3)
+      '@docusaurus/plugin-css-cascade-layers': 3.8.0(@mdx-js/react@3.1.0(@types/react@19.1.6)(react@19.2.6))(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@6.0.3)
+      '@docusaurus/plugin-debug': 3.8.0(@mdx-js/react@3.1.0(@types/react@19.1.6)(react@19.2.6))(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@6.0.3)
+      '@docusaurus/plugin-google-analytics': 3.8.0(@mdx-js/react@3.1.0(@types/react@19.1.6)(react@19.2.6))(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@6.0.3)
+      '@docusaurus/plugin-google-gtag': 3.8.0(@mdx-js/react@3.1.0(@types/react@19.1.6)(react@19.2.6))(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@6.0.3)
+      '@docusaurus/plugin-google-tag-manager': 3.8.0(@mdx-js/react@3.1.0(@types/react@19.1.6)(react@19.2.6))(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@6.0.3)
+      '@docusaurus/plugin-sitemap': 3.8.0(@mdx-js/react@3.1.0(@types/react@19.1.6)(react@19.2.6))(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@6.0.3)
+      '@docusaurus/plugin-svgr': 3.8.0(@mdx-js/react@3.1.0(@types/react@19.1.6)(react@19.2.6))(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@6.0.3)
+      '@docusaurus/theme-classic': 3.8.0(@types/react@19.1.6)(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@6.0.3)
+      '@docusaurus/theme-common': 3.8.0(@docusaurus/plugin-content-docs@3.8.0(@mdx-js/react@3.1.0(@types/react@19.1.6)(react@19.2.6))(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@6.0.3))(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
+      '@docusaurus/theme-search-algolia': 3.8.0(@algolia/client-search@5.25.0)(@mdx-js/react@3.1.0(@types/react@19.1.6)(react@19.2.6))(@types/react@19.1.6)(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(search-insights@2.17.3)(typescript@6.0.3)
       '@docusaurus/types': 3.8.0(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
       react: 19.2.6
       react-dom: 19.2.6(react@19.2.6)
@@ -18806,16 +18821,16 @@ snapshots:
       '@types/react': 19.1.6
       react: 19.2.6
 
-  '@docusaurus/theme-classic@3.8.0(@types/react@19.1.6)(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@5.5.3)':
+  '@docusaurus/theme-classic@3.8.0(@types/react@19.1.6)(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@6.0.3)':
     dependencies:
-      '@docusaurus/core': 3.8.0(@mdx-js/react@3.1.0(@types/react@19.1.6)(react@19.2.6))(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@5.5.3)
+      '@docusaurus/core': 3.8.0(@mdx-js/react@3.1.0(@types/react@19.1.6)(react@19.2.6))(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@6.0.3)
       '@docusaurus/logger': 3.8.0
       '@docusaurus/mdx-loader': 3.8.0(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
       '@docusaurus/module-type-aliases': 3.8.0(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
-      '@docusaurus/plugin-content-blog': 3.8.0(@docusaurus/plugin-content-docs@3.8.0(@mdx-js/react@3.1.0(@types/react@19.1.6)(react@19.2.6))(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@5.5.3))(@mdx-js/react@3.1.0(@types/react@19.1.6)(react@19.2.6))(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@5.5.3)
-      '@docusaurus/plugin-content-docs': 3.8.0(@mdx-js/react@3.1.0(@types/react@19.1.6)(react@19.2.6))(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@5.5.3)
-      '@docusaurus/plugin-content-pages': 3.8.0(@mdx-js/react@3.1.0(@types/react@19.1.6)(react@19.2.6))(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@5.5.3)
-      '@docusaurus/theme-common': 3.8.0(@docusaurus/plugin-content-docs@3.8.0(@mdx-js/react@3.1.0(@types/react@19.1.6)(react@19.2.6))(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@5.5.3))(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
+      '@docusaurus/plugin-content-blog': 3.8.0(@docusaurus/plugin-content-docs@3.8.0(@mdx-js/react@3.1.0(@types/react@19.1.6)(react@19.2.6))(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@6.0.3))(@mdx-js/react@3.1.0(@types/react@19.1.6)(react@19.2.6))(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@6.0.3)
+      '@docusaurus/plugin-content-docs': 3.8.0(@mdx-js/react@3.1.0(@types/react@19.1.6)(react@19.2.6))(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@6.0.3)
+      '@docusaurus/plugin-content-pages': 3.8.0(@mdx-js/react@3.1.0(@types/react@19.1.6)(react@19.2.6))(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@6.0.3)
+      '@docusaurus/theme-common': 3.8.0(@docusaurus/plugin-content-docs@3.8.0(@mdx-js/react@3.1.0(@types/react@19.1.6)(react@19.2.6))(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@6.0.3))(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
       '@docusaurus/theme-translations': 3.8.0
       '@docusaurus/types': 3.8.0(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
       '@docusaurus/utils': 3.8.0(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
@@ -18855,11 +18870,11 @@ snapshots:
       - utf-8-validate
       - webpack-cli
 
-  '@docusaurus/theme-common@3.8.0(@docusaurus/plugin-content-docs@3.8.0(@mdx-js/react@3.1.0(@types/react@19.1.6)(react@19.2.6))(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@5.5.3))(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)':
+  '@docusaurus/theme-common@3.8.0(@docusaurus/plugin-content-docs@3.8.0(@mdx-js/react@3.1.0(@types/react@19.1.6)(react@19.2.6))(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@6.0.3))(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)':
     dependencies:
       '@docusaurus/mdx-loader': 3.8.0(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
       '@docusaurus/module-type-aliases': 3.8.0(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
-      '@docusaurus/plugin-content-docs': 3.8.0(@mdx-js/react@3.1.0(@types/react@19.1.6)(react@19.2.6))(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@5.5.3)
+      '@docusaurus/plugin-content-docs': 3.8.0(@mdx-js/react@3.1.0(@types/react@19.1.6)(react@19.2.6))(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@6.0.3)
       '@docusaurus/utils': 3.8.0(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
       '@docusaurus/utils-common': 3.8.0(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
       '@types/history': 4.7.11
@@ -18880,10 +18895,10 @@ snapshots:
       - uglify-js
       - webpack-cli
 
-  '@docusaurus/theme-live-codeblock@3.8.0(@docusaurus/plugin-content-docs@3.8.0(@mdx-js/react@3.1.0(@types/react@19.1.6)(react@19.2.6))(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@5.5.3))(@mdx-js/react@3.1.0(@types/react@19.1.6)(react@19.2.6))(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@5.5.3)':
+  '@docusaurus/theme-live-codeblock@3.8.0(@docusaurus/plugin-content-docs@3.8.0(@mdx-js/react@3.1.0(@types/react@19.1.6)(react@19.2.6))(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@6.0.3))(@mdx-js/react@3.1.0(@types/react@19.1.6)(react@19.2.6))(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@6.0.3)':
     dependencies:
-      '@docusaurus/core': 3.8.0(@mdx-js/react@3.1.0(@types/react@19.1.6)(react@19.2.6))(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@5.5.3)
-      '@docusaurus/theme-common': 3.8.0(@docusaurus/plugin-content-docs@3.8.0(@mdx-js/react@3.1.0(@types/react@19.1.6)(react@19.2.6))(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@5.5.3))(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
+      '@docusaurus/core': 3.8.0(@mdx-js/react@3.1.0(@types/react@19.1.6)(react@19.2.6))(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@6.0.3)
+      '@docusaurus/theme-common': 3.8.0(@docusaurus/plugin-content-docs@3.8.0(@mdx-js/react@3.1.0(@types/react@19.1.6)(react@19.2.6))(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@6.0.3))(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
       '@docusaurus/theme-translations': 3.8.0
       '@docusaurus/utils-validation': 3.8.0(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
       '@philpl/buble': 0.19.7
@@ -18913,13 +18928,13 @@ snapshots:
       - utf-8-validate
       - webpack-cli
 
-  '@docusaurus/theme-search-algolia@3.8.0(@algolia/client-search@5.25.0)(@mdx-js/react@3.1.0(@types/react@19.1.6)(react@19.2.6))(@types/react@19.1.6)(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(search-insights@2.17.3)(typescript@5.5.3)':
+  '@docusaurus/theme-search-algolia@3.8.0(@algolia/client-search@5.25.0)(@mdx-js/react@3.1.0(@types/react@19.1.6)(react@19.2.6))(@types/react@19.1.6)(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(search-insights@2.17.3)(typescript@6.0.3)':
     dependencies:
       '@docsearch/react': 3.9.0(@algolia/client-search@5.25.0)(@types/react@19.1.6)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(search-insights@2.17.3)
-      '@docusaurus/core': 3.8.0(@mdx-js/react@3.1.0(@types/react@19.1.6)(react@19.2.6))(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@5.5.3)
+      '@docusaurus/core': 3.8.0(@mdx-js/react@3.1.0(@types/react@19.1.6)(react@19.2.6))(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@6.0.3)
       '@docusaurus/logger': 3.8.0
-      '@docusaurus/plugin-content-docs': 3.8.0(@mdx-js/react@3.1.0(@types/react@19.1.6)(react@19.2.6))(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@5.5.3)
-      '@docusaurus/theme-common': 3.8.0(@docusaurus/plugin-content-docs@3.8.0(@mdx-js/react@3.1.0(@types/react@19.1.6)(react@19.2.6))(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@5.5.3))(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
+      '@docusaurus/plugin-content-docs': 3.8.0(@mdx-js/react@3.1.0(@types/react@19.1.6)(react@19.2.6))(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@6.0.3)
+      '@docusaurus/theme-common': 3.8.0(@docusaurus/plugin-content-docs@3.8.0(@mdx-js/react@3.1.0(@types/react@19.1.6)(react@19.2.6))(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@6.0.3))(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
       '@docusaurus/theme-translations': 3.8.0
       '@docusaurus/utils': 3.8.0(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
       '@docusaurus/utils-validation': 3.8.0(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
@@ -22328,12 +22343,12 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@svgr/core@8.1.0(typescript@5.5.3)':
+  '@svgr/core@8.1.0(typescript@6.0.3)':
     dependencies:
       '@babel/core': 7.28.0
       '@svgr/babel-preset': 8.1.0(@babel/core@7.28.0)
       camelcase: 6.3.0
-      cosmiconfig: 8.3.6(typescript@5.5.3)
+      cosmiconfig: 8.3.6(typescript@6.0.3)
       snake-case: 3.0.4
     transitivePeerDependencies:
       - supports-color
@@ -22341,7 +22356,7 @@ snapshots:
 
   '@svgr/hast-util-to-babel-ast@6.5.1':
     dependencies:
-      '@babel/types': 7.28.1
+      '@babel/types': 7.29.17
       entities: 4.4.0
 
   '@svgr/hast-util-to-babel-ast@8.0.0':
@@ -22359,11 +22374,11 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@svgr/plugin-jsx@8.1.0(@svgr/core@8.1.0(typescript@5.5.3))':
+  '@svgr/plugin-jsx@8.1.0(@svgr/core@8.1.0(typescript@6.0.3))':
     dependencies:
       '@babel/core': 7.28.0
       '@svgr/babel-preset': 8.1.0(@babel/core@7.28.0)
-      '@svgr/core': 8.1.0(typescript@5.5.3)
+      '@svgr/core': 8.1.0(typescript@6.0.3)
       '@svgr/hast-util-to-babel-ast': 8.0.0
       svg-parser: 2.0.4
     transitivePeerDependencies:
@@ -22376,25 +22391,25 @@ snapshots:
       deepmerge: 4.3.1
       svgo: 2.8.0
 
-  '@svgr/plugin-svgo@8.1.0(@svgr/core@8.1.0(typescript@5.5.3))(typescript@5.5.3)':
+  '@svgr/plugin-svgo@8.1.0(@svgr/core@8.1.0(typescript@6.0.3))(typescript@6.0.3)':
     dependencies:
-      '@svgr/core': 8.1.0(typescript@5.5.3)
-      cosmiconfig: 8.3.6(typescript@5.5.3)
+      '@svgr/core': 8.1.0(typescript@6.0.3)
+      cosmiconfig: 8.3.6(typescript@6.0.3)
       deepmerge: 4.3.1
       svgo: 3.3.2
     transitivePeerDependencies:
       - typescript
 
-  '@svgr/webpack@8.1.0(typescript@5.5.3)':
+  '@svgr/webpack@8.1.0(typescript@6.0.3)':
     dependencies:
       '@babel/core': 7.28.0
       '@babel/plugin-transform-react-constant-elements': 7.27.1(@babel/core@7.28.0)
       '@babel/preset-env': 7.27.2(@babel/core@7.28.0)
       '@babel/preset-react': 7.27.1(@babel/core@7.28.0)
       '@babel/preset-typescript': 7.27.1(@babel/core@7.28.0)
-      '@svgr/core': 8.1.0(typescript@5.5.3)
-      '@svgr/plugin-jsx': 8.1.0(@svgr/core@8.1.0(typescript@5.5.3))
-      '@svgr/plugin-svgo': 8.1.0(@svgr/core@8.1.0(typescript@5.5.3))(typescript@5.5.3)
+      '@svgr/core': 8.1.0(typescript@6.0.3)
+      '@svgr/plugin-jsx': 8.1.0(@svgr/core@8.1.0(typescript@6.0.3))
+      '@svgr/plugin-svgo': 8.1.0(@svgr/core@8.1.0(typescript@6.0.3))(typescript@6.0.3)
     transitivePeerDependencies:
       - supports-color
       - typescript
@@ -23170,65 +23185,65 @@ snapshots:
     dependencies:
       '@types/yargs-parser': 21.0.0
 
-  '@typescript-eslint/eslint-plugin@5.59.7(@typescript-eslint/parser@5.59.7(eslint@6.8.0)(typescript@5.5.3))(eslint@6.8.0)(typescript@5.5.3)':
+  '@typescript-eslint/eslint-plugin@5.59.7(@typescript-eslint/parser@5.59.7(eslint@6.8.0)(typescript@6.0.3))(eslint@6.8.0)(typescript@6.0.3)':
     dependencies:
       '@eslint-community/regexpp': 4.5.1
-      '@typescript-eslint/parser': 5.59.7(eslint@6.8.0)(typescript@5.5.3)
+      '@typescript-eslint/parser': 5.59.7(eslint@6.8.0)(typescript@6.0.3)
       '@typescript-eslint/scope-manager': 5.59.7
-      '@typescript-eslint/type-utils': 5.59.7(eslint@6.8.0)(typescript@5.5.3)
-      '@typescript-eslint/utils': 5.59.7(eslint@6.8.0)(typescript@5.5.3)
+      '@typescript-eslint/type-utils': 5.59.7(eslint@6.8.0)(typescript@6.0.3)
+      '@typescript-eslint/utils': 5.59.7(eslint@6.8.0)(typescript@6.0.3)
       debug: 4.4.1(supports-color@8.1.1)
       eslint: 6.8.0
       grapheme-splitter: 1.0.4
       ignore: 5.2.0
       natural-compare-lite: 1.4.0
       semver: 7.6.3
-      tsutils: 3.21.0(typescript@5.5.3)
+      tsutils: 3.21.0(typescript@6.0.3)
     optionalDependencies:
-      typescript: 5.5.3
+      typescript: 6.0.3
     transitivePeerDependencies:
       - supports-color
 
-  '@typescript-eslint/eslint-plugin@5.59.7(@typescript-eslint/parser@5.59.7(eslint@8.25.0)(typescript@5.5.3))(eslint@8.25.0)(typescript@5.5.3)':
+  '@typescript-eslint/eslint-plugin@5.59.7(@typescript-eslint/parser@5.59.7(eslint@8.25.0)(typescript@6.0.3))(eslint@8.25.0)(typescript@6.0.3)':
     dependencies:
       '@eslint-community/regexpp': 4.5.1
-      '@typescript-eslint/parser': 5.59.7(eslint@8.25.0)(typescript@5.5.3)
+      '@typescript-eslint/parser': 5.59.7(eslint@8.25.0)(typescript@6.0.3)
       '@typescript-eslint/scope-manager': 5.59.7
-      '@typescript-eslint/type-utils': 5.59.7(eslint@8.25.0)(typescript@5.5.3)
-      '@typescript-eslint/utils': 5.59.7(eslint@8.25.0)(typescript@5.5.3)
+      '@typescript-eslint/type-utils': 5.59.7(eslint@8.25.0)(typescript@6.0.3)
+      '@typescript-eslint/utils': 5.59.7(eslint@8.25.0)(typescript@6.0.3)
       debug: 4.4.1(supports-color@8.1.1)
       eslint: 8.25.0
       grapheme-splitter: 1.0.4
       ignore: 5.2.0
       natural-compare-lite: 1.4.0
       semver: 7.6.3
-      tsutils: 3.21.0(typescript@5.5.3)
+      tsutils: 3.21.0(typescript@6.0.3)
     optionalDependencies:
-      typescript: 5.5.3
+      typescript: 6.0.3
     transitivePeerDependencies:
       - supports-color
 
-  '@typescript-eslint/parser@5.59.7(eslint@6.8.0)(typescript@5.5.3)':
+  '@typescript-eslint/parser@5.59.7(eslint@6.8.0)(typescript@6.0.3)':
     dependencies:
       '@typescript-eslint/scope-manager': 5.59.7
       '@typescript-eslint/types': 5.59.7
-      '@typescript-eslint/typescript-estree': 5.59.7(typescript@5.5.3)
+      '@typescript-eslint/typescript-estree': 5.59.7(typescript@6.0.3)
       debug: 4.4.1(supports-color@8.1.1)
       eslint: 6.8.0
     optionalDependencies:
-      typescript: 5.5.3
+      typescript: 6.0.3
     transitivePeerDependencies:
       - supports-color
 
-  '@typescript-eslint/parser@5.59.7(eslint@8.25.0)(typescript@5.5.3)':
+  '@typescript-eslint/parser@5.59.7(eslint@8.25.0)(typescript@6.0.3)':
     dependencies:
       '@typescript-eslint/scope-manager': 5.59.7
       '@typescript-eslint/types': 5.59.7
-      '@typescript-eslint/typescript-estree': 5.59.7(typescript@5.5.3)
+      '@typescript-eslint/typescript-estree': 5.59.7(typescript@6.0.3)
       debug: 4.4.1(supports-color@8.1.1)
       eslint: 8.25.0
     optionalDependencies:
-      typescript: 5.5.3
+      typescript: 6.0.3
     transitivePeerDependencies:
       - supports-color
 
@@ -23237,33 +23252,33 @@ snapshots:
       '@typescript-eslint/types': 5.59.7
       '@typescript-eslint/visitor-keys': 5.59.7
 
-  '@typescript-eslint/type-utils@5.59.7(eslint@6.8.0)(typescript@5.5.3)':
+  '@typescript-eslint/type-utils@5.59.7(eslint@6.8.0)(typescript@6.0.3)':
     dependencies:
-      '@typescript-eslint/typescript-estree': 5.59.7(typescript@5.5.3)
-      '@typescript-eslint/utils': 5.59.7(eslint@6.8.0)(typescript@5.5.3)
+      '@typescript-eslint/typescript-estree': 5.59.7(typescript@6.0.3)
+      '@typescript-eslint/utils': 5.59.7(eslint@6.8.0)(typescript@6.0.3)
       debug: 4.4.1(supports-color@8.1.1)
       eslint: 6.8.0
-      tsutils: 3.21.0(typescript@5.5.3)
+      tsutils: 3.21.0(typescript@6.0.3)
     optionalDependencies:
-      typescript: 5.5.3
+      typescript: 6.0.3
     transitivePeerDependencies:
       - supports-color
 
-  '@typescript-eslint/type-utils@5.59.7(eslint@8.25.0)(typescript@5.5.3)':
+  '@typescript-eslint/type-utils@5.59.7(eslint@8.25.0)(typescript@6.0.3)':
     dependencies:
-      '@typescript-eslint/typescript-estree': 5.59.7(typescript@5.5.3)
-      '@typescript-eslint/utils': 5.59.7(eslint@8.25.0)(typescript@5.5.3)
+      '@typescript-eslint/typescript-estree': 5.59.7(typescript@6.0.3)
+      '@typescript-eslint/utils': 5.59.7(eslint@8.25.0)(typescript@6.0.3)
       debug: 4.4.1(supports-color@8.1.1)
       eslint: 8.25.0
-      tsutils: 3.21.0(typescript@5.5.3)
+      tsutils: 3.21.0(typescript@6.0.3)
     optionalDependencies:
-      typescript: 5.5.3
+      typescript: 6.0.3
     transitivePeerDependencies:
       - supports-color
 
   '@typescript-eslint/types@5.59.7': {}
 
-  '@typescript-eslint/typescript-estree@5.59.7(typescript@5.5.3)':
+  '@typescript-eslint/typescript-estree@5.59.7(typescript@6.0.3)':
     dependencies:
       '@typescript-eslint/types': 5.59.7
       '@typescript-eslint/visitor-keys': 5.59.7
@@ -23271,20 +23286,20 @@ snapshots:
       globby: 11.1.0
       is-glob: 4.0.3
       semver: 7.6.3
-      tsutils: 3.21.0(typescript@5.5.3)
+      tsutils: 3.21.0(typescript@6.0.3)
     optionalDependencies:
-      typescript: 5.5.3
+      typescript: 6.0.3
     transitivePeerDependencies:
       - supports-color
 
-  '@typescript-eslint/utils@5.59.7(eslint@6.8.0)(typescript@5.5.3)':
+  '@typescript-eslint/utils@5.59.7(eslint@6.8.0)(typescript@6.0.3)':
     dependencies:
       '@eslint-community/eslint-utils': 4.4.0(eslint@6.8.0)
       '@types/json-schema': 7.0.15
       '@types/semver': 7.5.0
       '@typescript-eslint/scope-manager': 5.59.7
       '@typescript-eslint/types': 5.59.7
-      '@typescript-eslint/typescript-estree': 5.59.7(typescript@5.5.3)
+      '@typescript-eslint/typescript-estree': 5.59.7(typescript@6.0.3)
       eslint: 6.8.0
       eslint-scope: 5.1.1
       semver: 7.6.3
@@ -23292,14 +23307,14 @@ snapshots:
       - supports-color
       - typescript
 
-  '@typescript-eslint/utils@5.59.7(eslint@8.25.0)(typescript@5.5.3)':
+  '@typescript-eslint/utils@5.59.7(eslint@8.25.0)(typescript@6.0.3)':
     dependencies:
       '@eslint-community/eslint-utils': 4.4.0(eslint@8.25.0)
       '@types/json-schema': 7.0.15
       '@types/semver': 7.5.0
       '@typescript-eslint/scope-manager': 5.59.7
       '@typescript-eslint/types': 5.59.7
-      '@typescript-eslint/typescript-estree': 5.59.7(typescript@5.5.3)
+      '@typescript-eslint/typescript-estree': 5.59.7(typescript@6.0.3)
       eslint: 8.25.0
       eslint-scope: 5.1.1
       semver: 7.6.3
@@ -23327,9 +23342,9 @@ snapshots:
       '@umijs/bundler-utils': 4.4.11
       '@umijs/utils': 4.4.11
       enhanced-resolve: 5.9.3
-      postcss: 8.5.6
-      postcss-flexbugs-fixes: 5.0.2(postcss@8.5.6)
-      postcss-preset-env: 7.5.0(postcss@8.5.6)
+      postcss: 8.5.34
+      postcss-flexbugs-fixes: 5.0.2(postcss@8.5.34)
+      postcss-preset-env: 7.5.0(postcss@8.5.34)
     transitivePeerDependencies:
       - supports-color
 
@@ -23362,8 +23377,8 @@ snapshots:
       jest-worker: 29.4.3
       lightningcss: 1.22.1
       node-libs-browser: 2.2.1
-      postcss: 8.5.6
-      postcss-preset-env: 7.5.0(postcss@8.5.6)
+      postcss: 8.5.34
+      postcss-preset-env: 7.5.0(postcss@8.5.34)
       react-error-overlay: 6.0.9
       react-refresh: 0.14.0
     transitivePeerDependencies:
@@ -24006,6 +24021,16 @@ snapshots:
 
   attr-accept@2.2.5: {}
 
+  autoprefixer@10.4.21(postcss@8.5.34):
+    dependencies:
+      browserslist: 4.25.0
+      caniuse-lite: 1.0.30001720
+      fraction.js: 4.3.7
+      normalize-range: 0.1.2
+      picocolors: 1.1.1
+      postcss: 8.5.34
+      postcss-value-parser: 4.2.0
+
   autoprefixer@10.4.21(postcss@8.5.6):
     dependencies:
       browserslist: 4.25.0
@@ -24035,9 +24060,9 @@ snapshots:
   babel-eslint@10.1.0(eslint@6.8.0):
     dependencies:
       '@babel/code-frame': 7.27.1
-      '@babel/parser': 7.28.0
+      '@babel/parser': 7.29.17
       '@babel/traverse': 7.28.0
-      '@babel/types': 7.28.1
+      '@babel/types': 7.29.17
       eslint: 6.8.0
       eslint-visitor-keys: 1.3.0
       resolve: 1.22.10
@@ -24806,14 +24831,14 @@ snapshots:
       path-type: 4.0.0
       yaml: 1.10.2
 
-  cosmiconfig@8.3.6(typescript@5.5.3):
+  cosmiconfig@8.3.6(typescript@6.0.3):
     dependencies:
       import-fresh: 3.3.0
       js-yaml: 4.1.0
       parse-json: 5.2.0
       path-type: 4.0.0
     optionalDependencies:
-      typescript: 5.5.3
+      typescript: 6.0.3
 
   crc-32@1.2.2: {}
 
@@ -24884,9 +24909,9 @@ snapshots:
     dependencies:
       type-fest: 1.4.0
 
-  css-blank-pseudo@3.0.3(postcss@8.5.6):
+  css-blank-pseudo@3.0.3(postcss@8.5.34):
     dependencies:
-      postcss: 8.5.6
+      postcss: 8.5.34
       postcss-selector-parser: 6.1.2
 
   css-blank-pseudo@7.0.1(postcss@8.5.6):
@@ -24902,9 +24927,9 @@ snapshots:
 
   css-element-queries@1.2.3: {}
 
-  css-has-pseudo@3.0.4(postcss@8.5.6):
+  css-has-pseudo@3.0.4(postcss@8.5.34):
     dependencies:
-      postcss: 8.5.6
+      postcss: 8.5.34
       postcss-selector-parser: 6.1.2
 
   css-has-pseudo@7.0.2(postcss@8.5.6):
@@ -24929,12 +24954,12 @@ snapshots:
 
   css-loader@6.7.1(webpack@5.99.9):
     dependencies:
-      icss-utils: 5.1.0(postcss@8.5.6)
-      postcss: 8.5.6
-      postcss-modules-extract-imports: 3.1.0(postcss@8.5.6)
-      postcss-modules-local-by-default: 4.2.0(postcss@8.5.6)
-      postcss-modules-scope: 3.2.1(postcss@8.5.6)
-      postcss-modules-values: 4.0.0(postcss@8.5.6)
+      icss-utils: 5.1.0(postcss@8.5.34)
+      postcss: 8.5.34
+      postcss-modules-extract-imports: 3.1.0(postcss@8.5.34)
+      postcss-modules-local-by-default: 4.2.0(postcss@8.5.34)
+      postcss-modules-scope: 3.2.1(postcss@8.5.34)
+      postcss-modules-values: 4.0.0(postcss@8.5.34)
       postcss-value-parser: 4.2.0
       semver: 7.8.6
       webpack: 5.99.9
@@ -24955,9 +24980,9 @@ snapshots:
     dependencies:
       postcss: 8.5.6
 
-  css-prefers-color-scheme@6.0.3(postcss@8.5.6):
+  css-prefers-color-scheme@6.0.3(postcss@8.5.34):
     dependencies:
-      postcss: 8.5.6
+      postcss: 8.5.34
 
   css-select@4.3.0:
     dependencies:
@@ -25542,9 +25567,9 @@ snapshots:
     dependencies:
       esutils: 2.0.3
 
-  docusaurus-plugin-sass@0.2.6(@docusaurus/core@3.8.0(@mdx-js/react@3.1.0(@types/react@19.1.6)(react@19.2.6))(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@5.5.3))(sass@1.89.1)(webpack@5.99.9):
+  docusaurus-plugin-sass@0.2.6(@docusaurus/core@3.8.0(@mdx-js/react@3.1.0(@types/react@19.1.6)(react@19.2.6))(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@6.0.3))(sass@1.89.1)(webpack@5.99.9):
     dependencies:
-      '@docusaurus/core': 3.8.0(@mdx-js/react@3.1.0(@types/react@19.1.6)(react@19.2.6))(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@5.5.3)
+      '@docusaurus/core': 3.8.0(@mdx-js/react@3.1.0(@types/react@19.1.6)(react@19.2.6))(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@6.0.3)
       sass: 1.89.1
       sass-loader: 16.0.5(sass@1.89.1)(webpack@5.99.9)
     transitivePeerDependencies:
@@ -25950,38 +25975,38 @@ snapshots:
     optionalDependencies:
       source-map: 0.6.1
 
-  eslint-config-airbnb-base@13.2.0(eslint-plugin-import@2.20.0(@typescript-eslint/parser@5.59.7(eslint@6.8.0)(typescript@5.5.3))(eslint@6.8.0))(eslint@6.8.0):
+  eslint-config-airbnb-base@13.2.0(eslint-plugin-import@2.20.0(@typescript-eslint/parser@5.59.7(eslint@6.8.0)(typescript@6.0.3))(eslint@6.8.0))(eslint@6.8.0):
     dependencies:
       confusing-browser-globals: 1.0.11
       eslint: 6.8.0
-      eslint-plugin-import: 2.20.0(@typescript-eslint/parser@5.59.7(eslint@6.8.0)(typescript@5.5.3))(eslint@6.8.0)
+      eslint-plugin-import: 2.20.0(@typescript-eslint/parser@5.59.7(eslint@6.8.0)(typescript@6.0.3))(eslint@6.8.0)
       object.assign: 4.1.7
       object.entries: 1.1.8
 
-  eslint-config-airbnb@17.1.1(eslint-plugin-import@2.20.0(@typescript-eslint/parser@5.59.7(eslint@6.8.0)(typescript@5.5.3))(eslint@6.8.0))(eslint-plugin-jsx-a11y@6.2.3(eslint@6.8.0))(eslint-plugin-react@7.18.0(eslint@6.8.0))(eslint@6.8.0):
+  eslint-config-airbnb@17.1.1(eslint-plugin-import@2.20.0(@typescript-eslint/parser@5.59.7(eslint@6.8.0)(typescript@6.0.3))(eslint@6.8.0))(eslint-plugin-jsx-a11y@6.2.3(eslint@6.8.0))(eslint-plugin-react@7.18.0(eslint@6.8.0))(eslint@6.8.0):
     dependencies:
       eslint: 6.8.0
-      eslint-config-airbnb-base: 13.2.0(eslint-plugin-import@2.20.0(@typescript-eslint/parser@5.59.7(eslint@6.8.0)(typescript@5.5.3))(eslint@6.8.0))(eslint@6.8.0)
-      eslint-plugin-import: 2.20.0(@typescript-eslint/parser@5.59.7(eslint@6.8.0)(typescript@5.5.3))(eslint@6.8.0)
+      eslint-config-airbnb-base: 13.2.0(eslint-plugin-import@2.20.0(@typescript-eslint/parser@5.59.7(eslint@6.8.0)(typescript@6.0.3))(eslint@6.8.0))(eslint@6.8.0)
+      eslint-plugin-import: 2.20.0(@typescript-eslint/parser@5.59.7(eslint@6.8.0)(typescript@6.0.3))(eslint@6.8.0)
       eslint-plugin-jsx-a11y: 6.2.3(eslint@6.8.0)
       eslint-plugin-react: 7.18.0(eslint@6.8.0)
       object.assign: 4.1.7
       object.entries: 1.1.8
 
-  eslint-config-react-app@5.2.1(@typescript-eslint/eslint-plugin@5.59.7(@typescript-eslint/parser@5.59.7(eslint@6.8.0)(typescript@5.5.3))(eslint@6.8.0)(typescript@5.5.3))(@typescript-eslint/parser@5.59.7(eslint@6.8.0)(typescript@5.5.3))(babel-eslint@10.1.0(eslint@6.8.0))(eslint-plugin-flowtype@4.6.0(eslint@6.8.0))(eslint-plugin-import@2.20.0(@typescript-eslint/parser@5.59.7(eslint@6.8.0)(typescript@5.5.3))(eslint@6.8.0))(eslint-plugin-jsx-a11y@6.2.3(eslint@6.8.0))(eslint-plugin-react-hooks@1.7.0(eslint@6.8.0))(eslint-plugin-react@7.18.0(eslint@6.8.0))(eslint@6.8.0)(typescript@5.5.3):
+  eslint-config-react-app@5.2.1(@typescript-eslint/eslint-plugin@5.59.7(@typescript-eslint/parser@5.59.7(eslint@6.8.0)(typescript@6.0.3))(eslint@6.8.0)(typescript@6.0.3))(@typescript-eslint/parser@5.59.7(eslint@6.8.0)(typescript@6.0.3))(babel-eslint@10.1.0(eslint@6.8.0))(eslint-plugin-flowtype@4.6.0(eslint@6.8.0))(eslint-plugin-import@2.20.0(@typescript-eslint/parser@5.59.7(eslint@6.8.0)(typescript@6.0.3))(eslint@6.8.0))(eslint-plugin-jsx-a11y@6.2.3(eslint@6.8.0))(eslint-plugin-react-hooks@1.7.0(eslint@6.8.0))(eslint-plugin-react@7.18.0(eslint@6.8.0))(eslint@6.8.0)(typescript@6.0.3):
     dependencies:
-      '@typescript-eslint/eslint-plugin': 5.59.7(@typescript-eslint/parser@5.59.7(eslint@6.8.0)(typescript@5.5.3))(eslint@6.8.0)(typescript@5.5.3)
-      '@typescript-eslint/parser': 5.59.7(eslint@6.8.0)(typescript@5.5.3)
+      '@typescript-eslint/eslint-plugin': 5.59.7(@typescript-eslint/parser@5.59.7(eslint@6.8.0)(typescript@6.0.3))(eslint@6.8.0)(typescript@6.0.3)
+      '@typescript-eslint/parser': 5.59.7(eslint@6.8.0)(typescript@6.0.3)
       babel-eslint: 10.1.0(eslint@6.8.0)
       confusing-browser-globals: 1.0.11
       eslint: 6.8.0
       eslint-plugin-flowtype: 4.6.0(eslint@6.8.0)
-      eslint-plugin-import: 2.20.0(@typescript-eslint/parser@5.59.7(eslint@6.8.0)(typescript@5.5.3))(eslint@6.8.0)
+      eslint-plugin-import: 2.20.0(@typescript-eslint/parser@5.59.7(eslint@6.8.0)(typescript@6.0.3))(eslint@6.8.0)
       eslint-plugin-jsx-a11y: 6.2.3(eslint@6.8.0)
       eslint-plugin-react: 7.18.0(eslint@6.8.0)
       eslint-plugin-react-hooks: 1.7.0(eslint@6.8.0)
     optionalDependencies:
-      typescript: 5.5.3
+      typescript: 6.0.3
 
   eslint-import-resolver-node@0.3.7:
     dependencies:
@@ -26001,21 +26026,21 @@ snapshots:
       schema-utils: 2.7.1
       webpack: 5.99.9
 
-  eslint-module-utils@2.7.4(@typescript-eslint/parser@5.59.7(eslint@6.8.0)(typescript@5.5.3))(eslint-import-resolver-node@0.3.7)(eslint@6.8.0):
+  eslint-module-utils@2.7.4(@typescript-eslint/parser@5.59.7(eslint@6.8.0)(typescript@6.0.3))(eslint-import-resolver-node@0.3.7)(eslint@6.8.0):
     dependencies:
       debug: 3.2.7(supports-color@8.1.1)
     optionalDependencies:
-      '@typescript-eslint/parser': 5.59.7(eslint@6.8.0)(typescript@5.5.3)
+      '@typescript-eslint/parser': 5.59.7(eslint@6.8.0)(typescript@6.0.3)
       eslint: 6.8.0
       eslint-import-resolver-node: 0.3.7
     transitivePeerDependencies:
       - supports-color
 
-  eslint-module-utils@2.7.4(@typescript-eslint/parser@5.59.7(eslint@8.25.0)(typescript@5.5.3))(eslint-import-resolver-node@0.3.7)(eslint@8.25.0):
+  eslint-module-utils@2.7.4(@typescript-eslint/parser@5.59.7(eslint@8.25.0)(typescript@6.0.3))(eslint-import-resolver-node@0.3.7)(eslint@8.25.0):
     dependencies:
       debug: 3.2.7(supports-color@8.1.1)
     optionalDependencies:
-      '@typescript-eslint/parser': 5.59.7(eslint@8.25.0)(typescript@5.5.3)
+      '@typescript-eslint/parser': 5.59.7(eslint@8.25.0)(typescript@6.0.3)
       eslint: 8.25.0
       eslint-import-resolver-node: 0.3.7
     transitivePeerDependencies:
@@ -26031,7 +26056,7 @@ snapshots:
       eslint: 6.8.0
       lodash: 4.17.21
 
-  eslint-plugin-import@2.20.0(@typescript-eslint/parser@5.59.7(eslint@6.8.0)(typescript@5.5.3))(eslint@6.8.0):
+  eslint-plugin-import@2.20.0(@typescript-eslint/parser@5.59.7(eslint@6.8.0)(typescript@6.0.3))(eslint@6.8.0):
     dependencies:
       array-includes: 3.1.6
       array.prototype.flat: 1.3.1
@@ -26040,20 +26065,20 @@ snapshots:
       doctrine: 1.5.0
       eslint: 6.8.0
       eslint-import-resolver-node: 0.3.7
-      eslint-module-utils: 2.7.4(@typescript-eslint/parser@5.59.7(eslint@6.8.0)(typescript@5.5.3))(eslint-import-resolver-node@0.3.7)(eslint@6.8.0)
+      eslint-module-utils: 2.7.4(@typescript-eslint/parser@5.59.7(eslint@6.8.0)(typescript@6.0.3))(eslint-import-resolver-node@0.3.7)(eslint@6.8.0)
       has: 1.0.3
       minimatch: 3.1.2
       object.values: 1.1.6
       read-pkg-up: 2.0.0
       resolve: 1.22.10
     optionalDependencies:
-      '@typescript-eslint/parser': 5.59.7(eslint@6.8.0)(typescript@5.5.3)
+      '@typescript-eslint/parser': 5.59.7(eslint@6.8.0)(typescript@6.0.3)
     transitivePeerDependencies:
       - eslint-import-resolver-typescript
       - eslint-import-resolver-webpack
       - supports-color
 
-  eslint-plugin-import@2.27.5(@typescript-eslint/parser@5.59.7(eslint@8.25.0)(typescript@5.5.3))(eslint@8.25.0):
+  eslint-plugin-import@2.27.5(@typescript-eslint/parser@5.59.7(eslint@8.25.0)(typescript@6.0.3))(eslint@8.25.0):
     dependencies:
       array-includes: 3.1.6
       array.prototype.flat: 1.3.1
@@ -26062,7 +26087,7 @@ snapshots:
       doctrine: 2.1.0
       eslint: 8.25.0
       eslint-import-resolver-node: 0.3.7
-      eslint-module-utils: 2.7.4(@typescript-eslint/parser@5.59.7(eslint@8.25.0)(typescript@5.5.3))(eslint-import-resolver-node@0.3.7)(eslint@8.25.0)
+      eslint-module-utils: 2.7.4(@typescript-eslint/parser@5.59.7(eslint@8.25.0)(typescript@6.0.3))(eslint-import-resolver-node@0.3.7)(eslint@8.25.0)
       has: 1.0.3
       is-core-module: 2.16.1
       is-glob: 4.0.3
@@ -26072,7 +26097,7 @@ snapshots:
       semver: 6.3.1
       tsconfig-paths: 3.14.2
     optionalDependencies:
-      '@typescript-eslint/parser': 5.59.7(eslint@8.25.0)(typescript@5.5.3)
+      '@typescript-eslint/parser': 5.59.7(eslint@8.25.0)(typescript@6.0.3)
     transitivePeerDependencies:
       - eslint-import-resolver-typescript
       - eslint-import-resolver-webpack
@@ -27469,6 +27494,10 @@ snapshots:
   iconv-lite@0.6.3:
     dependencies:
       safer-buffer: 2.1.2
+
+  icss-utils@5.1.0(postcss@8.5.34):
+    dependencies:
+      postcss: 8.5.34
 
   icss-utils@5.1.0(postcss@8.5.6):
     dependencies:
@@ -29202,7 +29231,7 @@ snapshots:
 
   neo-async@2.6.2: {}
 
-  neuroglancer@2.41.2(patch_hash=xgkjojorp5ymcxvecnai3gq3ke)(typescript@5.5.3):
+  neuroglancer@2.41.2(patch_hash=xgkjojorp5ymcxvecnai3gq3ke)(typescript@6.0.3):
     dependencies:
       codemirror: 5.65.18
       core-js: 3.42.0
@@ -29213,7 +29242,7 @@ snapshots:
       msgpackr: 1.12.1
       nifti-reader-js: 0.6.9
       numcodecs: 0.3.2
-      valibot: 1.5.0(typescript@5.5.3)
+      valibot: 1.5.0(typescript@6.0.3)
     transitivePeerDependencies:
       - bufferutil
       - typescript
@@ -29851,9 +29880,9 @@ snapshots:
 
   possible-typed-array-names@1.0.0: {}
 
-  postcss-attribute-case-insensitive@5.0.2(postcss@8.5.6):
+  postcss-attribute-case-insensitive@5.0.2(postcss@8.5.34):
     dependencies:
-      postcss: 8.5.6
+      postcss: 8.5.34
       postcss-selector-parser: 6.1.2
 
   postcss-attribute-case-insensitive@7.0.1(postcss@8.5.6):
@@ -29867,14 +29896,19 @@ snapshots:
       postcss-selector-parser: 6.1.2
       postcss-value-parser: 4.2.0
 
+  postcss-clamp@4.1.0(postcss@8.5.34):
+    dependencies:
+      postcss: 8.5.34
+      postcss-value-parser: 4.2.0
+
   postcss-clamp@4.1.0(postcss@8.5.6):
     dependencies:
       postcss: 8.5.6
       postcss-value-parser: 4.2.0
 
-  postcss-color-functional-notation@4.2.4(postcss@8.5.6):
+  postcss-color-functional-notation@4.2.4(postcss@8.5.34):
     dependencies:
-      postcss: 8.5.6
+      postcss: 8.5.34
       postcss-value-parser: 4.2.0
 
   postcss-color-functional-notation@7.0.10(postcss@8.5.6):
@@ -29892,9 +29926,9 @@ snapshots:
       postcss: 8.5.6
       postcss-value-parser: 4.2.0
 
-  postcss-color-hex-alpha@8.0.4(postcss@8.5.6):
+  postcss-color-hex-alpha@8.0.4(postcss@8.5.34):
     dependencies:
-      postcss: 8.5.6
+      postcss: 8.5.34
       postcss-value-parser: 4.2.0
 
   postcss-color-rebeccapurple@10.0.0(postcss@8.5.6):
@@ -29903,9 +29937,9 @@ snapshots:
       postcss: 8.5.6
       postcss-value-parser: 4.2.0
 
-  postcss-color-rebeccapurple@7.1.1(postcss@8.5.6):
+  postcss-color-rebeccapurple@7.1.1(postcss@8.5.34):
     dependencies:
-      postcss: 8.5.6
+      postcss: 8.5.34
       postcss-value-parser: 4.2.0
 
   postcss-colormin@6.1.0(postcss@8.5.6):
@@ -29930,14 +29964,14 @@ snapshots:
       '@csstools/media-query-list-parser': 4.0.3(@csstools/css-parser-algorithms@3.0.5(@csstools/css-tokenizer@3.0.4))(@csstools/css-tokenizer@3.0.4)
       postcss: 8.5.6
 
-  postcss-custom-media@8.0.2(postcss@8.5.6):
+  postcss-custom-media@8.0.2(postcss@8.5.34):
     dependencies:
-      postcss: 8.5.6
+      postcss: 8.5.34
       postcss-value-parser: 4.2.0
 
-  postcss-custom-properties@12.1.11(postcss@8.5.6):
+  postcss-custom-properties@12.1.11(postcss@8.5.34):
     dependencies:
-      postcss: 8.5.6
+      postcss: 8.5.34
       postcss-value-parser: 4.2.0
 
   postcss-custom-properties@14.0.5(postcss@8.5.6):
@@ -29949,9 +29983,9 @@ snapshots:
       postcss: 8.5.6
       postcss-value-parser: 4.2.0
 
-  postcss-custom-selectors@6.0.3(postcss@8.5.6):
+  postcss-custom-selectors@6.0.3(postcss@8.5.34):
     dependencies:
-      postcss: 8.5.6
+      postcss: 8.5.34
       postcss-selector-parser: 6.1.2
 
   postcss-custom-selectors@8.0.5(postcss@8.5.6):
@@ -29962,9 +29996,9 @@ snapshots:
       postcss: 8.5.6
       postcss-selector-parser: 7.1.0
 
-  postcss-dir-pseudo-class@6.0.5(postcss@8.5.6):
+  postcss-dir-pseudo-class@6.0.5(postcss@8.5.34):
     dependencies:
-      postcss: 8.5.6
+      postcss: 8.5.34
       postcss-selector-parser: 6.1.2
 
   postcss-dir-pseudo-class@9.0.1(postcss@8.5.6):
@@ -29993,10 +30027,10 @@ snapshots:
       postcss: 8.5.6
       postcss-selector-parser: 6.1.2
 
-  postcss-double-position-gradients@3.1.2(postcss@8.5.6):
+  postcss-double-position-gradients@3.1.2(postcss@8.5.34):
     dependencies:
-      '@csstools/postcss-progressive-custom-properties': 1.3.0(postcss@8.5.6)
-      postcss: 8.5.6
+      '@csstools/postcss-progressive-custom-properties': 1.3.0(postcss@8.5.34)
+      postcss: 8.5.34
       postcss-value-parser: 4.2.0
 
   postcss-double-position-gradients@6.0.2(postcss@8.5.6):
@@ -30006,28 +30040,28 @@ snapshots:
       postcss: 8.5.6
       postcss-value-parser: 4.2.0
 
-  postcss-env-function@4.0.6(postcss@8.5.6):
+  postcss-env-function@4.0.6(postcss@8.5.34):
     dependencies:
-      postcss: 8.5.6
+      postcss: 8.5.34
       postcss-value-parser: 4.2.0
 
-  postcss-flexbugs-fixes@5.0.2(postcss@8.5.6):
+  postcss-flexbugs-fixes@5.0.2(postcss@8.5.34):
     dependencies:
-      postcss: 8.5.6
+      postcss: 8.5.34
 
   postcss-focus-visible@10.0.1(postcss@8.5.6):
     dependencies:
       postcss: 8.5.6
       postcss-selector-parser: 7.1.0
 
-  postcss-focus-visible@6.0.4(postcss@8.5.6):
+  postcss-focus-visible@6.0.4(postcss@8.5.34):
     dependencies:
-      postcss: 8.5.6
+      postcss: 8.5.34
       postcss-selector-parser: 6.1.2
 
-  postcss-focus-within@5.0.4(postcss@8.5.6):
+  postcss-focus-within@5.0.4(postcss@8.5.34):
     dependencies:
-      postcss: 8.5.6
+      postcss: 8.5.34
       postcss-selector-parser: 6.1.2
 
   postcss-focus-within@9.0.1(postcss@8.5.6):
@@ -30035,21 +30069,25 @@ snapshots:
       postcss: 8.5.6
       postcss-selector-parser: 7.1.0
 
+  postcss-font-variant@5.0.0(postcss@8.5.34):
+    dependencies:
+      postcss: 8.5.34
+
   postcss-font-variant@5.0.0(postcss@8.5.6):
     dependencies:
       postcss: 8.5.6
 
-  postcss-gap-properties@3.0.5(postcss@8.5.6):
+  postcss-gap-properties@3.0.5(postcss@8.5.34):
     dependencies:
-      postcss: 8.5.6
+      postcss: 8.5.34
 
   postcss-gap-properties@6.0.0(postcss@8.5.6):
     dependencies:
       postcss: 8.5.6
 
-  postcss-image-set-function@4.0.7(postcss@8.5.6):
+  postcss-image-set-function@4.0.7(postcss@8.5.34):
     dependencies:
-      postcss: 8.5.6
+      postcss: 8.5.34
       postcss-value-parser: 4.2.0
 
   postcss-image-set-function@7.0.0(postcss@8.5.6):
@@ -30058,14 +30096,14 @@ snapshots:
       postcss: 8.5.6
       postcss-value-parser: 4.2.0
 
-  postcss-initial@4.0.1(postcss@8.5.6):
+  postcss-initial@4.0.1(postcss@8.5.34):
     dependencies:
-      postcss: 8.5.6
+      postcss: 8.5.34
 
-  postcss-lab-function@4.2.1(postcss@8.5.6):
+  postcss-lab-function@4.2.1(postcss@8.5.34):
     dependencies:
-      '@csstools/postcss-progressive-custom-properties': 1.3.0(postcss@8.5.6)
-      postcss: 8.5.6
+      '@csstools/postcss-progressive-custom-properties': 1.3.0(postcss@8.5.34)
+      postcss: 8.5.34
       postcss-value-parser: 4.2.0
 
   postcss-lab-function@7.0.10(postcss@8.5.6):
@@ -30077,9 +30115,9 @@ snapshots:
       '@csstools/utilities': 2.0.0(postcss@8.5.6)
       postcss: 8.5.6
 
-  postcss-loader@7.3.4(postcss@8.5.6)(typescript@5.5.3)(webpack@5.99.9):
+  postcss-loader@7.3.4(postcss@8.5.6)(typescript@6.0.3)(webpack@5.99.9):
     dependencies:
-      cosmiconfig: 8.3.6(typescript@5.5.3)
+      cosmiconfig: 8.3.6(typescript@6.0.3)
       jiti: 1.21.7
       postcss: 8.5.6
       semver: 7.6.3
@@ -30087,18 +30125,18 @@ snapshots:
     transitivePeerDependencies:
       - typescript
 
-  postcss-logical@5.0.4(postcss@8.5.6):
+  postcss-logical@5.0.4(postcss@8.5.34):
     dependencies:
-      postcss: 8.5.6
+      postcss: 8.5.34
 
   postcss-logical@8.1.0(postcss@8.5.6):
     dependencies:
       postcss: 8.5.6
       postcss-value-parser: 4.2.0
 
-  postcss-media-minmax@5.0.0(postcss@8.5.6):
+  postcss-media-minmax@5.0.0(postcss@8.5.34):
     dependencies:
-      postcss: 8.5.6
+      postcss: 8.5.34
 
   postcss-merge-idents@6.0.3(postcss@8.5.6):
     dependencies:
@@ -30144,9 +30182,20 @@ snapshots:
       postcss: 8.5.6
       postcss-selector-parser: 6.1.2
 
+  postcss-modules-extract-imports@3.1.0(postcss@8.5.34):
+    dependencies:
+      postcss: 8.5.34
+
   postcss-modules-extract-imports@3.1.0(postcss@8.5.6):
     dependencies:
       postcss: 8.5.6
+
+  postcss-modules-local-by-default@4.2.0(postcss@8.5.34):
+    dependencies:
+      icss-utils: 5.1.0(postcss@8.5.34)
+      postcss: 8.5.34
+      postcss-selector-parser: 7.1.0
+      postcss-value-parser: 4.2.0
 
   postcss-modules-local-by-default@4.2.0(postcss@8.5.6):
     dependencies:
@@ -30155,20 +30204,30 @@ snapshots:
       postcss-selector-parser: 7.1.0
       postcss-value-parser: 4.2.0
 
+  postcss-modules-scope@3.2.1(postcss@8.5.34):
+    dependencies:
+      postcss: 8.5.34
+      postcss-selector-parser: 7.1.0
+
   postcss-modules-scope@3.2.1(postcss@8.5.6):
     dependencies:
       postcss: 8.5.6
       postcss-selector-parser: 7.1.0
+
+  postcss-modules-values@4.0.0(postcss@8.5.34):
+    dependencies:
+      icss-utils: 5.1.0(postcss@8.5.34)
+      postcss: 8.5.34
 
   postcss-modules-values@4.0.0(postcss@8.5.6):
     dependencies:
       icss-utils: 5.1.0(postcss@8.5.6)
       postcss: 8.5.6
 
-  postcss-nesting@10.2.0(postcss@8.5.6):
+  postcss-nesting@10.2.0(postcss@8.5.34):
     dependencies:
       '@csstools/selector-specificity': 2.2.0(postcss-selector-parser@6.1.2)
-      postcss: 8.5.6
+      postcss: 8.5.34
       postcss-selector-parser: 6.1.2
 
   postcss-nesting@13.0.1(postcss@8.5.6):
@@ -30223,9 +30282,9 @@ snapshots:
       postcss: 8.5.6
       postcss-value-parser: 4.2.0
 
-  postcss-opacity-percentage@1.1.3(postcss@8.5.6):
+  postcss-opacity-percentage@1.1.3(postcss@8.5.34):
     dependencies:
-      postcss: 8.5.6
+      postcss: 8.5.34
 
   postcss-opacity-percentage@3.0.0(postcss@8.5.6):
     dependencies:
@@ -30237,15 +30296,19 @@ snapshots:
       postcss: 8.5.6
       postcss-value-parser: 4.2.0
 
-  postcss-overflow-shorthand@3.0.4(postcss@8.5.6):
+  postcss-overflow-shorthand@3.0.4(postcss@8.5.34):
     dependencies:
-      postcss: 8.5.6
+      postcss: 8.5.34
       postcss-value-parser: 4.2.0
 
   postcss-overflow-shorthand@6.0.0(postcss@8.5.6):
     dependencies:
       postcss: 8.5.6
       postcss-value-parser: 4.2.0
+
+  postcss-page-break@3.0.4(postcss@8.5.34):
+    dependencies:
+      postcss: 8.5.34
 
   postcss-page-break@3.0.4(postcss@8.5.6):
     dependencies:
@@ -30256,9 +30319,9 @@ snapshots:
       postcss: 8.5.6
       postcss-value-parser: 4.2.0
 
-  postcss-place@7.0.5(postcss@8.5.6):
+  postcss-place@7.0.5(postcss@8.5.34):
     dependencies:
-      postcss: 8.5.6
+      postcss: 8.5.34
       postcss-value-parser: 4.2.0
 
   postcss-preset-env@10.2.0(postcss@8.5.6):
@@ -30329,53 +30392,53 @@ snapshots:
       postcss-replace-overflow-wrap: 4.0.0(postcss@8.5.6)
       postcss-selector-not: 8.0.1(postcss@8.5.6)
 
-  postcss-preset-env@7.5.0(postcss@8.5.6):
+  postcss-preset-env@7.5.0(postcss@8.5.34):
     dependencies:
-      '@csstools/postcss-color-function': 1.1.1(postcss@8.5.6)
-      '@csstools/postcss-font-format-keywords': 1.0.1(postcss@8.5.6)
-      '@csstools/postcss-hwb-function': 1.0.2(postcss@8.5.6)
-      '@csstools/postcss-ic-unit': 1.0.1(postcss@8.5.6)
-      '@csstools/postcss-is-pseudo-class': 2.0.7(postcss@8.5.6)
-      '@csstools/postcss-normalize-display-values': 1.0.1(postcss@8.5.6)
-      '@csstools/postcss-oklab-function': 1.1.1(postcss@8.5.6)
-      '@csstools/postcss-progressive-custom-properties': 1.3.0(postcss@8.5.6)
-      '@csstools/postcss-stepped-value-functions': 1.0.1(postcss@8.5.6)
-      '@csstools/postcss-unset-value': 1.0.2(postcss@8.5.6)
-      autoprefixer: 10.4.21(postcss@8.5.6)
+      '@csstools/postcss-color-function': 1.1.1(postcss@8.5.34)
+      '@csstools/postcss-font-format-keywords': 1.0.1(postcss@8.5.34)
+      '@csstools/postcss-hwb-function': 1.0.2(postcss@8.5.34)
+      '@csstools/postcss-ic-unit': 1.0.1(postcss@8.5.34)
+      '@csstools/postcss-is-pseudo-class': 2.0.7(postcss@8.5.34)
+      '@csstools/postcss-normalize-display-values': 1.0.1(postcss@8.5.34)
+      '@csstools/postcss-oklab-function': 1.1.1(postcss@8.5.34)
+      '@csstools/postcss-progressive-custom-properties': 1.3.0(postcss@8.5.34)
+      '@csstools/postcss-stepped-value-functions': 1.0.1(postcss@8.5.34)
+      '@csstools/postcss-unset-value': 1.0.2(postcss@8.5.34)
+      autoprefixer: 10.4.21(postcss@8.5.34)
       browserslist: 4.25.0
-      css-blank-pseudo: 3.0.3(postcss@8.5.6)
-      css-has-pseudo: 3.0.4(postcss@8.5.6)
-      css-prefers-color-scheme: 6.0.3(postcss@8.5.6)
+      css-blank-pseudo: 3.0.3(postcss@8.5.34)
+      css-has-pseudo: 3.0.4(postcss@8.5.34)
+      css-prefers-color-scheme: 6.0.3(postcss@8.5.34)
       cssdb: 6.6.3
-      postcss: 8.5.6
-      postcss-attribute-case-insensitive: 5.0.2(postcss@8.5.6)
-      postcss-clamp: 4.1.0(postcss@8.5.6)
-      postcss-color-functional-notation: 4.2.4(postcss@8.5.6)
-      postcss-color-hex-alpha: 8.0.4(postcss@8.5.6)
-      postcss-color-rebeccapurple: 7.1.1(postcss@8.5.6)
-      postcss-custom-media: 8.0.2(postcss@8.5.6)
-      postcss-custom-properties: 12.1.11(postcss@8.5.6)
-      postcss-custom-selectors: 6.0.3(postcss@8.5.6)
-      postcss-dir-pseudo-class: 6.0.5(postcss@8.5.6)
-      postcss-double-position-gradients: 3.1.2(postcss@8.5.6)
-      postcss-env-function: 4.0.6(postcss@8.5.6)
-      postcss-focus-visible: 6.0.4(postcss@8.5.6)
-      postcss-focus-within: 5.0.4(postcss@8.5.6)
-      postcss-font-variant: 5.0.0(postcss@8.5.6)
-      postcss-gap-properties: 3.0.5(postcss@8.5.6)
-      postcss-image-set-function: 4.0.7(postcss@8.5.6)
-      postcss-initial: 4.0.1(postcss@8.5.6)
-      postcss-lab-function: 4.2.1(postcss@8.5.6)
-      postcss-logical: 5.0.4(postcss@8.5.6)
-      postcss-media-minmax: 5.0.0(postcss@8.5.6)
-      postcss-nesting: 10.2.0(postcss@8.5.6)
-      postcss-opacity-percentage: 1.1.3(postcss@8.5.6)
-      postcss-overflow-shorthand: 3.0.4(postcss@8.5.6)
-      postcss-page-break: 3.0.4(postcss@8.5.6)
-      postcss-place: 7.0.5(postcss@8.5.6)
-      postcss-pseudo-class-any-link: 7.1.6(postcss@8.5.6)
-      postcss-replace-overflow-wrap: 4.0.0(postcss@8.5.6)
-      postcss-selector-not: 5.0.0(postcss@8.5.6)
+      postcss: 8.5.34
+      postcss-attribute-case-insensitive: 5.0.2(postcss@8.5.34)
+      postcss-clamp: 4.1.0(postcss@8.5.34)
+      postcss-color-functional-notation: 4.2.4(postcss@8.5.34)
+      postcss-color-hex-alpha: 8.0.4(postcss@8.5.34)
+      postcss-color-rebeccapurple: 7.1.1(postcss@8.5.34)
+      postcss-custom-media: 8.0.2(postcss@8.5.34)
+      postcss-custom-properties: 12.1.11(postcss@8.5.34)
+      postcss-custom-selectors: 6.0.3(postcss@8.5.34)
+      postcss-dir-pseudo-class: 6.0.5(postcss@8.5.34)
+      postcss-double-position-gradients: 3.1.2(postcss@8.5.34)
+      postcss-env-function: 4.0.6(postcss@8.5.34)
+      postcss-focus-visible: 6.0.4(postcss@8.5.34)
+      postcss-focus-within: 5.0.4(postcss@8.5.34)
+      postcss-font-variant: 5.0.0(postcss@8.5.34)
+      postcss-gap-properties: 3.0.5(postcss@8.5.34)
+      postcss-image-set-function: 4.0.7(postcss@8.5.34)
+      postcss-initial: 4.0.1(postcss@8.5.34)
+      postcss-lab-function: 4.2.1(postcss@8.5.34)
+      postcss-logical: 5.0.4(postcss@8.5.34)
+      postcss-media-minmax: 5.0.0(postcss@8.5.34)
+      postcss-nesting: 10.2.0(postcss@8.5.34)
+      postcss-opacity-percentage: 1.1.3(postcss@8.5.34)
+      postcss-overflow-shorthand: 3.0.4(postcss@8.5.34)
+      postcss-page-break: 3.0.4(postcss@8.5.34)
+      postcss-place: 7.0.5(postcss@8.5.34)
+      postcss-pseudo-class-any-link: 7.1.6(postcss@8.5.34)
+      postcss-replace-overflow-wrap: 4.0.0(postcss@8.5.34)
+      postcss-selector-not: 5.0.0(postcss@8.5.34)
       postcss-value-parser: 4.2.0
 
   postcss-pseudo-class-any-link@10.0.1(postcss@8.5.6):
@@ -30383,9 +30446,9 @@ snapshots:
       postcss: 8.5.6
       postcss-selector-parser: 7.1.0
 
-  postcss-pseudo-class-any-link@7.1.6(postcss@8.5.6):
+  postcss-pseudo-class-any-link@7.1.6(postcss@8.5.34):
     dependencies:
-      postcss: 8.5.6
+      postcss: 8.5.34
       postcss-selector-parser: 6.1.2
 
   postcss-reduce-idents@6.0.3(postcss@8.5.6):
@@ -30404,14 +30467,18 @@ snapshots:
       postcss: 8.5.6
       postcss-value-parser: 4.2.0
 
+  postcss-replace-overflow-wrap@4.0.0(postcss@8.5.34):
+    dependencies:
+      postcss: 8.5.34
+
   postcss-replace-overflow-wrap@4.0.0(postcss@8.5.6):
     dependencies:
       postcss: 8.5.6
 
-  postcss-selector-not@5.0.0(postcss@8.5.6):
+  postcss-selector-not@5.0.0(postcss@8.5.34):
     dependencies:
       balanced-match: 1.0.2
-      postcss: 8.5.6
+      postcss: 8.5.34
 
   postcss-selector-not@8.0.1(postcss@8.5.6):
     dependencies:
@@ -32489,10 +32556,10 @@ snapshots:
     optionalDependencies:
       '@mui/material': 9.4.0(@emotion/react@11.14.0(@types/react@19.1.6)(react@19.2.6))(@emotion/styled@11.14.0(@emotion/react@11.14.0(@types/react@19.1.6)(react@19.2.6))(@types/react@19.1.6)(react@19.2.6))(@types/react@19.1.6)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
 
-  tsutils@3.21.0(typescript@5.5.3):
+  tsutils@3.21.0(typescript@6.0.3):
     dependencies:
       tslib: 1.14.1
-      typescript: 5.5.3
+      typescript: 6.0.3
 
   tty-browserify@0.0.0: {}
 
@@ -32612,7 +32679,7 @@ snapshots:
 
   typescript@5.4.2: {}
 
-  typescript@5.5.3: {}
+  typescript@6.0.3: {}
 
   typical@4.0.0: {}
 
@@ -32846,9 +32913,9 @@ snapshots:
 
   v8-compile-cache@2.3.0: {}
 
-  valibot@1.5.0(typescript@5.5.3):
+  valibot@1.5.0(typescript@6.0.3):
     optionalDependencies:
-      typescript: 5.5.3
+      typescript: 6.0.3
 
   validate-npm-package-license@3.0.4:
     dependencies:
@@ -33200,11 +33267,11 @@ snapshots:
       - tsx
       - yaml
 
-  vite-plugin-svgr@5.2.0(rollup@4.50.0)(typescript@5.5.3)(vite@8.4.1(@types/node@25.9.12)(jiti@1.21.7)(sass@1.89.1)(terser@5.40.0)):
+  vite-plugin-svgr@5.2.0(rollup@4.50.0)(typescript@6.0.3)(vite@8.4.1(@types/node@25.9.12)(jiti@1.21.7)(sass@1.89.1)(terser@5.40.0)):
     dependencies:
       '@rollup/pluginutils': 5.6.0(rollup@4.50.0)
-      '@svgr/core': 8.1.0(typescript@5.5.3)
-      '@svgr/plugin-jsx': 8.1.0(@svgr/core@8.1.0(typescript@5.5.3))
+      '@svgr/core': 8.1.0(typescript@6.0.3)
+      '@svgr/plugin-jsx': 8.1.0(@svgr/core@8.1.0(typescript@6.0.3))
       vite: 8.4.1(@types/node@25.9.12)(jiti@1.21.7)(sass@1.89.1)(terser@5.40.0)
     transitivePeerDependencies:
       - rollup

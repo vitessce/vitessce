@@ -12,7 +12,9 @@ import { deck } from '@vitessce/gl';
 
 const { View, Viewport, OrbitController } = deck;
 
-export class RawView extends View {
+// View is cast to any since its props reference deck.gl types that cannot be named
+// in declaration files.
+export class RawView extends /** @type {any} */ (View) {
   static displayName = 'RawView';
 
   // eslint-disable-next-line class-methods-use-this
