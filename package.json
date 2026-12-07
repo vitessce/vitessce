@@ -81,7 +81,7 @@
     "unified": "^8.3.2",
     "vite": "catalog:",
     "vitest": "catalog:",
-    "vitest-canvas-mock": "^0.3.3"
+    "vitest-canvas-mock": "^1.2.0"
   },
   "pnpm": {
     "overrides": {

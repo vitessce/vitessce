@@ -14,16 +14,16 @@ const isProduction = process.env.APP_ENV === 'production';
 export default defineConfig({
   build: {
     emptyOutDir: false,
-    minify: isProduction ? 'esbuild' : false,
+    minify: isProduction ? 'oxc' : false,
     sourcemap: false,
     target: 'es2020', // portal-ui cannot handle the nullish coalescing output by ESNext
     lib: {
-      entry: resolve(__dirname, 'src/index.js'),
+      entry: resolve(import.meta.dirname, 'src/index.js'),
       fileName: isProduction ? 'index.min' : 'index',
       formats: ['es'],
       // name: 'vitessce', // Used for UMD builds
     },
-    rollupOptions: {
+    rolldownOptions: {
       external: (id) => (
         id === 'react'
         || id === 'react-dom'
