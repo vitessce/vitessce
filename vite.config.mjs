@@ -84,6 +84,17 @@ export function ignoreNeuroglancerCss() {
   };
 }
 
+// Modules that library builds leave external, for use with
+// `esmExternalRequirePlugin({ external: [...] })`.
+// Rolldown keeps `require('react')` calls from bundled CommonJS dependencies
+// as-is in ES output, where they throw at runtime; the plugin turns them into imports.
+// Do not also list these in `build.rolldownOptions.external`, or the plugin skips them.
+// Reference: https://rolldown.rs/builtin-plugins/esm-external-require
+// React (including subpath imports like react/jsx-runtime).
+export const REACT_EXTERNALS = [/^react(-dom)?(\/|$)/];
+// react-three and three (including subpath imports like three/addons/...).
+export const THREE_EXTERNALS = [/^@react-three\//, /^three(\/|$)/];
+
 /**
  * Compiles JSX in .js files within src/ directories (using the classic JSX runtime),
  * since Vite (Oxc) only parses JSX in .jsx and .tsx files.

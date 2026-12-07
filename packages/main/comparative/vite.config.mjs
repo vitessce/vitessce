@@ -4,10 +4,10 @@
 // - https://github.com/gosling-lang/gosling.js/blob/master/scripts/build-embed.js
 // - https://github.com/gosling-lang/gosling.js/blob/master/scripts/build-umd.js
 // - https://github.com/hms-dbmi/viv/blob/master/scripts/bundle.mjs
-import { defineConfig } from 'vite';
+import { defineConfig, esmExternalRequirePlugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import { resolve } from 'path';
-import { ignoreNeuroglancerCss } from '../../../vite.config.mjs';
+import { ignoreNeuroglancerCss, REACT_EXTERNALS, THREE_EXTERNALS } from '../../../vite.config.mjs';
 import { visualizer } from "rollup-plugin-visualizer";
 
 const isProduction = process.env.APP_ENV === 'production';
@@ -25,15 +25,6 @@ export default defineConfig({
       // name: 'vitessce', // Used for UMD builds
     },
     rolldownOptions: {
-      external: (id) => (
-        id === 'react'
-        || id === 'react-dom'
-        || id.startsWith('react/')
-        || id.startsWith('react-dom/')
-        || id.startsWith('@react-three/')
-        || id === 'three'
-        || id.startsWith('three/')
-      ),
       // output.globals required for UMD builds
       // (e.g., no longer used since only generating ESM build)
       /*
@@ -53,5 +44,6 @@ export default defineConfig({
     react(),
     visualizer(),
     ignoreNeuroglancerCss(),
+    esmExternalRequirePlugin({ external: [...REACT_EXTERNALS, ...THREE_EXTERNALS] }),
   ],
 });
