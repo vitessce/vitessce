@@ -265,7 +265,9 @@ export function ObsSetsManagerSubscriber(props) {
     // Update index values after temporarily removing the dragged node.
     // Names are unique as children of their parents.
     if (!dropNodeIsLevelZero) {
-      dropNodeCurrIndex = dropParentNode.children.findIndex(c => c.name === dropNode.name);
+      // Look up the parent in the updated tree, which no longer has the dragged node.
+      dropNodeCurrIndex = treeFindNodeByNamePath(nextAdditionalObsSets, dropParentPath)
+        .children.findIndex(c => c.name === dropNode.name);
     } else {
       dropNodeCurrIndex = nextAdditionalObsSets.tree.findIndex(
         lzn => lzn.name === dropNode.name,
