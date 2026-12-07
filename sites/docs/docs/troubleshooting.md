@@ -55,12 +55,12 @@ In a plain HTML setting, simply remap the URL for `vitessce` in the importmap:
  <script type="importmap">
  {
    "imports": {
--    "react": "https://esm.sh/react@18.2.0",
-+    "react": "https://esm.sh/react@18.2.0?dev",
--    "react-dom": "https://esm.sh/react-dom@18.2.0",
-+    "react-dom": "https://esm.sh/react-dom@18.2.0?dev",
--    "react-dom/client": "https://esm.sh/react-dom@18.2.0/client",
-+    "react-dom/client": "https://esm.sh/react-dom@18.2.0/client?dev",
+-    "react": "https://esm.sh/react@19.2.6",
++    "react": "https://esm.sh/react@19.2.6?dev",
+-    "react-dom": "https://esm.sh/react-dom@19.2.6",
++    "react-dom": "https://esm.sh/react-dom@19.2.6?dev",
+-    "react-dom/client": "https://esm.sh/react-dom@19.2.6/client",
++    "react-dom/client": "https://esm.sh/react-dom@19.2.6/client?dev",
 -    "vitessce": "https://unpkg.com/vitessce@latest"
 +    "vitessce": "https://unpkg.com/@vitessce/dev@latest"
    }
