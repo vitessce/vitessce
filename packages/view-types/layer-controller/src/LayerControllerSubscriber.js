@@ -19,6 +19,7 @@ import {
 import { ViewType, COMPONENT_COORDINATION_TYPES, ViewHelpMapping } from '@vitessce/constants-internal';
 import { capitalize } from '@vitessce/utils';
 import { initializeLayerChannels, DEFAULT_RASTER_LAYER_PROPS } from '@vitessce/spatial-utils';
+import { BITMASK_MAX_CHANNELS } from '@vitessce/gl';
 import RasterChannelController from './RasterChannelController.js';
 import BitmaskChannelController from './BitmaskChannelController.js';
 import VectorLayerController from './VectorLayerController.js';
@@ -158,6 +159,7 @@ const LayerControllerMemoized = React.memo(
                     handleLayerChange={v => handleSegmentationLayerChange(v, i)}
                     handleLayerRemove={() => handleSegmentationLayerRemove(i)}
                     ChannelController={BitmaskChannelController}
+                    maxChannels={BITMASK_MAX_CHANNELS}
                     shouldShowTransparentColor={isRaster}
                     shouldShowDomain={isRaster}
                     shouldShowColormap={isRaster}

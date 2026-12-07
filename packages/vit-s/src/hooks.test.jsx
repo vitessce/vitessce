@@ -3,7 +3,7 @@ import {
   describe, it, expect, vi, beforeEach, afterEach,
 } from 'vitest';
 import { renderHook, render, act } from '@testing-library/react';
-import { useExpressionValueGetter, useGridItemSize } from './hooks.js';
+import { useExpressionValueGetter, useGridItemSize, useDeckCanvasSize } from './hooks.js';
 import { useGridResize } from './state/hooks.js';
 
 describe('useExpressionValueGetter', () => {
@@ -146,5 +146,72 @@ describe('useGridItemSize', () => {
     const { rerender } = render(<><Sibling /></>);
     rerender(<><Sibling /><GridItem sizes={[]} /></>);
     expect(new Set(resizeCounts).size).toEqual(1);
+  });
+});
+
+describe('useDeckCanvasSize', () => {
+  let observers;
+  let rect;
+  let originalResizeObserver;
+
+  beforeEach(() => {
+    observers = [];
+    rect = { width: 0, height: 0 };
+    // eslint-disable-next-line no-undef
+    originalResizeObserver = globalThis.ResizeObserver;
+    // jsdom does not implement ResizeObserver.
+    // eslint-disable-next-line no-undef
+    globalThis.ResizeObserver = class {
+      constructor(callback) {
+        this.callback = callback;
+        this.isConnected = false;
+        observers.push(this);
+      }
+
+      observe() {
+        this.isConnected = true;
+      }
+
+      disconnect() {
+        this.isConnected = false;
+      }
+    };
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+      .mockImplementation(() => ({ ...rect }));
+  });
+
+  afterEach(() => {
+    // eslint-disable-next-line no-undef
+    globalThis.ResizeObserver = originalResizeObserver;
+    vi.restoreAllMocks();
+  });
+
+  it('re-measures the canvas once deck.gl sizes it, and disconnects on unmount', () => {
+    const canvas = document.createElement('canvas');
+    // Before deck.gl creates its device, getCanvas() returns null,
+    // and the canvas element passed by the React component has the default size.
+    const deck = { getCanvas: () => null, props: { canvas } };
+    rect = { width: 300, height: 150 };
+    const sizes = [];
+    function DeckView() {
+      const [width, height, deckRef] = useDeckCanvasSize();
+      deckRef.current = { deck };
+      sizes.push([width, height]);
+      return null;
+    }
+    const { unmount } = render(<DeckView />);
+    expect(sizes.at(-1)).toEqual([300, 150]);
+
+    // deck.gl applies the canvas CSS size asynchronously.
+    rect = { width: 800, height: 600 };
+    const observer = observers.at(-1);
+    expect(observer.isConnected).toBe(true);
+    act(() => {
+      observer.callback([], observer);
+    });
+    expect(sizes.at(-1)).toEqual([800, 600]);
+
+    unmount();
+    expect(observers.every(o => !o.isConnected)).toBe(true);
   });
 });
