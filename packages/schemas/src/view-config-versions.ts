@@ -5,8 +5,8 @@ import { OldCoordinationType } from '@vitessce/constants';
 import { SCHEMA_HANDLERS, latestConfigSchema, AnyVersionConfig } from './previous-config-meta.js';
 
 export function configSchemaToVersion<T extends z.ZodTypeAny>(zodSchema: T): string {
-  // eslint-disable-next-line no-underscore-dangle
-  return ((zodSchema as unknown) as z.AnyZodObject).shape.version._def.value;
+  return ((zodSchema as unknown) as z.ZodObject<{ version: z.ZodLiteral<string> }>)
+    .shape.version.value;
 }
 
 export const VERSIONED_CONFIG_SCHEMAS: Record<string, z.ZodTypeAny> = {
@@ -15,8 +15,7 @@ export const VERSIONED_CONFIG_SCHEMAS: Record<string, z.ZodTypeAny> = {
     const version = configSchemaToVersion(zodSchema);
     return [version, zodSchema];
   })),
-  // eslint-disable-next-line no-underscore-dangle
-  [latestConfigSchema.shape.version._def.value]: latestConfigSchema,
+  [latestConfigSchema.shape.version.value]: latestConfigSchema,
 };
 
 /**
@@ -40,7 +39,7 @@ function refineCoordinationTypes(config: AnyVersionConfig, ctx: z.RefinementCtx)
         && prevName in config.coordinationSpace
       ) {
         ctx.addIssue({
-          code: z.ZodIssueCode.custom,
+          code: 'custom',
           message: `The coordination type ${prevName} was changed to ${newTypeName} in view config schema version ${version}`,
           path: ['coordinationSpace', prevName],
         });
@@ -67,7 +66,9 @@ export function upgradeAndParse(
     let upgradable = SCHEMA_HANDLERS[versionIndex][0];
     SCHEMA_HANDLERS.slice(versionIndex, SCHEMA_HANDLERS.length).forEach((versionInfo) => {
       upgradable = upgradable
-        .superRefine(refineCoordinationTypes)
+        .superRefine((prevConfig, ctx) => refineCoordinationTypes(
+          prevConfig as AnyVersionConfig, ctx,
+        ))
         .transform((prevConfig) => {
           const nextConfig = versionInfo[1](prevConfig);
           if (typeof onConfigUpgrade === 'function') {
@@ -77,7 +78,7 @@ export function upgradeAndParse(
         });
     });
     upgradable = upgradable.pipe(latestConfigSchema);
-    return upgradable.parse(config);
+    return upgradable.parse(config) as z.infer<typeof latestConfigSchema>;
   }
   if (typeof config === 'object' && !('version' in config)) {
     throw new Error('Missing version');

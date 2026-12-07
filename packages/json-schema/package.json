@@ -15,8 +15,7 @@
     "build-json-schema": "vite-node scripts/convert-schemas.mjs"
   },
   "dependencies": {
-    "@vitessce/schemas": "workspace:*",
-    "zod-to-json-schema": "^3.20.4"
+    "@vitessce/schemas": "workspace:*"
   },
   "devDependencies": {
     "@vitessce/all": "workspace:*",

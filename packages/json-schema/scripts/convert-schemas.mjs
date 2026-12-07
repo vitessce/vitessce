@@ -1,11 +1,33 @@
 import fs from 'node:fs';
 import { join } from 'node:path';
 import { JSDOM, VirtualConsole } from 'jsdom';
-import { zodToJsonSchema } from 'zod-to-json-schema';
 // We need this explicit import because we want to import from the development package,
 // and Node does not use the PNPM publishConfig property like a consumer would
 // be able to do with the production package.
-import { VERSIONED_CONFIG_SCHEMAS, buildConfigSchema } from '@vitessce/schemas/dist/index.js';
+import { VERSIONED_CONFIG_SCHEMAS, buildConfigSchema, z } from '@vitessce/schemas/dist/index.js';
+
+/**
+ * Convert a zod schema to a Draft 7 JSON schema, in the file layout that
+ * zod-to-json-schema produced before zod 4 (which consumers such as
+ * vitessce-python's Draft7Validator use).
+ * @param {object} schema The zod schema.
+ * @param {string} name The definition name.
+ * @returns {object} The JSON schema.
+ */
+function zodToJsonSchema(schema, name) {
+  const { $schema, definitions = {}, ...definition } = z.toJSONSchema(schema, {
+    target: 'draft-7',
+    // Validate configs as they are written, before any transforms.
+    io: 'input',
+    // Types without a JSON schema equivalent (e.g., functions) accept any value.
+    unrepresentable: 'any',
+  });
+  return {
+    $ref: `#/definitions/${name}`,
+    definitions: { [name]: definition, ...definitions },
+    $schema,
+  };
+}
 
 
 const distDir = join('dist');

@@ -31,7 +31,7 @@ export const configSchema0_1_0 = z.object({
   staticLayout: z.array(
     z.object({
       component: z.string(),
-      props: z.record(z.any())
+      props: z.record(z.string(), z.any())
         .optional(),
       x: z.number().int(),
       y: z.number().int(),
@@ -55,13 +55,13 @@ const initStrategySchema = z.enum(['none', 'auto']);
 const layoutSchema1_0_0 = z.array(
   z.object({
     component: z.string(),
-    props: z.record(z.any())
+    props: z.record(z.string(), z.any())
       .optional(),
     x: z.number().int(),
     y: z.number().int(),
     w: z.number().int().optional(),
     h: z.number().int().optional(),
-    coordinationScopes: z.record(z.string())
+    coordinationScopes: z.record(z.string(), z.string())
       .optional(),
   }),
 );
@@ -132,16 +132,16 @@ export const configSchema1_0_7 = configSchema1_0_0.extend({
 // Allow implicit per-dataset coordination scope mappings,
 // (initially for Polyphony use case).
 
-const polyphonyStyleCoordinationScopes = z.record(z.union([
+const polyphonyStyleCoordinationScopes = z.record(z.string(), z.union([
   z.string(),
   z.array(z.string()),
-  z.record(z.string()),
+  z.record(z.string(), z.string()),
 ]));
 
 const layoutSchema1_0_8 = z.array(
   z.object({
     component: z.string(),
-    props: z.record(z.any())
+    props: z.record(z.string(), z.any())
       .optional(),
     x: z.number().int(),
     y: z.number().int(),
@@ -173,7 +173,7 @@ const layoutSchema1_0_10 = z.array(
     uid: z.string()
       .optional(),
     component: z.string(),
-    props: z.record(z.any())
+    props: z.record(z.string(), z.any())
       .optional(),
     x: z.number().int(),
     y: z.number().int(),
@@ -206,7 +206,7 @@ export const latestFileDefSchema = z.object({
   options: fileOptionsSchema.optional(),
   requestInit: requestInit.optional(),
   // New: file def can have coordinationValues.
-  coordinationValues: z.record(z.any()).optional(),
+  coordinationValues: z.record(z.string(), z.any()).optional(),
 });
 
 // Allow file definitions to have coordinationValues.
@@ -243,7 +243,7 @@ export const configSchema1_0_16 = configSchema1_0_13.extend({
       uid: z.string()
         .optional(),
       component: z.string(),
-      props: z.record(z.any())
+      props: z.record(z.string(), z.any())
         .optional(),
       x: z.number().int(),
       y: z.number().int(),
@@ -254,7 +254,7 @@ export const configSchema1_0_16 = configSchema1_0_13.extend({
         .optional(),
       coordinationScopesBy: componentCoordinationScopesBy
         .optional(),
-      coordinationValues: z.record(z.any())
+      coordinationValues: z.record(z.string(), z.any())
         .optional(),
     }),
   ),

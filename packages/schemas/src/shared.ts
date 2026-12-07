@@ -147,7 +147,7 @@ export const obsSetPath = z.array(z.string());
 
 export const requestInit = z.object({
   method: z.string().optional(),
-  headers: z.record(z.any()).optional(),
+  headers: z.record(z.string(), z.any()).optional(),
   body: z.string().optional(),
   mode: z.string().optional(),
   credentials: z.string().optional(),
