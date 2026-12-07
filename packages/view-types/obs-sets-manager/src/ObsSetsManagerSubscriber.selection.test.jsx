@@ -75,3 +75,95 @@ describe('selection updates in the sets manager', () => {
     }), 'obs')).toThrow('Tree validation failed');
   });
 });
+
+const leaf = name => ({ name, set: [[`${name}-cell`, null]] });
+
+// Render the subscriber and return the latest props it passed to SetsManager.
+function managerProps() {
+  render(<ObsSetsManagerSubscriber coordinationScopes={{}} />);
+  return SetsManager.mock.lastCall[0];
+}
+
+describe('tree callbacks of the sets manager', () => {
+  function resetWithHierarchy(values = {}) {
+    reset();
+    state.values = {
+      ...state.values,
+      additionalObsSets: {
+        version: '0.1.3',
+        datatype: 'obs',
+        tree: [
+          { name: 'H', children: [leaf('A'), leaf('B'), leaf('C')] },
+          { name: 'G', children: [leaf('D')] },
+        ],
+      },
+      ...values,
+    };
+  }
+  const childNames = name => state.values.additionalObsSets.tree
+    .find(n => n.name === name).children.map(c => c.name);
+
+  it('adds or removes only the clicked path when a set is checked or unchecked', () => {
+    resetWithHierarchy({ obsSetSelection: [['H', 'A']], obsColorEncoding: 'geneSelection' });
+    managerProps().onCheckNode(['H', 'B'], true);
+    expect(state.values.obsSetSelection).toEqual([['H', 'A'], ['H', 'B']]);
+    expect(state.values.obsColorEncoding).toEqual('cellSetSelection');
+    // rc-tree passed item keys rather than paths.
+    managerProps().onCheckNode('H___A', false);
+    expect(state.values.obsSetSelection).toEqual([['H', 'B']]);
+  });
+
+  it('keeps a set shown as checked through its checked parent when it is unchecked', () => {
+    // Same as with rc-tree: only the clicked path is removed from the selection.
+    resetWithHierarchy({ obsSetSelection: [['H']] });
+    managerProps().onCheckNode(['H', 'A'], false);
+    expect(state.values.obsSetSelection).toEqual([['H']]);
+  });
+
+  it('checks or unchecks all sets of a hierarchy, keeping other hierarchies', () => {
+    resetWithHierarchy({ obsSetSelection: [['G', 'D'], ['H', 'A']] });
+    managerProps().onCheckGroup(['H'], true);
+    expect(state.values.obsSetSelection).toEqual([['G', 'D'], ['H', 'A'], ['H', 'B'], ['H', 'C']]);
+    managerProps().onCheckGroup(['H'], false);
+    expect(state.values.obsSetSelection).toEqual([['G', 'D']]);
+  });
+
+  it('adds or removes the path of the toggled item id from the expansion', () => {
+    resetWithHierarchy();
+    managerProps().onExpandNode([], 'H', true);
+    expect(state.values.obsSetExpansion).toEqual([['H']]);
+    managerProps().onExpandNode([], 'H___A', true);
+    expect(state.values.obsSetExpansion).toEqual([['H'], ['H', 'A']]);
+    managerProps().onExpandNode([], 'H', false);
+    expect(state.values.obsSetExpansion).toEqual([['H', 'A']]);
+  });
+
+  it('reorders sets within the same parent', () => {
+    // Drop A before C (index 2): position -1 + 2.
+    resetWithHierarchy();
+    managerProps().onDropNode('H___C', 'H___A', 1, true);
+    expect(childNames('H')).toEqual(['B', 'A', 'C']);
+    // Drop A after C (index 2): position 1 + 2.
+    resetWithHierarchy();
+    managerProps().onDropNode('H___C', 'H___A', 3, true);
+    expect(childNames('H')).toEqual(['B', 'C', 'A']);
+    // Drop C before A (index 0).
+    resetWithHierarchy();
+    managerProps().onDropNode('H___A', 'H___C', -1, true);
+    expect(childNames('H')).toEqual(['C', 'A', 'B']);
+  });
+
+  it('moves a set into another hierarchy and selects it', () => {
+    resetWithHierarchy();
+    managerProps().onDropNode('G', 'H___B', 1, false);
+    expect(childNames('H')).toEqual(['A', 'C']);
+    expect(childNames('G')).toEqual(['D', 'B']);
+    expect(state.values.obsSetSelection).toEqual([['G', 'B']]);
+  });
+
+  it('does not drop a set between level zero nodes', () => {
+    resetWithHierarchy();
+    managerProps().onDropNode('G', 'H___B', 0, true);
+    expect(childNames('H')).toEqual(['A', 'B', 'C']);
+  });
+});
