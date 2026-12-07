@@ -49,10 +49,11 @@ jobs:
         if: github.repository == 'vitessce/vitessce'
         id: changesets
         uses: changesets/action@a45c4d594aa4e2c509dc14a9f2b3b67ba3780d0d # v1.9.0
-        # Pinned to v1 on purpose: changesets/action@v2 requires @changesets/cli v3
-        # and refuses to run against the v2 CLI this repo uses. Upgrading the action
-        # means bumping @changesets/cli to v3 first, plus the v2 input renames
-        # (version -> version-script, publish -> publish-script, title -> pr-title).
+        # Still on v1: with the custom version and publish scripts below, v1 does not run
+        # the Changesets CLI itself, so it works with the @changesets/cli v3 this repo uses.
+        # Upgrading to changesets/action@v2 means the v2 input renames
+        # (version -> version-script, publish -> publish-script, title -> pr-title)
+        # and passing the token with the github-token input instead of GITHUB_TOKEN.
         with:
           title: Create release
           # this expects you to have a npm script called changeset-version that runs some logic and then calls `changeset version`.
