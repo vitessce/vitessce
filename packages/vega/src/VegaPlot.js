@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo, useRef } from 'react';
 import { useVegaEmbed } from 'react-vega';
-// eslint-disable-next-line import/no-unresolved
 import { Handler } from 'vega-tooltip';
 import * as vegaImport from 'vega';
 import { useTooltipStyles } from '@vitessce/tooltip';
