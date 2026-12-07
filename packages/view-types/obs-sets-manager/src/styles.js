@@ -52,8 +52,7 @@ export const useStyles = makeStyles()(theme => ({
     width: '100%',
     height: 'auto',
     display: 'block',
-    paddingRight: '17px', /* Increase/decrease this value for cross-browser compatibility */
-    boxSizing: 'content-box', /* So the width will be 100% + 17px */
+    color: theme.palette.primaryForegroundL5,
   },
   plusButton: {
     border: '0',
@@ -62,83 +61,86 @@ export const useStyles = makeStyles()(theme => ({
     padding: '0',
     fontSize: '18px',
     marginBottom: '32px',
+    marginLeft: '8px',
     cursor: 'pointer',
   },
-  nodeMenuIcon: {
-    fill: theme.palette.grayMid,
-    cursor: 'pointer',
-    // Important needed due to Jupyter Notebook conflicting styles
-    height: '14px !important',
-    position: 'relative',
-    verticalAlign: 'top',
-    width: `${nodeHeight}px`,
-    display: 'inline-block',
-    top: '5.5px',
+  // One row of the tree: [checkbox] [title] [menu] ... [size] [color] or [droplet].
+  setsManagerRow: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '4px',
+    minHeight: `${nodeHeight - 8}px`,
+  },
+  setsManagerCheckbox: {
+    padding: '2px',
+  },
+  setsManagerMenuButton: {
+    padding: '2px',
+    color: theme.palette.grayMid,
     '&:hover': {
-      fill: theme.palette.grayMidL10,
+      color: theme.palette.grayMidL10,
     },
+  },
+  // Pushes the trailing controls of a row to the right edge.
+  setsManagerEnd: {
+    marginLeft: 'auto',
+  },
+  setsManagerDroplet: {
+    padding: '2px',
+    color: theme.palette.primaryForegroundL5,
+  },
+  setsManagerSwatch: {
+    flexShrink: 0,
+    width: '14px',
+    height: '14px',
+    margin: '0 4px',
+    padding: 0,
+    border: 0,
+    borderRadius: '3px',
+    'button&': {
+      cursor: 'pointer',
+    },
+  },
+  setsManagerDraggable: {
+    cursor: 'grab',
+    userSelect: 'none',
   },
   nodeSizeLabel: {
+    flexShrink: 0,
     fontSize: '12px',
+    fontVariantNumeric: 'tabular-nums',
     color: theme.palette.primaryForegroundD15,
-  },
-  levelButtonsContainer: {
-    height: '20px',
-    width: '100%',
-    position: 'relative',
-    paddingLeft: '4px',
-    left: '0',
-  },
-  levelRadioButton: {
-    cursor: 'pointer',
-    appearance: 'none',
-    /* create custom radiobutton appearance */
-    width: '12px',
-    height: '12px',
-    // Important needed due to Jupyter Notebook conflicting styles
-    padding: '5px !important',
-    /* background-color only for content */
-    backgroundClip: 'content-box',
-    border: `2px solid ${theme.palette.primaryForegroundL10}`,
-    backgroundColor: theme.palette.primaryForegroundL10,
-    borderRadius: '6px',
-    position: 'relative',
-    top: '3px',
-    left: '0px',
-    float: 'left',
-    marginRight: '10px',
-    '&:checked': {
-      backgroundClip: 'unset',
-    },
-  },
-  levelRadioButtonChecked: {
-    backgroundClip: 'unset',
   },
   titleButton: {
     padding: 0,
     margin: 0,
+    minWidth: 0,
     height: `${nodeHeight - 8}px`,
     lineHeight: `${nodeHeight - 8}px`,
     border: '1px solid transparent',
     color: theme.palette.primaryForegroundL5,
     background: 'transparent',
     backgroundColor: 'transparent',
-    verticalAlign: 'top',
     fontSize: '14px',
     cursor: 'pointer',
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
+    whiteSpace: 'nowrap',
   },
   titleButtonWithInput: {
     padding: 0,
     margin: 0,
-    display: 'block',
+    display: 'flex',
+    alignItems: 'center',
     height: `${nodeHeight - 6}px`,
     boxSizing: 'border-box',
   },
   titleInput: {
+    flex: 1,
+    minWidth: 0,
     fontSize: '14px',
     height: `${nodeHeight - 8}px`,
     lineHeight: `${nodeHeight - 8}px`,
-    width: 'calc(100% - 60px)',
     marginRight: '10px',
     backgroundColor: theme.palette.grayLight,
     color: theme.palette.black,
@@ -159,195 +161,15 @@ export const useStyles = makeStyles()(theme => ({
     height: `${nodeHeight - 8}px`,
     lineHeight: '20px',
     fontSize: '13px',
-    verticalAlign: 'top',
     margin: 0,
     padding: 0,
+    cursor: 'pointer',
     '&:hover': {
       backgroundColor: theme.palette.grayDarkL5,
       border: `1px solid ${theme.palette.grayDarkL5}`,
     },
   },
 }));
-
-export function SetsManagerTreeGlobalStyles(props) {
-  const { classes } = props;
-  const { theme } = useTheme();
-  return (
-    <ScopedGlobalStyles
-      parentClassName={classes.setsManagerTree}
-      styles={{
-        '.rc-tree': {
-          paddingLeft: '0',
-          margin: '0',
-          border: '1px solid transparent',
-        },
-
-        '.level-0-treenode > .rc-tree-switcher i svg path': {
-          fill: theme.palette.primaryForegroundL5,
-        },
-        '.rc-tree-focused:not(.rc-tree-active-focused)': {
-          borderColor: 'cyan',
-        },
-        '.rc-tree-treenode': {
-          margin: '0',
-          padding: '0',
-          lineHeight: `${nodeHeight - 8}px`,
-          whiteSpace: 'nowrap',
-          listStyle: 'none',
-          outline: '0',
-        },
-
-        '.rc-tree-treenode .draggable': {
-          color: '#333',
-          userSelect: 'none',
-          /* Required to make elements draggable in old WebKit */
-          KhtmlUserDrag: 'element',
-          WebkitUserDrag: 'element',
-          border: '2px transparent solid',
-        },
-        '.rc-tree-treenode.drag-over > .draggable': {
-          color: 'white',
-          backgroundColor: '#316ac5',
-          border: '2px #316ac5 solid',
-          opacity: '0.8',
-        },
-        '.rc-tree-treenode.drag-over-gap-top > .draggable': {
-          borderTop: '2px blue solid',
-        },
-        '.rc-tree-treenode.drag-over-gap-bottom > .draggable': {
-          borderBottom: '2px blue solid',
-        },
-        '.rc-tree-treenode.filter-node > .rc-tree-node-content-wrapper': {
-          color: '#a60000 !important',
-          fontWeight: 'bold !important',
-        },
-        '.rc-tree-treenode ul': {
-          margin: '0',
-          paddingLeft: '35px',
-        },
-        '.rc-tree-treenode .rc-tree-node-content-wrapper': {
-          width: 'calc(100% - 20px)',
-          display: 'inline-block',
-          margin: '0',
-          padding: '0',
-          textDecoration: 'none',
-          verticalAlign: 'top',
-          cursor: 'pointer',
-          position: 'relative',
-        },
-        '.rc-tree-treenode .rc-tree-node-content-wrapper > span': {
-          position: 'relative',
-          width: '100%',
-          display: 'inline-block',
-        },
-        '.rc-tree-treenode .rc-tree-node-content-wrapper > span .title-button': {
-          position: 'relative',
-          /* To accomodate the checkbox and node menu button. */
-          maxWidth: 'calc(100% - 45px)',
-          overflow: 'hidden',
-          textOverflow: 'ellipsis',
-        },
-        '.rc-tree-treenode .rc-tree-node-content-wrapper > span .node-menu-icon': {
-          position: 'relative',
-          left: '0',
-        },
-        '.rc-tree-treenode span.rc-tree-switcher, .rc-tree-treenode span.rc-tree-checkbox': {
-          display: 'inline-block',
-          marginTop: '4px',
-          marginRight: '6px',
-          verticalAlign: 'middle',
-          backgroundColor: 'transparent',
-
-          backgroundRepeat: 'no-repeat',
-          backgroundAttachment: 'scroll',
-          border: '0 none',
-          outline: 'none',
-          cursor: 'pointer',
-        },
-        '.rc-tree-treenode span.rc-tree-switcher svg': {
-          width: '15px',
-          height: '15px',
-        },
-        '.rc-tree-treenode span.rc-tree-switcher.rc-tree-switcher-noop': {
-          cursor: 'auto',
-        },
-        '.rc-tree-treenode span.rc-tree-switcher.rc-tree-switcher_close': {
-          transform: 'rotate(-90deg)',
-        },
-        '.rc-tree-treenode span.rc-tree-checkbox': {
-          width: '13px',
-          height: '13px',
-          margin: '0 3px',
-          border: `2px solid ${theme.palette.grayMid}`,
-          borderRadius: '3px',
-          position: 'relative',
-          left: '0',
-          marginRight: '10px',
-        },
-        '.rc-tree-treenode span.rc-tree-checkbox-checked': {
-          backgroundColor: theme.palette.grayMid,
-        },
-        '.rc-tree-treenode span.rc-tree-checkbox-indeterminate': {
-          backgroundPosition: '-14px -28px',
-        },
-        '.rc-tree-treenode span.rc-tree-checkbox-disabled': {
-          backgroundPosition: '0 -56px',
-        },
-        '.rc-tree-treenode span.rc-tree-checkbox.rc-tree-checkbox-checked.rc-tree-checkbox-disabled': {
-          backgroundPosition: '-14px -56px',
-        },
-        '.rc-tree-treenode span.rc-tree-checkbox.rc-tree-checkbox-indeterminate.rc-tree-checkbox-disabled': {
-          position: 'relative',
-          background: '#ccc',
-          borderRadius: '3px',
-        },
-        '.rc-tree-treenode span.rc-tree-checkbox.rc-tree-checkbox-indeterminate.rc-tree-checkbox-disabled::after': {
-          position: 'absolute',
-          top: '5px',
-          left: '3px',
-          width: '5px',
-          height: '0',
-          border: '2px solid #fff',
-          borderTop: '0',
-          borderLeft: '0',
-          transform: 'scale(1)',
-          content: "' '",
-        },
-        '.rc-tree:not(.rc-tree-show-line) .rc-treenode .rc-tree-switcher-noop': {
-          background: 'none',
-        },
-        '.rc-tree.rc-tree-show-line .rc-tree-treenode:not(:last-child) > .rc-tree-switcher-noop': {
-          backgroundPosition: '-56px -18px',
-        },
-        '.rc-tree.rc-tree-show-line .rc-tree-treenode:last-child > .rc-tree-switcher-noop': {
-          backgroundPosition: '-56px -36px',
-        },
-        '.rc-tree-child-tree': {
-          display: 'none',
-        },
-        '.rc-tree-child-tree-open': {
-          display: 'block',
-        },
-        '.rc-tree-treenode-disabled > span:not(.rc-tree-switcher), .rc-tree-treenode-disabled > a, .rc-tree-treenode-disabled > a span': {
-          color: '#767676',
-          cursor: 'not-allowed',
-        },
-        '.rc-tree-treenode-active': {
-          background: 'rgba(0, 0, 0, 0.1)',
-        },
-        '.rc-tree-node-selected': {
-          backgroundColor: '#ffe6b0',
-          border: '1px #ffb951 solid',
-          opacity: '0.8',
-        },
-        '.rc-tree-indent-unit': {
-          display: 'inline-block',
-          paddingLeft: '18px',
-        },
-      }}
-    />
-  );
-}
 
 const antTooltipGlobalStyles = {
   // TODO(monorepo): is this style used anywhere?

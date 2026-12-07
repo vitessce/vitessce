@@ -1,44 +1,86 @@
-/* eslint-disable no-underscore-dangle */
 import React, { useState, useMemo } from 'react';
-import { isEqual } from 'lodash-es';
+import { SimpleTreeView } from '@vitessce/styles';
 import { nodeToRenderProps, pathToKey } from '@vitessce/sets-utils';
 import { getDefaultColor } from '@vitessce/utils';
-import Tree from './Tree.js';
-import TreeNode from './TreeNode.js';
+import { SetsTreeItem } from './SetsTreeItem.js';
 import { PlusButton, SetOperationButtons } from './SetsManagerButtons.js';
-import {
-  useStyles,
-  SetsManagerTreeGlobalStyles,
-} from './styles.js';
+import { getCheckedState, getExpandedItemIds, getSetSizes } from './tree-utils.js';
+import { useStyles } from './styles.js';
 
-function processNode(node, prevPath, setColor, theme) {
-  const nodePath = [...prevPath, node.name];
-  return {
-    ...node,
-    ...(node.children ? ({
-      children: node.children
-        .map(c => processNode(c, nodePath, setColor)),
-    }) : {}),
-    color: setColor?.find(d => isEqual(d.path, nodePath))?.color || getDefaultColor(theme),
-  };
-}
+const HIDDEN_ICONS = { expandIcon: null, collapseIcon: null };
 
-function processSets(sets, setColor, theme) {
-  return {
-    ...sets,
-    tree: sets ? sets.tree.map(lzn => processNode(lzn, [], setColor, theme)) : [],
-  };
-}
+/**
+ * One Tree View for a set hierarchy tree (either the sets from the data,
+ * or the user-defined "additional" sets).
+ */
+function SetsTree(props) {
+  const {
+    tree,
+    setColor,
+    setSelection,
+    setExpansion,
+    expandable,
+    onExpandNode,
+    editingKey,
+    theme,
+    ...itemProps
+  } = props;
 
-function getAllKeys(node, path = []) {
-  if (!node) {
+  const { checked, indeterminate } = useMemo(
+    () => getCheckedState(tree, setSelection),
+    [tree, setSelection],
+  );
+  const expandedItems = useMemo(
+    () => getExpandedItemIds(tree, setExpansion),
+    [tree, setExpansion],
+  );
+  const sizes = useMemo(() => getSetSizes(tree), [tree]);
+  const defaultColor = getDefaultColor(theme);
+
+  function renderItems(nodes, parentPath) {
+    return nodes.map((node, index) => {
+      const renderProps = nodeToRenderProps(node, [...parentPath, node.name], setColor);
+      const { nodeKey, path } = renderProps;
+      return (
+        <SetsTreeItem
+          key={nodeKey}
+          {...itemProps}
+          {...renderProps}
+          index={index}
+          isEditing={nodeKey === editingKey}
+          size={sizes.get(nodeKey) ?? 0}
+          color={renderProps.color || defaultColor}
+          isExpanded={expandedItems.includes(nodeKey)}
+          isChecked={checked.has(nodeKey)}
+          isIndeterminate={indeterminate.has(nodeKey)}
+        >
+          {node.children?.length > 0 ? renderItems(node.children, path) : null}
+        </SetsTreeItem>
+      );
+    });
+  }
+
+  if (tree.length === 0) {
     return null;
   }
-  const newPath = [...path, node.name];
-  if (node.children) {
-    return [pathToKey(newPath), ...node.children.flatMap(v => getAllKeys(v, newPath))];
-  }
-  return pathToKey(newPath);
+  return (
+    <SimpleTreeView
+      disableSelection
+      expansionTrigger="iconContainer"
+      itemChildrenIndentation={16}
+      expandedItems={expandedItems}
+      onItemExpansionToggle={(event, itemId, isExpanded) => {
+        if (!expandable) return;
+        const newExpandedKeys = isExpanded
+          ? [...expandedItems, itemId]
+          : expandedItems.filter(k => k !== itemId);
+        onExpandNode(newExpandedKeys, itemId, isExpanded);
+      }}
+      slots={expandable ? undefined : HIDDEN_ICONS}
+    >
+      {renderItems(tree, [])}
+    </SimpleTreeView>
+  );
 }
 
 /**
@@ -46,8 +88,8 @@ function getAllKeys(node, path = []) {
  * @prop {object} tree An object representing set hierarchies.
  * @prop {string} datatype The data type for sets (e.g. "cell")
  * @prop {function} clearPleaseWait A callback to signal that loading is complete.
- * @prop {boolean} draggable Whether tree nodes can be rearranged via drag-and-drop.
- * By default, true.
+ * @prop {boolean} draggable Whether user-defined tree nodes can be rearranged
+ * via drag-and-drop. By default, true.
  * @prop {boolean} checkable Whether to show the "Check" menu button
  * and checkboxes for selecting multiple sets. By default, true.
  * @prop {boolean} editable Whether to show rename, delete, color, or create options.
@@ -62,10 +104,13 @@ function getAllKeys(node, path = []) {
  * By default, true.
  * @prop {function} onError Function to call with error messages (failed import validation, etc).
  * @prop {function} onCheckNode Function to call when a single node has been checked or un-checked.
+ * @prop {function} onCheckGroup Function to call when the checkbox of a level zero node
+ * has been clicked, to check or un-check all of its sets.
  * @prop {function} onExpandNode Function to call when a node has been expanded.
  * @prop {function} onDropNode Function to call when a node has been dragged-and-dropped.
  * @prop {function} onCheckLevel Function to call when an entire hierarchy level has been selected,
- * via the "Color by cluster" and "Color by subcluster" buttons below collapsed level zero nodes.
+ * via the "color by" droplet button of a level zero node, its menu,
+ * or a click on the name of a collapsed level zero node.
  * @prop {function} onNodeSetColor Function to call when a new node color has been selected.
  * @prop {function} onNodeSetName Function to call when a node has been renamed.
  * @prop {function} onNodeRemove Function to call when the user clicks the "Delete" menu button
@@ -97,7 +142,7 @@ export default function SetsManager(props) {
     sets,
     additionalSets,
     setColor,
-    levelSelection: checkedLevel,
+    levelSelection,
     setSelection,
     setExpansion,
     hasColorEncoding,
@@ -111,6 +156,7 @@ export default function SetsManager(props) {
     importable = true,
     onError,
     onCheckNode,
+    onCheckGroup,
     onExpandNode,
     onDropNode,
     onCheckLevel,
@@ -132,141 +178,62 @@ export default function SetsManager(props) {
     hasCheckedSetsToComplement,
   } = props;
 
-  const isChecking = true;
-  const autoExpandParent = true;
-  const [isDragging, setIsDragging] = useState(false);
-  const [isEditingNodeName, setIsEditingNodeName] = useState(null);
+  // The path of the item being dragged (also hides tooltips while dragging).
+  const [dragPath, setDragPath] = useState(null);
+  const [editingPath, setEditingPath] = useState(null);
 
-  const processedSets = useMemo(() => processSets(
-    sets, setColor, theme,
-  ), [sets, setColor, theme]);
-  const processedAdditionalSets = useMemo(() => processSets(
-    additionalSets, setColor, theme,
-  ), [additionalSets, setColor, theme]);
-
-  const additionalSetKeys = (processedAdditionalSets
-    ? processedAdditionalSets.tree.flatMap(v => getAllKeys(v, []))
-    : []
-  );
-
-  const allSetSelectionKeys = (setSelection || []).map(pathToKey);
-  const allSetExpansionKeys = (setExpansion || []).map(pathToKey);
-
-  const setSelectionKeys = allSetSelectionKeys.filter(k => !additionalSetKeys.includes(k));
-  const setExpansionKeys = allSetExpansionKeys.filter(k => !additionalSetKeys.includes(k));
-
-  const additionalSetSelectionKeys = allSetSelectionKeys.filter(k => additionalSetKeys.includes(k));
-  const additionalSetExpansionKeys = allSetExpansionKeys.filter(k => additionalSetKeys.includes(k));
-
-  /**
-   * Recursively render TreeNode components.
-   * @param {object[]} nodes An array of node objects.
-   * @returns {TreeNode[]|null} Array of TreeNode components or null.
-   */
-  function renderTreeNodes(nodes, readOnly, currPath) {
-    if (!nodes) {
-      return null;
-    }
-    return nodes.map((node) => {
-      const newPath = [...currPath, node.name];
-      return (
-        <TreeNode
-          theme={theme}
-          key={pathToKey(newPath)}
-          {...nodeToRenderProps(node, newPath, setColor)}
-
-          isEditing={isEqual(isEditingNodeName, newPath)}
-
-          datatype={datatype}
-          draggable={draggable && !readOnly}
-          editable={editable && !readOnly}
-          checkable={checkable}
-          expandable={expandable}
-          exportable={exportable}
-
-          hasColorEncoding={hasColorEncoding}
-          isChecking={isChecking}
-          checkedLevelPath={checkedLevel ? checkedLevel.levelZeroPath : null}
-          checkedLevelIndex={checkedLevel ? checkedLevel.levelIndex : null}
-
-          onCheckNode={onCheckNode}
-          onCheckLevel={onCheckLevel}
-          onNodeView={onNodeView}
-          onNodeSetColor={onNodeSetColor}
-          onNodeSetName={(targetPath, name) => {
-            onNodeSetName(targetPath, name);
-            setIsEditingNodeName(null);
-          }}
-          onNodeCheckNewName={onNodeCheckNewName}
-          onNodeSetIsEditing={setIsEditingNodeName}
-          onNodeRemove={onNodeRemove}
-          onExportLevelZeroNodeJSON={onExportLevelZeroNodeJSON}
-          onExportLevelZeroNodeTabular={onExportLevelZeroNodeTabular}
-          onExportSetJSON={onExportSetJSON}
-
-          disableTooltip={isDragging}
-          onDragStart={() => setIsDragging(true)}
-          onDragEnd={() => setIsDragging(false)}
-        >
-          {renderTreeNodes(node.children, readOnly, newPath, theme)}
-        </TreeNode>
-      );
-    });
-  }
+  const sharedProps = {
+    theme,
+    setColor,
+    setSelection,
+    setExpansion,
+    expandable,
+    onExpandNode,
+    datatype,
+    checkable,
+    exportable,
+    checkedLevel: levelSelection,
+    hasColorEncoding,
+    isDragging: Boolean(dragPath),
+    dragPath,
+    onDragStartItem: setDragPath,
+    onDragEndItem: () => setDragPath(null),
+    onCheckNode,
+    onCheckGroup,
+    onCheckLevel,
+    onNodeView,
+    onNodeSetColor,
+    onNodeSetName: (targetPath, name) => {
+      onNodeSetName(targetPath, name);
+      setEditingPath(null);
+    },
+    onNodeCheckNewName,
+    onNodeSetIsEditing: setEditingPath,
+    editingKey: editingPath ? pathToKey(editingPath) : null,
+    onNodeRemove,
+    onExportLevelZeroNodeJSON,
+    onExportLevelZeroNodeTabular,
+    onExportSetJSON,
+    onDropNode,
+  };
 
   const { classes } = useStyles();
 
   return (
     <div className={classes.setsManager}>
-      <SetsManagerTreeGlobalStyles classes={classes} />
       <div className={classes.setsManagerTree}>
-        <Tree
+        <SetsTree
+          {...sharedProps}
+          tree={sets?.tree || []}
+          editable={false}
           draggable={false}
-          checkable={checkable}
-
-          checkedKeys={setSelectionKeys}
-          expandedKeys={setExpansionKeys}
-          autoExpandParent={autoExpandParent}
-
-          onCheck={(checkedKeys, info) => onCheckNode(
-            info.node.props.nodeKey,
-            info.checked,
-          )}
-          onExpand={(expandedKeys, info) => onExpandNode(
-            expandedKeys,
-            info.node.props.nodeKey,
-            info.expanded,
-          )}
-        >
-          {renderTreeNodes(processedSets.tree, true, [], theme)}
-        </Tree>
-        <Tree
-          draggable /* TODO */
-          checkable={checkable}
-
-          checkedKeys={additionalSetSelectionKeys}
-          expandedKeys={additionalSetExpansionKeys}
-          autoExpandParent={autoExpandParent}
-
-          onCheck={(checkedKeys, info) => onCheckNode(
-            info.node.props.nodeKey,
-            info.checked,
-          )}
-          onExpand={(expandedKeys, info) => onExpandNode(
-            expandedKeys,
-            info.node.props.nodeKey,
-            info.expanded,
-          )}
-          onDrop={(info) => {
-            const { eventKey: dropKey } = info.node.props;
-            const { eventKey: dragKey } = info.dragNode.props;
-            const { dropToGap, dropPosition } = info;
-            onDropNode(dropKey, dragKey, dropPosition, dropToGap);
-          }}
-        >
-          {renderTreeNodes(processedAdditionalSets.tree, false, [], theme)}
-        </Tree>
-
+        />
+        <SetsTree
+          {...sharedProps}
+          tree={additionalSets?.tree || []}
+          editable={editable}
+          draggable={draggable}
+        />
         <PlusButton
           datatype={datatype}
           onError={onError}
@@ -276,20 +243,18 @@ export default function SetsManager(props) {
           editable={editable}
         />
       </div>
-      {isChecking ? (
-        <div className={classes.setOperationButtons}>
-          <SetOperationButtons
-            onUnion={onUnion}
-            onIntersection={onIntersection}
-            onComplement={onComplement}
-            operatable={operatable}
+      <div className={classes.setOperationButtons}>
+        <SetOperationButtons
+          onUnion={onUnion}
+          onIntersection={onIntersection}
+          onComplement={onComplement}
+          operatable={operatable}
 
-            hasCheckedSetsToUnion={hasCheckedSetsToUnion}
-            hasCheckedSetsToIntersect={hasCheckedSetsToIntersect}
-            hasCheckedSetsToComplement={hasCheckedSetsToComplement}
-          />
-        </div>
-      ) : null}
+          hasCheckedSetsToUnion={hasCheckedSetsToUnion}
+          hasCheckedSetsToIntersect={hasCheckedSetsToIntersect}
+          hasCheckedSetsToComplement={hasCheckedSetsToComplement}
+        />
+      </div>
     </div>
   );
 }
