@@ -10,6 +10,7 @@ export function BiomarkerSelectAltSampleGroups(props) {
     sampleSetSelection,
 
     stratifications,
+    omittedSampleSets,
   } = props;
 
   const sampleSetOptions = stratifications?.filter(s => s.stratificationType === 'sampleSet');
@@ -17,15 +18,17 @@ export function BiomarkerSelectAltSampleGroups(props) {
 
   const lhsOptions = useMemo(() => {
     if (sampleSetOptions) {
+      const isOmitted = path => omittedSampleSets?.some(omitted => isEqual(omitted, path));
       const result = [];
       const withDuplicates = sampleSetOptions.map(o => o.sampleSets).flat();
       withDuplicates.forEach((setPath) => {
-        if (!result.find(r => isEqual(r.path, setPath))) {
+        if (!isOmitted(setPath) && !result.find(r => isEqual(r.path, setPath))) {
           const rhsOptionsForLhs = [];
           sampleSetOptions.forEach((o) => {
             const pathPair = o.sampleSets;
             if (isEqual(pathPair[0], setPath)) {
               const otherPath = pathPair[1];
+              if (isOmitted(otherPath)) return;
               rhsOptionsForLhs.push({
                 name: `${otherPath[0]}: ${otherPath[1]}`,
                 path: otherPath,
@@ -34,6 +37,7 @@ export function BiomarkerSelectAltSampleGroups(props) {
               });
             } else if (isEqual(pathPair[1], setPath)) {
               const otherPath = pathPair[0];
+              if (isOmitted(otherPath)) return;
               rhsOptionsForLhs.push({
                 name: `${otherPath[0]}: ${otherPath[1]}`,
                 path: otherPath,
@@ -54,7 +58,7 @@ export function BiomarkerSelectAltSampleGroups(props) {
       return result;
     }
     return [];
-  }, [sampleSetOptions]);
+  }, [sampleSetOptions, omittedSampleSets]);
 
   // The selected groups are derived from the sampleSetSelection coordination value
   // (rather than stored in local state), so that the dropdowns reflect selections

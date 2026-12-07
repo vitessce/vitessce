@@ -191,6 +191,8 @@ function isValidBiomarkerSelection(value) {
  * @param {string[][]|null} params.sampleSetSelection
  * @param {{ label: string, nodeType: string } | null} params.biomarkerSelection
  * @param {string} params.selectedModality
+ * @param {Object<string, string[][]>} [params.omittedSampleSetsByModality]
+ * Sample-set paths to hide in the dropdowns for each modality UID.
  * @param {() => string} params.createUid Function that returns a new unique config uid.
  * @returns {object} The merged config. Returns currentConfig itself
  * if it already reflects all of the outside selections.
@@ -202,6 +204,7 @@ export function mergeBiomarkerSelectConfig({
   sampleSetSelection,
   biomarkerSelection,
   selectedModality,
+  omittedSampleSetsByModality,
   createUid,
 }) {
   // Prior to the first onConfigChange, use the initial config as the base,
@@ -211,6 +214,10 @@ export function mergeBiomarkerSelectConfig({
   const prevGeneSelection = baseConfig.coordinationSpace?.featureSelection?.__comparison__;
   const prevSampleSetSelection = baseConfig.coordinationSpace?.sampleSetSelection?.__comparison__;
   const prevBiomarkerSelection = getBiomarkerSelection(baseConfig);
+  const biomarkerView = baseConfig.layout.find(view => view.uid === BIOMARKER_SELECT_VIEW_UID);
+  const hasChangedOmissions = !isEqual(
+    biomarkerView?.props?.omittedSampleSetsByModality, omittedSampleSetsByModality,
+  );
 
   const nextGeneSelection = isValidGeneSelection(geneSelection) ? geneSelection : prevGeneSelection;
   const nextSampleSetSelection = isValidSampleSetSelection(sampleSetSelection) ? sampleSetSelection : prevSampleSetSelection;
@@ -220,6 +227,7 @@ export function mergeBiomarkerSelectConfig({
     && isEqual(prevGeneSelection, nextGeneSelection)
     && isEqual(prevSampleSetSelection, nextSampleSetSelection)
     && isEqual(prevBiomarkerSelection, nextBiomarkerSelection)
+    && !hasChangedOmissions
     && getSelectedModality(currentConfig) === selectedModality
   ) {
     return currentConfig;
@@ -231,6 +239,12 @@ export function mergeBiomarkerSelectConfig({
     // changes to the config prop. Therefore, a new uid is required for Vitessce to
     // apply changes that originated outside (e.g., a gene selected in ControlledComparative).
     ...(currentConfig ? { uid: createUid() } : {}),
+    ...(hasChangedOmissions ? {
+      layout: baseConfig.layout.map(view => (view === biomarkerView ? {
+        ...view,
+        props: { ...view.props, omittedSampleSetsByModality },
+      } : view)),
+    } : {}),
     coordinationSpace: {
       ...baseConfig.coordinationSpace,
       featureSelection: {
