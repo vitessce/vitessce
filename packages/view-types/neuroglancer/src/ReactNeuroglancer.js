@@ -12,9 +12,8 @@
 */
 
 /* eslint-disable import/no-unresolved */
-/* eslint-disable max-len, consistent-return, react/destructuring-assignment,  class-methods-use-this, no-restricted-syntax, no-continue, no-unused-vars, react/forbid-prop-types, no-dupe-keys */
+/* eslint-disable max-len, consistent-return, react/destructuring-assignment,  class-methods-use-this, no-restricted-syntax, no-continue, no-unused-vars, react/forbid-prop-types, no-dupe-keys, react-refresh/only-export-components */
 import React from 'react';
-/* global BigInt */
 // eslint-plugin-import's node resolver does not support package.json "exports",
 // which mainline neuroglancer uses for its `neuroglancer/unstable/*` subpaths.
 // MUST be the first neuroglancer import: installs Symbol.dispose/asyncDispose
