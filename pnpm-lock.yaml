@@ -1402,9 +1402,6 @@ importers:
       react-sticky-el:
         specifier: ^2.1.1
         version: 2.1.1(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
-      react-window:
-        specifier: ^1.8.10
-        version: 1.8.10(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
       three:
         specifier: '>=0.162.0'
         version: 0.165.0
@@ -1649,8 +1646,8 @@ importers:
         specifier: ^1.16.1
         version: 1.16.1
       react-window:
-        specifier: ^1.8.10
-        version: 1.8.10(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
+        specifier: ^2.5.4
+        version: 2.5.4(@types/react@19.1.6)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
       tss-react:
         specifier: ^4.9.21
         version: 4.9.21(@emotion/react@11.14.0(@types/react@19.1.6)(react@19.2.6))(@mui/material@9.4.0(@emotion/react@11.14.0(@types/react@19.1.6)(react@19.2.6))(@emotion/styled@11.14.0(@emotion/react@11.14.0(@types/react@19.1.6)(react@19.2.6))(@types/react@19.1.6)(react@19.2.6))(@types/react@19.1.6)(react-dom@19.2.6(react@19.2.6))(react@19.2.6))(@types/react@19.1.6)(react@19.2.6)
@@ -1658,9 +1655,6 @@ importers:
       '@types/react':
         specifier: 'catalog:'
         version: 19.1.6
-      '@types/react-window':
-        specifier: 1.8.5
-        version: 1.8.5
       react:
         specifier: 'catalog:'
         version: 19.2.6
@@ -1988,9 +1982,6 @@ importers:
       lodash-es:
         specifier: 'catalog:'
         version: 4.17.21
-      react-window:
-        specifier: ^1.8.10
-        version: 1.8.10(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
     devDependencies:
       '@testing-library/jest-dom':
         specifier: 'catalog:'
@@ -2069,8 +2060,8 @@ importers:
         specifier: 'catalog:'
         version: 3.47.0(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
       react-virtualized:
-        specifier: ^9.22.6
-        version: 9.22.6(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
+        specifier: ^10.0.2
+        version: 10.0.2(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
       uuid:
         specifier: 'catalog:'
         version: 14.0.3
@@ -7867,9 +7858,6 @@ packages:
     peerDependencies:
       '@types/react': '*'
 
-  '@types/react-window@1.8.5':
-    resolution: {integrity: sha512-V9q3CvhC9Jk9bWBOysPGaWy/Z0lxYcTXLtLipkt2cnRj1JOSFNF7wqGpkScSXMgBwC+fnVRg/7shwgddBG5ICw==}
-
   '@types/react@19.1.6':
     resolution: {integrity: sha512-JeG0rEWak0N6Itr6QUx+X60uQmN+5t3j9r/OVDtWzFXKaj6kD1BwJzOksD0FF6iWxZlbE1kB0q9vtnU2ekqa1Q==}
 
@@ -12314,9 +12302,6 @@ packages:
     resolution: {integrity: sha512-ygaiUSNalBX85388uskeCyhSAoOSgzBbtVCr9jA2RROssFL9Q19/ZXFqS+2Th2sr1ewNIWgFdLzLC3Yl1Zv+lw==}
     engines: {node: '>= 4.0.0'}
 
-  memoize-one@5.2.1:
-    resolution: {integrity: sha512-zYiwtZUcYyXKo/np96AGZAckk+FWWsUdJ3cHGGmld7+AhvcWmQyGCYUh1hc4Q/pkOhb65dQR/pqCyK0cOaHz4Q==}
-
   meow@6.1.1:
     resolution: {integrity: sha512-3YffViIt2QWgTy6Pale5QpopX/IvU3LPL03jOTqp6pGj3VjesdO/U8CuHMKpnQr4shCNCM5fd5XFFvIIl6JBHg==}
     engines: {node: '>=8'}
@@ -14198,18 +14183,21 @@ packages:
       react-dom: ^17 || ^18 || ^19
       vega-embed: ^7
 
-  react-virtualized@9.22.6:
-    resolution: {integrity: sha512-U5j7KuUQt3AaMatlMJ0UJddqSiX+Km0YJxSqbAzIiGw5EmNz0khMyqP2hzgu4+QUtm+QPIrxzUX4raJxmVJnHg==}
+  react-virtualized@10.0.2:
+    resolution: {integrity: sha512-Zvglnb0VOMLgW8IOg8hb68RrEiqgvqsNlVHK2kxfL7WClU+79UuNHmhHSTCZkD8owElzVY/Hu3zKsgk7jcQM1w==}
     peerDependencies:
-      react: ^16.3.0 || ^17.0.0 || ^18.0.0 || ^19.0.0
-      react-dom: ^16.3.0 || ^17.0.0 || ^18.0.0 || ^19.0.0
+      react: ^18.0.0 || ^19.0.0
+      react-dom: ^18.0.0 || ^19.0.0
 
-  react-window@1.8.10:
-    resolution: {integrity: sha512-Y0Cx+dnU6NLa5/EvoHukUD0BklJ8qITCtVEPY1C/nL8wwoZ0b5aEw8Ff1dOVHw7fCzMt55XfJDd8S8W8LCaUCg==}
-    engines: {node: '>8.0.0'}
+  react-window@2.5.4:
+    resolution: {integrity: sha512-6fvaimB9b4ubVnYiTrFUJJS+sgV+z9Lk2llcZH6U+U/2zFSAfhfgZEOpJTC0Mj/WHxYq3GhniM5CReSExM7qRQ==}
     peerDependencies:
-      react: ^15.0.0 || ^16.0.0 || ^17.0.0 || ^18.0.0
-      react-dom: ^15.0.0 || ^16.0.0 || ^17.0.0 || ^18.0.0
+      '@types/react': ^18.2.6 || ^19.0.0
+      react: ^18.0.0 || ^19.0.0
+      react-dom: ^18.0.0 || ^19.0.0
+    peerDependenciesMeta:
+      '@types/react':
+        optional: true
 
   react@19.1.0:
     resolution: {integrity: sha512-FS+XFBNvn3GTAWq26joslQgWNoFu08F4kl0J4CgdNKADkdSGXQyTCnKteIAJy96Br6YbpEU1LSzV5dYtjMkMDg==}
@@ -23136,10 +23124,6 @@ snapshots:
     dependencies:
       '@types/react': 19.1.6
 
-  '@types/react-window@1.8.5':
-    dependencies:
-      '@types/react': 19.1.6
-
   '@types/react@19.1.6':
     dependencies:
       csstype: 3.2.3
@@ -28058,7 +28042,7 @@ snapshots:
 
   jest-worker@29.4.3:
     dependencies:
-      '@types/node': 20.16.10
+      '@types/node': 25.9.12
       jest-util: 29.7.0
       merge-stream: 2.0.0
       supports-color: 8.1.1
@@ -28807,8 +28791,6 @@ snapshots:
   memfs@3.4.7:
     dependencies:
       fs-monkey: 1.0.3
-
-  memoize-one@5.2.1: {}
 
   meow@6.1.1:
     dependencies:
@@ -31052,23 +31034,18 @@ snapshots:
       react-dom: 19.2.6(react@19.2.6)
       vega-embed: 7.4.0(vega-lite@6.5.0(vega@6.4.0))(vega@6.4.0)
 
-  react-virtualized@9.22.6(react-dom@19.2.6(react@19.2.6))(react@19.2.6):
+  react-virtualized@10.0.2(react-dom@19.2.6(react@19.2.6))(react@19.2.6):
     dependencies:
-      '@babel/runtime': 7.27.4
       clsx: 1.2.1
-      dom-helpers: 5.2.1
-      loose-envify: 1.4.0
-      prop-types: 15.8.1
       react: 19.2.6
       react-dom: 19.2.6(react@19.2.6)
-      react-lifecycles-compat: 3.0.4
 
-  react-window@1.8.10(react-dom@19.2.6(react@19.2.6))(react@19.2.6):
+  react-window@2.5.4(@types/react@19.1.6)(react-dom@19.2.6(react@19.2.6))(react@19.2.6):
     dependencies:
-      '@babel/runtime': 7.27.4
-      memoize-one: 5.2.1
       react: 19.2.6
       react-dom: 19.2.6(react@19.2.6)
+    optionalDependencies:
+      '@types/react': 19.1.6
 
   react@19.1.0: {}
 
