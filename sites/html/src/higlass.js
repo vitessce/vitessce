@@ -1,6 +1,6 @@
 /* eslint-disable */
 import React from 'react';
-import ReactDOM from 'react-dom'
+import { createRoot } from 'react-dom/client'
 import { Vitessce } from 'vitessce';
 
 const e = React.createElement;
@@ -427,5 +427,5 @@ class App extends React.Component {
 }
 
 const domContainer = document.querySelector('#root');
-const root = ReactDOM.createRoot(domContainer);
+const root = createRoot(domContainer);
 root.render(e(App));
