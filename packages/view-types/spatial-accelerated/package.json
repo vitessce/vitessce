@@ -45,8 +45,6 @@
     "internmap": "catalog:",
     "lodash-es": "catalog:",
     "math.gl": "catalog:",
-    "mathjs": "catalog:",
-    "plur": "^5.1.0",
     "short-number": "^1.0.6",
     "zarrita": "catalog:"
   },

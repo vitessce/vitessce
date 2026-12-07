@@ -40,7 +40,6 @@
     "@vitessce/config": "workspace:*",
     "clsx": "catalog:",
     "use-query-params": "^1.1.9",
-    "react-dropzone": "^14.3.8",
     "@tanstack/react-query": "catalog:"
   },
   "devDependencies": {

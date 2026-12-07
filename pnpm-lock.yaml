@@ -1030,9 +1030,6 @@ importers:
       lodash-es:
         specifier: 'catalog:'
         version: 4.17.21
-      mathjs:
-        specifier: 'catalog:'
-        version: 9.5.2
     devDependencies:
       d3-quadtree:
         specifier: 'catalog:'
@@ -1123,9 +1120,6 @@ importers:
       clsx:
         specifier: 'catalog:'
         version: 1.2.1
-      react-dropzone:
-        specifier: ^14.3.8
-        version: 14.3.8(react@19.2.6)
       use-query-params:
         specifier: ^1.1.9
         version: 1.2.3(query-string@6.14.1)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
@@ -2294,9 +2288,6 @@ importers:
       math.gl:
         specifier: 'catalog:'
         version: 4.1.1
-      plur:
-        specifier: ^5.1.0
-        version: 5.1.0
       react-aria:
         specifier: 'catalog:'
         version: 3.47.0(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
@@ -2731,12 +2722,6 @@ importers:
       math.gl:
         specifier: 'catalog:'
         version: 4.1.1
-      mathjs:
-        specifier: 'catalog:'
-        version: 9.5.2
-      plur:
-        specifier: ^5.1.0
-        version: 5.1.0
       short-number:
         specifier: ^1.0.6
         version: 1.0.7
@@ -2822,12 +2807,6 @@ importers:
       math.gl:
         specifier: 'catalog:'
         version: 4.1.1
-      mathjs:
-        specifier: 'catalog:'
-        version: 9.5.2
-      plur:
-        specifier: ^5.1.0
-        version: 5.1.0
       react-aria:
         specifier: 'catalog:'
         version: 3.47.0(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
@@ -2892,9 +2871,6 @@ importers:
       mathjs:
         specifier: 'catalog:'
         version: 9.5.2
-      plur:
-        specifier: ^5.1.0
-        version: 5.1.0
       short-number:
         specifier: ^1.0.6
         version: 1.0.7
@@ -10629,10 +10605,6 @@ packages:
     resolution: {integrity: sha512-iACCiXeMYOvZqlF1kTiYINzgepRBymz1wwjiuup9u9nayhb6g4fSwiyJ/6adli+EPwrWtpgQAh2PoS7HukEGEg==}
     engines: {node: '>= 10'}
 
-  file-selector@2.1.2:
-    resolution: {integrity: sha512-QgXo+mXTe8ljeqUFaX3QVHc5osSItJ/Km+xpocx0aSqWGMSCf6qYs/VnzZgS864Pjn5iceMRFigeAV7AfTlaig==}
-    engines: {node: '>= 12'}
-
   file-system-cache@2.0.0:
     resolution: {integrity: sha512-QlYut2ZtxRgdW/dboSmiKZWM8FsnpLaLI549hN/RWgwn3FawSil7Jc2n7nFHheclvYxa4LJqwEOvNUYv9VsCXg==}
 
@@ -11395,10 +11367,6 @@ packages:
   ipaddr.js@2.0.1:
     resolution: {integrity: sha512-1qTgH9NG+IIJ4yfKs2e6Pp1bZg8wbDbKHT21HrLIeYBTRLgMYKnMTPAuI3Lcs61nfx5h1xlXnbJtH1kX5/d/ng==}
     engines: {node: '>= 10'}
-
-  irregular-plurals@3.5.0:
-    resolution: {integrity: sha512-1ANGLZ+Nkv1ptFb2pa8oG8Lem4krflKuX/gINiHJHjJUKaJHk/SXk5x6K3J+39/p0h1RQ2saROclJJ+QLvETCQ==}
-    engines: {node: '>=8'}
 
   is-alphabetical@1.0.4:
     resolution: {integrity: sha512-DwzsA04LQ10FHTZuL0/grVDk4rFoVH1pjAToYwBrHSxcrBIGQuXrQMtD5U1b0U2XVgKZCTLLP8u2Qxqhy3l2Vg==}
@@ -13234,10 +13202,6 @@ packages:
     engines: {node: '>=20'}
     hasBin: true
 
-  plur@5.1.0:
-    resolution: {integrity: sha512-VP/72JeXqak2KiOzjgKtQen5y3IZHn+9GOuLDafPv0eXa47xq0At93XahYBs26MsifCQ4enGKwbjBTKgb9QJXg==}
-    engines: {node: ^12.20.0 || ^14.13.1 || >=16.0.0}
-
   pluralize@8.0.0:
     resolution: {integrity: sha512-Nc3IT5yHzflTfbjgqWcCPpo7DaKy4FnpB0l/zCAW0Tc7jxAiuqSxHasntB3D7887LSrA93kDJ9IXovxJYxyLCA==}
     engines: {node: '>=4'}
@@ -14088,12 +14052,6 @@ packages:
     engines: {node: '>= 10.13'}
     peerDependencies:
       react: '>= 16.8'
-
-  react-dropzone@14.3.8:
-    resolution: {integrity: sha512-sBgODnq+lcA4P296DY4wacOZz3JFpD99fp+hb//iBO2HHnyeZU3FwWyXJ6salNpqQdsZrgMrotuko/BdJMV8Ug==}
-    engines: {node: '>= 10.13'}
-    peerDependencies:
-      react: '>= 16.8 || 18.0.0'
 
   react-error-boundary@5.0.0:
     resolution: {integrity: sha512-tnjAxG+IkpLephNcePNA7v6F/QpWLH8He65+DmedchDwg162JZqx4NmbXj0mlAYVVEd81OW7aFhmbsScYfiAFQ==}
@@ -26709,10 +26667,6 @@ snapshots:
     dependencies:
       tslib: 2.8.1
 
-  file-selector@2.1.2:
-    dependencies:
-      tslib: 2.8.1
-
   file-system-cache@2.0.0:
     dependencies:
       fs-extra: 10.1.0
@@ -27706,8 +27660,6 @@ snapshots:
   ipaddr.js@1.9.1: {}
 
   ipaddr.js@2.0.1: {}
-
-  irregular-plurals@3.5.0: {}
 
   is-alphabetical@1.0.4: {}
 
@@ -29927,10 +29879,6 @@ snapshots:
     dependencies:
       playwright-core: 1.65.0
 
-  plur@5.1.0:
-    dependencies:
-      irregular-plurals: 3.5.0
-
   pluralize@8.0.0: {}
 
   pn@1.1.0: {}
@@ -30899,13 +30847,6 @@ snapshots:
     dependencies:
       attr-accept: 2.2.5
       file-selector: 0.4.0
-      prop-types: 15.8.1
-      react: 19.2.6
-
-  react-dropzone@14.3.8(react@19.2.6):
-    dependencies:
-      attr-accept: 2.2.5
-      file-selector: 2.1.2
       prop-types: 15.8.1
       react: 19.2.6
 
