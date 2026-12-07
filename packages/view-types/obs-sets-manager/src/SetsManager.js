@@ -11,22 +11,27 @@ import {
   SetsManagerTreeGlobalStyles,
 } from './styles.js';
 
-function processNode(node, prevPath, setColor, theme) {
+function processNode(node, prevPath, setColor, visibleObsIds, theme) {
   const nodePath = [...prevPath, node.name];
+  const children = node.children?.map(c => processNode(c, nodePath, setColor, visibleObsIds));
+  let visibleSize;
+  if (visibleObsIds) {
+    visibleSize = children
+      ? children.reduce((total, child) => total + child.visibleSize, 0)
+      : (node.set?.reduce((total, [id]) => total + Number(visibleObsIds.has(id)), 0) ?? 0);
+  }
   return {
     ...node,
-    ...(node.children ? ({
-      children: node.children
-        .map(c => processNode(c, nodePath, setColor)),
-    }) : {}),
+    ...(children ? { children } : {}),
+    visibleSize,
     color: setColor?.find(d => isEqual(d.path, nodePath))?.color || getDefaultColor(theme),
   };
 }
 
-function processSets(sets, setColor, theme) {
+function processSets(sets, setColor, theme, visibleObsIds) {
   return {
     ...sets,
-    tree: sets ? sets.tree.map(lzn => processNode(lzn, [], setColor, theme)) : [],
+    tree: sets ? sets.tree.map(lzn => processNode(lzn, [], setColor, visibleObsIds, theme)) : [],
   };
 }
 
@@ -96,6 +101,7 @@ export default function SetsManager(props) {
     theme,
     sets,
     additionalSets,
+    visibleObsIds,
     setColor,
     levelSelection: checkedLevel,
     setSelection,
@@ -138,11 +144,11 @@ export default function SetsManager(props) {
   const [isEditingNodeName, setIsEditingNodeName] = useState(null);
 
   const processedSets = useMemo(() => processSets(
-    sets, setColor, theme,
-  ), [sets, setColor, theme]);
+    sets, setColor, theme, visibleObsIds,
+  ), [sets, setColor, theme, visibleObsIds]);
   const processedAdditionalSets = useMemo(() => processSets(
-    additionalSets, setColor, theme,
-  ), [additionalSets, setColor, theme]);
+    additionalSets, setColor, theme, visibleObsIds,
+  ), [additionalSets, setColor, theme, visibleObsIds]);
 
   const additionalSetKeys = (processedAdditionalSets
     ? processedAdditionalSets.tree.flatMap(v => getAllKeys(v, []))
@@ -169,11 +175,13 @@ export default function SetsManager(props) {
     }
     return nodes.map((node) => {
       const newPath = [...currPath, node.name];
+      const renderProps = nodeToRenderProps(node, newPath, setColor);
       return (
         <TreeNode
           theme={theme}
           key={pathToKey(newPath)}
-          {...nodeToRenderProps(node, newPath, setColor)}
+          {...renderProps}
+          size={node.visibleSize ?? renderProps.size}
 
           isEditing={isEqual(isEditingNodeName, newPath)}
 
