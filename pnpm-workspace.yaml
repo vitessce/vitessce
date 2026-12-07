@@ -78,6 +78,7 @@ catalog:
   "@mui/material": ^9.4.0
   "@mui/icons-material": ^9.4.0
   "@mui/x-data-grid": ^9.13.0
+  "@mui/x-tree-view": ^9.13.0
   # ThreeJS
   "three": ^0.162.0
   "@types/three": ^0.162.0
