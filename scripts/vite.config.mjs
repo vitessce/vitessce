@@ -2,7 +2,7 @@ import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
 import { resolve, basename } from 'path';
 import { existsSync } from 'fs';
-import { svgLoaderForNeuroglancerIcons, ignoreNeuroglancerCss } from '../vite.config.mjs';
+import { svgLoaderForNeuroglancerIcons, ignoreNeuroglancerCss, jsxInJs } from '../vite.config.mjs';
 
 
 const cwd = process.cwd();
@@ -25,7 +25,7 @@ export default defineConfig({
       fileName: 'index',
       formats: ['es'],
     },
-    rollupOptions: {
+    rolldownOptions: {
       // Externalize react (including subpath imports like react/jsx-runtime),
       // react-three, and three (including subpath imports like three/addons/...).
       external: (id) => (
@@ -54,17 +54,11 @@ export default defineConfig({
     'process.env.NODE_ENV': `"${process.env.APP_ENV}"`,
   },
   plugins: [
+    jsxInJs(),
     react({
       jsxRuntime: 'classic'
     }),
     svgLoaderForNeuroglancerIcons(),
     ignoreNeuroglancerCss(),
   ],
-  // To enable .js files that contain JSX to be imported.
-  // Reference: https://github.com/vitest-dev/vitest/issues/1564
-  esbuild: {
-    loader: 'tsx',
-    include: /src\/.*\.[tj]sx?$/,
-    exclude: [],
-  },
 });

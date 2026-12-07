@@ -6,7 +6,7 @@ description: Use when writing, adding, or updating unit tests in Vitessce. Cover
 # Writing Tests in Vitessce
 
 Vitessce uses **Vitest**, configured once at the root in `vite.config.mjs` and applied to each
-sub-package listed in `vitest.workspace.ts` (which globs `packages/*`, `packages/view-types/*`,
+sub-package listed in `test.projects` of the root `vitest.config.mts` (which globs `packages/*`, `packages/view-types/*`,
 `packages/file-types/*`, `packages/utils/*`, `packages/main/all`).
 
 ## File conventions

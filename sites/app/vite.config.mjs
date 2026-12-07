@@ -19,6 +19,11 @@ export default defineConfig({
     // - https://stackoverflow.com/a/70524430
     'import.meta.env.PACKAGE_VERSION': JSON.stringify(process.env.npm_package_version),
   },
+  resolve: {
+    // Use a single copy of React, even though this site and the workspace packages
+    // can resolve different React versions. (@vitejs/plugin-react v4 used to do this.)
+    dedupe: ['react', 'react-dom'],
+  },
   server: {
     fs: {
       // Without this, Vite blocks data-URI query parameters,
