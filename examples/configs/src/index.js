@@ -116,7 +116,7 @@ import { anisotropicVolume } from './view-configs/3d-maps/anisotropic-volume.js'
 import { threeMinimalLight } from './view-configs/3d-maps/three-minimal-light.js';
 import { linkControllerDemo } from './view-configs/3d-maps/link-controller.js';
 import { linkControllerMinimal } from './view-configs/3d-maps/link-controller-minimal.js';
-import { neuroglancerTwoLayers } from './view-configs/3d-maps/neuroglancer-two-layers.js';
+import { neuroglancerKidneyDetailed } from './view-configs/3d-maps/neuroglancer-kidney-detailed.js';
 import { neuroglancerSorgerMis } from './view-configs/3d-maps/neuroglancer-sorger-mis.js';
 import { neuroglancerInvasive } from './view-configs/3d-maps/neuroglancer-invasive.js';
 import { neuroglancerMisCellOnly } from './view-configs/3d-maps/neuroglancer-mis-cell-only.js';
@@ -271,7 +271,7 @@ export const configs = {
   // Neuroglancer
   'melanoma-neuroglancer-segments': melanomaNeuroglancerSegments,
   'neuroglancer-merfish': neuroglancerMerfish,
-  'neuroglancer-two-layers': neuroglancerTwoLayers,
+  'neuroglancer-kidney-detailed': neuroglancerKidneyDetailed,
   'neuroglancer-sorger-mis': neuroglancerSorgerMis,
   'neuroglancer-skin': neuroglancerSkin,
   'neuroglancer-invasive': neuroglancerInvasive,
