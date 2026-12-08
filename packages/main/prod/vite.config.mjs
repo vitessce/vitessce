@@ -6,7 +6,9 @@
 import { defineConfig, esmExternalRequirePlugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import { resolve } from 'path';
-import { ignoreNeuroglancerCss, REACT_EXTERNALS, THREE_EXTERNALS } from '../../../vite.config.mjs';
+import {
+  ignoreNeuroglancerCss, MAIN_BUNDLE_CODE_SPLITTING, REACT_EXTERNALS, THREE_EXTERNALS,
+} from '../../../vite.config.mjs';
 import { visualizer } from "rollup-plugin-visualizer";
 
 const isProduction = process.env.APP_ENV === 'production';
@@ -25,12 +27,13 @@ export default defineConfig({
     },
     rolldownOptions: {
       output: {
+        codeSplitting: MAIN_BUNDLE_CODE_SPLITTING,
         // Lazy-loaded workspace packages all have index.js entries; name their chunks
         // after the package dir so names stay unique once CI strips hashes.
-        // Rollup derives the default [name] from the chunk's last module.
-        chunkFileNames: ({ name, moduleIds }) => {
-          const pkgDir = moduleIds.at(-1)?.match(/([^/]+)\/dist-tsc\/index\.js$/)?.[1];
-          return `${name === 'index' && pkgDir ? pkgDir : name}-[hash].js`;
+        // Rolldown names them after the parent dir (`dist-tsc` or `dist`) instead.
+        chunkFileNames: ({ name, facadeModuleId }) => {
+          const pkgDir = facadeModuleId?.match(/([^/]+)\/dist(-tsc)?\/index\.js$/)?.[1];
+          return `${pkgDir ?? name}-[hash].js`;
         },
       },
       // output.globals required for UMD builds
