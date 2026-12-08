@@ -2,20 +2,22 @@ import React, { useState } from 'react';
 import {
   Grid,
 } from '@vitessce/styles';
-import { useQuery } from '@tanstack/react-query';
-import {
-  getMultiSelectionStats,
-} from '@vitessce/spatial-utils';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   useRemoveImageChannelInMetaCoordinationScopes,
 } from '@vitessce/vit-s';
 import { VIEWER_PALETTE } from '@vitessce/utils';
-
 import ChannelOptions from './ChannelOptions.js';
 import ChannelSlider from './ChannelSlider.js';
 import ChannelVisibilityCheckbox from './ChannelVisibilityCheckbox.js';
 import ChannelColorPickerMenu from './ChannelColorPickerMenu.js';
 import ChannelSelectionDropdown from './ChannelSelectionDropdown.js';
+import {
+  channelRowContainerSx,
+  channelSliderCellSx,
+  channelSelectorCellSx,
+  channelControlCellSx,
+} from './styles.js';
 
 
 export default function ImageChannelController(props) {
@@ -43,6 +45,7 @@ export default function ImageChannelController(props) {
     numResolutions,
     spatialMaxResolution,
     setSpatialMaxResolution,
+    channelsSortOrder,
   } = props;
 
   const removeChannel = useRemoveImageChannelInMetaCoordinationScopes();
@@ -59,27 +62,27 @@ export default function ImageChannelController(props) {
     );
   }
 
+  const queryClient = useQueryClient();
   const minMaxQuery = useQuery({
     enabled: Boolean(image?.getData()) && !isLoading,
     structuralSharing: false,
     queryKey: ['minMaxDomain', image?.getName(), targetT, targetC, is3dMode ? 0 : targetZ, is3dMode],
     queryFn: async (ctx) => {
-      const loader = ctx.meta.image?.getData();
-      const selection = {
-        t: ctx.queryKey[2],
-        c: ctx.queryKey[3],
-        z: Math.floor(ctx.queryKey[4]),
-      };
-      const stats = await getMultiSelectionStats({
-        loader,
-        selections: [selection],
-        use3d: ctx.queryKey[5],
-      });
-      // eslint-disable-next-line prefer-destructuring
-      const [newDomain] = stats.domains;
-      return newDomain;
+      const stats = await ctx.meta.image.getChannelWindow(
+        ctx.meta.queryClient,
+        ctx.queryKey[3],
+        ctx.queryKey[4],
+        ctx.queryKey[2],
+        ctx.queryKey[5],
+      );
+      return stats ? {
+        minMax: stats.minMax,
+        // This seems to work better than the IQR for the slider
+        // upper bound.
+        upperThreeQuarters: [stats.iqr[0], stats.minMax[1]],
+      } : null;
     },
-    meta: { image },
+    meta: { image, queryClient },
   });
 
   const minMaxDomain = minMaxQuery.data;
@@ -87,13 +90,19 @@ export default function ImageChannelController(props) {
 
   function handleResetWindowUsingIQR() {
     if (!disabled) {
-      setWindow(minMaxDomain);
+      setWindow(minMaxDomain?.upperThreeQuarters);
     }
   }
 
   return (
-    <Grid container direction="row" justifyContent="space-between">
-      <Grid size={1}>
+    <Grid
+      container
+      direction="row"
+      sx={[{
+        justifyContent: 'space-between',
+      }, channelRowContainerSx]}
+    >
+      <Grid size={1} sx={channelControlCellSx}>
         <ChannelVisibilityCheckbox
           color={color}
           setColor={setColor}
@@ -104,7 +113,7 @@ export default function ImageChannelController(props) {
           colormapOn={colormapOn}
         />
       </Grid>
-      <Grid size={1}>
+      <Grid size={1} sx={channelControlCellSx}>
         <ChannelColorPickerMenu
           color={color}
           setColor={setColor}
@@ -116,17 +125,18 @@ export default function ImageChannelController(props) {
           palette={VIEWER_PALETTE}
         />
       </Grid>
-      <Grid size={6}>
+      <Grid size={6} sx={channelSelectorCellSx}>
         <ChannelSelectionDropdown
           featureIndex={featureIndex}
           targetC={targetC}
           setTargetC={setTargetC}
           setWindow={setWindow}
           disabled={isLoading}
+          channelsSortOrder={channelsSortOrder}
         />
       </Grid>
 
-      <Grid size={3}>
+      <Grid size={3} sx={channelSliderCellSx}>
         <ChannelSlider
           image={image}
           targetT={targetT}
@@ -142,7 +152,7 @@ export default function ImageChannelController(props) {
           minMaxDomain={minMaxDomain}
         />
       </Grid>
-      <Grid size={1}>
+      <Grid size={1} sx={channelControlCellSx}>
         <ChannelOptions
           onRemove={onRemove}
           showValueExtent={showValueExtent}

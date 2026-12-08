@@ -114,4 +114,41 @@ describe('Utility functions for processing expression data for statistical plots
       expect(histogramResult.groupBinsMax).toEqual(1);
     });
   });
+
+  describe('summarizeStratifiedExpressionData outlier modes', () => {
+    // Values 1..20, plus a moderate outlier (50) and an extreme outlier (1000).
+    const values = [...Array.from({ length: 20 }, (_, i) => i + 1), 50, 1000];
+    const stratified = new Map([
+      [['Cell type', 'T cell'], new Map([[['all'], values]])],
+    ]);
+    const getNonOutliers = outlierMode => summarizeStratifiedExpressionData(
+      stratified, true, outlierMode,
+    ).get(['Cell type', 'T cell']).get(['all']).nonOutliers;
+
+    it('removes values beyond mean +/- 3 SD by default', () => {
+      const defaultResult = getNonOutliers(undefined);
+      expect(defaultResult).toEqual(getNonOutliers(null));
+      expect(defaultResult).toEqual(getNonOutliers('keepWithinChauvenetFences'));
+      expect(defaultResult).toContain(50);
+      expect(defaultResult).not.toContain(1000);
+      expect(defaultResult.length).toEqual(21);
+    });
+
+    it('removes values beyond 1.5 IQR in iqr mode', () => {
+      const result = getNonOutliers('keepWithinTukeyInnerFences');
+      expect(result).not.toContain(50);
+      expect(result).not.toContain(1000);
+      expect(result.length).toEqual(20);
+    });
+
+    it('keeps all values in keepAll mode', () => {
+      const result = getNonOutliers('keepAll');
+      expect(result.length).toEqual(22);
+      expect(result).toContain(1000);
+      const { y } = histogramStratifiedExpressionData(
+        summarizeStratifiedExpressionData(stratified, true, 'keepAll'), 16, null,
+      );
+      expect(y.domain()[1]).toEqual(1000);
+    });
+  });
 });

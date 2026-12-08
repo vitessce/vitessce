@@ -41,6 +41,7 @@ const margin = 5;
  * @param {PluginFileType[]} props.fileTypes
  * @param {PluginCoordinationType[]} props.coordinationTypes
  * @param {boolean} props.pageMode
+ * @param {PluginHelpViewType[]} props.helpViewTypes
  */
 export default function VitessceGrid(props) {
   const {
@@ -58,6 +59,8 @@ export default function VitessceGrid(props) {
     pageMode,
     children,
     queryClient,
+    areAnnotationsEditable,
+    helpViewTypes,
   } = props;
 
   const [rowHeight, containerRef] = useRowHeight(config, initialRowHeight, height, margin, padding);
@@ -139,6 +142,8 @@ export default function VitessceGrid(props) {
           isBounded={isBounded}
           onResize={onResize}
           onResizeStop={onResize}
+          areAnnotationsEditable={areAnnotationsEditable}
+          helpViewTypes={helpViewTypes}
         >
           {children}
         </VitessceGridLayout>

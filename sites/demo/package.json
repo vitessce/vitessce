@@ -1,7 +1,7 @@
 {
   "name": "demo",
   "private": true,
-  "version": "3.3.88",
+  "version": "3.3.109",
   "scripts": {
     "start": "vite --port 3000",
     "build-demo": "vite build",
@@ -18,11 +18,15 @@
     "react-dom": "^19.1.0",
     "vitessce": "workspace:*",
     "@vitessce/comparative": "workspace:*",
-    "@vitessce/config": "workspace:*"
+    "@vitessce/config": "workspace:*",
+    "@react-three/fiber": "^9.0.0",
+    "@react-three/drei": "^10.0.0",
+    "three": ">=0.162.0",
+    "@react-three/xr": "^6.0.0"
   },
   "devDependencies": {
     "@vitejs/plugin-react": "catalog:",
-    "cypress": "^13.14.1",
+    "cypress": "^15.21.2",
     "sass": "^1.71.0",
     "vite": "catalog:",
     "@vitejs/plugin-basic-ssl": "^2.0.0"

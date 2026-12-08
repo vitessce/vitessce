@@ -1,11 +1,16 @@
 /* eslint-disable no-underscore-dangle */
-import { open as zarrOpen, get as zarrGet } from 'zarrita';
+import { get as zarrGet, slice as zarrSlice } from 'zarrita';
 import { log } from '@vitessce/globals';
-import { dirname } from './utils.js';
+import {
+  dirname,
+  getDataFramePath,
+  getNonRawDataFramePath,
+  isNodeNotFoundError,
+} from './utils.js';
 import ZarrDataSource from './ZarrDataSource.js';
+import { maybeDowncastInt64 } from './anndata-loaders/utils.js';
 /** @import { DataSourceParams } from '@vitessce/types' */
 /** @import { TypedArray as ZarrTypedArray, Chunk, ByteStringArray } from 'zarrita' */
-
 
 function prependSlash(path) {
   if (typeof path === 'string' && path.length >= 1) {
@@ -31,6 +36,10 @@ export default class AnnDataSource extends ZarrDataSource {
     super(params);
     /** @type {Map<string, Promise<(undefined | string[] | string[][])>>} */
     this.promises = new Map();
+    /** @type {Map<string, Promise<string[]>>} Dataframe indices, keyed by dataframe path. */
+    this.dataFrameIndices = new Map();
+    /** @type {Map<string, Promise<string[]>>} */
+    this.varAliases = new Map();
   }
 
   /**
@@ -93,32 +102,36 @@ export default class AnnDataSource extends ZarrDataSource {
   }
 
   /**
-   *
+   * Inspect a dataframe column's encoding and resolve where its data lives,
+   * without materializing per-observation values. Shared by the string-decoding
+   * path (_loadColumn) and the raw-codes path (loadObsColumnCodes).
    * @param {string} pathOrig
-   * @returns
+   * @returns {Promise<
+   *   { kind: 'stringArray', valuesPath: string }
+   *   | { kind: 'codes', codesPath: string, categoriesValues: string[] | undefined }
+   * >} For 'codes', categoriesValues is undefined when the column is numeric or
+   * when its categories could not be decoded; codes are then stringified directly.
    */
-  async _loadColumn(pathOrig) {
-    const { storeRoot } = this;
-
+  async _getColumnSpec(pathOrig) {
     const path = prependSlash(pathOrig);
     const prefixOrig = dirname(path);
     const prefix = prependSlash(prefixOrig);
     const { categories, 'encoding-type': encodingType } = await this.getJson(`${path}/.zattrs`);
-    /** @type {string[]} */
+    /** @type {string[] | undefined} */
     let categoriesValues;
     /** @type {undefined | string} */
     let codesPath;
     if (categories) {
-      const { dtype } = await zarrOpen(
-        storeRoot.resolve(`${prefix}/${categories}`),
-        { kind: 'array' },
-      );
+      // AnnData 0.7-style: the column holds codes, and a sibling array
+      // (named by the `categories` attribute) holds the category strings.
+      const { dtype } = await this.openArray(`${prefix}/${categories}`);
       if (dtype === 'v2:object' || dtype === '|O') {
         categoriesValues = await this.getFlatArrDecompressed(
           `${prefix}/${categories}`,
         );
       }
     } else if (encodingType === 'categorical') {
+      // AnnData 0.8+ style: the column is a group with codes/ and categories/.
       const categoriesZattrs = await this.getJson(`${path}/categories/.zattrs`);
       const categoriesEncodingType = categoriesZattrs?.['encoding-type'];
       if (categoriesEncodingType === 'nullable-string-array') {
@@ -126,32 +139,37 @@ export default class AnnDataSource extends ZarrDataSource {
       } else if (categoriesEncodingType === 'string-array') {
         categoriesValues = await this.getFlatArrDecompressed(`${path}/categories`);
       } else {
-        const { dtype } = await zarrOpen(
-          storeRoot.resolve(`${path}/categories`),
-          { kind: 'array' },
-        );
+        const { dtype } = await this.openArray(`${path}/categories`);
         if (dtype === 'v2:object' || dtype === '|O') {
           categoriesValues = await this.getFlatArrDecompressed(`${path}/categories`);
         }
       }
       codesPath = `${path}/codes`;
     } else if (encodingType === 'nullable-string-array') {
-      return this.getFlatArrDecompressed(`${path}/values`);
+      return { kind: 'stringArray', valuesPath: `${path}/values` };
     } else if (encodingType === 'string-array') {
-      return this.getFlatArrDecompressed(path);
+      return { kind: 'stringArray', valuesPath: path };
     } else {
-      const { dtype } = await zarrOpen(
-        storeRoot.resolve(path),
-        { kind: 'array' },
-      );
+      const { dtype } = await this.openArray(path);
       if (dtype === 'v2:object' || dtype === '|O') {
-        return this.getFlatArrDecompressed(path);
+        return { kind: 'stringArray', valuesPath: path };
       }
     }
-    const arr = await zarrOpen(
-      storeRoot.resolve(codesPath || path),
-      { kind: 'array' },
-    );
+    return { kind: 'codes', codesPath: codesPath || path, categoriesValues };
+  }
+
+  /**
+   *
+   * @param {string} pathOrig
+   * @returns
+   */
+  async _loadColumn(pathOrig) {
+    const spec = await this._getColumnSpec(pathOrig);
+    if (spec.kind === 'stringArray') {
+      return this.getFlatArrDecompressed(spec.valuesPath);
+    }
+    const { codesPath, categoriesValues } = spec;
+    const arr = await this.openArray(codesPath);
     const values = await zarrGet(arr, [null]);
     const { data } = values;
     const mappedValues = Array.from(data).map(
@@ -161,13 +179,49 @@ export default class AnnDataSource extends ZarrDataSource {
   }
 
   /**
+   * Load a categorical column as its raw integer codes plus the (small) list of
+   * category strings, skipping the per-observation string materialization that
+   * _loadColumn performs. Codes are positional along the column's dataframe axis;
+   * a negative code means the value is missing.
+   * @param {string} path A path to a dataframe column, like "obs/leiden".
+   * @returns {Promise<{
+   *   codes: ZarrTypedArray<any>, categories: string[],
+   * } | null>} Null when the column is not categorical (callers should fall back
+   * to the string-based path).
+   */
+  loadObsColumnCodes(path) {
+    if (!this.codesPromises) {
+      /** @type {Map<string, Promise<any>>} */
+      this.codesPromises = new Map();
+    }
+    if (!this.codesPromises.has(path)) {
+      const promise = (async () => {
+        const spec = await this._getColumnSpec(path);
+        if (spec.kind !== 'codes' || !spec.categoriesValues) {
+          return null;
+        }
+        const arr = await this.openArray(spec.codesPath);
+        const { data } = await zarrGet(arr, [null]);
+        // Codes index into a small category list, so int64 codes (BigInt64Array)
+        // are safely downcast for plain numeric indexing.
+        return { codes: maybeDowncastInt64(data), categories: spec.categoriesValues };
+      })().catch((err) => {
+        // Clear from cache if the promise rejects, then propagate.
+        this.codesPromises.delete(path);
+        throw err;
+      });
+      this.codesPromises.set(path, promise);
+    }
+    return this.codesPromises.get(path);
+  }
+
+  /**
    * Class method for loading general numeric arrays.
    * @param {string} path A string like obsm.X_pca.
    * @returns {Promise<Chunk<any>>} A promise for a zarr array containing the data.
    */
   async loadNumeric(path) {
-    const { storeRoot } = this;
-    return zarrOpen(storeRoot.resolve(path), { kind: 'array' })
+    return this.openArray(path)
       .then(arr => zarrGet(arr));
   }
 
@@ -181,12 +235,45 @@ export default class AnnDataSource extends ZarrDataSource {
    * }>} A promise for a zarr array containing the data.
    */
   async loadNumericForDims(path, dims) {
-    const { storeRoot } = this;
-    const arr = zarrOpen(storeRoot.resolve(path), { kind: 'array' });
+    const loadedArr = await this.openArray(path);
+    const minDim = Math.min(...dims);
+    const maxDim = Math.max(...dims);
+    const isContiguous = maxDim - minDim + 1 === dims.length;
+    // A sliced read only helps when at least two requested dims live in the
+    // same chunk, where per-dim reads would fetch and decompress that chunk
+    // once per dim (e.g. chunks like [129578, 4]). When every dim maps to its
+    // own chunk column (e.g. chunks like [160497, 1]), per-dim reads fetch the
+    // same chunks but skip the sliced read's interleaved 2D assembly and
+    // per-column extraction, which cost ~0.5 s at millions of observations.
+    const chunkWidth = loadedArr.chunks[1] ?? 1;
+    const dimsShareChunks = new Set(
+      dims.map(dim => Math.floor(dim / chunkWidth)),
+    ).size < dims.length;
+    if (isContiguous && dimsShareChunks) {
+      // The dims form a contiguous run (the common case, e.g. [0, 1]), so a single
+      // sliced read covers all of them without fetching any shared chunk twice.
+      const { data, shape, stride } = await zarrGet(
+        loadedArr, [null, zarrSlice(minDim, maxDim + 1)],
+      );
+      const numRows = shape[0];
+      const cols = dims.map((dim) => {
+        const colIndex = dim - minDim;
+        const col = new /** @type {any} */ (data.constructor)(numRows);
+        for (let i = 0; i < numRows; i += 1) {
+          col[i] = data[i * stride[0] + colIndex * stride[1]];
+        }
+        return col;
+      });
+      return {
+        data: /** @type {[ZarrTypedArray<any>, ZarrTypedArray<any>]} */ (cols),
+        shape: [dims.length, numRows],
+      };
+    }
+    // Per-dim reads: chunk-disjoint dims fetch every chunk exactly once, and
+    // for non-contiguous dims the store-level cache still coalesces concurrent
+    // reads of any shared chunks.
     return Promise.all(
-      dims.map(dim => arr.then(
-        loadedArr => zarrGet(loadedArr, [null, dim]),
-      )),
+      dims.map(dim => zarrGet(loadedArr, [null, dim])),
     ).then(cols => ({
       data: /** @type {[ZarrTypedArray<any>, ZarrTypedArray<any>]} */ (
         cols.map(col => col.data)
@@ -202,8 +289,7 @@ export default class AnnDataSource extends ZarrDataSource {
    * @returns {Promise<string[]>} The data from the zarr array.
    */
   async getFlatArrDecompressed(path) {
-    const { storeRoot } = this;
-    const arr = await zarrOpen(storeRoot.resolve(path), { kind: 'array' });
+    const arr = await this.openArray(path);
     if (arr.shape[0] === 0) {
       return [];
     }
@@ -216,21 +302,81 @@ export default class AnnDataSource extends ZarrDataSource {
   }
 
   /**
+   * Get the path to the obs dataframe for an element,
+   * like "obs" for "obsm/X_umap" or "raw/obs" for "raw/X".
+   * Subclasses override this to support AnnData objects nested within
+   * a larger store (e.g., MuData modalities or SpatialData tables).
+   * @param {string|undefined} path A path to an element, like "obsm/X_umap".
+   * @returns {string} The path to the obs dataframe.
+   */
+  // eslint-disable-next-line class-methods-use-this
+  getObsPath(path) {
+    return getDataFramePath(path, 'obs');
+  }
+
+  /**
+   * Get the path to the var dataframe for an element,
+   * like "var" for "X" or "raw/var" for "raw/X".
+   * Subclasses override this to support nested AnnData objects.
+   * @param {string|undefined} path A path to an element, like "X".
+   * @returns {string} The path to the var dataframe.
+   */
+  // eslint-disable-next-line class-methods-use-this
+  getVarPath(path) {
+    return getDataFramePath(path, 'var');
+  }
+
+  /**
+   * Load (and cache) the index of the dataframe located at a path.
+   * @param {string} dfPath A path to a dataframe, like "obs" or "raw/var".
+   * @returns {Promise<string[]>} A promise for the index values.
+   */
+  _loadDataFrameIndexAt(dfPath) {
+    const key = dfPath.replace(/^\/+/, '');
+    if (!this.dataFrameIndices.has(key)) {
+      const promise = this.getJson(`${key}/.zattrs`)
+        .then(({ _index }) => this._loadColumn(`/${key}/${_index}`))
+        .catch((err) => {
+          this.dataFrameIndices.delete(key);
+          throw err;
+        });
+      this.dataFrameIndices.set(key, promise);
+    }
+    return /** @type {Promise<string[]>} */ (this.dataFrameIndices.get(key));
+  }
+
+  /**
    * Class method for loading the obs index.
-   * @param {string|undefined} path Used by subclasses.
+   * @param {string|undefined} path The path to the element for which the
+   * obs index is being loaded, like "obsm/X_umap" or "raw/X".
    * @returns {Promise<string[]>} An promise for a zarr array
    * containing the indices.
    */
-  loadObsIndex(
-    // eslint-disable-next-line no-unused-vars
-    path = undefined,
-  ) {
-    if (this.obsIndex) {
-      return this.obsIndex;
+  loadObsIndex(path = undefined) {
+    return this._loadDataFrameIndexWithRawFallback(this.getObsPath(path));
+  }
+
+  /**
+   * Load the index of a dataframe. For a dataframe within `raw`
+   * (like "raw/obs" or "raw/var") which does not exist, fall back to
+   * the corresponding dataframe of the parent AnnData object.
+   * AnnData writes raw/var alongside raw/X but does not write raw/obs,
+   * and other writers may write neither.
+   * ObsFeatureMatrixAnndataLoader checks that the length of the fallback
+   * index matches the corresponding dimension of the raw matrix.
+   * @param {string} dfPath A path to a dataframe, like "obs" or "raw/var".
+   * @returns {Promise<string[]>} A promise for the index values.
+   */
+  async _loadDataFrameIndexWithRawFallback(dfPath) {
+    try {
+      return await this._loadDataFrameIndexAt(dfPath);
+    } catch (e) {
+      const rootDfPath = getNonRawDataFramePath(dfPath);
+      if (!rootDfPath || !isNodeNotFoundError(e)) {
+        throw e;
+      }
+      return this._loadDataFrameIndexAt(rootDfPath);
     }
-    this.obsIndex = this.getJson('obs/.zattrs')
-      .then(({ _index }) => this._loadColumn(`/obs/${_index}`));
-    return this.obsIndex;
   }
 
   /**
@@ -250,42 +396,39 @@ export default class AnnDataSource extends ZarrDataSource {
 
   /**
    * Class method for loading the var index.
-   * @param {string|undefined} path Used by subclasses.
+   * @param {string|undefined} path The path to the element for which the
+   * var index is being loaded, like "X" or "raw/X".
    * @returns {Promise<string[]>} An promise for a zarr array containing the indices.
    */
-  loadVarIndex(
-    // eslint-disable-next-line no-unused-vars
-    path = undefined,
-  ) {
-    if (this.varIndex) {
-      return this.varIndex;
-    }
-    this.varIndex = this.getJson('var/.zattrs')
-      .then(({ _index }) => this._loadColumn(`/var/${_index}`));
-    return this.varIndex;
+  loadVarIndex(path = undefined) {
+    return this._loadDataFrameIndexWithRawFallback(this.getVarPath(path));
   }
 
   /**
    * Class method for loading the var alias.
-   * @param {string} varPath
-   * @param {string|undefined} matrixPath
+   * @param {string} varPath The path to the var column containing the aliases.
+   * @param {string|undefined} matrixPath The path to the matrix whose
+   * columns are being aliased.
    * @returns {Promise<string[]>} An promise for a zarr array containing the aliased names.
    */
-  async loadVarAlias(
-    varPath,
-    // eslint-disable-next-line no-unused-vars
-    matrixPath = undefined,
-  ) {
-    if (this.varAlias) {
-      return this.varAlias;
+  loadVarAlias(varPath, matrixPath = undefined) {
+    const key = `${varPath}::${matrixPath}`;
+    if (!this.varAliases.has(key)) {
+      const promise = Promise.all([
+        this.loadVarColumns([varPath]),
+        this.loadVarIndex(matrixPath ?? varPath),
+      ]).then(([[varAliasData], index]) => (
+        /** @type {string[]} */ (varAliasData).map(
+          /** @type {(val: string, ind: number) => string} */
+          (val, ind) => (val ? val.concat(` (${index[ind]})`) : index[ind]),
+        )
+      )).catch((err) => {
+        this.varAliases.delete(key);
+        throw err;
+      });
+      this.varAliases.set(key, promise);
     }
-    [this.varAlias] = await this.loadVarColumns([varPath]);
-    const index = await this.loadVarIndex();
-    this.varAlias = this.varAlias.map(
-      /** @type {(val: string, ind: number) => string} */
-      (val, ind) => (val ? val.concat(` (${index[ind]})`) : index[ind]),
-    );
-    return this.varAlias;
+    return /** @type {Promise<string[]>} */ (this.varAliases.get(key));
   }
 
   /**
@@ -303,7 +446,6 @@ export default class AnnDataSource extends ZarrDataSource {
    * @returns {Promise<string>}
    */
   async _loadString(path) {
-    const { storeRoot } = this;
     const zattrs = await this._loadAttrs(path);
     if ('encoding-type' in zattrs && 'encoding-version' in zattrs) {
       const {
@@ -312,7 +454,7 @@ export default class AnnDataSource extends ZarrDataSource {
       } = zattrs;
 
       if (encodingType === 'string' && encodingVersion === '0.2.0') {
-        const arr = await zarrOpen(storeRoot.resolve(path), { kind: 'array' });
+        const arr = await this.openArray(path);
         // TODO: Use zarrGet once it supports zero-dimensional array access.
         const { data } = /** @type {{ data: ByteStringArray }} */ (await arr.getChunk([]));
         return data.get(0);

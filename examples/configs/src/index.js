@@ -43,6 +43,10 @@ import { visiumSpatialViewer } from './view-configs/visium-spatial-viewer.js';
 import { blinOop2019, blinOop2019Zip, blinSideBySide2019 } from './view-configs/spatial-beta/blin.js';
 import { codexOop2023 } from './view-configs/spatial-beta/codex.js';
 import { visiumImageOop2023 } from './view-configs/spatial-beta/visium-image.js';
+import { niftiCtAbdomen, niftiMni152 } from './view-configs/radiology/nifti.js';
+import { dicomwebNlstCt, dicomwebJpegLsCt } from './view-configs/radiology/dicomweb.js';
+import { dicomNlstCt, dicomJpeg2000Mr, dicomJpegLosslessCt } from './view-configs/radiology/dicom.js';
+import { syntheaBrainMri, syntheaBrainMriComparison } from './view-configs/radiology/synthea.js';
 import { visiumSpotsOop2023 } from './view-configs/spatial-beta/visium-spots.js';
 import { codeluppiOop2018 } from './view-configs/spatial-beta/codeluppi.js';
 import { kpmp2023 } from './view-configs/spatial-beta/kpmp.js';
@@ -55,6 +59,16 @@ import { visiumHdSpatialdata2025 } from './view-configs/spatial-beta/spatialdata
 import { exemplarSmall2024, exemplarSmallPartialInit } from './view-configs/spatial-beta/exemplar-small.js';
 import { salcher2022 } from './view-configs/salcher_2022.js';
 import { emptyConfig } from './view-configs/empty.js';
+
+// Annotations
+import { annotationsDemoSpraggins } from './view-configs/annotations-demo-spraggins.js';
+import { annotationsDemoSpragginsData } from './view-configs/annotations-demo-spraggins-data.js';
+import { annotationsDemoNeumannData } from './view-configs/annotations-demo-neumann-data.js';
+import { annotationsDemoNeumann2 } from './view-configs/annotations-demo-neumann-2.js';
+import { annotationsDemoLung3Data } from './view-configs/annotations-demo-lung3-data.js';
+import { annotationsDemoCodeluppi } from './view-configs/annotations-demo-codeluppi.js';
+import { annotationsMinervaOrionCrc04 } from './view-configs/annotations-minerva-orion.js';
+
 // TODO(spatialBeta):
 import { kpmpOop2023 } from './view-configs/spatial-beta/kpmp-oop.js';
 import { kpmpAutoInit2023 } from './view-configs/spatial-beta/kpmp-auto-init.js';
@@ -83,17 +97,42 @@ import { humanLiver } from './view-configs/3d-maps/human-liver.js';
 import { bloodVessel } from './view-configs/3d-maps/blood-vessel.js';
 import { bloodVesselNamed } from './view-configs/3d-maps/blood-vessel-named.js';
 import { bloodVesselNeighborhood } from './view-configs/3d-maps/blood-vessel-neighborhood.js';
-import { melanomaNeuroglancer } from './view-configs/3d-maps/melanoma-neuroglancer.js';
-import { melanomaNeuroglancerFiltered } from './view-configs/3d-maps/melanoma-neuroglancer-filtered.js';
+import { melanomaNeuroglancerSegments } from './view-configs/3d-maps/melanoma-neuroglancer-with-segments.js';
 import { neuroglancerMerfish } from './view-configs/3d-maps/neuroglancer-merfish.js';
 import { sorgerBiggerNeighborhood } from './view-configs/3d-maps/sorger-bigger.js';
 import { cellNeighborhood } from './view-configs/3d-maps/cell-neighborhood-named.js';
-import { saGloria, saKingsnake, saLsp1, saLsp2, saLsp3 } from './view-configs/3d-maps/three-spatial-accelerated.js';
+import {
+  saGloria, saKingsnake, saLsp1, saLsp2, saLsp3,
+  saIdr0062A, saIdr0101A, saIdr0048A, saIdr0048ANone, saIdr0048AMean, saIdr0106,
+  saIdr0106Tiff, saBrainTiff, saLucaTiff,
+  saWashuKidneyTiff, saIdr0048A9846152, saHubmapLymphNodeTiff, saIdr0066, saIdr0044A,
+  saHubmapThymusTiff, saIdr0157, saHubmapSpleenTiff, saIdr0062A6001257, saIdr0077Angles,
+  saHubmapLymphNodeImcTiff, saKiemenHeTiff, saHubmapSample1620xTiff, saHubmapSample165xTiff,
+  saZebrahub, saScivis, saRandom,
+} from './view-configs/3d-maps/three-spatial-accelerated.js';
+import { saFigures } from './view-configs/3d-maps/three-spatial-accelerated-figures.js';
 import { threeMinimal } from './view-configs/3d-maps/three-minimal.js';
+import { anisotropicVolume } from './view-configs/3d-maps/anisotropic-volume.js';
 import { threeMinimalLight } from './view-configs/3d-maps/three-minimal-light.js';
 import { linkControllerDemo } from './view-configs/3d-maps/link-controller.js';
 import { linkControllerMinimal } from './view-configs/3d-maps/link-controller-minimal.js';
 import { neuroglancerTwoLayers } from './view-configs/3d-maps/neuroglancer-two-layers.js';
+import { neuroglancerSorgerMis } from './view-configs/3d-maps/neuroglancer-sorger-mis.js';
+import { neuroglancerInvasive } from './view-configs/3d-maps/neuroglancer-invasive.js';
+import { neuroglancerMisCellOnly } from './view-configs/3d-maps/neuroglancer-mis-cell-only.js';
+import { neuroglancerInterscellar } from './view-configs/3d-maps/neuroglancer-mis-interscellar.js';
+import { neuroglancerInterscellarDetail } from './view-configs/3d-maps/neuroglancer-mis-interscellar-detail.js';
+import { neuroglancerMacosko } from './view-configs/3d-maps/neuroglancer-macosko.js';
+import { neuroglancerKiemenTissueClasses } from './view-configs/3d-maps/neuroglancer-kiemen-tissue-class.js';
+import { testCubeNeuroglancer } from './view-configs/3d-maps/neuroglancer-cube.js';
+import { neuroglancerTwoPointsLayers } from './view-configs/3d-maps/neuroglancer-multiple-points-layer.js';
+import { neuroglancerMisGzmb } from './view-configs/3d-maps/neuroglancer-mis-gzmb.js';
+import { neuroglancerInvGzmb } from './view-configs/3d-maps/neuroglancer-inv-gzmb.js';
+import { neuroglancerWashuKidney } from './view-configs/3d-maps/neuroglancer-washu-kidney.js';
+import { neuroglancerKiemenPanin } from './view-configs/3d-maps/neuroglancer-kiemen-panin.js';
+import { neuroglancerMetastatic } from './view-configs/3d-maps/neuroglancer-metastatic.js';
+import { neuroglancerKiemenTissueClassesDetailed } from './view-configs/3d-maps/neuroglancer-kiemen-tissue-class-detailed.js';
+import { neuroglancerSkin } from './view-configs/3d-maps/neuroglancer-skin.js';
 // Nature Methods figures
 import { citeSeq } from './view-configs/paper-figures/cite-seq.js';
 import { codex } from './view-configs/paper-figures/codex.js';
@@ -173,6 +212,16 @@ export const configs = {
   'maynard-2021': maynard2021,
   'nakshatri-2024': nakshatri2024natureMedH5ad,
   empty: emptyConfig,
+
+  // Annotation configs
+  'annotations-demo-spraggins': annotationsDemoSpraggins,
+  'annotations-demo-spraggins-data': annotationsDemoSpragginsData,
+  'annotations-demo-neumann-data': annotationsDemoNeumannData,
+  'annotations-demo-neumann-2': annotationsDemoNeumann2,
+  'annotations-demo-lung3-data': annotationsDemoLung3Data,
+  'annotations-demo-codeluppi': annotationsDemoCodeluppi,
+  'annotations-demo-minerva-orion': annotationsMinervaOrionCrc04,
+
   'sdata-merfish': sdataMerfishConfig,
   'sdata-xenium_rep1_io': sdataXeniumConfig,
 
@@ -181,6 +230,15 @@ export const configs = {
   'blin-2019-3': blinSideBySide2019,
   'codex-2023': codexOop2023,
   'visium-2023-image-only': visiumImageOop2023,
+  'nifti-ct-abdomen': niftiCtAbdomen,
+  'nifti-mni152': niftiMni152,
+  'dicomweb-nlst-ct': dicomwebNlstCt,
+  'dicom-nlst-ct': dicomNlstCt,
+  'dicomweb-jpegls-ct': dicomwebJpegLsCt,
+  'dicom-jpeg2000-mr': dicomJpeg2000Mr,
+  'dicom-jpeg-lossless-ct': dicomJpegLosslessCt,
+  'synthea-brain-mri': syntheaBrainMri,
+  'synthea-brain-mri-comparison': syntheaBrainMriComparison,
   'visium-2023': visiumSpotsOop2023,
   'codeluppi-2018-2': codeluppiOop2018,
   'kpmp-2023': kpmp2023,
@@ -206,20 +264,63 @@ export const configs = {
   'sorger-2024-4': bloodVesselNeighborhood,
   'sorger-2024-5': cellNeighborhood,
   'kiemen-2024': threeMinimal,
+  'anisotropic-volume': anisotropicVolume,
   'hakimian-2021': threeMinimalLight,
   'link-controller': linkControllerDemo,
   'link-controller-minimal': linkControllerMinimal,
   // Neuroglancer
-  'melanoma-neuroglancer': melanomaNeuroglancer,
-  'melanoma-neuroglancer-filtered': melanomaNeuroglancerFiltered,
+  'melanoma-neuroglancer-segments': melanomaNeuroglancerSegments,
   'neuroglancer-merfish': neuroglancerMerfish,
   'neuroglancer-two-layers': neuroglancerTwoLayers,
+  'neuroglancer-sorger-mis': neuroglancerSorgerMis,
+  'neuroglancer-skin': neuroglancerSkin,
+  'neuroglancer-invasive': neuroglancerInvasive,
+  'neuroglancer-mis-cell-only': neuroglancerMisCellOnly,
+  'neuroglancer-interscellar': neuroglancerInterscellar,
+  'neuroglancer-interscellar-detail': neuroglancerInterscellarDetail,
+  'neuroglancer-macosko': neuroglancerMacosko,
+  'neuroglancer-kiemen-tissue-classes': neuroglancerKiemenTissueClasses,
+  'neuroglancer-cube': testCubeNeuroglancer,
+  'neuroglancer-multiple-point-layers': neuroglancerTwoPointsLayers,
+  'neuroglancer-mis-gzmb': neuroglancerMisGzmb,
+  'neuroglancer-inv-gzmb': neuroglancerInvGzmb,
+  'neuroglancer-washu-kidney': neuroglancerWashuKidney,
+  'neuroglancer-kiemen-panin': neuroglancerKiemenPanin,
+  'neuroglancer-metastatic': neuroglancerMetastatic,
+  'neuroglancer-kiemen-detailed': neuroglancerKiemenTissueClassesDetailed,
   // Spatial Accelerated
   's-a-lsp1': saLsp1,
   's-a-lsp2': saLsp2,
   's-a-lsp3': saLsp3,
   's-a-kingsnake': saKingsnake,
   's-a-gloria': saGloria,
+  's-a-idr0062A': saIdr0062A,
+  's-a-idr0101A': saIdr0101A,
+  's-a-idr0048A': saIdr0048A,
+  's-a-idr0048A-none': saIdr0048ANone,
+  's-a-idr0048A-mean': saIdr0048AMean,
+  's-a-idr0106': saIdr0106,
+  's-a-idr0106-tiff': saIdr0106Tiff,
+  's-a-brain-tiff': saBrainTiff,
+  's-a-luca-tiff': saLucaTiff,
+  's-a-washu-kidney-tiff': saWashuKidneyTiff,
+  's-a-idr0048A-9846152': saIdr0048A9846152,
+  's-a-hubmap-lymph-node-tiff': saHubmapLymphNodeTiff,
+  's-a-idr0066': saIdr0066,
+  's-a-idr0044A': saIdr0044A,
+  's-a-hubmap-thymus-tiff': saHubmapThymusTiff,
+  's-a-idr0157': saIdr0157,
+  's-a-hubmap-spleen-tiff': saHubmapSpleenTiff,
+  's-a-idr0062A-6001257': saIdr0062A6001257,
+  ...saIdr0077Angles,
+  's-a-hubmap-lymph-node-imc-tiff': saHubmapLymphNodeImcTiff,
+  's-a-kiemen-he-tiff': saKiemenHeTiff,
+  's-a-hubmap-sample16-20x-tiff': saHubmapSample1620xTiff,
+  's-a-hubmap-sample16-5x-tiff': saHubmapSample165xTiff,
+  ...saZebrahub,
+  ...saScivis,
+  's-a-random': saRandom,
+  ...saFigures,
   // Nature Methods figures
   'figure-cite-seq': citeSeq,
   'figure-codex': codex,

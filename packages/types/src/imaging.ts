@@ -1,5 +1,6 @@
 import type { LoadOmeTiffReturnValue } from './ome-tiff-types.js';
 import type { LoadOmeZarrReturnValue } from './ome-zarr-types.js';
+import type { QueryClientLike } from './data-sources.js';
 
 export type VivLoaderType = LoadOmeTiffReturnValue<string[]> | LoadOmeZarrReturnValue<string[]>;
 export type VivLoaderDataType = VivLoaderType['data'];
@@ -33,15 +34,51 @@ export type ResolutionObject = {
   dims: Record<string, number>;
 };
 
+/**
+ * One resolution level of an image, as stored.
+ * chunks are the Zarr chunk shape, or for OME-TIFF the level's own TIFF tile
+ * (one plane deep), in the order of labels.
+ */
+export type ResolutionLevel = {
+  shape: number[];
+  labels: string[];
+  chunks: number[];
+  // viv dtype name, e.g. 'Uint16'.
+  dtype: string;
+  // OME-Zarr: the scale of the level's multiscales dataset, in the order of
+  // labels. Undefined when the metadata has none (and for OME-TIFF).
+  scale?: number[];
+  // What reads the level: the zarrita array (OME-Zarr)
+  // or the viv TiffPixelSource (OME-TIFF).
+  data: unknown;
+};
+
+export type ChannelWindow = [number, number] | undefined;
+
+/**
+ * Value statistics of an image channel: its data range (minMax)
+ * and interquartile range (iqr, [q1, q3]).
+ */
+export type ChannelWindowStats = {
+  minMax: [number, number];
+  iqr: [number, number];
+};
+
 export type BoundingCube = [
   [number, number],
   [number, number],
   [number, number]
 ];
 
+/**
+ * The format of an image. Radiology images (DICOM and NIfTI) have synthesized
+ * OME-NGFF metadata, but are not backed by Zarr arrays.
+ */
+export type ImageType = 'ome-tiff' | 'ome-zarr' | 'radiology';
+
 export interface AbstractImageWrapper {
 
-  getType(): 'ome-tiff' | 'ome-zarr';
+  getType(): ImageType;
 
   hasPhysicalSize(): boolean;
 
@@ -86,4 +123,22 @@ export interface AbstractImageWrapper {
   getBoundingCube(): BoundingCube;
 
   isInterleaved(): boolean;
+
+  getSpatialUnit(): string | null;
+
+  getSceneMetersPerUnit(): number | null;
+
+  getVoxelSpacing(): [number, number, number];
+
+  getResolutionLevels(): Promise<ResolutionLevel[]>;
+
+  getChannelWindows(): Promise<ChannelWindow[]>;
+
+  getChannelWindow(
+    queryClient: QueryClientLike,
+    channelSpecifier: number | string,
+    targetZ: null | number,
+    targetT: null | number,
+    is3d: boolean,
+  ): Promise<ChannelWindowStats | null>;
 }

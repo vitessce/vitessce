@@ -82,7 +82,10 @@ const LayerControllerMemoized = React.memo(
       spatialLayout,
       handleImageAdd,
       enableLayerButtonsWithOneLayer,
+      channelsSortOrder,
+      setChannelsSortOrder,
       helpText,
+      helpViewTypes,
     } = props;
     const shouldShowImageLayerButton = Boolean(
       enableLayerButtonsWithOneLayer || imageLayerLoaders?.length > 1,
@@ -98,6 +101,8 @@ const LayerControllerMemoized = React.memo(
         isReady={isReady}
         helpText={helpText}
         errors={errors}
+        helpViewTypes={helpViewTypes}
+        viewType={ViewType.LAYER_CONTROLLER}
       >
         <div className="layer-controller-container" ref={ref}>
           {moleculesLayer && (
@@ -194,6 +199,8 @@ const LayerControllerMemoized = React.memo(
                     spatialHeight={(componentHeight * (spatialLayout ? spatialLayout.h : 1)) / 12}
                     spatialWidth={(componentWidth * (spatialLayout ? spatialLayout.w : 1)) / 12}
                     shouldShowRemoveLayerButton={shouldShowImageLayerButton}
+                    channelsSortOrder={channelsSortOrder}
+                    setChannelsSortOrder={setChannelsSortOrder}
                   />
                 </Grid>
               ) : null;
@@ -276,6 +283,8 @@ const LayerControllerMemoized = React.memo(
                     spatialHeight={(componentHeight * (spatialLayout ? spatialLayout.h : 1)) / 12}
                     spatialWidth={(componentWidth * (spatialLayout ? spatialLayout.w : 1)) / 12}
                     shouldShowRemoveLayerButton={shouldShowImageLayerButton}
+                    channelsSortOrder={channelsSortOrder}
+                    setChannelsSortOrder={setChannelsSortOrder}
                   />
                 </Grid>
               ) : null;
@@ -337,6 +346,7 @@ export function LayerControllerSubscriber(props) {
       spatialSegmentationLayer: cellsLayer,
       spatialPointLayer: moleculesLayer,
       photometricInterpretation: photometricInterpretationFromCoordination,
+      spatialChannelsSortOrder: channelsSortOrder,
     },
     {
       setSpatialImageLayer: setRasterLayers,
@@ -348,6 +358,7 @@ export function LayerControllerSubscriber(props) {
       setSpatialRotationX: setRotationX,
       setSpatialRotationOrbit: setRotationOrbit,
       setSpatialZoom: setZoom,
+      setSpatialChannelsSortOrder: setChannelsSortOrder,
     },
   ] = useCoordination(
     COMPONENT_COORDINATION_TYPES[ViewType.LAYER_CONTROLLER],
@@ -500,6 +511,8 @@ export function LayerControllerSubscriber(props) {
       handleRasterLayerChange={handleRasterLayerChange}
       handleRasterLayerRemove={handleRasterLayerRemove}
       photometricInterpretation={photometricInterpretation}
+      channelsSortOrder={channelsSortOrder}
+      setChannelsSortOrder={setChannelsSortOrder}
 
       obsSegmentationsType={obsSegmentationsType}
       segmentationLayerLoaders={segmentationLayerLoaders}

@@ -12,8 +12,32 @@ import {
   quantileSorted,
 } from 'd3-array';
 
+export const DEFAULT_FEATURE_VALUE_OUTLIER_MODE = 'keepWithinChauvenetFences';
+
+/**
+ * Get the [min, max] interval of values to retain,
+ * according to the outlier mode.
+ * @param {object} stats
+ * @param {string|null} outlierMode One of 'keepAll', 'keepWithinChauvenetFences', 'keepWithinTukeyInnerFences'.
+ * @returns {[number, number]} The interval of retained values.
+ */
+function getRetainedRange({ chauvenetRange, quartiles }, outlierMode) {
+  const mode = outlierMode ?? DEFAULT_FEATURE_VALUE_OUTLIER_MODE;
+  if (mode === 'keepAll') {
+    return [-Infinity, Infinity];
+  }
+  if (mode === 'keepWithinTukeyInnerFences') {
+    // Tukey's fences.
+    const [q1, , q3] = quartiles;
+    const iqr = q3 - q1;
+    return [q1 - 1.5 * iqr, q3 + 1.5 * iqr];
+  }
+  // 'keepWithinChauvenetFences'
+  return chauvenetRange;
+}
+
 // Reference: https://github.com/d3/d3-array/issues/180#issuecomment-851378012
-function summarize(iterable, keepZeros) {
+function summarize(iterable, keepZeros, outlierMode) {
   const values = iterable
     .filter(d => keepZeros || d !== 0.0)
     .sort(d3_ascending);
@@ -38,12 +62,16 @@ function summarize(iterable, keepZeros) {
   const c0 = mean - 3 * stdv;
   const c1 = mean + 3 * stdv;
 
+  const quartiles = [q1, q2, q3];
+  const chauvenetRange = [c0, c1];
+  const [lo, hi] = getRetainedRange({ quartiles, chauvenetRange }, outlierMode);
+
   return {
-    quartiles: [q1, q2, q3],
+    quartiles,
     range: [r0, r1],
     whiskers: [w0, w1],
-    chauvenetRange: [c0, c1],
-    nonOutliers: values.filter(v => c0 <= v && v <= c1),
+    chauvenetRange,
+    nonOutliers: values.filter(v => lo <= v && v <= hi),
   };
 }
 
@@ -86,17 +114,20 @@ export function dotStratifiedExpressionData(
  * (cell set, sample set).
  * @param {*} stratifiedResult
  * @param {*} keepZeros
+ * @param {string|null} outlierMode How to handle outliers
+ * within each group: 'keepAll', 'keepWithinChauvenetFences' (mean +/- 3 SD), or
+ * 'keepWithinTukeyInnerFences' (Q1 - 1.5 * IQR, Q3 + 1.5 * IQR). Defaults to 'keepWithinChauvenetFences'.
  * @returns
  */
 export function summarizeStratifiedExpressionData(
-  stratifiedResult, keepZeros,
+  stratifiedResult, keepZeros, outlierMode = null,
 ) {
   const summarizedResult = new InternMap([], JSON.stringify);
   Array.from(stratifiedResult.entries()).forEach(([cellSetKey, firstLevelInternMap]) => {
     summarizedResult.set(cellSetKey, new InternMap([], JSON.stringify));
     Array.from(firstLevelInternMap.entries()).forEach(([sampleSetKey, secondLevelInternMap]) => {
       const values = secondLevelInternMap;
-      const summary = summarize(values, keepZeros);
+      const summary = summarize(values, keepZeros, outlierMode);
       summarizedResult.get(cellSetKey).set(sampleSetKey, summary);
     });
   });

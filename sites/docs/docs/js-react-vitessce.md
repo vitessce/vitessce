@@ -98,6 +98,11 @@ Define additional coordination types. See [plugin development](/docs/dev-plugins
 
 Define additional [joint file type](docs/data-types-file-types/#joint-file-types) expansion functions. See [plugin development](/docs/dev-plugins) for more information.
 
+### `pluginHelpViewTypes`
+- Type: `PluginHelpViewType[]`
+
+Override the help content displayed by the help button of existing view types. See [plugin development](/docs/dev-plugins#plugin-help-view-types) for more information.
+
 ### `stores`
 - Type: `{ [string]: Readable }`
 
@@ -120,6 +125,13 @@ If `true`, then in some cases where Vitessce would normally gracefully ignore is
 Modify the verbosity of the log messages in the browser console.
 One of `'silent'`, `'info'`, `'warn'`, `'error'`, `'debug'`, or `'trace'`.
 By default, `'trace'`.
+
+### `areAnnotationsEditable`
+- Type: `boolean`
+
+Whether annotations can be edited in views that support annotation. By default, `true`.
+Editing also requires the `annotationEditable` coordination value to be `true`.
+See [annotation features](/docs/js-annotations) for more information.
 
 
 ## Lazy loading

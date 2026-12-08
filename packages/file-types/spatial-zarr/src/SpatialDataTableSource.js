@@ -3,9 +3,13 @@
 /* eslint-disable camelcase */
 /* eslint-disable import/no-unresolved */
 import { tableFromIPC } from 'apache-arrow';
-import { AnnDataSource } from '@vitessce/zarr';
+import {
+  AnnDataSource,
+  getDataFramePath,
+  getNonRawDataFramePath,
+  isNodeNotFoundError,
+} from '@vitessce/zarr';
 import { log } from '@vitessce/globals';
-import { createGetRange } from '@vitessce/zarr-utils';
 import { range } from 'lodash-es';
 import {
   getParquetModule,
@@ -96,21 +100,31 @@ function getTableElementPath(arrPath) {
 }
 
 /**
- *
  * @param {string|undefined} arrPath
- * @returns
+ * @returns {string} The location of the table's AnnData object,
+ * with a trailing slash (or empty if the path is not within a table).
  */
-function getObsPath(arrPath) {
-  return `${getTableElementPath(arrPath)}/obs`;
+function getTablePrefix(arrPath) {
+  const tablePath = getTableElementPath(arrPath);
+  return tablePath ? `${tablePath}/` : '';
 }
 
 /**
  *
  * @param {string|undefined} arrPath
- * @returns
+ * @returns {string}
+ */
+function getObsPath(arrPath) {
+  return getDataFramePath(arrPath, 'obs', getTablePrefix(arrPath));
+}
+
+/**
+ *
+ * @param {string|undefined} arrPath
+ * @returns {string}
  */
 function getVarPath(arrPath) {
-  return `${getTableElementPath(arrPath)}/var`;
+  return getDataFramePath(arrPath, 'var', getTablePrefix(arrPath));
 }
 
 /**
@@ -151,10 +165,6 @@ export default class SpatialDataTableSource extends AnnDataSource {
     // Table-specific properties
     /** @type {{ [k: string]: Promise<string[]> }} */
     this.obsIndices = {};
-    /** @type {{ [k: string]: Promise<string[]> }} */
-    this.varIndices = {};
-    /** @type {{ [k: string]: string[] }} */
-    this.varAliases = {};
   }
 
   // NON-TABLE-SPECIFIC METHODS
@@ -273,18 +283,19 @@ export default class SpatialDataTableSource extends AnnDataSource {
    */
   async loadParquetSchemaBytes(parquetPath, partIndex = undefined) {
     const { store } = this.storeRoot;
-    const getRange = createGetRange(store);
+    // Assume the store has already been extended (withGetRange)
+    // via applyStoreExtensions.
     // Step 1: Fetch last 8 bytes to get footer length and magic number
     const TAIL_LENGTH = 8;
     let partZeroPath = parquetPath;
     // Case 1: Parquet file (or still unknown if file vs. directory).
-    let tailBytes = await getRange(`/${partZeroPath}`, {
+    let tailBytes = await store.getRange(`/${partZeroPath}`, {
       suffixLength: TAIL_LENGTH,
     });
     // We already know this is a directory, so we skip the single-file path altogether.
     // Case 2: Rather than a single file, this may be a directory with multiple parts.
     partZeroPath = `${parquetPath}/part.${partIndex ?? 0}.parquet`;
-    tailBytes = await getRange(`/${partZeroPath}`, {
+    tailBytes = await store.getRange(`/${partZeroPath}`, {
       suffixLength: TAIL_LENGTH,
     });
 
@@ -309,7 +320,7 @@ export default class SpatialDataTableSource extends AnnDataSource {
     }
 
     // Step 3. Fetch the full footer bytes
-    const footerBytes = await getRange(`/${partZeroPath}`, {
+    const footerBytes = await store.getRange(`/${partZeroPath}`, {
       suffixLength: footerLength + TAIL_LENGTH,
     });
     if (!footerBytes || footerBytes.length !== footerLength + TAIL_LENGTH) {
@@ -416,13 +427,44 @@ export default class SpatialDataTableSource extends AnnDataSource {
 
   // TABLE-SPECIFIC METHODS
 
+  // eslint-disable-next-line class-methods-use-this
+  getObsPath(path) {
+    return getObsPath(path);
+  }
+
+  // eslint-disable-next-line class-methods-use-this
+  getVarPath(path) {
+    return getVarPath(path);
+  }
+
   /**
    * Class method for loading the obs index.
+   * For elements within `raw` (like "tables/table/raw/X"), "raw/obs" is used
+   * if it exists, otherwise the root obs of the table is used.
    * @param {string|undefined} path
    * @returns {Promise<string[]>} An promise for a zarr array containing the indices.
    */
   async loadObsIndex(path = undefined) {
     const obsPath = getObsPath(path);
+    try {
+      return await this._loadObsIndexAt(obsPath, path);
+    } catch (e) {
+      const rootObsPath = getNonRawDataFramePath(obsPath);
+      if (!rootObsPath || !isNodeNotFoundError(e)) {
+        throw e;
+      }
+      return this._loadObsIndexAt(rootObsPath, path);
+    }
+  }
+
+  /**
+   * Load (and cache) the obs index of the obs dataframe at a path.
+   * @param {string} obsPath The path to the obs dataframe.
+   * @param {string|undefined} path The path to the element for which the
+   * obs index is being loaded, used to find the table's spatialdata_attrs.
+   * @returns {Promise<string[]>} A promise for the obs index.
+   */
+  async _loadObsIndexAt(obsPath, path) {
     const { _index } = await this.getJson(`${obsPath}/.zattrs`);
     let indexPath;
     if (_index) {
@@ -448,42 +490,13 @@ export default class SpatialDataTableSource extends AnnDataSource {
     if (!indexPath) {
       throw new Error(`No index path found for obs index at ${path}`);
     }
-    this.obsIndices[indexPath] = this._loadColumn(indexPath);
-    return this.obsIndices[indexPath];
-  }
-
-  /**
-   * Class method for loading the var index.
-   * @param {string|undefined} path
-   * @returns {Promise<string[]>} An promise for a zarr array containing the indices.
-   */
-  loadVarIndex(path = undefined) {
-    const varPath = getVarPath(path);
-    if (varPath in this.varIndices) {
-      return this.varIndices[varPath];
-    }
-    this.varIndices[varPath] = this.getJson(`${varPath}/.zattrs`)
-      .then(({ _index }) => this.getFlatArrDecompressed(`${varPath}/${_index}`));
-    return this.varIndices[varPath];
-  }
-
-  /**
-   * Class method for loading the var alias.
-   * @param {string} varPath
-   * @param {string} matrixPath
-   * @returns {Promise<string[]>} An promise for a zarr array containing the aliased names.
-   */
-  async loadVarAlias(varPath, matrixPath) {
-    if (varPath in this.varAliases) {
-      return this.varAliases[varPath];
-    }
-    const [varAliasData] = await this.loadVarColumns([varPath]);
-    this.varAliases[varPath] = /** @type {string[]} */ (varAliasData);
-    const index = await this.loadVarIndex(matrixPath);
-    this.varAliases[varPath] = this.varAliases[varPath].map(
-      (val, ind) => (val ? val.concat(` (${index[ind]})`) : index[ind]),
-    );
-    return this.varAliases[varPath];
+    const cacheKey = indexPath;
+    this.obsIndices[cacheKey] = this._loadColumn(indexPath).catch((err) => {
+      // Clear from cache if the promise rejects, then propagate.
+      delete this.obsIndices[cacheKey];
+      throw err;
+    });
+    return this.obsIndices[cacheKey];
   }
 
   async _supportsTiledPoints(parquetPath, featureIndexColumnName, mortonCodeColumn) {

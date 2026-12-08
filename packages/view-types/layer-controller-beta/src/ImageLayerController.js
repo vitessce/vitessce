@@ -2,6 +2,7 @@
 // eslint gets confused by the "id" being within MUI's inputProps.
 import React, { useState, useMemo, useCallback, useEffect } from 'react';
 import { useId } from 'react-aria';
+import { CHANNELS_SORT_ORDER_OPTIONS } from '@vitessce/layer-controller';
 import {
   makeStyles,
   Grid,
@@ -33,6 +34,11 @@ import {
   useControllerSectionStyles,
   useSelectStyles,
   useEllipsisMenuStyles,
+  channelRowContainerSx,
+  channelSelectorCellSx,
+  channelControlCellSx,
+  channelSliderCellSx,
+  channelSpacerCellSx,
 } from './styles.js';
 import ImageChannelController from './ImageChannelController.js';
 import ClippingSliders from './ClippingSliders.js';
@@ -73,21 +79,22 @@ const useStyles = makeStyles()(() => ({
 
 
 // Convert LOD slider value (0-100) to LOD factor (inverse relationship)
-// Higher slider values = higher quality = lower LOD factor
-// Slider 0 -> LOD factor 10 (lowest quality)
-// Slider 50 -> LOD factor 1 (default quality)
-// Slider 100 -> LOD factor 0.1 (highest quality)
+// Higher slider values = higher quality = lower LOD factor. Each 25 halves it.
+// The LOD factor f gives 1/f to 2/f voxels of the level drawn per screen pixel.
+// Slider 0 -> LOD factor 8 (lowest quality: each voxel spans 4-8 pixels)
+// Slider 75 -> LOD factor 1 (default quality: 1-2 voxels per pixel)
+// Slider 100 -> LOD factor 0.5 (highest quality: 2-4 voxels per pixel)
+const LOD_SLIDER_DEFAULT = 75;
+const LOD_SLIDER_STEPS_PER_HALVING = 25;
 
 function convertLogarithmicSliderValueToLodFactor(sliderValue) {
-  // Invert the slider value so higher slider = lower LOD factor (higher quality)
-  const invertedValue = 100 - sliderValue;
-  return 10 ** ((invertedValue - 50) / 25);
+  return 2 ** ((LOD_SLIDER_DEFAULT - sliderValue) / LOD_SLIDER_STEPS_PER_HALVING);
 }
 
+// LOD factors beyond the slider range (e.g. 0.1 in a view config) show at its end.
 function convertLodFactorToLogarithmicSliderValue(lodFactor) {
-  // Convert LOD factor back to inverted slider value
-  const invertedValue = 50 + 25 * Math.log10(lodFactor);
-  return 100 - invertedValue;
+  const sliderValue = LOD_SLIDER_DEFAULT - LOD_SLIDER_STEPS_PER_HALVING * Math.log2(lodFactor);
+  return Math.min(100, Math.max(0, sliderValue));
 }
 
 const lodSliderRangeConfig = {
@@ -122,6 +129,8 @@ function ImageLayerEllipsisMenu(props) {
     setChannelLabelsOrientation,
     channelLabelSize,
     setChannelLabelSize,
+    channelsSortOrder,
+    setChannelsSortOrder,
   } = props;
   const [open, setOpen] = useState(false);
   const { classes: selectClasses } = useSelectStyles();
@@ -163,6 +172,10 @@ function ImageLayerEllipsisMenu(props) {
     setChannelLabelsOrientation(event.target.value);
   }
 
+  function handleChannelsSortOrderChange(event) {
+    setChannelsSortOrder(event.target.value);
+  }
+
   // Update local LOD slider value immediately on drag
   function handleLodFactorChange(event, value) {
     setLocalLodSliderValue(value);
@@ -189,6 +202,7 @@ function ImageLayerEllipsisMenu(props) {
   const channelLabelsOrientationId = useId();
   const channelLabelSizeId = useId();
   const lodFactorId = useId();
+  const channelsSortOrderId = useId();
 
   return (
     <PopperMenu
@@ -217,7 +231,10 @@ function ImageLayerEllipsisMenu(props) {
             valueLabelDisplay="off"
             {...lodSliderRangeConfig}
           />
-          <Box px={1} />
+          <Box sx={{
+            px: 1,
+          }}
+          />
           <Input
             value={localLodSliderValue}
             onChange={handleLodFactorInputChange}
@@ -375,6 +392,21 @@ function ImageLayerEllipsisMenu(props) {
           aria-label="Channel labels text size slider"
         />
       </MenuItem>
+      <MenuItem dense disableGutters classes={menuClasses.menuItem}>
+        <label className={menuClasses.imageLayerMenuLabel} htmlFor={channelsSortOrderId}>
+          Channel Ordering:&nbsp;
+        </label>
+        <NativeSelect
+          onChange={handleChannelsSortOrderChange}
+          value={channelsSortOrder}
+          inputProps={{ id: channelsSortOrderId, 'aria-label': 'Channel sort order selector' }}
+          classes={{ root: selectClasses.selectRoot }}
+        >
+          {CHANNELS_SORT_ORDER_OPTIONS.map(({ value, label }) => (
+            <option key={value} aria-label={label} value={value}>{label}</option>
+          ))}
+        </NativeSelect>
+      </MenuItem>
     </PopperMenu>
   );
 }
@@ -416,9 +448,11 @@ export default function ImageLayerController(props) {
     spatialSliceY,
     spatialSliceZ,
     tooltipsVisible,
+    spatialLayerLabel,
     spatialChannelLabelsVisible: channelLabelsVisible,
     spatialChannelLabelsOrientation: channelLabelsOrientation,
     spatialChannelLabelSize: channelLabelSize,
+    spatialChannelsSortOrder: channelsSortOrder,
   } = layerCoordination;
   const {
     setSpatialLayerVisible: setVisible,
@@ -436,6 +470,7 @@ export default function ImageLayerController(props) {
     setSpatialChannelLabelsVisible: setChannelLabelsVisible,
     setSpatialChannelLabelsOrientation: setChannelLabelsOrientation,
     setSpatialChannelLabelSize: setChannelLabelSize,
+    setSpatialChannelsSortOrder: setChannelsSortOrder,
   } = setLayerCoordination;
 
   const addChannel = useAddImageChannelInMetaCoordinationScopes();
@@ -447,7 +482,7 @@ export default function ImageLayerController(props) {
       : VisibilityOffIcon
   ), [visibleSetting]);
 
-  const label = image?.getName();
+  const label = spatialLayerLabel || image?.getName();
   const imageNumChannels = image?.getNumChannels();
   const is3dMode = spatialRenderingMode === '3D';
 
@@ -473,8 +508,14 @@ export default function ImageLayerController(props) {
   return (
     <Grid className={controllerSectionClasses.layerControllerGrid}>
       <Paper elevation={4} className={controllerSectionClasses.layerControllerRoot}>
-        <Grid container direction="row" justifyContent="space-between">
-          <Grid size={1}>
+        <Grid
+          container
+          direction="row"
+          sx={[{
+            justifyContent: 'space-between',
+          }, channelRowContainerSx]}
+        >
+          <Grid size={1} sx={channelControlCellSx}>
             <Button
               className={menuClasses.imageLayerVisibleButton}
               onClick={handleVisibleChange}
@@ -483,13 +524,15 @@ export default function ImageLayerController(props) {
               <Visibility />
             </Button>
           </Grid>
-          <Grid size={1} />
-          <Grid size={6}>
-            <Typography className={menuClasses.imageLayerName}>
+          {/* Empty cell to align the label with the channel rows' labels;
+              it keeps its width at every container size. */}
+          <Grid size={1} sx={channelSpacerCellSx} />
+          <Grid size={6} sx={channelSelectorCellSx}>
+            <Typography className={menuClasses.imageLayerName} title={label}>
               {label}
             </Typography>
           </Grid>
-          <Grid size={2}>
+          <Grid size={2} sx={channelSliderCellSx}>
             <Slider
               value={opacity}
               min={0}
@@ -501,7 +544,7 @@ export default function ImageLayerController(props) {
               aria-label={`Adjust opacity for layer ${label}`}
             />
           </Grid>
-          <Grid size={1}>
+          <Grid size={1} sx={channelControlCellSx}>
             <ImageLayerEllipsisMenu
               colormap={colormap}
               setColormap={setColormap}
@@ -526,9 +569,11 @@ export default function ImageLayerController(props) {
               setChannelLabelsOrientation={setChannelLabelsOrientation}
               channelLabelSize={channelLabelSize}
               setChannelLabelSize={setChannelLabelSize}
+              channelsSortOrder={channelsSortOrder}
+              setChannelsSortOrder={setChannelsSortOrder}
             />
           </Grid>
-          <Grid size={1} container direction="row">
+          <Grid size={1} container direction="row" sx={channelControlCellSx}>
             <ImageIcon className={classes.layerTypeImageIcon} />
             {isMultiChannel ? (
               <Button
@@ -544,9 +589,11 @@ export default function ImageLayerController(props) {
         {isMultiChannel && open ? (
           <Grid
             container
-            direction="column"
-            justifyContent="space-between"
             className={classes.imageChannelControllerGrid}
+            sx={{
+              flexDirection: 'column',
+              justifyContent: 'space-between',
+            }}
           >
             {channelScopes.map((cScope) => {
               const {
@@ -591,6 +638,7 @@ export default function ImageLayerController(props) {
                   colormapOn={colormap !== null}
                   featureIndex={featureIndex}
                   image={image}
+                  channelsSortOrder={channelsSortOrder}
                   spatialRenderingMode={spatialRenderingMode}
                   numResolutions={numResolutions}
                   spatialMaxResolution={spatialMaxResolution}
@@ -618,9 +666,11 @@ export default function ImageLayerController(props) {
         {is3dMode && image ? (
           <Grid
             container
-            direction="column"
-            justifyContent="space-between"
             className={classes.imageChannelControllerGrid}
+            sx={{
+              flexDirection: 'column',
+              justifyContent: 'space-between',
+            }}
           >
             <Typography className={classes.clippingPanesLabel}>Clipping planes:</Typography>
             <Grid size={12} className={classes.clippingSliders}>

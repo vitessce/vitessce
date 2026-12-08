@@ -101,6 +101,7 @@ export { default as Image } from '@mui/icons-material/Image';
 export { default as Info } from '@mui/icons-material/Info';
 export { default as Lens } from '@mui/icons-material/Lens';
 export { default as MoreVert } from '@mui/icons-material/MoreVert';
+export { default as Pause } from '@mui/icons-material/Pause';
 export { default as RemoveCircle } from '@mui/icons-material/RemoveCircle';
 export { default as Replay } from '@mui/icons-material/Replay';
 export { default as Settings } from '@mui/icons-material/Settings';
@@ -121,6 +122,9 @@ export { default as LeakAdd } from '@mui/icons-material/LeakAdd';
 export { default as Warning } from '@mui/icons-material/Warning';
 export { default as Palette } from '@mui/icons-material/Palette';
 export { default as ClearIcon } from '@mui/icons-material/Clear';
+export { default as SortIcon } from '@mui/icons-material/Sort';
+export { default as ContentCopy } from '@mui/icons-material/ContentCopy';
+export { default as Check } from '@mui/icons-material/Check';
 
 // Data Grid
 export { DataGrid } from '@mui/x-data-grid/DataGrid';

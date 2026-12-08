@@ -97,7 +97,8 @@ export default class OmeTiffLoader extends AbstractTwoStepLoader {
     ];
 
     const channelObjects = imageWrapper.getChannelObjects();
-    const channelCoordination = channelObjects.slice(0, 5).map((channelObj, i) => ({
+    // TODO: Cube has 6 channels and slicing does not show it --  do we need this slice here?
+    const channelCoordination = channelObjects.slice(0, 6).map((channelObj, i) => ({
       spatialTargetC: i,
       spatialChannelColor: (channelObj.defaultColor || channelObj.autoDefaultColor).slice(0, 3),
       spatialChannelVisible: true,

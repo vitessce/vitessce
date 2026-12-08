@@ -142,7 +142,7 @@ function DownloadOptions(props) {
 }
 
 function HelpButton(props) {
-  const { helpText, guideUrl } = props;
+  const { helpText, guideUrl, helpComponent: HelpComponent } = props;
   const [open, setOpen] = useState(false);
   const { classes } = useStyles();
   return (
@@ -157,7 +157,7 @@ function HelpButton(props) {
       withPaper={false}
     >
       <span className={classes.helpTextSpan}>
-        {helpText}
+        {HelpComponent ? <HelpComponent /> : helpText}
         {guideUrl ? (
           <IconButton
             component="a"
@@ -232,9 +232,19 @@ export function TitleInfo(props) {
     title, info, children, isScroll, isSpatial, removeGridComponent, urls,
     isReady, options, closeButtonVisible = true, downloadButtonVisible = true,
     helpText, withPadding = true, errors: errorsProp, guideUrl,
+    // 'dark' (default) or 'light'; only applies when isSpatial.
+    spatialBackgroundTheme = 'dark',
+    helpViewTypes,
+    viewType,
   } = props;
 
   const errors = errorsProp?.filter(Boolean);
+  // Look up plugin help component for this view type
+  const helpComponent = useMemo(() => {
+    if (!helpViewTypes || !viewType) return null;
+    return helpViewTypes.find(h => h.viewType === viewType)?.component ?? null;
+  }, [helpViewTypes, viewType]);
+
 
   const { classes } = useTitleStyles();
   const hasInfoText = Boolean(info);
@@ -260,10 +270,11 @@ export function TitleInfo(props) {
               errors={errors}
             />
           ) : null}
-          {helpText ? (
+          {helpText || helpComponent ? (
             <HelpButton
               helpText={helpText}
               guideUrl={guideUrl}
+              helpComponent={helpComponent}
             />
           ) : null}
           {closeButtonVisible && removeGridComponent ? (
@@ -279,7 +290,8 @@ export function TitleInfo(props) {
           classes.card,
           {
             [classes.scrollCard]: isScroll,
-            [classes.spatialCard]: isSpatial,
+            [classes.spatialCard]: isSpatial && spatialBackgroundTheme !== 'light',
+            [classes.spatialCardLight]: isSpatial && spatialBackgroundTheme === 'light',
             [classes.noScrollCard]: !isScroll && !isSpatial,
             [classes.noPaddingCard]: !withPadding,
             [classes.paddingCard]: withPadding,

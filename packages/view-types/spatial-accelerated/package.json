@@ -1,6 +1,6 @@
 {
   "name": "@vitessce/spatial-accelerated",
-  "version": "4.0.0",
+  "version": "4.3.3",
   "author": "HIDIVE Lab at HMS",
   "homepage": "http://vitessce.io",
   "repository": {
@@ -38,6 +38,7 @@
     "@vitessce/tooltip": "workspace:*",
     "@vitessce/utils": "workspace:*",
     "@vitessce/vit-s": "workspace:*",
+    "@vitessce/zarr-utils": "workspace:*",
     "@vitessce/styles": "workspace:*",
     "@vitessce/globals": "workspace:*",
     "d3-array": "catalog:",
@@ -63,7 +64,7 @@
     "react": "^18.0.0 || ^19.0.0",
     "@react-three/fiber": "^8.0.0 || ^9.0.0",
     "@react-three/drei": "^9.0.0 || ^10.0.0",
-    "three": ">=0.159.0"
+    "three": ">=0.162.0"
   },
   "peerDependenciesMeta": {
     "@react-three/fiber": {

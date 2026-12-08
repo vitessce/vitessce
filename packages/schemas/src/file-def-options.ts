@@ -177,6 +177,19 @@ export const obsSegmentationsOmeTiffSchema = imageOmeTiffSchema.extend({
     .optional(),
 });
 
+// Radiology images (NIfTI, DICOMweb, a single DICOM file, and zipped DICOM series).
+export const imageRadiologySchema = z.object({
+  name: z.string()
+    .optional()
+    .describe('Name to display for the image, instead of the name from the file.'),
+});
+
+// A directory of DICOM Part 10 files: one per image of a series, or multi-frame files.
+export const imageDicomSeriesSchema = imageRadiologySchema.extend({
+  files: z.array(z.string())
+    .describe('Name of each .dcm file in the series, in any order. Must be within the directory specified by the file definition URL.'),
+});
+
 // OME-Zarr (NGFF)
 export const imageOmeZarrSchema = z.object({
   coordinateTransformations: omeCoordinateTransformations
@@ -314,6 +327,12 @@ export const ngPrecomputedMeshSchema = z.object({
     .describe('When true (default), automatically loads all subsources (defined in mesh metadata), when false loads what is explicitly enabled in `subsources`.')
     .optional(),
 }).partial().nullable();
+const ngAnnotationTransformSchema = z.object({
+  matrix: z.array(z.array(z.number())),
+  outputDimensions: z.record(z.tuple([z.number(), z.string()])),
+}).optional()
+  .describe('A coordinate transformation matrix to apply to the annotation layer source to map annotation coordinates to the global coordinate space.');
+
 // Annotation Layer
 export const ngPointAnnotationSchema = z.object({
   projectionAnnotationSpacing: z.number(),
@@ -323,6 +342,28 @@ export const ngPointAnnotationSchema = z.object({
   pointIndexProp: z.string()
     .optional()
     .describe('The name of the Neuroglancer AnnotationProperty containing point IDs. For example, specify \'point_id\' to use prop_point_id() in the Neuroglancer shader code.'),
+  transform: ngAnnotationTransformSchema,
+  // Note: See comments in neuroglancer-sorger.js
+  // We may remove these in the future, pending clarification
+  // to questions in the tissue-map-tools repo
+  // - https://github.com/hms-dbmi/tissue-map-tools/issues/20
+  // - https://github.com/hms-dbmi/tissue-map-tools/issues/38
+  quantitativeColorProp: z.string().optional(),
+  quantitativeColorMax: z.number().optional(),
+}).partial().nullable();
+
+// Annotation Layer containing the centroids of segmentations (e.g., meshes).
+// Rendered implicitly alongside the segmentation layer with a matching obsType,
+// using the visual properties of that segmentation layer/channel.
+export const ngLocationsAnnotationSchema = z.object({
+  projectionAnnotationSpacing: z.number(),
+  transform: ngAnnotationTransformSchema,
+  segmentIdProp: z.string()
+    .optional()
+    .describe('The name of the Neuroglancer AnnotationProperty holding the mesh segment ID (e.g. \'cell_id\'). Defaults to \'id\' when the annotation info declares it.'),
+  // Used when the corresponding segmentation channel uses obsColorEncoding 'geneSelection'.
+  quantitativeColorProp: z.string().optional(),
+  quantitativeColorMax: z.number().optional(),
 }).partial().nullable();
 
 /**
@@ -367,6 +408,16 @@ export const obsLocationsCsvSchema = z.object({
 export const obsLabelsCsvSchema = z.object({
   obsIndex: z.string(),
   obsLabels: z.string(),
+});
+export const obsColorsCsvSchema = z.object({
+  obsIndex: z.string(),
+  // Either a single column containing hex color strings (e.g., "#ff0000"),
+  // or three columns containing the R, G, and B channel values (each in [0, 255]).
+  obsColors: z.union([
+    z.string(),
+    z.array(z.string()).length(3),
+  ]),
+  // TODO: add an explicit format field?
 });
 export const featureLabelsCsvSchema = z.object({
   featureIndex: z.string(),
@@ -426,7 +477,7 @@ export const anndataZarrSchema = z.object({
 }).partial();
 
 export const anndataH5adSchema = anndataZarrSchema.extend({
-  refSpecUrl: z.string(),
+  refSpecUrl: z.string().optional(),
 });
 
 export const spatialdataZarrSchema = z.object({
