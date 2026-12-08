@@ -8,6 +8,10 @@ import {
 } from '@vitessce/config';
 
 const ZOOM = 5;
+const INITIAL_CAMERA = {
+  projectionScale: 750,
+  position: [500, 122, 189],
+};
 
 function generateNeuroglancerKidneyDetailedConfig() {
   const config = new VitessceConfig({
@@ -75,11 +79,17 @@ function generateNeuroglancerKidneyDetailedConfig() {
   const glomSets = config.addView(dataset, 'obsSets');
   const layerController = config.addView(dataset, 'layerControllerBeta');
 
-  const neuroglancerView = config.addView(dataset, 'neuroglancer');
+  const neuroglancerView = config.addView(dataset, 'neuroglancer').setProps({
+    initialNgCameraState: INITIAL_CAMERA,
+  });
 
   const neuroglancerZoomView = config.addView(dataset, 'neuroglancer').setProps({
     title: `Spatial Zoomed (${ZOOM}×)`,
     cameraZoomFactor: ZOOM,
+    initialNgCameraState: {
+      ...INITIAL_CAMERA,
+      projectionScale: INITIAL_CAMERA.projectionScale / ZOOM,
+    },
   });
 
   const [
