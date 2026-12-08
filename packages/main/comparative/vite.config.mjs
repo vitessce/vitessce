@@ -7,7 +7,9 @@
 import { defineConfig, esmExternalRequirePlugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import { resolve } from 'path';
-import { ignoreNeuroglancerCss, REACT_EXTERNALS, THREE_EXTERNALS } from '../../../vite.config.mjs';
+import {
+  ignoreNeuroglancerCss, MAIN_BUNDLE_CODE_SPLITTING, REACT_EXTERNALS, THREE_EXTERNALS,
+} from '../../../vite.config.mjs';
 import { visualizer } from "rollup-plugin-visualizer";
 
 const isProduction = process.env.APP_ENV === 'production';
@@ -25,6 +27,9 @@ export default defineConfig({
       // name: 'vitessce', // Used for UMD builds
     },
     rolldownOptions: {
+      output: {
+        codeSplitting: MAIN_BUNDLE_CODE_SPLITTING,
+      },
       // output.globals required for UMD builds
       // (e.g., no longer used since only generating ESM build)
       /*

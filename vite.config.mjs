@@ -95,6 +95,16 @@ export const REACT_EXTERNALS = [/^react(-dom)?(\/|$)/];
 // react-three and three (including subpath imports like three/addons/...).
 export const THREE_EXTERNALS = [/^@react-three\//, /^three(\/|$)/];
 
+// Code splitting for the main bundles (@vitessce/all and friends).
+// The modules that the entry loads up front (its static imports) go in one
+// `index-[hash].js` chunk, and the entry file re-exports from it, as with Rollup (Vite 7).
+// Otherwise Rolldown keeps them in the entry file, which has no hash in its name,
+// or splits them into many small chunks. The hash busts caches when the code changes.
+// Reference: https://rolldown.rs/in-depth/manual-code-splitting
+export const MAIN_BUNDLE_CODE_SPLITTING = {
+  groups: [{ name: 'index', tags: ['$initial'] }],
+};
+
 /**
  * Compiles JSX in .js files within src/ directories (using the classic JSX runtime),
  * since Vite (Oxc) only parses JSX in .jsx and .tsx files.
