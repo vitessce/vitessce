@@ -7,7 +7,9 @@ import {
   getInitialCoordinationScopePrefix,
 } from '@vitessce/config';
 
-function generateNeuroglancerTwoLayerConfig() {
+const ZOOM = 5;
+
+function generateNeuroglancerKidneyDetailedConfig() {
   const config = new VitessceConfig({
     schemaVersion: '1.0.16',
     name: 'Melanoma',
@@ -15,8 +17,6 @@ function generateNeuroglancerTwoLayerConfig() {
 
   const dataset = config.addDataset('My dataset').addFile({
     fileType: 'obsSegmentations.ng-precomputed',
-    // sharded version -- use when support is added
-    // url: 'https://data-2.vitessce.io/data/sanjay/20x/gloms/',
     url: 'https://data-2.vitessce.io/data/washu-kidney/ng-meshes/20_10_new',
     coordinationValues: {
       fileUid: 'gloms',
@@ -26,8 +26,7 @@ function generateNeuroglancerTwoLayerConfig() {
 
   dataset.addFile({
     fileType: 'obsSegmentations.ng-precomputed',
-    // sharded version -- use when support is added
-    // url: 'https://data-2.vitessce.io/data/sanjay/20x/nerves/',
+
     url: 'https://data-2.vitessce.io/data/washu-kidney/ng-meshes/20_10',
     coordinationValues: {
       fileUid: 'nerves',
@@ -78,6 +77,11 @@ function generateNeuroglancerTwoLayerConfig() {
 
   const neuroglancerView = config.addView(dataset, 'neuroglancer');
 
+  const neuroglancerZoomView = config.addView(dataset, 'neuroglancer').setProps({
+    title: `Spatial Zoomed (${ZOOM}×)`,
+    cameraZoomFactor: ZOOM,
+  });
+
   const [
     nerveSetSelectionScope,
     glomSetSelectionScope,
@@ -90,20 +94,13 @@ function generateNeuroglancerTwoLayerConfig() {
     'obsSetColor',
   );
 
-  config.linkViewsByObject([neuroglancerView, layerController], {
-    spatialRenderingMode: '3D',
-    spatialZoom: 0,
-    spatialTargetT: 0,
-    spatialTargetX: 0,
-    spatialTargetY: 0,
-    spatialTargetZ: 0,
-    spatialRotationX: 0,
-    spatialRotationY: 0,
-    spatialRotationZ: 0,
-    spatialRotationOrbit: 0,
-  }, { meta: false });
+  config.linkViews(
+    [neuroglancerView, neuroglancerZoomView],
+    ['spatialCameraSnapshot', 'spatialRenderingMode'],
+    [null, '3D'],
+  );
 
-  config.linkViewsByObject([neuroglancerView, layerController], {
+  config.linkViewsByObject([neuroglancerView, neuroglancerZoomView, layerController], {
     segmentationLayer: CL([
       {
         fileUid: 'gloms',
@@ -153,10 +150,10 @@ function generateNeuroglancerTwoLayerConfig() {
   }, { meta: false });
 
 
-  config.layout(hconcat(neuroglancerView, vconcat(layerController, glomSets, nerveSets)));
+  config.layout(hconcat(neuroglancerView, neuroglancerZoomView, vconcat(layerController, glomSets, nerveSets)));
 
   const configJSON = config.toJSON();
   return configJSON;
 }
 
-export const neuroglancerTwoLayers = generateNeuroglancerTwoLayerConfig();
+export const neuroglancerKidneyDetailed = generateNeuroglancerKidneyDetailedConfig();
