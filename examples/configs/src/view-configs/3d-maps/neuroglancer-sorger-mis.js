@@ -6,6 +6,23 @@ import {
   getInitialCoordinationScopePrefix,
 } from '@vitessce/config';
 
+const cellTypeColors = [
+  { path: ['Cell Types', 'Tumor'], color: [213, 94, 0] }, // Vermilion
+  { path: ['Cell Types', 'keratinocytes'], color: [0, 158, 115] }, // Bluish green
+  { path: ['Cell Types', 'endothelial'], color: [204, 121, 167] }, // Reddish purple
+  { path: ['Cell Types', 'Tissue T'], color: [0, 114, 178] }, // Blue
+  { path: ['Cell Types', 'CD4 T'], color: [86, 180, 233] }, // Sky blue
+  { path: ['Cell Types', 'CD8 T'], color: [86, 180, 233] }, // Sky blue
+  { path: ['Cell Types', 'T reg'], color: [86, 180, 233] }, // Sky blue
+  { path: ['Cell Types', 'B cells'], color: [230, 159, 0] }, // Orange
+  { path: ['Cell Types', 'Other Immune'], color: [230, 159, 0] }, // Orange
+  { path: ['Cell Types', 'Myeloid'], color: [240, 228, 66] }, // Yellow
+  { path: ['Cell Types', 'Macrophage'], color: [240, 228, 66] }, // Yellow
+  { path: ['Cell Types', 'Dendritic cells'], color: [240, 228, 66] }, // Yellow
+  { path: ['Cell Types', 'Unknown'], color: [51, 51, 51] }, // Dark gray
+];
+
+
 function generateNeuroglancerSorgerOnDemandLoadingConfig() {
   const config = new VitessceConfig({
     schemaVersion: '1.0.16',
@@ -16,9 +33,13 @@ function generateNeuroglancerSorgerOnDemandLoadingConfig() {
 
   dataset.addFile({
     fileType: 'image.ome-tiff',
-    url: 'https://data-2.vitessce.io/data/sorger/melanoma_mask.ome.tiff',
+    url: 'https://data-2.vitessce.io/data/sorger/Dataset1-LSP13626-melanoma-in-situ.ome.tiff',
     options: {
-      offsetsUrl: 'https://data-2.vitessce.io/data/sorger/melanoma_mask.offsets.json',
+      offsetsUrl: 'https://data-2.vitessce.io/data/sorger/Dataset1-LSP13626-melanoma-in-situ.offsets.json',
+      coordinateTransformations: [
+        // DimensionOrder XYZCT → [x, y, z, c, t]
+        { type: 'scale', scale: [1 / 0.28, 1 / 0.28, 1 / 0.28, 1, 1] },
+      ],
     },
     coordinationValues: {
       fileUid: 'melanoma-mask',
@@ -125,6 +146,7 @@ function generateNeuroglancerSorgerOnDemandLoadingConfig() {
     // Maximum projectionScale at which meshes start loading.
     // Higher = meshes load at lower zoom levels. Lower = requires more zoom before meshes appear.
     meshLoadProjectionScaleThreshold: 1200,
+    // title: "Spatial - meshes load on-demand"
   });
 
   const spatialView = config.addView(dataset, 'spatialBeta');
@@ -132,6 +154,11 @@ function generateNeuroglancerSorgerOnDemandLoadingConfig() {
   const obsSets = config.addView(dataset, 'obsSets');
   const scatterView = config.addView(dataset, 'scatterplot', { mapping: 'TSNE' });
   config.linkViews([scatterView], ['embeddingObsRadiusMode', 'embeddingObsRadius'], ['manual', 4]);
+
+  config.linkViewsByObject([obsSets, scatterView, neuroglancerView], {
+    obsType: 'cell',
+    obsSetColor: cellTypeColors,
+  }, { meta: false });
 
   config.linkViewsByObject([spatialView, neuroglancerView, layerController], {
     spatialRenderingMode: '3D',
@@ -171,7 +198,7 @@ function generateNeuroglancerSorgerOnDemandLoadingConfig() {
         fileUid: 'sorger-meshes',
         spatialLayerOpacity: 1,
         spatialLayerVisible: true,
-        spatialLayerLabel: 'Meshes',
+        spatialLayerLabel: 'Meshes & Centroids',
         segmentationChannel: CL([
           {
             obsType: 'cell',
@@ -180,8 +207,7 @@ function generateNeuroglancerSorgerOnDemandLoadingConfig() {
             spatialChannelVisible: true,
             spatialChannelOpacity: 0.6,
             obsHighlight: null,
-            spatialChannelColor: [255, 165, 0],
-            obsColorEncoding: 'geneSelection',
+            obsColorEncoding: 'cellSetSelection',
             featureSelection: ['MX1_SPOTS'],
             // TODO: viridis colormap is inconsistent between points and meshes.
             // NG GLSL viridis ends at yellow (#fde725), but Vitessce's applyColormap('viridis')
@@ -202,4 +228,4 @@ function generateNeuroglancerSorgerOnDemandLoadingConfig() {
   return configJSON;
 }
 
-export const neuroglancerSorger = generateNeuroglancerSorgerOnDemandLoadingConfig();
+export const neuroglancerSorgerMis = generateNeuroglancerSorgerOnDemandLoadingConfig();

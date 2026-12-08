@@ -57,6 +57,8 @@ import {
   cellsJsonSchema,
   imageOmeZarrSchema,
   imageOmeTiffSchema,
+  imageDicomSeriesSchema,
+  imageRadiologySchema,
   imageSpatialdataSchema,
   obsSegmentationsOmeTiffSchema,
   obsSegmentationsOmeZarrSchema,
@@ -204,6 +206,14 @@ import {
   OmeTiffSource,
 } from '@vitessce/ome-tiff';
 import {
+  NiftiLoader,
+  DicomLoader,
+  DicomSeriesLoader,
+  DicomSeriesZipLoader,
+  DicomWebLoader,
+  RadiologySource,
+} from '@vitessce/radiology';
+import {
   GlbSource,
   GlbLoader,
 } from '@vitessce/glb';
@@ -349,6 +359,12 @@ export const baseFileTypes = [
   makeFileType(FileType.IMAGE_OME_TIFF, DataType.IMAGE, OmeTiffLoader, OmeTiffSource, imageOmeTiffSchema),
   ...makeZarrFileTypes(FileType.OBS_SEGMENTATIONS_OME_ZARR, DataType.OBS_SEGMENTATIONS, OmeZarrAsObsSegmentationsLoader, ZarrDataSource, obsSegmentationsOmeZarrSchema),
   makeFileType(FileType.OBS_SEGMENTATIONS_OME_TIFF, DataType.OBS_SEGMENTATIONS, OmeTiffAsObsSegmentationsLoader, OmeTiffSource, obsSegmentationsOmeTiffSchema),
+  // Radiology file types
+  makeFileType(FileType.IMAGE_NIFTI, DataType.IMAGE, NiftiLoader, RadiologySource, imageRadiologySchema),
+  makeFileType(FileType.IMAGE_DICOMWEB, DataType.IMAGE, DicomWebLoader, RadiologySource, imageRadiologySchema),
+  makeFileType(FileType.IMAGE_DICOM, DataType.IMAGE, DicomLoader, RadiologySource, imageRadiologySchema),
+  makeFileType(FileType.IMAGE_DICOM_SERIES, DataType.IMAGE, DicomSeriesLoader, RadiologySource, imageDicomSeriesSchema),
+  makeFileType(FileType.IMAGE_DICOM_SERIES_ZIP, DataType.IMAGE, DicomSeriesZipLoader, RadiologySource, imageRadiologySchema),
   // SpatialData file types
   ...makeZarrFileTypes(FileType.IMAGE_SPATIALDATA_ZARR, DataType.IMAGE, SpatialDataImageLoader, ZarrDataSource, imageSpatialdataSchema),
   ...makeZarrFileTypes(FileType.LABELS_SPATIALDATA_ZARR, DataType.OBS_SEGMENTATIONS, SpatialDataLabelsLoader, ZarrDataSource, obsSegmentationsSpatialdataSchema),
@@ -556,6 +572,15 @@ export const baseCoordinationTypes = [
     z.string(),
   ]).nullable()),
   new PluginCoordinationType(
+    CoordinationType.FEATURE_VALUE_OUTLIER_MODE,
+    null,
+    // keepAll: show every value (e.g., matching the Scanpy violin plot default).
+    // keepWithinChauvenetFences: remove values beyond mean +/- 3 standard deviations.
+    // keepWithinTukeyInnerFences: remove values beyond [Q1 - 1.5 * IQR, Q3 + 1.5 * IQR].
+    // null is treated as 'keepWithinChauvenetFences'.
+    z.enum(['keepAll', 'keepWithinChauvenetFences', 'keepWithinTukeyInnerFences']).nullable(),
+  ),
+  new PluginCoordinationType(
     CoordinationType.FEATURE_SET_SELECTION,
     null,
     z.array(obsSetPath).nullable(),
@@ -646,6 +671,9 @@ export const baseCoordinationTypes = [
   new PluginCoordinationType(CoordinationType.SPATIAL_SCALE_BAR_VISIBLE, true, z.boolean().nullable()),
   // Default matches Neuroglancer's own default point marker diameter
   new PluginCoordinationType(CoordinationType.SPATIAL_POINT_RADIUS, 2.5, z.number()),
+  // Neuroglancer segmentation centroids (gear menu): 'show' always, 'hide' never,
+  // 'auto' hides them while their on-demand meshes are shown.
+  new PluginCoordinationType(CoordinationType.SPATIAL_CENTROIDS_VISIBLE, 'auto', z.enum(['show', 'auto', 'hide'])),
   new PluginCoordinationType(CoordinationType.SPATIAL_BACKGROUND_THEME, 'dark', z.enum(['dark', 'light']).nullable()),
   new PluginCoordinationType(CoordinationType.PHOTOMETRIC_INTERPRETATION, null, z.enum(['BlackIsZero', 'RGB']).nullable()),
   new PluginCoordinationType(CoordinationType.SPATIAL_RENDERING_MODE, '2D', z.enum(['2D', '3D']).nullable()),

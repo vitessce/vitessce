@@ -1,6 +1,7 @@
 /* eslint-disable no-underscore-dangle */
 import type {
   AbstractImageWrapper,
+  ImageType,
   VivLoaderType,
   VivLoaderDataType,
   ImageOptions,
@@ -9,6 +10,8 @@ import type {
   BoundingCube,
   ResolutionLevel,
   ChannelWindow,
+  ChannelWindowStats,
+  QueryClientLike,
 } from '@vitessce/types';
 import {
   normalizeCoordinateTransformations,
@@ -22,6 +25,8 @@ import {
   getDatasetScale,
   canLoadResolution,
   getStatsForResolution,
+  getMultiSelectionStats,
+  DOMAINS,
   isInterleaved as isInterleavedUtil,
 } from '@vitessce/spatial-utils';
 import { VIEWER_PALETTE, UNIT_TO_METERS } from '@vitessce/utils';
@@ -59,12 +64,22 @@ export default class ImageWrapper implements AbstractImageWrapper {
 
   modelMatrix: number[]|null = null;
 
-  constructor(vivLoader: VivLoaderType, options: ImageOptions) {
+  imageType?: ImageType;
+
+  /**
+   * @param imageType The format of the image, when its metadata does not show it
+   * (such as radiology images, whose OME-NGFF metadata is synthesized).
+   */
+  constructor(vivLoader: VivLoaderType, options: ImageOptions, imageType?: ImageType) {
     this.options = options || {};
     this.vivLoader = vivLoader;
+    this.imageType = imageType;
   }
 
-  getType(): 'ome-tiff' | 'ome-zarr' {
+  getType(): ImageType {
+    if (this.imageType) {
+      return this.imageType;
+    }
     if ('Pixels' in this.vivLoader.metadata) {
       return 'ome-tiff';
     }
@@ -361,7 +376,7 @@ export default class ImageWrapper implements AbstractImageWrapper {
       return [{
         name: 'labels',
         defaultColor: [255, 255, 255],
-        defaultWindow: [0, 255],
+        defaultWindow: undefined,
         autoDefaultColor: [0, 0, 0],
       }];
     }
@@ -737,5 +752,63 @@ export default class ImageWrapper implements AbstractImageWrapper {
     const pixelSource = (Array.isArray(data) ? data[0] : data) as unknown;
     const sampleRange = await readTiffSampleRange(pixelSource as TiffPixelSourceLike);
     return sampleRange ? windows.map(window => window ?? sampleRange) : windows;
+  }
+
+  /**
+   * Value statistics of one channel, computed from the lowest resolution
+   * (in 3D, from its first, middle, and last Z planes).
+   * The query is cached by the queryClient, so that views which
+   * request the same channel window share a single pixel read.
+   * @param queryClient A react-query QueryClient.
+   * @param channelSpecifier The channel index or name.
+   * @param targetZ The Z plane, clamped to a valid index (ignored in 3D).
+   * @param targetT The T index, or null for the default T.
+   * @param is3d Whether to compute the statistics over the volume.
+   * @returns The data range (minMax) and interquartile range (iqr)
+   * of the channel. For interleaved (RGB) images, and when the statistics
+   * are not finite (such as for NaN pixel values), both are the extent of
+   * the array dtype. Null if the dtype extent is unknown as well.
+   */
+  async getChannelWindow(
+    queryClient: QueryClientLike,
+    channelSpecifier: number | string,
+    targetZ: null | number,
+    targetT: null | number,
+    is3d: boolean,
+  ): Promise<ChannelWindowStats | null> {
+    // Statistics that span the dtype extent, for when they
+    // cannot be computed from the pixel values.
+    const dtypeExtent = this.getChannelDtypeExtent();
+    const dtypeStats = dtypeExtent ? { minMax: dtypeExtent, iqr: dtypeExtent } : null;
+    if (this.isInterleaved()) {
+      return dtypeStats;
+    }
+    const c = this.getChannelIndex(channelSpecifier);
+    const z = is3d ? 0 : this.getClampedZIndex(targetZ);
+    const t = targetT ?? this.getDefaultTargetT();
+    return queryClient.fetchQuery({
+      queryKey: ['imageChannelWindow', this.getName(), t, c, z, is3d],
+      staleTime: Infinity,
+      queryFn: async () => {
+        const { domains, q1s, q3s } = await getMultiSelectionStats({
+          loader: this.vivLoader.data,
+          selections: [{ c, z, t }],
+          use3d: is3d,
+        });
+        const stats: ChannelWindowStats = { minMax: domains[0], iqr: [q1s[0], q3s[0]] };
+        // For example, NaN pixel values can make the quartiles NaN.
+        const isFinite = [...stats.minMax, ...stats.iqr].every(Number.isFinite);
+        return isFinite ? stats : dtypeStats;
+      },
+    }) as Promise<ChannelWindowStats | null>;
+  }
+
+  /**
+   * The extent of the values that the array dtype can represent.
+   * @returns The [min, max] of the dtype, or null for an unknown dtype.
+   */
+  getChannelDtypeExtent(): [number, number] | null {
+    const dtype = this.getDtype();
+    return (dtype ? (DOMAINS as Record<string, [number, number]>)[dtype] : null) ?? null;
   }
 }

@@ -1,5 +1,5 @@
-/* eslint-disable no-underscore-dangle */
 import AnnDataSource from './AnnDataSource.js';
+import { getDataFramePath } from './utils.js';
 
 // If the array path starts with mod/something/rest
 // capture mod/something.
@@ -14,66 +14,23 @@ function getModPrefix(arrPath) {
   }
   return '';
 }
+
 export function getObsPath(arrPath) {
-  return `${getModPrefix(arrPath)}obs`;
+  return getDataFramePath(arrPath, 'obs', getModPrefix(arrPath));
 }
 
 export function getVarPath(arrPath) {
-  return `${getModPrefix(arrPath)}var`;
+  return getDataFramePath(arrPath, 'var', getModPrefix(arrPath));
 }
 
 export default class MuDataSource extends AnnDataSource {
-  /**
-   * Class method for loading the obs index.
-   * @returns {Promise} An promise for a zarr array containing the indices.
-   */
-  loadObsIndex(path = null) {
-    if (!this.obsIndex) {
-      this.obsIndex = {};
-    }
-    const obsPath = getObsPath(path);
-    if (this.obsIndex[obsPath]) {
-      return this.obsIndex[obsPath];
-    }
-    this.obsIndex[obsPath] = this.getJson(`${obsPath}/.zattrs`)
-      .then(({ _index }) => this._loadColumn(`${obsPath}/${_index}`));
-    return this.obsIndex[obsPath];
+  // eslint-disable-next-line class-methods-use-this
+  getObsPath(path) {
+    return getObsPath(path);
   }
 
-  /**
-   * Class method for loading the var index.
-   * @returns {Promise} An promise for a zarr array containing the indices.
-   */
-  loadVarIndex(path = null) {
-    if (!this.varIndex) {
-      this.varIndex = {};
-    }
-    const varPath = getVarPath(path);
-    if (this.varIndex[varPath]) {
-      return this.varIndex[varPath];
-    }
-    this.varIndex[varPath] = this.getJson(`${varPath}/.zattrs`)
-      .then(({ _index }) => this._loadColumn(`${varPath}/${_index}`));
-    return this.varIndex[varPath];
-  }
-
-  /**
-   * Class method for loading the var alias.
-   * @returns {Promise} An promise for a zarr array containing the aliased names.
-   */
-  async loadVarAlias(varPath, matrixPath) {
-    if (!this.varAlias) {
-      this.varAlias = {};
-    }
-    if (this.varAlias[varPath]) {
-      return this.varAlias[varPath];
-    }
-    const [varAliasData] = await this.loadVarColumns([varPath]);
-    this.varAlias[varPath] = varAliasData;
-    const index = await this.loadVarIndex(matrixPath);
-    this.varAlias[varPath] = this.varAlias[varPath].map(
-      (val, ind) => (val ? val.concat(` (${index[ind]})`) : index[ind]),
-    );
-    return this.varAlias[varPath];
+  // eslint-disable-next-line class-methods-use-this
+  getVarPath(path) {
+    return getVarPath(path);
   }
 }

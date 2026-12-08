@@ -11,20 +11,24 @@
   within the rendering cycling using requestAnimationFrame()
 */
 
-
+/* eslint-disable import/no-unresolved */
 /* eslint-disable max-len, consistent-return, react/destructuring-assignment,  class-methods-use-this, no-restricted-syntax, no-continue, no-unused-vars, react/forbid-prop-types, no-dupe-keys */
 import React from 'react';
 /* global BigInt */
 // eslint-plugin-import's node resolver does not support package.json "exports",
 // which mainline neuroglancer uses for its `neuroglancer/unstable/*` subpaths.
-/* eslint-disable import/no-unresolved */
+// MUST be the first neuroglancer import: installs Symbol.dispose/asyncDispose
+// (core-js) before any neuroglancer class with a [Symbol.dispose]() method is
+// defined. Safari lacks native Symbol.dispose; without this, those methods get
+// keyed as "undefined" and calls throw "n[Symbol.dispose] is not a function".
+// eslint-disable-next-line import/no-unresolved
+import 'neuroglancer/unstable/util/polyfills.js';
+
 import { AnnotationUserLayer } from 'neuroglancer/unstable/layer/annotation/index.js';
 import { getObjectColor } from 'neuroglancer/unstable/segmentation_display_state/frontend.js';
 import { SegmentationUserLayer } from 'neuroglancer/unstable/layer/segmentation/index.js';
 import { serializeColor } from 'neuroglancer/unstable/util/color.js';
 import { urlSafeParse } from 'neuroglancer/unstable/util/json.js';
-/* eslint-disable max-len */
-/* eslint-enable import/no-unresolved */
 import { setupViewer } from './setup-viewer.js';
 
 import { diffCameraState, applyQuat, GREY_HEX } from './utils.js';
@@ -77,7 +81,9 @@ const MIN_RELATIVE_DEPTH = 50; // NG default projectionDepth (-50)
  * A function of the form `(isLoaded) => {}`, called when layer loading state changes.
  * The `isLoaded` argument will be `true` when all segmentation layers have finished loading
  * their data sources, or `false` when layers are still loading.
- *
+ * @property {(isLoading: boolean) => void} onMeshLoadingChange
+ * Called when segmentation layers start (`true`) or finish (`false`) loading the
+ * mesh chunks needed for the current view, from NG's own chunk statistics.
  * @property {Array<Object>} callbacks
  * // ngServer: string,
  */
@@ -421,6 +427,7 @@ export default class Neuroglancer extends React.Component {
     onSelectionDetailsStateChanged: null,
     onViewerStateChanged: null,
     onLayerLoadingChange: null,
+    onMeshLoadingChange: null,
     key: null,
     callbacks: [],
     ngServer: 'https://neuroglancer-demo.appspot.com/',
@@ -476,6 +483,25 @@ export default class Neuroglancer extends React.Component {
       requestAnimationFrame(() => { this.muteViewerChanged = false; });
     }
   };
+
+  // TODO: we would need the following method if we ever update visibleSegments
+  // on the existing layer instead of calling restoreState - as restorestate  disposes every existing layer
+  // syncVisibleSegments = (layers) => {
+  //   if (!this.viewer) return;
+  //   for (const managedLayer of this.viewer.layerManager.managedLayers) {
+  //     if (!(managedLayer.layer instanceof SegmentationUserLayer)) continue;
+  //     const spec = (layers || []).find(l => l.name === managedLayer.name);
+  //     if (!spec || !Array.isArray(spec.segments)) continue;
+  //     const visibleSegments = managedLayer.layer.displayState
+  //       .segmentationGroupState?.value?.visibleSegments;
+  //     if (!visibleSegments) continue;
+  //     const nextIds = new Set(spec.segments.map(String));
+  //     visibleSegments.toJSON()
+  //       .filter(id => !nextIds.has(String(id)))
+  //       .forEach(id => visibleSegments.delete(BigInt(id)));
+  //   }
+  // };
+
 
   // Viewer-level toggles. Applied directly (not via restoreState) because updates
   // after mount only re-apply camera and layers.
@@ -628,8 +654,14 @@ export default class Neuroglancer extends React.Component {
       usedDirectUpdate = true;
     }
 
-    // Fallback to restoreState if direct update not possible
-    if (!usedDirectUpdate) {
+    // Fallback to restoreState if direct update not possible.
+    // Skip it when there is nothing to color (e.g. centroid-only segmentation
+    // layers): this runs on every visibleChunksChanged, and restoring the
+    // layers each time while annotation chunks stream in stalls the viewer.
+    const hasSegmentColors = newLayers.some(l => (
+      l.segmentColors && Object.keys(l.segmentColors).length > 0
+    ));
+    if (!usedDirectUpdate && hasSegmentColors) {
       this.withoutEmitting(() => {
         this.preserveDimensions(() => {
           this.viewer.state.restoreState({ layers: newLayers });
@@ -837,52 +869,65 @@ export default class Neuroglancer extends React.Component {
         }
       }
     };
-
-    const checkAndMarkLoaded = () => {
+    // Loading state from NG's visible-chunk statistics (what NG's own layer-bar
+    // progress uses). A chunk that fails (e.g. "not found") never becomes
+    // available, so up to 2% (at least 1) missing chunks count as loaded.
+    // fromStatistics: called after NG computed the chunk statistics, so 0 needed
+    // chunks means nothing to load (rather than not yet requested).
+    const checkAndMarkLoaded = (fromStatistics = false) => {
       reportAnnotationSources();
-      if (firstChunkLoaded || !this.viewer) return false;
+      if (!this.viewer) return;
+      let meshNeeded = 0;
+      let meshAvailable = 0;
+      let needed = 0;
+      let available = 0;
+      // null while there are no segmentation/annotation layers yet.
+      let allReady = null;
 
       for (const layer of this.viewer.layerManager.managedLayers) {
-        // Check segmentation layers
-        if (layer.layer instanceof SegmentationUserLayer) {
-          const hasVisibleChunk = layer.layer.renderLayers?.some((rl) => {
-            const { numVisibleChunksAvailable, numVisibleChunksNeeded } = rl.layerChunkProgressInfo || {};
-            if (!numVisibleChunksNeeded || !numVisibleChunksAvailable) return false;
-            return (numVisibleChunksAvailable / numVisibleChunksNeeded) > 0.25;
-          });
-          if (hasVisibleChunk) {
-            firstChunkLoaded = true;
-            requestAnimationFrame(() => requestAnimationFrame(() => {
-              this.props.onLayerLoadingChange?.(true);
-            }));
-            return true;
-          }
-        }
-        // Check Annotation layers
-        if (layer.layer instanceof AnnotationUserLayer) {
-          const hasVisibleChunk = layer.layer.renderLayers?.some((rl) => {
-            const { numVisibleChunksNeeded } = rl.layerChunkProgressInfo || {};
-            return numVisibleChunksNeeded > 0;
-          });
-          if (hasVisibleChunk) {
-            firstChunkLoaded = true;
-            requestAnimationFrame(() => requestAnimationFrame(() => {
-              this.props.onLayerLoadingChange?.(true);
-            }));
-            return true;
+        const isSegmentation = layer.layer instanceof SegmentationUserLayer;
+        if (isSegmentation || layer.layer instanceof AnnotationUserLayer) {
+          // Data sources (info files) loaded.
+          allReady = (allReady ?? true) && layer.isReady();
+          for (const { layerChunkProgressInfo: p } of layer.layer.renderLayers ?? []) {
+            const { numVisibleChunksNeeded = 0, numVisibleChunksAvailable = 0 } = p || {};
+            needed += numVisibleChunksNeeded;
+            available += numVisibleChunksAvailable;
+            if (isSegmentation) {
+              meshNeeded += numVisibleChunksNeeded;
+              meshAvailable += numVisibleChunksAvailable;
+            }
           }
         }
       }
-      return false;
+      const isLoaded = (n, a) => n - a <= Math.max(1, Math.ceil(n * 0.02));
+
+      // Meshes (and segmentation chunks) needed for the current view. Reported on
+      // every check: React ignores an unchanged value.
+      this.props.onMeshLoadingChange?.(meshNeeded > 0 && !isLoaded(meshNeeded, meshAvailable));
+
+      // Initial load: every segmentation/annotation source is ready and the chunks
+      // needed for the first view (meshes and points) have arrived.
+      if (!firstChunkLoaded && allReady && (needed > 0 || fromStatistics)
+        && isLoaded(needed, available)) {
+        firstChunkLoaded = true;
+        requestAnimationFrame(() => requestAnimationFrame(() => {
+          this.props.onLayerLoadingChange?.(true);
+        }));
+      }
     };
 
-    // Subscribe to future changes
-    this.disposers.push(visibleChunksChanged.add(checkAndMarkLoaded));
+    // Subscribe to future changes, i.e., chunk arrival, chunk statistics, source readiness.
+    this.disposers.push(visibleChunksChanged.add(() => checkAndMarkLoaded()));
+    this.disposers.push(
+      this.viewer.chunkManager.layerChunkStatisticsUpdated.add(() => checkAndMarkLoaded(true)),
+    );
+    this.disposers.push(this.viewer.layerManager.readyStateChanged.add(() => checkAndMarkLoaded()));
 
     // To fix infinite loading loop on subsequent page refresh due to cache
     // Also check immediately in case chunks already loaded (cached)
-    const timeoutId1 = setTimeout(checkAndMarkLoaded, 100);
-    const timeoutId2 = setTimeout(checkAndMarkLoaded, 1000);
+    const timeoutId1 = setTimeout(() => checkAndMarkLoaded(), 100);
+    const timeoutId2 = setTimeout(() => checkAndMarkLoaded(), 1000);
     this.disposers.push(() => clearTimeout(timeoutId1));
     this.disposers.push(() => clearTimeout(timeoutId2));
 
@@ -1089,9 +1134,13 @@ export default class Neuroglancer extends React.Component {
 
     const segmentsChanged = [...allSegLayerNames].some(segIdsChangedForLayer);
     const nextSegIds = nextSegLayers.flatMap(l => l.segments ?? []);
-
+    const prevSegIds = prevSegLayers.flatMap(l => l.segments ?? []);
+    // Apply N -> 0 transitions too (zoomed past the mesh-load threshold, panned
+    // into an empty area, or an empty selection); only skip 0 -> 0 seeding.
     // allowEmptySegments: the detail view must be able to clear to zero meshes.
-    if (segmentsChanged && (nextSegIds.length > 0 || this.props.allowEmptySegments)) {
+    if (segmentsChanged && (
+      nextSegIds.length > 0 || prevSegIds.length > 0 || this.props.allowEmptySegments
+    )) {
       this.preserveDimensions(() => {
         // restore only the layers to avoid clobbering pose/rotation/zoom.
         this.viewer.state.restoreState({ layers: nextLayers });

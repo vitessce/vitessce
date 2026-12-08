@@ -98,6 +98,11 @@ Define additional coordination types. See [plugin development](/docs/dev-plugins
 
 Define additional [joint file type](docs/data-types-file-types/#joint-file-types) expansion functions. See [plugin development](/docs/dev-plugins) for more information.
 
+### `pluginHelpViewTypes`
+- Type: `PluginHelpViewType[]`
+
+Override the help content displayed by the help button of existing view types. See [plugin development](/docs/dev-plugins#plugin-help-view-types) for more information.
+
 ### `stores`
 - Type: `{ [string]: Readable }`
 

@@ -74,6 +74,7 @@ export function ObsSetsManagerSubscriber(props) {
     theme,
     title: titleOverride,
     helpText = ViewHelpMapping.OBS_SETS,
+    helpViewTypes,
   } = props;
 
   const loaders = useLoaders();
@@ -644,6 +645,8 @@ export function ObsSetsManagerSubscriber(props) {
       isReady={isReady}
       helpText={helpText}
       errors={errors}
+      helpViewTypes={helpViewTypes}
+      viewType={ViewType.OBS_SETS}
     >
       {manager}
     </TitleInfo>

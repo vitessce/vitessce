@@ -25,6 +25,7 @@ export type {
 } from './data-sources.js';
 export type {
   AbstractImageWrapper,
+  ImageType,
   VivLoaderType,
   VivLoaderDataType,
   ImageOptions,
@@ -33,6 +34,7 @@ export type {
   BoundingCube,
   ResolutionLevel,
   ChannelWindow,
+  ChannelWindowStats,
 } from './imaging.js';
 export type {
   SetsTreeNodeLeaf,

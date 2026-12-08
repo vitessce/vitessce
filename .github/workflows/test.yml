@@ -96,7 +96,10 @@ jobs:
         env:
           # ESLint results do not vary by OS, so only lint on one matrix leg
           # (Windows runner minutes bill at a higher rate than Linux).
-          SKIP_LINT: ${{ matrix.os == 'ubuntu-latest' && '' || '1' }}
+          # Note: the empty string is falsy in GitHub Actions expressions,
+          # so `cond && '' || '1'` would always evaluate to '1'.
+          # The condition is therefore written so that the truthy branch is '1'.
+          SKIP_LINT: ${{ matrix.os != 'ubuntu-latest' && '1' || '' }}
       - run: pnpm run bundle:ci
       - run: pnpm run build-json-schema
       - run: pnpm run publint
@@ -189,7 +192,9 @@ jobs:
   test-e2e-playwright:
     # because we take the golden screenshots on macOS locally
     # (the snapshots in auto-init-coordination/ are *-chromium-darwin.png)
-    runs-on: macos-latest
+    # Use the Intel macOS image: macos-latest is arm64, and hosted arm64 macOS
+    # runners have had capacity constraints causing jobs to never be acquired.
+    runs-on: macos-15-intel
     timeout-minutes: 30
     needs: build
     steps:
@@ -204,7 +209,8 @@ jobs:
         id: playwright-cache
         with:
           path: ${{ runner.os == 'macOS' && '~/Library/Caches/ms-playwright' || '~/.cache/ms-playwright' }}
-          key: ${{ runner.os }}-playwright-${{ hashFiles('pnpm-lock.yaml') }}
+          # Include the arch so arm64 browser binaries are never restored on x64 (or vice versa).
+          key: ${{ runner.os }}-${{ runner.arch }}-playwright-${{ hashFiles('pnpm-lock.yaml') }}
       - name: Install Playwright Browsers
         if: steps.playwright-cache.outputs.cache-hit != 'true'
         run: pnpm exec playwright install --with-deps

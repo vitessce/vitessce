@@ -25,6 +25,7 @@ export function Vitessce(props: any) {
     pluginCoordinationTypes: pluginCoordinationTypesProp,
     pluginJointFileTypes: pluginJointFileTypesProp,
     pluginAsyncFunctions: pluginAsyncFunctionsProp,
+    pluginHelpViewTypes: pluginHelpViewTypesProp,
   } = props;
 
   // If config.uid exists, then use it for hook dependencies to detect changes
@@ -71,6 +72,10 @@ export function Vitessce(props: any) {
     ...baseAsyncFunctions, ...(pluginAsyncFunctionsProp || []),
   ]), [pluginAsyncFunctionsProp]);
 
+  const mergedPluginHelpViewTypes = useMemo(() => (
+    pluginHelpViewTypesProp || []
+  ), [pluginHelpViewTypesProp]);
+
   return (
     <VitSContainer
       {...props}
@@ -80,6 +85,7 @@ export function Vitessce(props: any) {
       jointFileTypes={mergedPluginJointFileTypes}
       coordinationTypes={mergedPluginCoordinationTypes}
       asyncFunctions={mergedPluginAsyncFunctions}
+      helpViewTypes={mergedPluginHelpViewTypes}
       warning={(success ? null : configOrWarning)}
     />
   );

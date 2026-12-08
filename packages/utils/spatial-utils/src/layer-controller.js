@@ -27,11 +27,17 @@ export function filterSelection(loader, selection) {
   return Object.fromEntries(Object.entries(selection).filter(([key]) => labels.includes(key)));
 }
 
+// Viv computes NaN or wrong quartiles when the data contains NaN values,
+// such as the background of float images, so those values are dropped.
+function getChannelStats(data) {
+  return viv.getChannelStats(data.filter(Number.isFinite));
+}
+
 async function getSingleSelectionStats2D({ loader, selection }) {
   const data = Array.isArray(loader) ? loader[loader.length - 1] : loader;
   const filteredSelection = filterSelection(loader, selection);
   const raster = await data.getRaster({ selection: filteredSelection });
-  const selectionStats = viv.getChannelStats(raster.data);
+  const selectionStats = getChannelStats(raster.data);
   const { domain, contrastLimits: slider, q1, q3 } = selectionStats;
   return { domain, slider, q1, q3 };
 }
@@ -50,9 +56,9 @@ async function getSingleSelectionStats3D({ loader, selection }) {
   const rasterTop = await lowResSource.getRaster({
     selection: { ...filteredSelection, z: Math.max(0, sizeZ - 1) },
   });
-  const stats0 = viv.getChannelStats(raster0.data);
-  const statsMid = viv.getChannelStats(rasterMid.data);
-  const statsTop = viv.getChannelStats(rasterTop.data);
+  const stats0 = getChannelStats(raster0.data);
+  const statsMid = getChannelStats(rasterMid.data);
+  const statsTop = getChannelStats(rasterTop.data);
   return {
     domain: [
       Math.min(stats0.domain[0], statsMid.domain[0], statsTop.domain[0]),
@@ -70,8 +76,8 @@ async function getSingleSelectionStats3D({ loader, selection }) {
         statsTop.contrastLimits[1],
       ),
     ],
-    q1: Math.min(stats0.q1[0], statsMid.q1[0], statsTop.q1[0]),
-    q3: Math.max(stats0.q3[1], statsMid.q3[1], statsTop.q3[1]),
+    q1: Math.min(stats0.q1, statsMid.q1, statsTop.q1),
+    q3: Math.max(stats0.q3, statsMid.q3, statsTop.q3),
   };
 }
 

@@ -198,6 +198,12 @@ export const FileType = {
   // OME-TIFF
   IMAGE_OME_TIFF: 'image.ome-tiff',
   OBS_SEGMENTATIONS_OME_TIFF: 'obsSegmentations.ome-tiff',
+  // Radiology
+  IMAGE_NIFTI: 'image.nifti',
+  IMAGE_DICOMWEB: 'image.dicomweb',
+  IMAGE_DICOM: 'image.dicom',
+  IMAGE_DICOM_SERIES: 'image.dicom-series',
+  IMAGE_DICOM_SERIES_ZIP: 'image.dicom-series.zip',
   // GLB
   OBS_SEGMENTATIONS_GLB: 'obsSegmentations.glb',
   // Neuroglancer
@@ -306,6 +312,7 @@ export const CoordinationType = {
   FEATURE_VALUE_TRANSFORM: 'featureValueTransform',
   FEATURE_VALUE_COLORMAP_RANGE: 'featureValueColormapRange',
   FEATURE_AGGREGATION_STRATEGY: 'featureAggregationStrategy',
+  FEATURE_VALUE_OUTLIER_MODE: 'featureValueOutlierMode',
   OBS_COLOR_ENCODING: 'obsColorEncoding',
   SPATIAL_IMAGE_LAYER: 'spatialImageLayer',
   SPATIAL_SEGMENTATION_LAYER: 'spatialSegmentationLayer',
@@ -356,6 +363,7 @@ export const CoordinationType = {
   SPATIAL_BOUNDS_VISIBLE: 'spatialBoundsVisible', // annotationBounds' visibility in  Neuroglancer View
   SPATIAL_SCALE_BAR_VISIBLE: 'spatialScaleBarVisible',
   SPATIAL_BACKGROUND_THEME: 'spatialBackgroundTheme',
+  SPATIAL_CENTROIDS_VISIBLE: 'spatialCentroidsVisible',
   // For clipping plane sliders
   SPATIAL_SLICE_X: 'spatialSliceX',
   SPATIAL_SLICE_Y: 'spatialSliceY',

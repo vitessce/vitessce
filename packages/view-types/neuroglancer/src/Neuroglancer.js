@@ -185,6 +185,7 @@ export class NeuroglancerComp extends PureComponent {
       onAnnotationSourceReady,
       onViewerReady,
       allowEmptySegments,
+      onMeshLoadingChange,
       axisLinesVisible,
       boundsVisible,
       orthographic,
@@ -215,6 +216,7 @@ export class NeuroglancerComp extends PureComponent {
                 scaleBarVisible={scaleBarVisible}
                 cameraResetRequest={cameraResetRequest}
                 backgroundTheme={backgroundTheme}
+                onMeshLoadingChange={onMeshLoadingChange}
               />
             )}
           </Suspense>

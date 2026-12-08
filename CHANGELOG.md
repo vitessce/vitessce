@@ -1,4 +1,79 @@
 
+## 4.3.3
+
+### Patch Changes
+
+- Use `raw/obs` and `raw/var` as the observation and feature indices for elements within `adata.raw`, such as `raw/X` or `raw/layers/<name>`, for AnnData, MuData, and SpatialData tables. When `raw/obs` or `raw/var` is missing, the root `obs` or `var` is used instead, and an error is raised if its length does not match the number of rows or columns (respectively) of the raw matrix. (`@vitessce/zarr`, `@vitessce/spatial-zarr`) ([#2730](https://github.com/vitessce/vitessce/pull/2730))
+
+- Fixed bugs in Neuroglancer on-demand mesh loading with glitches in mesh visibility and color-encoding not matching the scatterplots. (`@vitessce/neuroglancer`, `@vitessce/constants-internal`, `@vitessce/all`, `@vitessce/example-configs`) ([#2719](https://github.com/vitessce/vitessce/pull/2719))
+  Added a local point-annotation overlay logic to handle the lasso selections for centroids - currently only works when zoomed in.
+  Added hide/show/auto options to display centroids.
+  Added an `on-demand` icon and text to show the view supports on-demand mesh loading.
+  Updated the mesh loading overlay logic to use chunk-statistics from the updated NG package.
+
+- Add the `featureValueOutlierMode` coordination type to configure outlier handling in the `obsSetFeatureValueDistribution` violin plot (`keepWithinChauvenetFences` (default), `keepWithinTukeyInnerFences`, or `keepAll`), exposed via a dropdown in the plot options. (`@vitessce/statistical-plots`, `@vitessce/constants-internal`, `@vitessce/all`) ([#2733](https://github.com/vitessce/vitessce/pull/2733))
+
+- Added support for a helpView plugin api (`@vitessce/layer-controller-beta`, `@vitessce/scatterplot-embedding`, `@vitessce/scatterplot-gating`, `@vitessce/statistical-plots`, `@vitessce/genomic-profiles`, `@vitessce/obs-sets-manager`, `@vitessce/feature-list`, `@vitessce/neuroglancer`, `@vitessce/spatial-beta`, `@vitessce/description`, `@vitessce/heatmap`, `@vitessce/spatial`, `@vitessce/status`, `@vitessce/all`) ([#2517](https://github.com/vitessce/vitessce/pull/2517))
+
+
+## 4.3.2
+
+### Patch Changes
+
+- Ignore NaN pixel values when computing image channel statistics, so that initial channel windows of float images with NaN backgrounds are no longer set to the full float32 range. (`@vitessce/spatial-utils`) ([#2735](https://github.com/vitessce/vitessce/pull/2735))
+
+
+## 4.3.1
+
+### Patch Changes
+
+- Update sync-cdn script to write ThreeJS and related dependencies to the cdn bucket. (`vitessce`) ([#2707](https://github.com/vitessce/vitessce/pull/2707))
+
+
+## 4.3.0
+
+### Minor Changes
+
+- Add the `image.nifti`, `image.dicomweb`, `image.dicom` (a single `.dcm` file), `image.dicom-series` (a directory of `.dcm` files listed in `options.files`), and `image.dicom-series.zip` (a zip file of a series) file types for radiology volumes (such as CT and MR) in the `spatialBeta` and `layerControllerBeta` views. DICOM pixel data can be uncompressed or compressed with lossy JPEG, JPEG Lossless, JPEG-LS, JPEG 2000, HTJ2K, or RLE Lossless. The DICOM file types also read multi-frame images (such as Enhanced CT and MR), big-endian files, `MONOCHROME1` images such as radiographs, and color images such as ultrasound cine loops (shown as RGB, with frames as time points). All of these file types accept an optional `name`. Compressed frames are decoded in a pool of web workers from the new `@vitessce/radiology-workers` package. The `Pool` class in `@vitessce/utils` accepts an optional number of workers. `ImageWrapper` accepts an optional image type, and `getType()` returns `'radiology'` for these images. (`@vitessce/radiology`, `@vitessce/radiology-workers`, `@vitessce/utils`, `@vitessce/image-utils`, `@vitessce/types`, `@vitessce/constants-internal`, `@vitessce/schemas`, `@vitessce/all`) ([#2685](https://github.com/vitessce/vitessce/pull/2685))
+
+### Patch Changes
+
+- Bump Cypress to 15.21.2, so that e2e runs with more than one spec work in Chrome 158. (`demo`, `html`) ([#2722](https://github.com/vitessce/vitessce/pull/2722))
+
+- Add `ImageWrapper.getChannelWindow`, which computes (and caches with React Query) the value range and IQR of an image channel. The `spatial` and `spatialBeta` views use it to initialize image channel windows that are missing from the image metadata to [q1, max], instead of the dtype range or [0, 255]. The OME-TIFF loader now leaves these windows null, like the OME-Zarr loader. (`@vitessce/image-utils`, `@vitessce/ome-tiff`, `@vitessce/types`, `@vitessce/spatial-beta`, `@vitessce/spatial`, `@vitessce/layer-controller-beta`) ([#2721](https://github.com/vitessce/vitessce/pull/2721))
+
+- Fix the initial camera of the `spatialBeta` view. The zoom backoff was applied twice, so 3D volumes started about eight times too small. In 2D, the initial Z slice from the view config or the image loader is no longer overwritten when the camera is initialized, and switching from 3D back to 2D returns to the previous slice. (`@vitessce/spatial-beta`) ([#2685](https://github.com/vitessce/vitessce/pull/2685))
+
+  Fix the 3D clipping planes of the `spatialBeta` view. The clipping plane sliders use physical units, but the values were passed to Viv as voxel indices, so most of each slider's range clipped the whole volume.
+
+- Fixes the neuroglancer loading issue on Safari (`@vitessce/neuroglancer`) ([#2715](https://github.com/vitessce/vitessce/pull/2715))
+
+
+## 4.2.2
+
+### Patch Changes
+
+- Update the accelerated 3D spatial view to follow the "Light background" option (`spatialBackgroundTheme`) rather than the overall Vitessce theme. (`@vitessce/spatial-accelerated`, `@vitessce/spatial-beta`) ([#2708](https://github.com/vitessce/vitessce/pull/2708))
+
+- Fixes for centroids; remove layer coloring logic that's needed for meshes, adds controls for annotation spacing, point size and stroke in the gear menu. (`@vitessce/neuroglancer`, `@vitessce/example-configs`) ([#2702](https://github.com/vitessce/vitessce/pull/2702))
+
+- Added support for coloring centroids by obsSet groups without hard-coding the annotation property name. (`@vitessce/neuroglancer`, `@vitessce/example-configs`) ([#2692](https://github.com/vitessce/vitessce/pull/2692))
+
+- Keep the accelerated 3D view at its best render quality when not interacting, rather than switching to coarser levels while loading, and render channel colors as picked in the controls (they were shown lighter, e.g. `#FF8000` as `#FFBC00`). (`@vitessce/spatial-accelerated`) ([#2710](https://github.com/vitessce/vitessce/pull/2710))
+
+
+## 4.2.1
+
+### Patch Changes
+
+- Fix bug that caused errors reading .h5ad files. Add support for reading .h5ad files without a corresponding reference JSON file. (`@vitessce/zarr-utils`) ([#2700](https://github.com/vitessce/vitessce/pull/2700))
+
+- The accelerated 3D view now reads and writes its camera via the `spatialCameraSnapshot` coordination type (in the physical units of the image), rather than `spatialZoom`/`spatialTarget*`/`spatialRotation*` in the units of its scene, so that its camera can be synchronized with Neuroglancer and other `spatialBeta` 3D views. (`@vitessce/spatial-accelerated`, `@vitessce/spatial-beta`, `@vitessce/all`, `@vitessce/example-configs`) ([#2686](https://github.com/vitessce/vitessce/pull/2686))
+
+- Improve the accelerated 3D view: load levels within the page table address limits (binning Z of stacks deeper than 4096 planes), show volume size and loading levels in an info panel, prioritize overview bricks, coalesce range reads of sharded Zarr, accept uppercase OME-Zarr axis names, and add a `volumeZReduction` option. Brick requests that are still pending when the camera moves are aborted if those bricks are no longer needed. Implement an opt-in `volumeProgressiveLoading` mode that loads requested bricks after their missing coarser-level ancestors. (`@vitessce/spatial-accelerated`, `@vitessce/spatial-beta`, `@vitessce/layer-controller-beta`, `@vitessce/spatial-utils`, `@vitessce/zarr-utils`, `@vitessce/example-configs`) ([#2686](https://github.com/vitessce/vitessce/pull/2686))
+  The layer controller's LOD slider now halves the LOD factor every 25 steps (75% is the default, while 100% gives 2–4 voxels per pixel).
+
+
 ## 4.2.0
 
 ### Minor Changes

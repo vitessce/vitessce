@@ -62,6 +62,7 @@ export function GatingSubscriber(props) {
     // Average fill density for dynamic opacity calculation.
     averageFillDensity,
     helpText = ViewHelpMapping.GATING,
+    helpViewTypes,
   } = props;
 
   const loaders = useLoaders();
@@ -441,6 +442,8 @@ export function GatingSubscriber(props) {
       isReady={isReady && !isSelectionPending}
       helpText={helpText}
       errors={errors}
+      helpViewTypes={helpViewTypes}
+      viewType={ViewType.GATING}
       options={(
         <ScatterplotOptions
           observationsLabel={obsType}

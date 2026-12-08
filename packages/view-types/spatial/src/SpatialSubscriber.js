@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useCallback, useState } from 'react';
 import { debounce } from 'lodash-es';
+import { useQueryClient } from '@tanstack/react-query';
 import {
   TitleInfo,
   useDeckCanvasSize, useReady, useUrls,
@@ -80,6 +81,7 @@ export function SpatialSubscriber(props) {
     helpText = ViewHelpMapping.SPATIAL,
     // Passed down from the ancestor <Vitessce/> or <VitS/> component.
     areAnnotationsEditable,
+    helpViewTypes,
   } = props;
 
   const loaders = useLoaders();
@@ -290,6 +292,58 @@ export function SpatialSubscriber(props) {
     {}, // TODO: which properties to match on. Revisit after #830.
   );
   const { loaders: imageLayerLoaders = [], meta = [], instance } = image || {};
+
+  // Initialize the sliders of image channels that do not have one,
+  // using the channel's value statistics: [q1, max].
+  // The image instance (an ImageWrapper) is only available for
+  // OME-TIFF and OME-Zarr, which have a single image layer loader.
+  const queryClient = useQueryClient();
+  useEffect(() => {
+    if (!instance || imageLayerLoaders.length !== 1 || !Array.isArray(imageLayers)) {
+      return undefined;
+    }
+    const channelsWithoutSlider = imageLayers.flatMap((layer, layerIndex) => (
+      (layer.channels ?? []).map((channel, channelIndex) => ({
+        layerIndex, channelIndex, channel, is3d: Boolean(layer.use3d),
+      }))
+    )).filter(({ channel }) => channel.slider == null && channel.selection?.c != null);
+    if (channelsWithoutSlider.length === 0) {
+      return undefined;
+    }
+    let isCancelled = false;
+    Promise.all(channelsWithoutSlider.map(({ channel, is3d }) => (
+      instance.getChannelWindow(
+        queryClient,
+        channel.selection.c,
+        channel.selection.z ?? null,
+        channel.selection.t ?? null,
+        is3d,
+      )
+    ))).then((statsList) => {
+      if (isCancelled) {
+        return;
+      }
+      const newImageLayers = imageLayers.map((layer, layerIndex) => ({
+        ...layer,
+        channels: layer.channels?.map((channel, channelIndex) => {
+          const i = channelsWithoutSlider.findIndex(item => (
+            item.layerIndex === layerIndex && item.channelIndex === channelIndex
+          ));
+          const stats = statsList[i];
+          return stats ? { ...channel, slider: [stats.iqr[0], stats.minMax[1]] } : channel;
+        }),
+      }));
+      setRasterLayers(newImageLayers);
+    }).catch((e) => {
+      log.error('Failed to initialize image channel sliders.', e);
+    });
+    return () => {
+      isCancelled = true;
+    };
+    // Deliberate dependency omission: setRasterLayers,
+    // which is not referentially stable across renders.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [instance, imageLayers, imageLayerLoaders, queryClient]);
   const [
     neighborhoods, neighborhoodsStatus, neighborhoodsUrls, neighborhoodsError,
   ] = useNeighborhoodsData(
@@ -700,6 +754,8 @@ export function SpatialSubscriber(props) {
       options={options}
       helpText={helpText}
       errors={errors}
+      helpViewTypes={helpViewTypes}
+      viewType={ViewType.SPATIAL}
     >
       <div style={{
         position: 'absolute',
