@@ -26,6 +26,9 @@ const additionalSets = {
   }],
 };
 
+// The same array in every render, as the coordination value would be.
+const setColor = [];
+
 function renderManager(props = {}) {
   const callbacks = {
     onCheckNode: vi.fn(),
@@ -35,11 +38,11 @@ function renderManager(props = {}) {
     onDropNode: vi.fn(),
     onNodeView: vi.fn(),
   };
-  render(
+  const renderWithProps = renderFunc => newProps => renderFunc(
     <SetsManager
       sets={sets}
       additionalSets={additionalSets}
-      setColor={[]}
+      setColor={setColor}
       setSelection={[['Cell Type', 'T cell']]}
       setExpansion={[['Cell Type'], ['My Selections']]}
       levelSelection={null}
@@ -47,10 +50,11 @@ function renderManager(props = {}) {
       datatype="cell"
       theme="light"
       {...callbacks}
-      {...props}
+      {...newProps}
     />,
   );
-  return callbacks;
+  const { rerender } = renderWithProps(render)(props);
+  return { ...callbacks, rerender: renderWithProps(rerender) };
 }
 
 // jsdom has no DragEvent, so set the pointer position on a generic event.
@@ -115,6 +119,14 @@ describe('SetsManager.js', () => {
     fireEvent.click(iconContainer);
     // Like rc-tree, each tree (data and user-defined sets) reports its own expanded keys.
     expect(onExpandNode).toHaveBeenLastCalledWith([], 'Cell Type', false);
+  });
+
+  it('shows the current state of sets that changed while their hierarchy was collapsed', () => {
+    const { rerender } = renderManager({ setExpansion: [] });
+    rerender({ setExpansion: [], setSelection: [['Cell Type', 'B cell']] });
+    rerender({ setExpansion: [['Cell Type']], setSelection: [['Cell Type', 'B cell']] });
+    expect(screen.getByRole('checkbox', { name: 'Uncheck B cell' }).checked).toBe(true);
+    expect(screen.getByRole('checkbox', { name: 'Check T cell' }).checked).toBe(false);
   });
 
   it('does not expand or collapse when expandable is false', () => {

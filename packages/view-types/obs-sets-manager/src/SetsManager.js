@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useRef } from 'react';
 import { SimpleTreeView, useEventCallback } from '@vitessce/styles';
 import { pathToKey } from '@vitessce/sets-utils';
 import { getDefaultColor } from '@vitessce/utils';
@@ -47,11 +47,26 @@ function SetsTree(props) {
     () => getTreeItems(tree, setColor, getDefaultColor(theme)),
     [tree, setColor, theme],
   );
+  // The child elements last rendered for each item (keyed by item object,
+  // so that a new tree, colors, or theme starts over).
+  const childElementsRef = useRef(new WeakMap());
 
   function renderItems(itemsToRender) {
     return itemsToRender.map((item, index) => {
       const { children: childItems, ...renderProps } = item;
       const { nodeKey } = renderProps;
+      const isExpanded = expandedItems.includes(nodeKey);
+      // The Tree View does not show the children of a collapsed row
+      // (they stay mounted only while the row collapses, unchanged).
+      // So a collapsed row keeps its previous child elements, which lets it skip
+      // re-rendering (via React.memo) when another row is expanded, collapsed, or checked.
+      let childElements = childElementsRef.current.get(item);
+      if (childItems.length === 0) {
+        childElements = null;
+      } else if (isExpanded || !childElements) {
+        childElements = renderItems(childItems);
+        childElementsRef.current.set(item, childElements);
+      }
       return (
         <MemoizedSetsTreeItem
           key={nodeKey}
@@ -60,14 +75,14 @@ function SetsTree(props) {
           index={index}
           isEditing={nodeKey === editingKey}
           size={sizes.get(nodeKey) ?? 0}
-          isExpanded={expandedItems.includes(nodeKey)}
+          isExpanded={isExpanded}
           isChecked={checked.has(nodeKey)}
           isIndeterminate={indeterminate.has(nodeKey)}
           // Only hierarchy rows use the checked level, so other rows
           // do not re-render when it changes (on every check or uncheck).
           checkedLevel={renderProps.level === 0 ? checkedLevel : null}
         >
-          {childItems.length > 0 ? renderItems(childItems) : null}
+          {childElements}
         </MemoizedSetsTreeItem>
       );
     });
