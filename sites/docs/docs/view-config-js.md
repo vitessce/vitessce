@@ -98,7 +98,7 @@ A convenience function for setting up new coordination scopes across a set of vi
 
 #### Parameters:
 - `views` (`VitessceConfigView[]`) - An array of view objects to coordinate together.
-- `cTypes` (`string[]`) - The coordination types on which to coordinate the views. We recommend using the [`CoordinationType`](/docs/coordination-types/#constants) constant values rather than writing strings directly.
+- `cTypes` (`string[]`) - The coordination types on which to coordinate the views. We recommend using the [`CoordinationType`](/docs/constants/#coordination-types) constant values rather than writing strings directly.
 - `cValues` (`array`) - Initial values for each coordination type. Should have the same length as the `cTypes` array. Optional.
 
 #### Returns:
@@ -150,7 +150,7 @@ vc.layout(hconcat(v1, vconcat(v2, v3)));
 Add scope(s) for new coordination type(s) to the config. See also `VitessceConfig.linkViews()`.
 
 #### Parameters:
-- `...cTypes` (variable number of `string`) - A variable number of coordination types. We recommend using the [`CoordinationType`](/docs/coordination-types/#constants) constant values rather than writing strings directly.
+- `...cTypes` (variable number of `string`) - A variable number of coordination types. We recommend using the [`CoordinationType`](/docs/constants/#coordination-types) constant values rather than writing strings directly.
 
 #### Returns:
 - Type: `VitessceConfigCoordinationScope[]`
@@ -522,7 +522,7 @@ This class is not meant to be instantiated directly, but instances will be creat
 #### Parameters:
 - `params` (`object`) - An object with named arguments.
 - `params.url` (`string|undefined`) - The URL for the file, pointing to either a local or remote location. We don't associate any semantics with URL strings.
-- `params.fileType` (`string`) - The file type. We recommend using the [`FileType`](/docs/data-types-file-types/#constants) constant values rather than writing strings directly.
+- `params.fileType` (`string`) - The file type. We recommend using the [`FileType`](/docs/constants/#file-types) constant values rather than writing strings directly.
 - `params.coordinationValues` (`object|undefined`) An object defining the coordination values such as `obsType` and `featureType` which allow mapping between views to files.
 - `params.options` (`object|array|undefined`) -  An object or array which may provide additional parameters to the loader class corresponding to the specified `fileType`.
 - `params.requestInit` (`undefined|object`) - A set of options to pass when making HTTP requests. This corresponds to the second [parameter](https://developer.mozilla.org/en-US/docs/Web/API/RequestInit) of the JavaScript `fetch` function. For example, this allows requesting and visualizing protected data files that require an `Authorization` header with a bearer token.

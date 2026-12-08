@@ -86,11 +86,11 @@ First ensure that your bucket has fully public permissions for reading data - gr
 ]
 ```
 
-<!--
+{/*
 ## Zenodo
 
 TODO
--->
+*/}
 
 ## GitHub Pages
 
