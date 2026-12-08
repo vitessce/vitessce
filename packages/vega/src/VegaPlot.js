@@ -4,7 +4,7 @@ import { Handler } from 'vega-tooltip';
 import * as vegaImport from 'vega';
 import { useTooltipStyles } from '@vitessce/tooltip';
 import { getInterpolateFunction } from '@vitessce/legend';
-import { DATASET_NAME } from './utils.js';
+import { DATASET_NAME, renderTooltipContents } from './utils.js';
 import { VegaGlobalStyles } from './styles.js';
 
 // Register additional colormaps using vega.scheme().
@@ -57,25 +57,6 @@ function VegaEmbedPlot(props) {
   return <div ref={ref} />;
 }
 
-function renderTooltipContents(tooltipText) {
-  const tableRows = Object.entries(tooltipText)
-    .map(([key, value]) => (
-      `<tr key=${key}>
-        <th>${key}</th>
-        <td>${value}</td>
-      </tr>`
-    ))
-    .join('');
-
-  return (
-    `<table>
-      <tbody>
-        ${tableRows}
-      </tbody>
-    </table>`
-  );
-}
-
 /**
  * A wrapper around vega-embed (via react-vega).
  * @param {object} props
@@ -103,9 +84,9 @@ export function VegaPlot(props) {
         offsetX: 10,
         offsetY: 10,
         // Use table element to match packages/tooltip/TooltipContent implementation.
-        formatTooltip: tooltipText => `
+        formatTooltip: (tooltipText, sanitize) => `
           <div class="${tooltipClasses.tooltipContent}">
-            ${renderTooltipContents(tooltipText)}
+            ${renderTooltipContents(tooltipText, sanitize)}
           </div>
         `,
       };
