@@ -2,7 +2,7 @@
 // Tree View item ids are set paths joined with PATH_SEP (`pathToKey`),
 // the same keys that the previous rc-tree implementation used.
 // The subscriber maps them back to paths with `key.split(PATH_SEP)`.
-import { nodeToSet, pathToKey } from '@vitessce/sets-utils';
+import { nodeToRenderProps, nodeToSet, pathToKey } from '@vitessce/sets-utils';
 
 /**
  * Get the rows to show as checked or indeterminate.
@@ -67,6 +67,28 @@ export function getExpandedItemIds(tree, expandedPaths) {
     }
   });
   return [...expanded];
+}
+
+/**
+ * Get the render props (title, key, path, level, height, color, ...) of every node.
+ * Computed once per tree and colors, rather than on every render of the tree.
+ * @param {object[]} tree The level zero nodes of a set hierarchy.
+ * @param {object[]} setColor The set colors (`obsSetColor`), as { path, color } objects.
+ * @param {number[]} defaultColor The color for sets without one.
+ * @returns {object[]} One item per level zero node, with its render props
+ * and its child items in `children`.
+ */
+export function getTreeItems(tree, setColor, defaultColor) {
+  const colors = new Map((setColor || []).map(({ path, color }) => [pathToKey(path), color]));
+  function toItem(node, path) {
+    const renderProps = nodeToRenderProps(node, path);
+    return {
+      ...renderProps,
+      color: colors.get(renderProps.nodeKey) || defaultColor,
+      children: (node.children || []).map(child => toItem(child, [...path, child.name])),
+    };
+  }
+  return tree.map(node => toItem(node, [node.name]));
 }
 
 /**

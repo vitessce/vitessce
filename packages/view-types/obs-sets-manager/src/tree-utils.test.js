@@ -4,6 +4,7 @@ import {
   getCheckedState,
   getExpandedItemIds,
   getSetSizes,
+  getTreeItems,
   getDropPosition,
 } from './tree-utils.js';
 
@@ -127,6 +128,23 @@ describe('tree-utils.js', () => {
       const sizes = getSetSizes([{ name: 'My Selections', children: [{ name: 'Selection 1', set }] }]);
       expect(sizes.get(key('My Selections', 'Selection 1'))).toEqual(2);
       expect(readMember).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('getTreeItems', () => {
+    it('nests items and looks up colors by path, with a default', () => {
+      const red = [255, 0, 0];
+      const gray = [128, 128, 128];
+      const items = getTreeItems(tree, [{ path: ['Cell Type', 'T cell', 'CD4'], color: red }], gray);
+      expect(items.map(item => item.nodeKey)).toEqual([key('Cell Type'), key('Empty hierarchy')]);
+      const tCell = items[0].children[0];
+      expect(tCell.path).toEqual(['Cell Type', 'T cell']);
+      expect(tCell.level).toEqual(1);
+      expect(tCell.color).toBe(gray);
+      expect(tCell.children.map(item => [item.title, item.color, item.isLeaf])).toEqual([
+        ['CD4', red, true],
+        ['CD8', gray, true],
+      ]);
     });
   });
 

@@ -1,13 +1,20 @@
 import React, { useState, useMemo } from 'react';
-import { SimpleTreeView } from '@vitessce/styles';
-import { nodeToRenderProps, pathToKey } from '@vitessce/sets-utils';
+import { SimpleTreeView, useEventCallback } from '@vitessce/styles';
+import { pathToKey } from '@vitessce/sets-utils';
 import { getDefaultColor } from '@vitessce/utils';
 import { SetsTreeItem } from './SetsTreeItem.js';
 import { PlusButton, SetOperationButtons } from './SetsManagerButtons.js';
-import { getCheckedState, getExpandedItemIds, getSetSizes } from './tree-utils.js';
-import { useStyles } from './styles.js';
+import {
+  getCheckedState, getExpandedItemIds, getSetSizes, getTreeItems,
+} from './tree-utils.js';
+import { useStyles, TooltipGlobalStyles } from './styles.js';
 
 const HIDDEN_ICONS = { expandIcon: null, collapseIcon: null };
+
+// Rows only re-render when their own props change, so that checking or expanding
+// one set does not re-render every row. This relies on SetsManager passing
+// stable callbacks (see useEventCallback below).
+const MemoizedSetsTreeItem = React.memo(SetsTreeItem);
 
 /**
  * One Tree View for a set hierarchy tree (either the sets from the data,
@@ -23,6 +30,7 @@ function SetsTree(props) {
     onExpandNode,
     editingKey,
     theme,
+    checkedLevel,
     ...itemProps
   } = props;
 
@@ -35,27 +43,32 @@ function SetsTree(props) {
     [tree, setExpansion],
   );
   const sizes = useMemo(() => getSetSizes(tree), [tree]);
-  const defaultColor = getDefaultColor(theme);
+  const items = useMemo(
+    () => getTreeItems(tree, setColor, getDefaultColor(theme)),
+    [tree, setColor, theme],
+  );
 
-  function renderItems(nodes, parentPath) {
-    return nodes.map((node, index) => {
-      const renderProps = nodeToRenderProps(node, [...parentPath, node.name], setColor);
-      const { nodeKey, path } = renderProps;
+  function renderItems(itemsToRender) {
+    return itemsToRender.map((item, index) => {
+      const { children: childItems, ...renderProps } = item;
+      const { nodeKey } = renderProps;
       return (
-        <SetsTreeItem
+        <MemoizedSetsTreeItem
           key={nodeKey}
           {...itemProps}
           {...renderProps}
           index={index}
           isEditing={nodeKey === editingKey}
           size={sizes.get(nodeKey) ?? 0}
-          color={renderProps.color || defaultColor}
           isExpanded={expandedItems.includes(nodeKey)}
           isChecked={checked.has(nodeKey)}
           isIndeterminate={indeterminate.has(nodeKey)}
+          // Only hierarchy rows use the checked level, so other rows
+          // do not re-render when it changes (on every check or uncheck).
+          checkedLevel={renderProps.level === 0 ? checkedLevel : null}
         >
-          {node.children?.length > 0 ? renderItems(node.children, path) : null}
-        </SetsTreeItem>
+          {childItems.length > 0 ? renderItems(childItems) : null}
+        </MemoizedSetsTreeItem>
       );
     });
   }
@@ -78,7 +91,7 @@ function SetsTree(props) {
       }}
       slots={expandable ? undefined : HIDDEN_ICONS}
     >
-      {renderItems(tree, [])}
+      {renderItems(items)}
     </SimpleTreeView>
   );
 }
@@ -182,7 +195,30 @@ export default function SetsManager(props) {
   const [dragPath, setDragPath] = useState(null);
   const [editingPath, setEditingPath] = useState(null);
 
+  // The rows are memoized, so they get stable callbacks that call the latest props.
+  const rowCallbacks = {
+    onDragEndItem: useEventCallback(() => setDragPath(null)),
+    onCheckNode: useEventCallback((...args) => onCheckNode(...args)),
+    onCheckGroup: useEventCallback((...args) => onCheckGroup(...args)),
+    onCheckLevel: useEventCallback((...args) => onCheckLevel(...args)),
+    onNodeView: useEventCallback((...args) => onNodeView(...args)),
+    onNodeSetColor: useEventCallback((...args) => onNodeSetColor(...args)),
+    onNodeSetName: useEventCallback((targetPath, name) => {
+      onNodeSetName(targetPath, name);
+      setEditingPath(null);
+    }),
+    onNodeCheckNewName: useEventCallback((...args) => onNodeCheckNewName(...args)),
+    onNodeRemove: useEventCallback((...args) => onNodeRemove(...args)),
+    onExportLevelZeroNodeJSON: useEventCallback((...args) => onExportLevelZeroNodeJSON(...args)),
+    onExportLevelZeroNodeTabular: useEventCallback(
+      (...args) => onExportLevelZeroNodeTabular(...args),
+    ),
+    onExportSetJSON: useEventCallback((...args) => onExportSetJSON(...args)),
+    onDropNode: useEventCallback((...args) => onDropNode(...args)),
+  };
+
   const sharedProps = {
+    ...rowCallbacks,
     theme,
     setColor,
     setSelection,
@@ -197,30 +233,15 @@ export default function SetsManager(props) {
     isDragging: Boolean(dragPath),
     dragPath,
     onDragStartItem: setDragPath,
-    onDragEndItem: () => setDragPath(null),
-    onCheckNode,
-    onCheckGroup,
-    onCheckLevel,
-    onNodeView,
-    onNodeSetColor,
-    onNodeSetName: (targetPath, name) => {
-      onNodeSetName(targetPath, name);
-      setEditingPath(null);
-    },
-    onNodeCheckNewName,
     onNodeSetIsEditing: setEditingPath,
     editingKey: editingPath ? pathToKey(editingPath) : null,
-    onNodeRemove,
-    onExportLevelZeroNodeJSON,
-    onExportLevelZeroNodeTabular,
-    onExportSetJSON,
-    onDropNode,
   };
 
   const { classes } = useStyles();
 
   return (
     <div className={classes.setsManager}>
+      <TooltipGlobalStyles />
       <div className={classes.setsManagerTree}>
         <SetsTree
           {...sharedProps}

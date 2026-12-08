@@ -341,7 +341,7 @@ export const useHelpTooltipStyles = makeStyles()(theme => ({
   },
 }));
 
-export function HelpTooltipGlobalStyles(props) {
+function HelpTooltipGlobalStyles(props) {
   const { classes } = props;
   return (
     <ScopedGlobalStyles
@@ -367,7 +367,7 @@ export function HelpTooltipGlobalStyles(props) {
   );
 }
 
-export function PopoverGlobalStyles(props) {
+function PopoverGlobalStyles(props) {
   const { classes } = props;
   const { theme } = useTheme();
   return (
@@ -399,5 +399,21 @@ export function PopoverGlobalStyles(props) {
         },
       }}
     />
+  );
+}
+
+/**
+ * The global styles for all HelpTooltip and Popover instances in a SetsManager.
+ * Rendered once, because each GlobalStyles element inserts its own style
+ * rules on mount and removes them on unmount, which made expanding
+ * or collapsing a hierarchy with many sets slow.
+ */
+export function TooltipGlobalStyles() {
+  const { classes } = useHelpTooltipStyles();
+  return (
+    <>
+      <HelpTooltipGlobalStyles classes={classes} />
+      <PopoverGlobalStyles classes={classes} />
+    </>
   );
 }
