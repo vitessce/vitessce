@@ -149,6 +149,30 @@ jobs:
           browser: chrome
           headed: false
 
+  build-docs:
+    # The docs site is otherwise only built when releasing.
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    needs: build
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        name: Install pnpm
+        id: pnpm-install
+        with:
+          run_install: true
+          cache: true
+      - uses: actions/download-artifact@v8
+        with:
+          name: build-dist
+      - run: tar -xf dist.tar
+      - id: get-options
+        run: . ./scripts/set-node-options.sh --action
+        shell: bash
+      - run: pnpm -C ./sites/docs run build-root
+        env:
+          NODE_OPTIONS: ${{ steps.get-options.outputs.node-options }}
+
   test-e2e-html:
     runs-on: ubuntu-latest
     timeout-minutes: 30
