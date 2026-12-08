@@ -106,9 +106,9 @@ export function TreemapSubscriber(props) {
   ] = useSampleSetsData(
     loaders,
     dataset,
-    // TODO: support `false`, i.e., configurations in which
-    // there are no sampleSets
-    true,
+    // Not required: the treemap can be used in configurations
+    // that lack sampleSets (e.g., a dataset with a single sample).
+    false,
     { setSampleSetColor },
     { sampleSetColor },
     { sampleType },
@@ -119,9 +119,9 @@ export function TreemapSubscriber(props) {
   ] = useSampleEdgesData(
     loaders,
     dataset,
-    // TODO: support `false`, i.e., configurations in which
-    // there are no sampleEdges
-    true,
+    // Not required: the treemap can be used in configurations
+    // that lack sampleEdges (e.g., a dataset with a single sample).
+    false,
     {},
     {},
     { obsType, sampleType },
@@ -229,6 +229,16 @@ export function TreemapSubscriber(props) {
     // TODO: consider filtering-related coordination values
   ]);
 
+  // When the dataset has no sampleSets (e.g., a single-sample dataset),
+  // the treemap only shows the counts of obs per obsSet.
+  const hasSampleSets = Boolean(sampleSets);
+  const effectiveHierarchyLevels = hasSampleSets
+    ? (hierarchyLevels || DEFAULT_HIERARCHY_LEVELS)
+    : DEFAULT_HIERARCHY_LEVELS;
+  const effectiveObsColorEncoding = hasSampleSets
+    ? obsColorEncoding
+    : 'cellSetSelection';
+
   const totalObsCount = obsIndex?.length || 0;
   const totalSampleCount = sampleIndex?.length || 0;
 
@@ -239,6 +249,10 @@ export function TreemapSubscriber(props) {
   const unselectedSampleCount = totalSampleCount - selectedSampleCount;
 
 
+  const getSampleSuffix = sampleCount => (hasSampleSets
+    ? ` from ${commaNumber(sampleCount)} ${plur(sampleType, sampleCount)}`
+    : '');
+
   const onNodeClick = useCallback((obsSetPath) => {
     setObsSetSelection([obsSetPath]);
   }, [setObsSetSelection]);
@@ -246,7 +260,7 @@ export function TreemapSubscriber(props) {
   return (
     <TitleInfo
       title={`Treemap of ${capitalize(plur(obsType, 2))}`}
-      info={`${commaNumber(selectedObsCount)} ${plur(obsType, selectedObsCount)} from ${commaNumber(selectedSampleCount)} ${plur(sampleType, selectedSampleCount)}`}
+      info={`${commaNumber(selectedObsCount)} ${plur(obsType, selectedObsCount)}${getSampleSuffix(selectedSampleCount)}`}
       removeGridComponent={removeGridComponent}
       urls={urls}
       theme={theme}
@@ -254,13 +268,15 @@ export function TreemapSubscriber(props) {
       helpText={helpText}
       errors={errors}
       withPadding={false}
-      options={(
+      // Only show options when sampleSets exist, since all options
+      // relate to sampleSets.
+      options={hasSampleSets ? (
         <TreemapOptions
           obsType={obsType}
           sampleType={sampleType}
-          obsColorEncoding={obsColorEncoding}
+          obsColorEncoding={effectiveObsColorEncoding}
           setObsColorEncoding={setObsColorEncoding}
-          hierarchyLevels={hierarchyLevels || DEFAULT_HIERARCHY_LEVELS}
+          hierarchyLevels={effectiveHierarchyLevels}
           setHierarchyLevels={setHierarchyLevels}
           // TODO:
           // - Add option to only include cells in treemap which express selected gene
@@ -268,14 +284,14 @@ export function TreemapSubscriber(props) {
           // - Add option to _only_ consider sampleSets or obsSets
           //   (not both sampleSets and obsSets)
         />
-      )}
+      ) : null}
     >
       <div ref={containerRef} className={classes.vegaContainer}>
         <Treemap
           obsCounts={obsCounts}
           sampleCounts={sampleCounts}
-          obsColorEncoding={obsColorEncoding}
-          hierarchyLevels={hierarchyLevels || DEFAULT_HIERARCHY_LEVELS}
+          obsColorEncoding={effectiveObsColorEncoding}
+          hierarchyLevels={effectiveHierarchyLevels}
           theme={theme}
           width={width}
           height={Math.max(height * (selectedObsCount / totalObsCount), 40)}
@@ -290,7 +306,7 @@ export function TreemapSubscriber(props) {
       </div>
       <div style={{ position: 'absolute', right: '2px', bottom: '2px', fontSize: '10px' }}>
         {unselectedObsCount > 0 ? (
-          <span>{`${commaNumber(unselectedObsCount)} ${plur(obsType, unselectedObsCount)} from ${commaNumber(unselectedSampleCount)} ${plur(sampleType, unselectedSampleCount)} currently omitted`}</span>
+          <span>{`${commaNumber(unselectedObsCount)} ${plur(obsType, unselectedObsCount)}${getSampleSuffix(unselectedSampleCount)} currently omitted`}</span>
         ) : null}
       </div>
     </TitleInfo>
