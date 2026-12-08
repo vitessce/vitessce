@@ -3,14 +3,21 @@ import prismDarkTheme from './src/pages/_prism-dark-theme.js';
 export default {
   title: 'Vitessce',
   tagline: 'Visual integration tool for exploration of spatial single cell experiments',
-  url: 'http://vitessce.io',
+  url: 'https://vitessce.io',
   baseUrl: process.env.VITESSCE_DOCS_BASE_URL || '/',
+  // The links to the app (e.g. `/#?edit=true`) are reported as broken.
   onBrokenLinks: 'warn',
-  onBrokenMarkdownLinks: 'warn',
   favicon: 'img/favicon.ico',
   trailingSlash: true,
   organizationName: 'vitessce', // Usually your GitHub org/user name.
   projectName: 'vitessce', // Usually your repo name.
+  future: {
+    // Opt in to the Docusaurus v4 defaults, which include
+    // building with Rspack and SWC (Docusaurus Faster).
+    // Reference: https://docusaurus.io/docs/api/docusaurus-config#future
+    v4: true,
+    faster: true,
+  },
   themes: ['@docusaurus/theme-live-codeblock'],
   themeConfig: {
     colorMode: {
@@ -153,39 +160,15 @@ export default {
         theme: {
           customCss: [
             './src/css/custom.css',
-            // TODO(monorepo)
-            //require.resolve('../dist/esm/index.css'),
           ],
+        },
+        gtag: {
+          trackingID: 'G-HB3MZQWHP5',
         },
       },
     ],
   ],
   plugins: [
     './plugins/vitessce-plugin',
-    './plugins/monaco-editor-plugin',
-    function webpackWorkerThreadsFallbackPlugin() {
-      return {
-        name: 'webpack-worker-threads-fallback',
-        configureWebpack() {
-          return {
-            resolve: {
-              fallback: {
-                worker_threads: false,
-              },
-            },
-          };
-        },
-      };
-    },
-    //path.resolve(__dirname, 'plugins', 'vitessce-plugin'),
-  ],
-  scripts: [
-    {
-      src: "https://www.googletagmanager.com/gtag/js?id=UA-96954979-2",
-      async: true,
-    }
-  ],
-  clientModules: [
-    './analytics.js',
   ],
 };

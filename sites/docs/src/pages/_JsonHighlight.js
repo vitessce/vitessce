@@ -1,9 +1,7 @@
-/* eslint-disable react/jsx-key */
 import React, { useEffect, useState } from 'react';
 import clsx from 'clsx';
 import { useColorMode } from '@docusaurus/theme-common';
 import { Highlight } from 'prism-react-renderer';
-import copy from 'copy-text-to-clipboard';
 import { getHighlightTheme } from './_highlight-theme.js';
 import { JSON_TRANSLATION_KEY } from './_editor-utils.js';
 
@@ -19,7 +17,7 @@ export default function JsonHighlight(props) {
   const jsonCode = JSON.stringify(json, null, 2);
 
   const handleCopyCode = () => {
-    copy(jsonCode);
+    navigator.clipboard.writeText(jsonCode);
     setShowCopied(true);
     setTimeout(() => setShowCopied(false), 2000);
   };
@@ -39,9 +37,11 @@ export default function JsonHighlight(props) {
         <div className={styles.copyButtonContainer}>
           <pre className={clsx(className, styles.viewConfigPreviewJSCode)} style={style}>
             {tokens.map((line, i) => (
-              <div {...getLineProps({ line, key: i })}>
+              // eslint-disable-next-line react/no-array-index-key
+              <div key={i} {...getLineProps({ line })}>
                 {line.map((token, key) => (
-                  <span {...getTokenProps({ token, key })} />
+                  // eslint-disable-next-line react/no-array-index-key
+                  <span key={key} {...getTokenProps({ token })} />
                 ))}
               </div>
             ))}

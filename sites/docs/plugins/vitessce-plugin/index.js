@@ -1,5 +1,3 @@
-const webpack = require('webpack');
-
 const NEUROGLANCER_PATH_RE = /[\\/]node_modules[\\/]neuroglancer[\\/]/;
 const RAW_QUERY_RE = /(^|[?&])raw($|&)/;
 
@@ -11,6 +9,8 @@ module.exports = function(context, options) {
   return {
     name: 'vitessce-docusaurus-plugin',
     configureWebpack(config, isServer, utils) {
+      // Webpack or Rspack (with Docusaurus Faster), which share these plugin APIs.
+      const bundler = utils.currentBundler.instance;
       // Neuroglancer imports its icons as `import svg from './icon.svg?raw'` (Vite syntax),
       // expecting the SVG markup as a string. Docusaurus' own .svg rule would instead
       // return a URL, so exclude `?raw` imports from the existing rules that match .svg files.
@@ -31,17 +31,18 @@ module.exports = function(context, options) {
           fallback: {
             fs: false,
             path: false,
+            worker_threads: false,
           },
         },
         plugins: [
-          new webpack.NormalModuleReplacementPlugin(/^node:/, (resource) => {
+          new bundler.NormalModuleReplacementPlugin(/^node:/, (resource) => {
             resource.request = resource.request.replace(/^node:/, "");
           }),
           // Drop the CSS imported by Neuroglancer's modules (e.g. `import "#src/viewer.css"`),
           // which would otherwise be injected globally. The styles that we need are defined
           // in @vitessce/neuroglancer (styles.js). Same as ignoreNeuroglancerCss() in the
           // root vite.config.mjs.
-          new webpack.NormalModuleReplacementPlugin(/\.css$/, (resource) => {
+          new bundler.NormalModuleReplacementPlugin(/\.css$/, (resource) => {
             if (NEUROGLANCER_PATH_RE.test(resource.context || '')) {
               resource.request = 'data:text/javascript,';
             }

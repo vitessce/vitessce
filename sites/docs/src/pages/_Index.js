@@ -1,9 +1,6 @@
 /* eslint-disable no-nested-ternary */
 /* eslint-disable no-console */
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import {
-  QueryParamProvider, useQueryParam, StringParam,
-} from 'use-query-params';
 import clsx from 'clsx';
 import useBaseUrl from '@docusaurus/useBaseUrl';
 import { configs, configPages } from '@vitessce/example-configs';
@@ -389,15 +386,16 @@ function IndexWithHashParams() {
   )));
 }
 
-function IndexWithQueryParamRedirect() {
+export default function Index() {
   // Determine whether query parameters were used.
   // If so, redirect to the hash parameter equivalent.
   // Reference: https://github.com/vitessce/vitessce/pull/810#discussion_r745842290
   const baseUrl = useBaseUrl('/#?');
-  const [demo] = useQueryParam('dataset', StringParam);
-  const [wsCode] = useQueryParam('code', StringParam);
-  const [url] = useQueryParam('url', StringParam);
-  const [gist] = useQueryParam('gist', StringParam);
+  const searchParams = new URLSearchParams(window.location.search);
+  const demo = searchParams.get('dataset');
+  const wsCode = searchParams.get('code');
+  const url = searchParams.get('url');
+  const gist = searchParams.get('gist');
 
   useEffect(() => {
     const hasQueryParams = demo || url || gist;
@@ -408,12 +406,4 @@ function IndexWithQueryParamRedirect() {
   }, [baseUrl, demo, url, gist]);
 
   return (<IndexWithHashParams />);
-}
-
-export default function Index() {
-  return (
-    <QueryParamProvider>
-      <IndexWithQueryParamRedirect />
-    </QueryParamProvider>
-  );
 }
