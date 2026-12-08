@@ -487,7 +487,45 @@
 }
 
 .examplesPageHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem 2rem;
   margin-bottom: 1.5rem;
+}
+
+.examplesPageHeaderText {
+  flex: 1 1 480px;
+}
+
+/* Large call-to-action linking to the Showcase docs page */
+.showcaseButton {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  padding: 1rem 1.5rem;
+  border-radius: 10px;
+  background: var(--ifm-color-primary);
+  color: #fff !important;
+  text-decoration: none !important;
+  box-shadow: var(--vit-shadow-md);
+  transition: background 0.15s, transform 0.15s;
+}
+
+.showcaseButton:hover {
+  background: var(--ifm-color-primary-dark);
+  transform: translateY(-1px);
+}
+
+.showcaseButtonTitle {
+  font-size: 1.1rem;
+  font-weight: 600;
+}
+
+.showcaseButtonSubtitle {
+  font-size: 0.8rem;
+  opacity: 0.9;
 }
 
 .examplesPageHeader h1 {
@@ -504,60 +542,266 @@
   line-height: 1.6;
 }
 
-/* Filter bar */
-.filterBar {
+/* Table of contents for the example sections */
+.examplesToc {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 0.75rem 1.5rem;
+  padding: 0.75rem 1rem;
+  margin-bottom: 2rem;
+  border: 1px solid var(--vit-border-light);
+  border-radius: 8px;
+  background: var(--vit-bg-card);
+}
+
+.examplesTocSectionLink {
+  display: block;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--vit-text-primary);
+  margin-bottom: 0.2rem;
+}
+
+.examplesTocList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-size: 0.8rem;
+  line-height: 1.6;
+}
+
+.examplesTocList a {
+  color: var(--vit-text-secondary);
+}
+
+.examplesTocSectionLink:hover,
+.examplesTocList a:hover {
+  color: var(--ifm-color-primary);
+  text-decoration: none;
+}
+
+/* Example sections and subsections */
+.examplesSection {
+  margin-bottom: 2.5rem;
+}
+
+.examplesSectionTitle {
+  font-size: 1.35rem;
+  font-weight: 600;
+  color: var(--vit-text-primary);
+  padding-bottom: 0.35rem;
+  margin-bottom: 0.35rem;
+  border-bottom: 1px solid var(--vit-border-light);
+  scroll-margin-top: calc(var(--ifm-navbar-height) + 1rem);
+}
+
+.examplesSectionDescription,
+.examplesSubsectionDescription,
+.examplesGroupDescription {
+  color: var(--vit-text-muted);
+  line-height: 1.45;
+}
+
+.examplesSectionDescription {
+  font-size: 0.875rem;
+  margin-bottom: 1rem;
+}
+
+.examplesSubsection {
+  margin-bottom: 1.75rem;
+}
+
+.examplesSubsectionTitle {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem;
-  margin-bottom: 1.5rem;
+  font-size: 1.05rem;
+  font-weight: 600;
+  color: var(--vit-text-primary);
+  margin-bottom: 0.2rem;
+  scroll-margin-top: calc(var(--ifm-navbar-height) + 1rem);
 }
 
-.axisSelect {
- background: var(--vit-bg-card);
- border: 1px solid var(--vit-border-light);
- border-radius: 6px;
- padding: 0.35rem 0.6rem;
- font-size: 0.85rem;
- font-weight: 600;
- color: var(--vit-text-primary);
- cursor: pointer;
- margin-right: 0.25rem;
-}
-
-.axisSelect:hover,
-.axisSelect:focus {
- border-color: var(--ifm-color-primary);
- outline: none;
-}
-
-.filterButton {
-  background: var(--vit-bg-card);
-  border: 1px solid var(--vit-border-light);
+.examplesCount {
+  font-size: 0.7rem;
+  font-weight: 600;
+  line-height: 1;
+  padding: 0.2rem 0.45rem;
   border-radius: 999px;
-  padding: 0.3rem 0.85rem;
-  font-size: 0.78rem;
-  font-weight: 500;
   color: var(--vit-text-secondary);
-  cursor: pointer;
-  transition: all 0.15s;
+  background: var(--vit-bg-secondary);
+  border: 1px solid var(--vit-border-light);
 }
 
-.filterButton:hover {
+.examplesSubsectionDescription {
+  font-size: 0.8rem;
+  margin-bottom: 0.6rem;
+}
+
+/* Groups (e.g., technologies) flow into balanced columns */
+.examplesGroups {
+  column-width: 300px;
+  column-gap: 0.75rem;
+  margin-top: 0.6rem;
+}
+
+.examplesGroup {
+  break-inside: avoid;
+  margin-bottom: 0.75rem;
+  padding: 0.6rem 0.65rem 0.65rem;
+  border: 1px solid var(--vit-border-light);
+  border-radius: 8px;
+  background: var(--vit-bg-card);
+  scroll-margin-top: calc(var(--ifm-navbar-height) + 1rem);
+}
+
+.examplesGroupTitle {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--vit-text-primary);
+  margin: 0 0 0.1rem;
+}
+
+.examplesGroupDescription {
+  font-size: 0.72rem;
+  margin-bottom: 0.45rem;
+}
+
+.examplesGroupList {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+/* Flat lists of compact cards (subsections without groups) */
+.compactGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 0.5rem 0.75rem;
+}
+
+/* Link cards (subsections that link to the app or docs instead of example configs) */
+.linkCards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 0.5rem 0.75rem;
+}
+
+.linkCard {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  padding: 0.65rem 0.85rem;
+  border: 1px solid var(--vit-border-light);
+  border-left: 3px solid var(--ifm-color-primary);
+  border-radius: 6px;
+  background: var(--vit-bg-card);
+  color: inherit !important;
+  text-decoration: none !important;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.linkCard:hover {
   border-color: var(--ifm-color-primary);
+  box-shadow: var(--vit-shadow-sm);
+}
+
+.linkCardTitle {
+  font-size: 0.85rem;
+  font-weight: 600;
   color: var(--ifm-color-primary);
 }
 
-.filterButtonActive {
-  background: var(--ifm-color-primary);
-  border-color: var(--ifm-color-primary);
-  color: #fff;
+.linkCardDescription {
+  font-size: 0.75rem;
+  line-height: 1.35;
+  color: var(--vit-text-secondary);
 }
 
-.filterButtonActive:hover {
-  background: var(--ifm-color-primary-dark);
-  border-color: var(--ifm-color-primary-dark);
-  color: #fff;
+/* Compact horizontal example card: thumbnail + text */
+.compactCard {
+  display: flex;
+  align-items: stretch;
+  gap: 0.6rem;
+  padding: 0.35rem;
+  border: 1px solid var(--vit-border-light);
+  border-radius: 6px;
+  background: var(--vit-bg-card);
+  color: inherit !important;
+  text-decoration: none !important;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.compactCard:hover {
+  border-color: var(--ifm-color-primary);
+  box-shadow: var(--vit-shadow-sm);
+}
+
+.compactCardImage {
+  flex: 0 0 96px;
+  width: 96px;
+  height: 60px;
+  object-fit: cover;
+  border-radius: 4px;
+  background: var(--vit-bg-secondary);
+}
+
+.compactCardImagePlaceholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 0.25rem;
+  font-size: 0.6rem;
+  font-weight: 600;
+  line-height: 1.2;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--vit-text-muted);
+  border: 1px dashed var(--vit-border-light);
+}
+
+.compactCardBody {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 0;
+}
+
+.compactCardTitle {
+  font-size: 0.8rem;
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--vit-text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.compactCard:hover .compactCardTitle {
+  color: var(--ifm-color-primary);
+}
+
+.compactCardDescription {
+  font-size: 0.7rem;
+  line-height: 1.3;
+  color: var(--vit-text-secondary);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.compactCardTags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  margin-top: auto;
+}
+
+.exampleCardPill.compactCardPill {
+  font-size: 0.55rem;
+  padding: 0.05rem 0.4rem;
 }
 
 /* Example card grid on Examples page */
@@ -617,6 +861,8 @@
 .exampleCardPill.zarr { background-color: #c07abc; }
 .exampleCardPill.scalability { background-color: #d49040; }
 .exampleCardPill.multimodal { background-color: #d06888; }
+.exampleCardPill.nonspatial { background-color: #7a8ba0; }
+.exampleCardPill.mudata { background-color: #3f9a64; }
 .exampleCardPill.diagonal { background-color: #52acd4; }
 .exampleCardPill.mosaic { background-color: #4aa0c4; }
 .exampleCardPill._3d { background-color: #8aac3e; }

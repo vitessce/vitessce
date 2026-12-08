@@ -2,4 +2,4 @@
 "docs": patch
 ---
 
-Added option to view examples using technology or data types
+Reorganized the Examples page into sections by experimental technology (commercial and academic), modality, data format, and specialized features.
