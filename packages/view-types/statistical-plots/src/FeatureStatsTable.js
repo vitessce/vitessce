@@ -9,13 +9,6 @@ const INITIAL_SORT_MODEL = [
   { field: 'logFoldChange', sort: 'desc' },
 ];
 
-const initialState = {
-  pagination: {
-    paginationModel: {
-      pageSize: 10,
-    },
-  },
-};
 const pageSizeOptions = [10];
 
 // Display-only formatters: sorting still uses the raw numeric values.
@@ -77,6 +70,7 @@ export default function FeatureStatsTable(props) {
     featurePointFoldChangeThreshold,
     hasPercentExpressing = false,
     hasMeanExpression = false,
+    percentExpressingThreshold = 15,
   } = props;
 
   const [
@@ -103,6 +97,8 @@ export default function FeatureStatsTable(props) {
     {
       field: 'logFoldChange',
       headerName: 'Log Fold-Change',
+      // The number type enables numeric filter operators such as '>'.
+      type: 'number',
       width: 200,
       editable: false,
       valueFormatter: formatOneDecimal,
@@ -110,6 +106,8 @@ export default function FeatureStatsTable(props) {
     {
       field: 'featureSignificance',
       headerName: 'P-value',
+      // The number type enables numeric filter operators such as '>'.
+      type: 'number',
       width: 200,
       editable: false,
       valueFormatter: formatScientific,
@@ -117,6 +115,8 @@ export default function FeatureStatsTable(props) {
     ...(hasPercentExpressing ? [{
       field: 'percentExpressing',
       headerName: 'Percent Expressing',
+      // The number type enables numeric filter operators such as '>'.
+      type: 'number',
       width: 200,
       editable: false,
       valueFormatter: formatPercent,
@@ -124,6 +124,8 @@ export default function FeatureStatsTable(props) {
     ...(hasMeanExpression ? [{
       field: 'meanExpression',
       headerName: 'Mean Expression',
+      // The number type enables numeric filter operators such as '>'.
+      type: 'number',
       width: 200,
       editable: false,
       valueFormatter: formatOneDecimal,
@@ -170,6 +172,26 @@ export default function FeatureStatsTable(props) {
   }, []);
 
   const rowSelectionModel = useMemo(() => ({ ids: new Set([]), type: 'include' }), []);
+
+  // DataGrid only reads initialState on mount, so subsequent changes
+  // to the threshold made by the user via the filter panel are preserved.
+  const initialState = useMemo(() => ({
+    pagination: {
+      paginationModel: {
+        pageSize: 10,
+      },
+    },
+    ...(hasPercentExpressing && typeof percentExpressingThreshold === 'number' ? {
+      filter: {
+        filterModel: {
+          items: [
+            // Percent expressing values are stored in the range 0-100.
+            { field: 'percentExpressing', operator: '>', value: percentExpressingThreshold },
+          ],
+        },
+      },
+    } : {}),
+  }), [hasPercentExpressing, percentExpressingThreshold]);
 
   const [sortModel, setSortModel] = useState(INITIAL_SORT_MODEL);
 

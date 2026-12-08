@@ -27,6 +27,9 @@ export function FeatureStatsTableSubscriber(props) {
     theme,
     helpText = ViewHelpMapping.FEATURE_STATS_TABLE,
     helpViewTypes,
+    // Default threshold (0-100) for filtering rows by percent expressing.
+    // Users can adjust this via the table's filter panel.
+    percentExpressingThreshold = 15,
   } = props;
 
   const loaders = useLoaders();
@@ -148,6 +151,7 @@ export function FeatureStatsTableSubscriber(props) {
           featurePointFoldChangeThreshold={featurePointFoldChangeThreshold}
           hasPercentExpressing={hasPercentExpressing}
           hasMeanExpression={hasMeanExpression}
+          percentExpressingThreshold={percentExpressingThreshold}
         />
       ) : (
         <p style={{ padding: '12px' }}>Select at least one {obsType} set.</p>
