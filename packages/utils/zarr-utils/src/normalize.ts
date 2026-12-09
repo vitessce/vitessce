@@ -6,7 +6,7 @@ import ReferenceStore from '@zarrita/storage/ref';
 import { HdfStore } from 'hdf5-as-virtual-zarr';
 import { withGetRange } from './base-getrange.js';
 import {
-  createSharedAbort, isAbortError, raceAbortSignal, type SharedAbort,
+  createSharedAbort, raceAbortSignal, type SharedAbort,
 } from './abort.js';
 
 
@@ -52,12 +52,6 @@ const CHUNK_GC_TIME = 30_000;
 // react-query does not allow `undefined` as query data, but zarrita stores return
 // `undefined` for missing keys, so a sentinel stands in for it inside the cache.
 const UNDEFINED_SENTINEL = null;
-
-// Reads that fail with an AbortError although their own caller did not abort are
-// retried this many times. A shared read is aborted only when all of its callers
-// abort, but zarrita's withRangeCoalescing merges the signals of the ranges it
-// coalesces with AbortSignal.any, so one aborted range fails its neighbors too.
-const MAX_ABORT_RETRIES = 2;
 
 type CacheFetchFn = (
   cacheKey: unknown[],
@@ -160,18 +154,7 @@ function makeCacheFetch(queryClient?: QueryClientLike): CacheFetchFn {
     return raceAbortSignal(entry.promise, signal);
   }
 
-  return async (cacheKey, fn, signal) => {
-    for (let attempt = 0; ; attempt++) {
-      try {
-        // eslint-disable-next-line no-await-in-loop
-        return await readShared(cacheKey, fn, signal);
-      } catch (error) {
-        if (signal?.aborted || !isAbortError(error) || attempt >= MAX_ABORT_RETRIES) {
-          throw error;
-        }
-      }
-    }
-  };
+  return readShared;
 }
 
 /**
