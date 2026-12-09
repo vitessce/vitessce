@@ -54,15 +54,6 @@ export function lowercaseAxisNames(rootAttrs) {
   return { ...rootAttrs, multiscales };
 }
 
-async function withV3ConsolidatedMetadata(root) {
-  const store = await withMaybeConsolidatedMetadata(root.store, { format: 'v3' })
-    .catch(() => root.store);
-  if (store === root.store) {
-    return null;
-  }
-  return new Location(store, root.path);
-}
-
 async function openMultiscales(root, openNode, groupOptions) {
   let rootAttrs;
   try {
@@ -107,11 +98,31 @@ async function openMultiscales(root, openNode, groupOptions) {
   };
 }
 
-async function loadMultiscales(storeRoot) {
-  const consolidatedRoot = await withV3ConsolidatedMetadata(storeRoot);
-  const consolidated = consolidatedRoot
-    && await openMultiscales(consolidatedRoot, zarrOpen.v3, { kind: 'group' }).catch(() => null);
-  return consolidated ?? openMultiscales(storeRoot, zarrOpen);
+async function loadMultiscales(root) {
+  // Zarr v3 stores written with consolidated metadata (e.g., by zarr-python 3
+  // or SpatialData) hold the metadata of every node in the root zarr.json,
+  // so the image group and its resolution levels can be opened from it
+  // without one request per node.
+  let consolidatedRoot = null;
+  try {
+    const store = await withMaybeConsolidatedMetadata(root.store, { format: 'v3' });
+    if (store !== root.store) {
+      consolidatedRoot = new Location(store, root.path);
+    }
+  } catch {
+    // The root zarr.json could not be read (e.g., a server that answers
+    // a missing key with an error other than 404), so open the image without it.
+  }
+  if (consolidatedRoot) {
+    try {
+      return await openMultiscales(consolidatedRoot, zarrOpen.v3, { kind: 'group' });
+    } catch {
+      // The consolidated metadata does not hold this image
+      // (e.g., a Zarr v2 element under a consolidated root),
+      // so open it without the consolidated metadata.
+    }
+  }
+  return openMultiscales(root, zarrOpen);
 }
 
 export class ZarritaPixelSource extends viv.ZarrPixelSource {
