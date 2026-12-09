@@ -352,6 +352,14 @@ describe('ImageWrapper', () => {
       expect(source.meta.physicalSizes).toBeDefined();
     });
 
+    it('returns the same array for sources without physical sizes', () => {
+      const source = createTiffPixelSource({ shape: [1, 2, 4, 64, 64] });
+      const wrapper = createTiffWrapper([source]);
+      const first = wrapper.getData() as any[];
+      expect(wrapper.getData()).toBe(first);
+      expect(first[0]).toBe(source);
+    });
+
     it('strips again when the loader data changes', () => {
       const wrapper = createTiffWrapper([createSourceWithPhysicalSizes()]);
       const first = wrapper.getData();
