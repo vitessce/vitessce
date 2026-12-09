@@ -239,22 +239,33 @@ export function isInterleaved(shape) {
 }
 
 /**
- * Initialize the channel selections for an individual layer.
+ * Initialize the channel selections for an individual layer,
+ * given the channels that the layer's metadata already defines.
  * @param {object} loader A viv loader instance with channel names appended by Vitessce loaders
  * of the form { data: (PixelSource[]|PixelSource), metadata: Object, channels }
+ * @param {boolean} use3d Whether the channel statistics are computed for 3D.
+ * @param {object[]} [layerChannels] The layer's own channel objects, which
+ * initializeRasterLayersAndChannels spreads over the result by index.
  * @returns {object[]} An array of selected channels with default
  * domain/slider settings.
  */
-export async function initializeLayerChannels(loader, use3d) {
+async function initializeLayerChannelsForLayer(loader, use3d, layerChannels) {
   const result = [];
   const source = getSourceFromLoader(loader);
   // Add channel automatically as the first avaialable value for each dimension.
   let defaultSelection = buildDefaultSelection(source);
   defaultSelection = isInterleaved(source.shape)
     ? [{ ...defaultSelection[0], c: 0 }] : defaultSelection;
-  const stats = await getMultiSelectionStats({
-    loader: loader.data, selections: defaultSelection, use3d,
-  });
+  // RGB images use fixed domains and sliders, and the layer's own channels
+  // overwrite the computed sliders when they supply one for every default channel,
+  // so in either case reading a plane per channel would be wasted.
+  const hasAllSliders = defaultSelection
+    .every((selection, i) => Array.isArray(layerChannels?.[i]?.slider));
+  const stats = (isRgb(loader, null) || hasAllSliders)
+    ? { domains: [], sliders: [] }
+    : await getMultiSelectionStats({
+      loader: loader.data, selections: defaultSelection, use3d,
+    });
 
   const domains = isRgb(loader, null)
     ? [[0, 255], [0, 255], [0, 255]]
@@ -281,6 +292,17 @@ export async function initializeLayerChannels(loader, use3d) {
     result.push(channel);
   });
   return result;
+}
+
+/**
+ * Initialize the channel selections for an individual layer.
+ * @param {object} loader A viv loader instance with channel names appended by Vitessce loaders
+ * of the form { data: (PixelSource[]|PixelSource), metadata: Object, channels }
+ * @returns {object[]} An array of selected channels with default
+ * domain/slider settings.
+ */
+export async function initializeLayerChannels(loader, use3d) {
+  return initializeLayerChannelsForLayer(loader, use3d);
 }
 
 /**
@@ -320,7 +342,9 @@ export async function initializeRasterLayersAndChannels(
     // Midpoint of images list as default image to show.
     const layerIndex = Math.floor(rasterLayers.length / 2);
     const loader = nextImageLoaders[layerIndex];
-    const autoImageLayerDefPromise = initializeLayerChannels(loader)
+    const autoImageLayerDefPromise = initializeLayerChannelsForLayer(
+      loader, undefined, nextImageMetaAndLayers[layerIndex]?.channels,
+    )
       .then(channels => Promise.resolve({
         type: nextImageMetaAndLayers[layerIndex]?.metadata?.isBitmask ? 'bitmask' : 'raster',
         index: layerIndex,
@@ -341,7 +365,9 @@ export async function initializeRasterLayersAndChannels(
     for (let i = 0; i < globalIndicesOfRenderLayers.length; i++) {
       const layerIndex = globalIndicesOfRenderLayers[i];
       const loader = nextImageLoaders[layerIndex];
-      const autoImageLayerDefPromise = initializeLayerChannels(loader)
+      const autoImageLayerDefPromise = initializeLayerChannelsForLayer(
+        loader, undefined, nextImageMetaAndLayers[layerIndex]?.channels,
+      )
         // eslint-disable-next-line no-loop-func
         .then(channels => Promise.resolve({
           type: nextImageMetaAndLayers[layerIndex]?.metadata?.isBitmask ? 'bitmask' : 'raster',
