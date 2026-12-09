@@ -256,9 +256,9 @@ async function initializeLayerChannelsForLayer(loader, use3d, layerChannels) {
   let defaultSelection = buildDefaultSelection(source);
   defaultSelection = isInterleaved(source.shape)
     ? [{ ...defaultSelection[0], c: 0 }] : defaultSelection;
-  // When the layer's own channels supply a slider for every default channel,
-  // they overwrite the sliders computed from these statistics,
-  // so reading a plane per channel would be wasted.
+  // RGB images use fixed domains and sliders, and the layer's own channels
+  // overwrite the computed sliders when they supply one for every default channel,
+  // so in either case reading a plane per channel would be wasted.
   const hasAllSliders = defaultSelection
     .every((selection, i) => Array.isArray(layerChannels?.[i]?.slider));
   const stats = (isRgb(loader, null) || hasAllSliders)
