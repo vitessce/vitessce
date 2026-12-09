@@ -122,6 +122,7 @@ function generateNeuroglancerMerfish() {
             spatialChannelVisible: true,
             spatialChannelOpacity: 1.0,
             obsColorEncoding: 'cellSetSelection',
+            spatialLayerOpacityUnselected: 0,
           },
         ]),
       },
