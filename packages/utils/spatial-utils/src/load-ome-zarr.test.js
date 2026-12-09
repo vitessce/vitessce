@@ -78,16 +78,49 @@ describe('loadOmeZarr', () => {
     },
   };
 
-  function createStore(files) {
+  function createStore(files, failing = []) {
     const encoder = new TextEncoder();
     const requested = [];
     return {
       requested,
       async get(key) {
         requested.push(key);
+        if (failing.includes(key)) {
+          throw new Error('Unexpected response status 500');
+        }
         return key in files ? encoder.encode(JSON.stringify(files[key])) : undefined;
       },
     };
+  }
+
+  function v2ArrayMetadata(shape) {
+    return {
+      zarr_format: 2,
+      shape,
+      chunks: [1, 64, 64],
+      dtype: '<u2',
+      compressor: null,
+      fill_value: 0,
+      order: 'C',
+      filters: null,
+    };
+  }
+
+  const v2Image = {
+    '.zgroup': { zarr_format: 2 },
+    '.zattrs': {
+      multiscales: [{
+        version: '0.4',
+        axes: attributes.ome.multiscales[0].axes,
+        datasets: attributes.ome.multiscales[0].datasets,
+      }],
+    },
+    '0/.zarray': v2ArrayMetadata([2, 128, 128]),
+    '1/.zarray': v2ArrayMetadata([2, 64, 64]),
+  };
+
+  function under(prefix, files) {
+    return Object.fromEntries(Object.entries(files).map(([k, v]) => [`${prefix}/${k}`, v]));
   }
 
   const levels = {
@@ -125,6 +158,26 @@ describe('loadOmeZarr', () => {
     const { data } = await loadOmeZarr(zarrRoot(store));
     expect(store.requested).toContain('/0/zarr.json');
     expect(store.requested).toContain('/1/zarr.json');
+    expect(data.map(source => source.shape)).toEqual([[2, 128, 128], [2, 64, 64]]);
+  });
+
+  it('opens a Zarr v2 image when reading the root zarr.json fails', async () => {
+    const store = createStore(under('', v2Image), ['/zarr.json']);
+    const { data } = await loadOmeZarr(zarrRoot(store));
+    expect(data.map(source => source.shape)).toEqual([[2, 128, 128], [2, 64, 64]]);
+  });
+
+  it('opens a Zarr v2 element missing from the root consolidated metadata', async () => {
+    const store = createStore({
+      '/zarr.json': {
+        zarr_format: 3,
+        node_type: 'group',
+        attributes: {},
+        consolidated_metadata: { kind: 'inline', must_understand: false, metadata: {} },
+      },
+      ...under('/images/a', v2Image),
+    });
+    const { data } = await loadOmeZarr(zarrRoot(store).resolve('images/a'));
     expect(data.map(source => source.shape)).toEqual([[2, 128, 128], [2, 64, 64]]);
   });
 });

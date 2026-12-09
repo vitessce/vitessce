@@ -55,20 +55,18 @@ export function lowercaseAxisNames(rootAttrs) {
 }
 
 async function withV3ConsolidatedMetadata(root) {
-  const store = await withMaybeConsolidatedMetadata(root.store, { format: 'v3' });
+  const store = await withMaybeConsolidatedMetadata(root.store, { format: 'v3' })
+    .catch(() => root.store);
   if (store === root.store) {
     return null;
   }
   return new Location(store, root.path);
 }
 
-async function loadMultiscales(storeRoot) {
-  const consolidatedRoot = await withV3ConsolidatedMetadata(storeRoot);
-  const root = consolidatedRoot ?? storeRoot;
-  const openNode = consolidatedRoot ? zarrOpen.v3 : zarrOpen;
+async function openMultiscales(root, openNode, groupOptions) {
   let rootAttrs;
   try {
-    rootAttrs = (await openNode(root, consolidatedRoot ? { kind: 'group' } : undefined)).attrs;
+    rootAttrs = (await openNode(root, groupOptions)).attrs;
   } catch (e) {
     if (e.name === 'NodeNotFoundError') {
       throw new ZarrNodeNotFoundError(root.path);
@@ -107,6 +105,13 @@ async function loadMultiscales(storeRoot) {
     rootAttrs,
     labels,
   };
+}
+
+async function loadMultiscales(storeRoot) {
+  const consolidatedRoot = await withV3ConsolidatedMetadata(storeRoot);
+  const consolidated = consolidatedRoot
+    && await openMultiscales(consolidatedRoot, zarrOpen.v3, { kind: 'group' }).catch(() => null);
+  return consolidated ?? openMultiscales(storeRoot, zarrOpen);
 }
 
 export class ZarritaPixelSource extends viv.ZarrPixelSource {
