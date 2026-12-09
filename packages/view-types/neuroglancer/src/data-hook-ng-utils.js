@@ -35,6 +35,9 @@ export const DEFAULT_NG_PROPS = {
 // Border width of the centroid point markers.
 export const CENTROID_POINT_STROKE_WIDTH = 0.2;
 
+// Neuroglancer datasource protocols that can be used to read segmentation volumes
+export const NG_DATA_SOURCES = ['precomputed', 'zarr'];
+
 // NG annotation render-scale target range (render_scale_statistics.ts): [2^-4, 2^16].
 const MIN_ANNOTATION_SPACING = 0.0625;
 const MAX_ANNOTATION_SPACING = 65536;
@@ -321,11 +324,45 @@ export function resolveViewerDimensions(
   return viewerDims;
 }
 
-function toPrecomputedSource(url) {
+/**
+ * Prefix a URL with a Neuroglancer datasource protocol.
+ * @param {string} url The data URL.
+ * @param {string} [dataSource='precomputed'] One of NG_DATA_SOURCES.
+ * @returns {string} e.g. 'precomputed://https://...' or 'zarr://https://...'.
+ */
+
+export function toNgSource(url, dataSource = 'precomputed') {
   if (!url) {
-    throw new Error('toPrecomputedSource: URL is required');
+    throw new Error('toNgSource: URL is required');
   }
-  return `precomputed://${url}`;
+  if (!NG_DATA_SOURCES.includes(dataSource)) {
+    throw new Error(
+      `toNgSource: unsupported dataSource "${dataSource}"; expected one of ${NG_DATA_SOURCES.join(', ')}`,
+    );
+  }
+  return `${dataSource}://${url}`;
+}
+
+/**
+* Build the Neuroglancer `source` of a segmentation layer.
+* @param {string} url The data URL.
+* @param {string} [dataSource='precomputed'] The datasource protocol, set by
+* the file type's loader (obsSegmentations.ng-zarr: 'zarr').
+* @param {object} [ngOptions] The file definition's options
+* (`subsources`, `enableDefaultSubsources`).
+* @returns {string|object} A Neuroglancer layer source.
+*/
+export function toNgSegmentationSource(url, dataSource = 'precomputed', ngOptions = {}) {
+  const { subsources, enableDefaultSubsources } = ngOptions ?? {};
+  const sourceUrl = toNgSource(url, dataSource);
+  const hasSubsourceOptions = subsources || enableDefaultSubsources !== undefined;
+  return hasSubsourceOptions
+    ? {
+      url: sourceUrl,
+      subsources,
+      enableDefaultSubsources: enableDefaultSubsources ?? false,
+    }
+    : sourceUrl;
 }
 
 function isInNanometerRange(value, unit, minNm = 1, maxNm = 100) {
@@ -498,7 +535,7 @@ export function getCentroidShaderParams(layerCoordination, channelCoordination) 
 
 function toAnnotationSource(url, ngOptions, viewerDimensions) {
   return {
-    url: toPrecomputedSource(url),
+    url: toNgSource(url),
     subsources: {
       default: true,
     },
@@ -595,20 +632,11 @@ export function useNeuroglancerViewerState(
             spatialChannelVisible,
           } = channelCoordination || {};
           const { source: ngSource, ...otherNgOptions } = layerData.neuroglancerOptions ?? {};
-
-          // Build source: if neuroglancerOptions has subsources
-          const hasNgSourceOptions = layerData.neuroglancerOptions?.subsources
-            || layerData.neuroglancerOptions?.enableDefaultSubsources !== undefined;
-
-          const source = hasNgSourceOptions
-            ? {
-              url: toPrecomputedSource(layerUrl),
-              subsources: layerData.neuroglancerOptions.subsources,
-              enableDefaultSubsources: layerData.neuroglancerOptions.enableDefaultSubsources
-                  ?? false,
-            }
-            : toPrecomputedSource(layerUrl);
-
+          const source = toNgSegmentationSource(
+            layerUrl,
+            layerData.neuroglancerDataSource,
+            layerData.neuroglancerOptions,
+          );
           result = {
             ...result,
             showAxisLines,
