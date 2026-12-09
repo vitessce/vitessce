@@ -103,6 +103,8 @@ export const COMPONENT_COORDINATION_TYPES = {
     CoordinationType.SPATIAL_CENTROIDS_VISIBLE,
     CoordinationType.SPATIAL_SCALE_BAR_VISIBLE,
     CoordinationType.SPATIAL_BACKGROUND_THEME,
+    CoordinationType.SPATIAL_TARGET_C,
+    CoordinationType.SPATIAL_CHANNEL_WINDOW,
   ],
   [ViewType.SCATTERPLOT]: [
     CoordinationType.DATASET,
