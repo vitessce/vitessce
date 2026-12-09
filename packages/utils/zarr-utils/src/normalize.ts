@@ -6,7 +6,7 @@ import ReferenceStore from '@zarrita/storage/ref';
 import { HdfStore } from 'hdf5-as-virtual-zarr';
 import { withGetRange } from './base-getrange.js';
 import {
-  createSharedAbort, raceAbortSignal, type SharedAbort,
+  createSharedAbort, isAbortError, raceAbortSignal, type SharedAbort,
 } from './abort.js';
 
 
@@ -52,6 +52,8 @@ const CHUNK_GC_TIME = 30_000;
 // react-query does not allow `undefined` as query data, but zarrita stores return
 // `undefined` for missing keys, so a sentinel stands in for it inside the cache.
 const UNDEFINED_SENTINEL = null;
+
+const MAX_ABORT_RETRIES = 2;
 
 type CacheFetchFn = (
   cacheKey: unknown[],
@@ -154,7 +156,18 @@ function makeCacheFetch(queryClient?: QueryClientLike): CacheFetchFn {
     return raceAbortSignal(entry.promise, signal);
   }
 
-  return readShared;
+  return async (cacheKey, fn, signal) => {
+    for (let attempt = 0; ; attempt++) {
+      try {
+        // eslint-disable-next-line no-await-in-loop
+        return await readShared(cacheKey, fn, signal);
+      } catch (error) {
+        if (signal?.aborted || !isAbortError(error) || attempt >= MAX_ABORT_RETRIES) {
+          throw error;
+        }
+      }
+    }
+  };
 }
 
 /**
