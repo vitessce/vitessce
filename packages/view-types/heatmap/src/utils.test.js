@@ -1,5 +1,33 @@
 import { describe, it, expect } from 'vitest';
-import { mouseToHeatmapPosition, heatmapToMousePosition } from './utils.js';
+import { AXIS_LABEL_TEXT_SIZE } from '@vitessce/gl';
+import { mouseToHeatmapPosition, heatmapToMousePosition, getFeatureFocusViewState } from './utils.js';
+
+describe('heatmap feature focus', () => {
+  const features = Array.from({ length: 10 }, (_, i) => `feature-${i}`);
+  const initial = { zoom: 0, target: [0, 0] };
+
+  it.each([NaN, undefined, 0, Infinity])('waits for usable canvas dimensions (%s)', (size) => {
+    expect(getFeatureFocusViewState(features[1], features, false, size, 120, initial)).toBeNull();
+    expect(getFeatureFocusViewState(features[1], features, true, 120, size, initial)).toBeNull();
+    expect(getFeatureFocusViewState(features[1], features, false, 49, size, initial)).toBeNull();
+  });
+
+  it('waits for a finite viewport state', () => {
+    expect(getFeatureFocusViewState(features[1], features, false, 49, 120, {
+      ...initial, zoom: NaN,
+    })).toBeNull();
+    expect(getFeatureFocusViewState(features[1], features, true, 120, 49, {
+      ...initial, target: [0, NaN],
+    })).toBeNull();
+  });
+
+  it('zooms above the label threshold after the canvas is measured', () => {
+    const { zoom, target } = getFeatureFocusViewState(features[1], features, false, 49, 120, initial);
+    expect(49 * 2 ** zoom / features.length).toBeGreaterThanOrEqual(AXIS_LABEL_TEXT_SIZE);
+    expect(target[0]).toBeCloseTo(-17.15);
+    expect(target[1]).toBe(0);
+  });
+});
 
 describe('heatmap tooltip utils', () => {
   it('transforms mouse coordinates to row and column indices when zoomed out', () => {

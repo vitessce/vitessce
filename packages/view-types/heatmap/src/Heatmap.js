@@ -37,6 +37,7 @@ import {
   mouseToHeatmapPosition,
   heatmapToMousePosition,
   mouseToCellColorPosition,
+  getFeatureFocusViewState,
 } from './utils.js';
 import HeatmapWorkerPool from './HeatmapWorkerPool.js';
 // Only allocate the memory once for the container
@@ -127,6 +128,7 @@ const Heatmap = forwardRef((props, deckRef) => {
     setColorEncoding,
     obsIndex,
     featureIndex,
+    featureSelection,
     featureLabelsMap,
   } = props;
 
@@ -143,6 +145,7 @@ const Heatmap = forwardRef((props, deckRef) => {
 
   const tilesRef = useRef();
   const dataRef = useRef();
+  const focusedFeature = useRef(null);
   const [axisLeftLabels, setAxisLeftLabels] = useState([]);
   const [axisTopLabels, setAxisTopLabels] = useState([]);
   const [numCellColorTracks, setNumCellColorTracks] = useState([]);
@@ -318,6 +321,25 @@ const Heatmap = forwardRef((props, deckRef) => {
       target: (transpose ? [nextTarget[1], nextTarget[0]] : nextTarget),
     });
   }, [matrixRight, matrixBottom, transpose, setViewState]);
+
+  const selectedFeature = featureSelection?.length === 1 ? featureSelection[0] : null;
+  useEffect(() => {
+    if (selectedFeature === null) {
+      focusedFeature.current = null;
+      return;
+    }
+    if (focusedFeature.current?.id === selectedFeature
+        && focusedFeature.current?.index === featureIndex
+        && focusedFeature.current?.transpose === transpose) return;
+    const nextViewState = getFeatureFocusViewState(
+      selectedFeature, featureIndex, transpose, matrixWidth, matrixHeight, viewState,
+    );
+    if (nextViewState) {
+      focusedFeature.current = { id: selectedFeature, index: featureIndex, transpose };
+      onViewStateChange({ viewState: nextViewState });
+    }
+  }, [selectedFeature, featureIndex, transpose, matrixWidth, matrixHeight,
+    viewState, onViewStateChange]);
 
   // If `expression` or `cellOrdering` have changed,
   // then new tiles need to be generated,
