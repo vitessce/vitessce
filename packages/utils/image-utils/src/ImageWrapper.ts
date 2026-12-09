@@ -127,6 +127,8 @@ export default class ImageWrapper implements AbstractImageWrapper {
     // Reference: https://github.com/hms-dbmi/viv/blob/ec590278f8f5591c64200be9ce189aa5c12215fc/packages/layers/src/utils.js#L162
     if (stripPhysicalSizes) {
       const { data } = this.vivLoader;
+      // Return the same array until the loader data changes, since Viv layers
+      // compare `loader` by identity and reload their tiles when it changes.
       if (this.strippedData && this.strippedDataSource === data) {
         return this.strippedData;
       }
