@@ -238,41 +238,44 @@ export function isInterleaved(shape) {
   return lastDimSize === 3 || lastDimSize === 4;
 }
 
-async function initializeLayerChannelsWithOverrides(loader, use3d, channelOverrides) {
+/**
+ * Initialize the channel selections for an individual layer,
+ * given the channels that the layer's metadata already defines.
+ * @param {object} loader A viv loader instance with channel names appended by Vitessce loaders
+ * of the form { data: (PixelSource[]|PixelSource), metadata: Object, channels }
+ * @param {boolean} use3d Whether the channel statistics are computed for 3D.
+ * @param {object[]} [layerChannels] The layer's own channel objects, which
+ * initializeRasterLayersAndChannels spreads over the result by index.
+ * @returns {object[]} An array of selected channels with default
+ * domain/slider settings.
+ */
+async function initializeLayerChannelsForLayer(loader, use3d, layerChannels) {
   const result = [];
   const source = getSourceFromLoader(loader);
   // Add channel automatically as the first avaialable value for each dimension.
   let defaultSelection = buildDefaultSelection(source);
   defaultSelection = isInterleaved(source.shape)
     ? [{ ...defaultSelection[0], c: 0 }] : defaultSelection;
-  const rgb = isRgb(loader, null);
-  const overrideSliders = defaultSelection.map((selection, i) => (
-    Array.isArray(channelOverrides?.[i]?.slider) ? channelOverrides[i].slider : null
-  ));
-  const statIndices = rgb ? [] : defaultSelection
-    .map((selection, i) => i)
-    .filter(i => !overrideSliders[i]);
-  const stats = statIndices.length > 0
-    ? await getMultiSelectionStats({
-      loader: loader.data, selections: statIndices.map(i => defaultSelection[i]), use3d,
-    })
-    : { domains: [], sliders: [] };
-  const statDomains = [];
-  const statSliders = overrideSliders.slice();
-  statIndices.forEach((index, k) => {
-    statDomains[index] = stats.domains[k];
-    statSliders[index] = stats.sliders[k];
-  });
+  // When the layer's own channels supply a slider for every default channel,
+  // they overwrite the sliders computed from these statistics,
+  // so reading a plane per channel would be wasted.
+  const hasAllSliders = defaultSelection
+    .every((selection, i) => Array.isArray(layerChannels?.[i]?.slider));
+  const stats = (isRgb(loader, null) || hasAllSliders)
+    ? { domains: [], sliders: [] }
+    : await getMultiSelectionStats({
+      loader: loader.data, selections: defaultSelection, use3d,
+    });
 
-  const domains = rgb
+  const domains = isRgb(loader, null)
     ? [[0, 255], [0, 255], [0, 255]]
-    : statDomains;
-  const colors = rgb
+    : stats.domains;
+  const colors = isRgb(loader, null)
     ? [[255, 0, 0], [0, 255, 0], [0, 0, 255]]
     : null;
-  const sliders = rgb
+  const sliders = isRgb(loader, null)
     ? [[0, 255], [0, 255], [0, 255]]
-    : statSliders;
+    : stats.sliders;
 
   defaultSelection.forEach((selection, i) => {
     const domain = domains[i];
@@ -299,7 +302,7 @@ async function initializeLayerChannelsWithOverrides(loader, use3d, channelOverri
  * domain/slider settings.
  */
 export async function initializeLayerChannels(loader, use3d) {
-  return initializeLayerChannelsWithOverrides(loader, use3d);
+  return initializeLayerChannelsForLayer(loader, use3d);
 }
 
 /**
@@ -339,7 +342,7 @@ export async function initializeRasterLayersAndChannels(
     // Midpoint of images list as default image to show.
     const layerIndex = Math.floor(rasterLayers.length / 2);
     const loader = nextImageLoaders[layerIndex];
-    const autoImageLayerDefPromise = initializeLayerChannelsWithOverrides(
+    const autoImageLayerDefPromise = initializeLayerChannelsForLayer(
       loader, undefined, nextImageMetaAndLayers[layerIndex]?.channels,
     )
       .then(channels => Promise.resolve({
@@ -362,7 +365,7 @@ export async function initializeRasterLayersAndChannels(
     for (let i = 0; i < globalIndicesOfRenderLayers.length; i++) {
       const layerIndex = globalIndicesOfRenderLayers[i];
       const loader = nextImageLoaders[layerIndex];
-      const autoImageLayerDefPromise = initializeLayerChannelsWithOverrides(
+      const autoImageLayerDefPromise = initializeLayerChannelsForLayer(
         loader, undefined, nextImageMetaAndLayers[layerIndex]?.channels,
       )
         // eslint-disable-next-line no-loop-func
