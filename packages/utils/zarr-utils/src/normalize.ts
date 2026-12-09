@@ -53,6 +53,11 @@ const CHUNK_GC_TIME = 30_000;
 // `undefined` for missing keys, so a sentinel stands in for it inside the cache.
 const UNDEFINED_SENTINEL = null;
 
+// Reads that fail with an AbortError although their own caller did not abort are
+// retried this many times. After the last caller of a key aborts, the key leaves
+// `inflight` at once, but its query can still be fetching under the QueryClient's
+// default `retry`; a new read of the same key then joins that query and receives
+// its AbortError.
 const MAX_ABORT_RETRIES = 2;
 
 type CacheFetchFn = (
