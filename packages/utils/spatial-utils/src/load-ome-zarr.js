@@ -1,5 +1,5 @@
 import { viv } from '@vitessce/gl';
-import { open as zarrOpen } from 'zarrita';
+import { open as zarrOpen, withMaybeConsolidatedMetadata, Location } from 'zarrita';
 import { createZarrArrayAdapter, flattenOmeAttrs } from '@vitessce/zarr-utils';
 import { ZarrNodeNotFoundError } from '@vitessce/error';
 
@@ -54,10 +54,21 @@ export function lowercaseAxisNames(rootAttrs) {
   return { ...rootAttrs, multiscales };
 }
 
-async function loadMultiscales(root) {
+async function withV3ConsolidatedMetadata(root) {
+  const store = await withMaybeConsolidatedMetadata(root.store, { format: 'v3' });
+  if (store === root.store) {
+    return null;
+  }
+  return new Location(store, root.path);
+}
+
+async function loadMultiscales(storeRoot) {
+  const consolidatedRoot = await withV3ConsolidatedMetadata(storeRoot);
+  const root = consolidatedRoot ?? storeRoot;
+  const openNode = consolidatedRoot ? zarrOpen.v3 : zarrOpen;
   let rootAttrs;
   try {
-    rootAttrs = (await zarrOpen(root)).attrs;
+    rootAttrs = (await openNode(root, consolidatedRoot ? { kind: 'group' } : undefined)).attrs;
   } catch (e) {
     if (e.name === 'NodeNotFoundError') {
       throw new ZarrNodeNotFoundError(root.path);
@@ -90,7 +101,7 @@ async function loadMultiscales(root) {
   }
 
   const data = paths
-    .map(path => zarrOpen(root.resolve(path), { kind: 'array' }));
+    .map(path => openNode(root.resolve(path), { kind: 'array' }));
   return {
     data: (await Promise.all(data)),
     rootAttrs,

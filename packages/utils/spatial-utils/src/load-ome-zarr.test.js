@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { lowercaseAxisNames } from './load-ome-zarr.js';
+import { root as zarrRoot } from 'zarrita';
+import { lowercaseAxisNames, loadOmeZarr } from './load-ome-zarr.js';
 
 describe('lowercaseAxisNames', () => {
   it('lowercases axis objects and keeps their other properties', () => {
@@ -41,5 +42,89 @@ describe('lowercaseAxisNames', () => {
     expect(lowercaseAxisNames(colliding).multiscales[0].axes).toEqual(['x', 'X']);
     const v02 = { multiscales: [{ datasets: [{ path: '0' }] }] };
     expect(lowercaseAxisNames(v02)).toEqual(v02);
+  });
+});
+
+describe('loadOmeZarr', () => {
+  function arrayMetadata(shape) {
+    return {
+      zarr_format: 3,
+      node_type: 'array',
+      shape,
+      data_type: 'uint16',
+      chunk_grid: { name: 'regular', configuration: { chunk_shape: [1, 64, 64] } },
+      chunk_key_encoding: { name: 'default', configuration: { separator: '/' } },
+      codecs: [{ name: 'bytes', configuration: { endian: 'little' } }],
+      fill_value: 0,
+      attributes: {},
+      dimension_names: ['c', 'y', 'x'],
+    };
+  }
+
+  const attributes = {
+    ome: {
+      version: '0.5',
+      multiscales: [{
+        axes: [
+          { name: 'c', type: 'channel' },
+          { name: 'y', type: 'space' },
+          { name: 'x', type: 'space' },
+        ],
+        datasets: [
+          { path: '0', coordinateTransformations: [{ type: 'scale', scale: [1, 1, 1] }] },
+          { path: '1', coordinateTransformations: [{ type: 'scale', scale: [1, 2, 2] }] },
+        ],
+      }],
+    },
+  };
+
+  function createStore(files) {
+    const encoder = new TextEncoder();
+    const requested = [];
+    return {
+      requested,
+      async get(key) {
+        requested.push(key);
+        return key in files ? encoder.encode(JSON.stringify(files[key])) : undefined;
+      },
+    };
+  }
+
+  const levels = {
+    '/0/zarr.json': arrayMetadata([2, 128, 128]),
+    '/1/zarr.json': arrayMetadata([2, 64, 64]),
+  };
+
+  it('reads level metadata from v3 consolidated metadata in one request', async () => {
+    const store = createStore({
+      '/zarr.json': {
+        zarr_format: 3,
+        node_type: 'group',
+        attributes,
+        consolidated_metadata: {
+          kind: 'inline',
+          must_understand: false,
+          metadata: {
+            0: levels['/0/zarr.json'],
+            1: levels['/1/zarr.json'],
+          },
+        },
+      },
+    });
+    const { data, metadata } = await loadOmeZarr(zarrRoot(store));
+    expect(store.requested).toEqual(['/zarr.json']);
+    expect(data.map(source => source.shape)).toEqual([[2, 128, 128], [2, 64, 64]]);
+    expect(metadata.multiscales[0].datasets).toHaveLength(2);
+  });
+
+  it('reads each level when the store has no consolidated metadata', async () => {
+    const store = createStore({
+      '/zarr.json': { zarr_format: 3, node_type: 'group', attributes },
+      ...levels,
+    });
+    const { data } = await loadOmeZarr(zarrRoot(store));
+    expect(store.requested).toContain('/0/zarr.json');
+    expect(store.requested).toContain('/1/zarr.json');
+    expect(data.map(source => source.shape)).toEqual([[2, 128, 128], [2, 64, 64]]);
   });
 });
