@@ -125,8 +125,8 @@ catalogs:
       specifier: ^3.1.4
       version: 3.2.4
     '@zarrita/storage':
-      specifier: 0.2.0
-      version: 0.2.0
+      specifier: 0.2.1
+      version: 0.2.1
     apache-arrow:
       specifier: ^17.0.0
       version: 17.0.0
@@ -236,8 +236,8 @@ catalogs:
       specifier: ^3.1.4
       version: 3.2.4
     zarrita:
-      specifier: 0.7.5
-      version: 0.7.5
+      specifier: 0.7.7
+      version: 0.7.7
     zod:
       specifier: ^3.21.4
       version: 3.22.4
@@ -564,13 +564,13 @@ importers:
         version: link:../utils/zarr-utils
       '@zarrita/storage':
         specifier: 'catalog:'
-        version: 0.2.0
+        version: 0.2.1
       fetch-jsonp:
         specifier: ^1.4.0
         version: 1.4.0
       zarrita:
         specifier: 'catalog:'
-        version: 0.7.5
+        version: 0.7.7
 
   packages/constants:
     dependencies:
@@ -744,7 +744,7 @@ importers:
         version: 4.17.21
       zarrita:
         specifier: 'catalog:'
-        version: 0.7.5
+        version: 0.7.7
       zod:
         specifier: 'catalog:'
         version: 3.22.4
@@ -886,7 +886,7 @@ importers:
         version: 0.6.1
       zarrita:
         specifier: 'catalog:'
-        version: 0.7.5
+        version: 0.7.7
     devDependencies:
       '@tanstack/react-query':
         specifier: 'catalog:'
@@ -896,7 +896,7 @@ importers:
         version: link:../../types
       '@zarrita/storage':
         specifier: 'catalog:'
-        version: 0.2.0
+        version: 0.2.1
 
   packages/file-types/zarr:
     dependencies:
@@ -944,7 +944,7 @@ importers:
         version: 0.6.1
       zarrita:
         specifier: 'catalog:'
-        version: 0.7.5
+        version: 0.7.7
     devDependencies:
       '@vitessce/types':
         specifier: workspace:*
@@ -1790,7 +1790,7 @@ importers:
         version: 0.16.0(@deck.gl/core@8.8.27)(@deck.gl/geo-layers@8.8.27(@deck.gl/core@8.8.27)(@deck.gl/extensions@8.8.27(@deck.gl/core@8.8.27)(@luma.gl/constants@8.5.21)(@luma.gl/core@8.5.21)(gl-matrix@3.4.3))(@deck.gl/layers@8.8.27(@deck.gl/core@8.8.27)(@loaders.gl/core@3.2.10)(@luma.gl/core@8.5.21))(@deck.gl/mesh-layers@8.8.27(@deck.gl/core@8.8.27)(@loaders.gl/images@3.2.10)(@luma.gl/core@8.5.21)(@luma.gl/engine@8.5.21)(@luma.gl/gltools@8.5.21)(@luma.gl/webgl@8.5.21))(@loaders.gl/core@3.2.10)(@loaders.gl/gltf@3.2.10)(@loaders.gl/images@3.2.10)(@luma.gl/core@8.5.21)(@luma.gl/engine@8.5.21)(@luma.gl/gltools@8.5.21)(@luma.gl/shadertools@8.5.21)(@luma.gl/webgl@8.5.21))(@deck.gl/layers@8.8.27(@deck.gl/core@8.8.27)(@loaders.gl/core@3.2.10)(@luma.gl/core@8.5.21))(@deck.gl/react@8.8.27(@deck.gl/core@8.8.27)(@types/react@19.1.6)(react-dom@19.2.6(react@19.2.6))(react@19.2.6))(@luma.gl/constants@8.5.21)(@luma.gl/core@8.5.21)(@luma.gl/engine@8.5.21)(@luma.gl/webgl@8.5.21)(react@19.2.6)
       zarrita:
         specifier: 'catalog:'
-        version: 0.7.5
+        version: 0.7.7
     devDependencies:
       '@types/react':
         specifier: 'catalog:'
@@ -1936,7 +1936,7 @@ importers:
         version: 9.5.2
       zarrita:
         specifier: 'catalog:'
-        version: 0.7.5
+        version: 0.7.7
 
   packages/utils/zarr-utils:
     dependencies:
@@ -1945,13 +1945,13 @@ importers:
         version: link:../../globals
       '@zarrita/storage':
         specifier: 'catalog:'
-        version: 0.2.0
+        version: 0.2.1
       hdf5-as-virtual-zarr:
         specifier: 'catalog:'
         version: 0.2.2
       zarrita:
         specifier: 'catalog:'
-        version: 0.7.5
+        version: 0.7.7
     devDependencies:
       unzipit:
         specifier: ^2.0.1
@@ -2808,7 +2808,7 @@ importers:
         version: 1.0.7
       zarrita:
         specifier: 'catalog:'
-        version: 0.7.5
+        version: 0.7.7
     devDependencies:
       '@react-three/drei':
         specifier: 'catalog:'
@@ -3146,7 +3146,7 @@ importers:
         version: link:../utils/zarr-utils
       '@zarrita/storage':
         specifier: 'catalog:'
-        version: 0.2.0
+        version: 0.2.1
       clsx:
         specifier: 'catalog:'
         version: 1.2.1
@@ -3179,7 +3179,7 @@ importers:
         version: 9.0.1
       zarrita:
         specifier: 'catalog:'
-        version: 0.7.5
+        version: 0.7.7
       zustand:
         specifier: 'catalog:'
         version: 5.0.5(@types/react@19.1.6)(immer@9.0.15)(react@19.2.6)(use-sync-external-store@1.6.0(react@19.2.6))
@@ -8186,8 +8186,8 @@ packages:
   '@zarrita/storage@0.1.4':
     resolution: {integrity: sha512-qURfJAQcQGRfDQ4J9HaCjGaj3jlJKc66bnRk6G/IeLUsM7WKyG7Bzsuf1EZurSXyc0I4LVcu6HaeQQ4d3kZ16g==}
 
-  '@zarrita/storage@0.2.0':
-    resolution: {integrity: sha512-855ZXqtnds7spnT8vNvD+MXa3QExP1m2GqShe8yt7uZXHnQLgJHgkpVwFjE1B0KDDRO0ki09hmk6OboTaIfPsQ==}
+  '@zarrita/storage@0.2.1':
+    resolution: {integrity: sha512-IdRYg9hFUXEvZ2KFtJktOMRtzCWIT7In0UU+LFSZejoeUBH/b89Ok9FodLM7Qx9cQGt1ASD9AK9LFogaNzLGhQ==}
 
   abab@1.0.4:
     resolution: {integrity: sha512-I+Wi+qiE2kUXyrRhNsWv6XsjUTBJjSoVSctKNBfLG5zG/Xe7Rjbxf13+vqYHNTwHaFU+FtSlVxOCTiMEVtPv0A==}
@@ -15762,12 +15762,12 @@ packages:
     resolution: {integrity: sha512-gsq2PdJIWWGhx5kcdWStvNWit9FVdTewm4SEG7gFskWs+XCVaULt9+BwuoBtJiRE8eo3L1IPAOrbByNLtLtIlg==}
     engines: {node: '>=12'}
 
-  unzipit@2.0.0:
-    resolution: {integrity: sha512-DVeVIWUZCAQPNzm5sB0hpsG1GygTTdBnzNtYYEpInkttx5evkyqRgZi6rTczoySqp8hO5jHVKzrH0f23X8FZLg==}
-    engines: {node: '>=18'}
-
   unzipit@2.0.3:
     resolution: {integrity: sha512-e6+ftgSQRj9Hwf2mIWFwYIGqBoKV7AziG/d7pep2Uv3NCzHbhLO5d9dGRwpahVlnpQ7aQC+5kWk72dnWocdYyA==}
+    engines: {node: '>=18'}
+
+  unzipit@2.1.1:
+    resolution: {integrity: sha512-GNIM737c1VV8Z5VD2gSs3SERnqe7KS+dHAmqN9GzdXHB3k4NfXcgNv0+z0br7gJZdhJvv8+MCxBwLvRy7fOhyg==}
     engines: {node: '>=18'}
 
   update-browserslist-db@1.1.3:
@@ -16502,8 +16502,8 @@ packages:
   zarrita@0.5.2:
     resolution: {integrity: sha512-BN/miFnvBuVqLLObrI08crkbyi+Oc/HWZpgCmWusrWUNIauIV9vR5zlvpSAnhOjZwjomEKFb728K7ax7FiDgJQ==}
 
-  zarrita@0.7.5:
-    resolution: {integrity: sha512-ZriOSEne+Wf2iuM0yjDZvUKpHNlug3dO7qJ6mAxXoOgsYV18DPOkAkwB9e0rf21bHcKcOffFuwoZwn5g6pvUeA==}
+  zarrita@0.7.7:
+    resolution: {integrity: sha512-OxqPFBEHbqtupl3Y9ZX37nXrAbk0UljXdr6ykHiFaz/1vXnb9/EYHXCWjPQ3syc4Ssdu//s8INVgeJHThMF8dA==}
 
   zod-to-json-schema@3.21.1:
     resolution: {integrity: sha512-y5g0MPxDq+YG/T+cHGPYH4PcBpyCqwK6wxeJ76MR563y0gk/14HKfebq8xHiItY7lkc9GDFygCnkvNDTvAhYAg==}
@@ -23358,10 +23358,10 @@ snapshots:
       reference-spec-reader: 0.2.0
       unzipit: 1.4.3
 
-  '@zarrita/storage@0.2.0':
+  '@zarrita/storage@0.2.1':
     dependencies:
       reference-spec-reader: 0.2.0
-      unzipit: 2.0.0
+      unzipit: 2.1.1
 
   abab@1.0.4: {}
 
@@ -26966,7 +26966,7 @@ snapshots:
 
   hdf5-as-virtual-zarr@0.2.2:
     dependencies:
-      '@zarrita/storage': 0.2.0
+      '@zarrita/storage': 0.2.1
       quick-lru: 8.0.0
       reference-spec-reader: 0.2.0
 
@@ -32664,9 +32664,9 @@ snapshots:
     dependencies:
       uzip-module: 1.0.3
 
-  unzipit@2.0.0: {}
-
   unzipit@2.0.3: {}
+
+  unzipit@2.1.1: {}
 
   update-browserslist-db@1.1.3(browserslist@4.25.0):
     dependencies:
@@ -33690,9 +33690,9 @@ snapshots:
       '@zarrita/storage': 0.1.4
       numcodecs: 0.3.2
 
-  zarrita@0.7.5:
+  zarrita@0.7.7:
     dependencies:
-      '@zarrita/storage': 0.2.0
+      '@zarrita/storage': 0.2.1
       numcodecs: 0.3.2
 
   zod-to-json-schema@3.21.1(zod@3.22.4):

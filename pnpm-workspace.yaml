@@ -20,8 +20,8 @@ catalog:
   "@hms-dbmi/viv": ~0.16.0
   "clsx": ^1.1.1
   # Zarrita
-  "zarrita": 0.7.5
-  "@zarrita/storage": 0.2.0
+  "zarrita": 0.7.7
+  "@zarrita/storage": 0.2.1
   "hdf5-as-virtual-zarr": 0.2.2
   # D3
   "d3-array": ^2.4.0
