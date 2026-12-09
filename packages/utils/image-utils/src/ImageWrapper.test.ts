@@ -334,6 +334,37 @@ describe('ImageWrapper', () => {
     });
   });
 
+  describe('getData', () => {
+    function createSourceWithPhysicalSizes() {
+      return {
+        ...createTiffPixelSource({ shape: [1, 2, 4, 64, 64] }),
+        meta: { physicalSizes: { x: { size: 0.5, unit: 'µm' } } },
+      };
+    }
+
+    it('returns the same stripped array on repeated calls', () => {
+      const source = createSourceWithPhysicalSizes();
+      const wrapper = createTiffWrapper([source]);
+      const first = wrapper.getData() as any[];
+      expect(wrapper.getData()).toBe(first);
+      expect(first[0]).not.toBe(source);
+      expect(first[0].meta.physicalSizes).toBeUndefined();
+      expect(source.meta.physicalSizes).toBeDefined();
+    });
+
+    it('strips again when the loader data changes', () => {
+      const wrapper = createTiffWrapper([createSourceWithPhysicalSizes()]);
+      const first = wrapper.getData();
+      wrapper.vivLoader = { ...wrapper.vivLoader, data: [createSourceWithPhysicalSizes()] } as any;
+      expect(wrapper.getData()).not.toBe(first);
+    });
+
+    it('returns the unstripped data when asked', () => {
+      const wrapper = createTiffWrapper([createSourceWithPhysicalSizes()]);
+      expect(wrapper.getData(false)).toBe(wrapper.vivLoader.data);
+    });
+  });
+
   describe('isInterleaved', () => {
     it('detects viv\'s interleaved _c dimension', () => {
       const rgb = createTiffPixelSource({ labels: ['t', 'c', 'z', 'y', 'x', '_c'], shape: [1, 1, 1, 64, 64, 3] });
