@@ -2,9 +2,10 @@ import { AbstractTwoStepLoader, LoaderResult } from '@vitessce/abstract';
 import { fetchZarrNgInfo } from './utils.js';
 
 /**
- * Loader for obsSegmentations.ng-zarr: a segmentation volume stored as
- * Zarr / OME-Zarr (v0.4 or v0.5), read directly by Neuroglancer, with
- */
+* Loader for obsSegmentations.ng-zarr: a segmentation (label) volume stored
+* as Zarr / OME-Zarr (v0.4 or v0.5), read directly by Neuroglancer.
+* Meshes for 3D rendering are added as a separate obsSegmentations.ng-precomputed file.
+*/
 export default class NgZarrSegmentationsDataLoader extends AbstractTwoStepLoader {
   async load() {
     const { url, requestInit, options } = this;
