@@ -1,5 +1,6 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import {
+  initializeRasterLayersAndChannels,
   coordinateTransformationsToMatrix,
   normalizeCoordinateTransformations,
   getSwapAxesMatrix,
@@ -899,5 +900,42 @@ describe('Spatial.js', () => {
         coordinateTransformations: [{ type: 'identity' }],
       })).toBeUndefined();
     });
+  });
+});
+
+describe('initializeRasterLayersAndChannels', () => {
+  function createLayer(channels) {
+    const source = {
+      shape: [2, 8, 8],
+      labels: ['c', 'y', 'x'],
+      dtype: 'Uint16',
+      getRaster: vi.fn(async () => ({ data: new Uint16Array(64).fill(7), width: 8, height: 8 })),
+    };
+    const layer = {
+      name: 'Image',
+      channels,
+      loaderCreator: async () => ({ data: [source], metadata: {}, channels: ['A', 'B'] }),
+    };
+    return { source, layer };
+  }
+
+  it('reads no channel statistics when every default channel has a slider', async () => {
+    const { source, layer } = createLayer([
+      { selection: { c: 0 }, slider: [0, 100], color: [255, 0, 0] },
+      { selection: { c: 1 }, slider: [5, 50], color: [0, 255, 0] },
+    ]);
+    const [autoImageLayers] = await initializeRasterLayersAndChannels([layer], undefined);
+    expect(source.getRaster).not.toHaveBeenCalled();
+    expect(autoImageLayers[0].channels.map(c => c.slider)).toEqual([[0, 100], [5, 50]]);
+  });
+
+  it('reads channel statistics when a default channel has no slider', async () => {
+    const { source, layer } = createLayer([
+      { selection: { c: 0 }, slider: [0, 100], color: [255, 0, 0] },
+    ]);
+    const [autoImageLayers] = await initializeRasterLayersAndChannels([layer], undefined);
+    expect(source.getRaster).toHaveBeenCalledTimes(2);
+    expect(autoImageLayers[0].channels[0].slider).toEqual([0, 100]);
+    expect(autoImageLayers[0].channels[1].slider).toBeDefined();
   });
 });

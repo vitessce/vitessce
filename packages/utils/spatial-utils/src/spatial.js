@@ -245,16 +245,20 @@ export function isInterleaved(shape) {
  * @returns {object[]} An array of selected channels with default
  * domain/slider settings.
  */
-export async function initializeLayerChannels(loader, use3d) {
+export async function initializeLayerChannels(loader, use3d, channelOverrides) {
   const result = [];
   const source = getSourceFromLoader(loader);
   // Add channel automatically as the first avaialable value for each dimension.
   let defaultSelection = buildDefaultSelection(source);
   defaultSelection = isInterleaved(source.shape)
     ? [{ ...defaultSelection[0], c: 0 }] : defaultSelection;
-  const stats = await getMultiSelectionStats({
-    loader: loader.data, selections: defaultSelection, use3d,
-  });
+  const hasAllSliders = defaultSelection
+    .every((selection, i) => Array.isArray(channelOverrides?.[i]?.slider));
+  const stats = (isRgb(loader, null) || hasAllSliders)
+    ? { domains: [], sliders: [] }
+    : await getMultiSelectionStats({
+      loader: loader.data, selections: defaultSelection, use3d,
+    });
 
   const domains = isRgb(loader, null)
     ? [[0, 255], [0, 255], [0, 255]]
@@ -320,7 +324,9 @@ export async function initializeRasterLayersAndChannels(
     // Midpoint of images list as default image to show.
     const layerIndex = Math.floor(rasterLayers.length / 2);
     const loader = nextImageLoaders[layerIndex];
-    const autoImageLayerDefPromise = initializeLayerChannels(loader)
+    const autoImageLayerDefPromise = initializeLayerChannels(
+      loader, undefined, nextImageMetaAndLayers[layerIndex].channels,
+    )
       .then(channels => Promise.resolve({
         type: nextImageMetaAndLayers[layerIndex]?.metadata?.isBitmask ? 'bitmask' : 'raster',
         index: layerIndex,
@@ -341,7 +347,9 @@ export async function initializeRasterLayersAndChannels(
     for (let i = 0; i < globalIndicesOfRenderLayers.length; i++) {
       const layerIndex = globalIndicesOfRenderLayers[i];
       const loader = nextImageLoaders[layerIndex];
-      const autoImageLayerDefPromise = initializeLayerChannels(loader)
+      const autoImageLayerDefPromise = initializeLayerChannels(
+        loader, undefined, nextImageMetaAndLayers[layerIndex].channels,
+      )
         // eslint-disable-next-line no-loop-func
         .then(channels => Promise.resolve({
           type: nextImageMetaAndLayers[layerIndex]?.metadata?.isBitmask ? 'bitmask' : 'raster',
