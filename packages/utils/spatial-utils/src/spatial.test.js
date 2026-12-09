@@ -929,12 +929,13 @@ describe('initializeRasterLayersAndChannels', () => {
     expect(autoImageLayers[0].channels.map(c => c.slider)).toEqual([[0, 100], [5, 50]]);
   });
 
-  it('reads channel statistics when a default channel has no slider', async () => {
+  it('reads channel statistics only for default channels without a slider', async () => {
     const { source, layer } = createLayer([
       { selection: { c: 0 }, slider: [0, 100], color: [255, 0, 0] },
     ]);
     const [autoImageLayers] = await initializeRasterLayersAndChannels([layer], undefined);
-    expect(source.getRaster).toHaveBeenCalledTimes(2);
+    expect(source.getRaster).toHaveBeenCalledTimes(1);
+    expect(source.getRaster.mock.calls[0][0].selection).toEqual({ c: 1 });
     expect(autoImageLayers[0].channels[0].slider).toEqual([0, 100]);
     expect(autoImageLayers[0].channels[1].slider).toBeDefined();
   });
