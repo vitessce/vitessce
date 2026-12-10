@@ -6,7 +6,7 @@ import {
 function generateJainKidneyDecimatedConfig() {
   const config = new VitessceConfig({
     schemaVersion: '1.0.16',
-    name: 'McLaughlin et al. 2025',
+    name: 'Light-sheet microscopy Human kidney (McLaughlin et al., 2025)',
     // name: 'Jain Kidney Decimated 2024',
     description: '3D mapping of human nephrons reveals glomerular communities connected by extensive nerve networks, coordinating kidney function and changing with development and disease.',
   });

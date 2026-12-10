@@ -1,6 +1,6 @@
 export const kuppe2022nature = {
   version: '1.0.15',
-  name: 'Kuppe et al., 2022 Nature',
+  name: '10x Genomics Visium Human heart (Kuppe et al., Nature 2022)',
   description: 'Spatial multi-omic map of human myocardial infarction. Visium slide from patient P9, region GT/IZ_P9',
   datasets: [{
     uid: 'kuppe_2022_nature',

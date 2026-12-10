@@ -10,7 +10,7 @@ import {
 function generateNeuroglancerWashUKidneyConfig() {
   const config = new VitessceConfig({
     schemaVersion: '1.0.16',
-    name: 'Melanoma',
+    name: 'Light-sheet microscopy Human kidney (McLaughlin et al., 2025)',
   });
 
   const dataset = config.addDataset('My dataset');

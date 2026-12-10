@@ -1883,7 +1883,7 @@ const annotationStory = {
 };
 
 export const annotationsDemoSpraggins = {
-  name: 'Annotation Frames — Spraggins 2020 Kidney (embedded)',
+  name: 'Fluorescence microscopy Human kidney',
   description: 'Reference example of embedded annotation frames: frames are defined directly inline in this config rather than fetched from a separate file. Compare with the data-mode version of this demo.',
   version: '1.0.18',
   initStrategy: 'auto',

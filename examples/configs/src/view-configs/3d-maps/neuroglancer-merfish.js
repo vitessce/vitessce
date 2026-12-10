@@ -9,7 +9,7 @@ import {
 function generateNeuroglancerMerfish() {
   const config = new VitessceConfig({
     schemaVersion: '1.0.18',
-    name: 'MERFISH mouse ileum dataset',
+    name: 'MERFISH Mouse ileum (Petukhov et al., Nature Biotechnology 2022)',
   });
 
   const sdataUrl = 'https://data-2.vitessce.io/data/moffitt/merfish_mouse_ileum.sdata.zarr';

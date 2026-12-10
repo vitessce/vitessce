@@ -1,6 +1,6 @@
 export const humanLymphNode10xVisium = {
   version: '1.0.15',
-  name: 'Human lymph node, 10X Genomics',
+  name: '10x Genomics Visium Human lymph node',
   description: 'Visium Spatial Gene Expression data from 10x Genomics',
   initStrategy: 'auto',
   datasets: [

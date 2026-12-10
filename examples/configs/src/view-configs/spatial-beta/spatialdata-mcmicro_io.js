@@ -12,7 +12,7 @@ import {
 function generateMcmicroIoConfig() {
   const config = new VitessceConfig({
     schemaVersion: '1.0.16',
-    name: 'Schapiro et al., Nature Methods 2022',
+    name: 'CyCIF Human lung adenocarcinoma (Schapiro et al., Nature Methods 2022)',
     description: 'Small lung adenocarcinoma specimen from a tissue microarray (TMA), imaged using CyCIF.',
   });
   const baseUrl = 'https://storage.googleapis.com/vitessce-demo-data/spatialdata-september-2023/mcmicro_io.zarr';

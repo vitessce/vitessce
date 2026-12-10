@@ -1,6 +1,6 @@
 export const salcher2022 = {
   version: '1.0.15',
-  name: 'Salcher et al., Cancer Cell 2022',
+  name: 'Human lung cancer (Salcher et al., Cancer Cell 2022)',
   description: 'Extended single-cell lung cancer atlas (LuCA) containing over one million cells',
   datasets: [
     {

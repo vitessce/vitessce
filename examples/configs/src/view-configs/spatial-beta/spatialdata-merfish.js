@@ -10,7 +10,7 @@ const sdataUrl = 'https://data-2.vitessce.io/data/moffitt/merfish_mouse_ileum.sd
 function generateMerfishConfig() {
   const vc = new VitessceConfig({
     schemaVersion: '1.0.18',
-    name: 'SpatialData with MERFISH data',
+    name: 'MERFISH Mouse ileum (Petukhov et al., Nature Biotechnology 2022)',
   });
 
   const withPoints = true;

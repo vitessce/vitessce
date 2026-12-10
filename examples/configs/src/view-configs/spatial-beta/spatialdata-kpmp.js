@@ -3,7 +3,7 @@
 // TODO: load shapes from sdata.zarr once an obsSegmentations loader is available
 export const spatialDataKpmp2023 = {
   version: '1.0.17',
-  name: 'SpatialData',
+  name: 'Human kidney (KPMP S-1905-017737)',
   description: '',
   datasets: [
     {

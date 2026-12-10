@@ -218,9 +218,13 @@ export function generateSpatialAcceleratedConfiguration(imageId, volumeZReductio
 export const saLsp1 = generateSpatialAcceleratedConfiguration('lsp-1');
 export const saLsp2 = generateSpatialAcceleratedConfiguration('lsp-2');
 export const saLsp3 = generateSpatialAcceleratedConfiguration('lsp-3');
-export const saKingsnake = generateSpatialAcceleratedConfiguration('kingsnake');
+export const saKingsnake = generateSpatialAcceleratedConfiguration('kingsnake', 'auto', {
+  name: 'X-ray CT Kingsnake (Open SciVis Datasets)',
+});
 export const saGloria = generateSpatialAcceleratedConfiguration('gloria');
-export const saIdr0062A = generateSpatialAcceleratedConfiguration('idr0062A');
+export const saIdr0062A = generateSpatialAcceleratedConfiguration('idr0062A', 'auto', {
+  name: 'Fluorescence microscopy Mouse blastocysts (Blin et al., PLoS Biology 2019)',
+});
 export const saIdr0101A = generateSpatialAcceleratedConfiguration('idr0101A');
 export const saIdr0048A = generateSpatialAcceleratedConfiguration('idr0048A');
 export const saIdr0048ANone = generateSpatialAcceleratedConfiguration('idr0048A', 'none');
@@ -229,14 +233,22 @@ export const saIdr0106 = generateSpatialAcceleratedConfiguration('idr0106');
 export const saIdr0106Tiff = generateSpatialAcceleratedConfiguration('idr0106-tiff');
 export const saBrainTiff = generateSpatialAcceleratedConfiguration('brain-tiff');
 export const saLucaTiff = generateSpatialAcceleratedConfiguration('luca-tiff');
-export const saWashuKidneyTiff = generateSpatialAcceleratedConfiguration('washu-kidney-tiff');
+export const saWashuKidneyTiff = generateSpatialAcceleratedConfiguration('washu-kidney-tiff', 'auto', {
+  name: 'Light-sheet microscopy Human kidney (McLaughlin et al., 2025)',
+});
 export const saIdr0048A9846152 = generateSpatialAcceleratedConfiguration('idr0048A-9846152');
-export const saHubmapLymphNodeTiff = generateSpatialAcceleratedConfiguration('hubmap-lymph-node-tiff');
+export const saHubmapLymphNodeTiff = generateSpatialAcceleratedConfiguration('hubmap-lymph-node-tiff', 'auto', {
+  name: 'Light-sheet microscopy Human lymph node (HBM443.QMZS.483)',
+});
 export const saIdr0066 = generateSpatialAcceleratedConfiguration('idr0066');
 export const saIdr0044A = generateSpatialAcceleratedConfiguration('idr0044A');
-export const saHubmapThymusTiff = generateSpatialAcceleratedConfiguration('hubmap-thymus-tiff');
+export const saHubmapThymusTiff = generateSpatialAcceleratedConfiguration('hubmap-thymus-tiff', 'auto', {
+  name: 'Light-sheet microscopy Human thymus (HBM945.XPKJ.998)',
+});
 export const saIdr0157 = generateSpatialAcceleratedConfiguration('idr0157');
-export const saHubmapSpleenTiff = generateSpatialAcceleratedConfiguration('hubmap-spleen-tiff');
+export const saHubmapSpleenTiff = generateSpatialAcceleratedConfiguration('hubmap-spleen-tiff', 'auto', {
+  name: 'Light-sheet microscopy Human spleen (HBM759.DQHR.327)',
+});
 export const saIdr0062A6001257 = generateSpatialAcceleratedConfiguration('idr0062A-6001257');
 export const saHubmapLymphNodeImcTiff = generateSpatialAcceleratedConfiguration('hubmap-lymph-node-imc-tiff');
 export const saKiemenHeTiff = generateSpatialAcceleratedConfiguration('kiemen-he-tiff');

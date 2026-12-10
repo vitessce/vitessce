@@ -4,7 +4,7 @@ function getConfig() {
   // Instantiate a view config object.
   const vc = new vapi.VitessceConfig({
     schemaVersion: '1.0.15',
-    name: 'HBM485.TBWH.322',
+    name: 'snATAC-seq Human large intestine (HBM485.TBWH.322)',
     description: 'Large intestine snATAC-seq HuBMAP dataset with genomic data visualization powered by HiGlass',
   });
   // Add a dataset and its files.

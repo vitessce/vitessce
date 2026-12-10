@@ -1,5 +1,5 @@
 export const wang2018 = {
-  name: 'Wang et al., Scientific Reports 2018',
+  name: 'MERFISH (Wang et al., Scientific Reports 2018)',
   version: '1.0.15',
   description: 'Multiplexed imaging of high-density libraries of RNAs with MERFISH and expansion microscopy',
   public: true,

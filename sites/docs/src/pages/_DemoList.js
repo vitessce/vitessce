@@ -39,7 +39,21 @@ function ExampleCard({ configKey, config, baseUrl, theme }) {
 }
 
 // Compact, horizontal card used on the sectioned Examples page.
-function CompactExampleCard({ configKey, config, baseUrl, theme }) {
+// Config names follow the format
+// "{Technology} {Species} {tissue/organ} ({HuBMAP ID or Last et al., Journal YYYY})".
+// Within a technology group, the technology repeats the group heading, so strip it.
+// Only strip when the remainder starts a new part of the title (a capitalized
+// species or the parenthetical), so that e.g. "10x Genomics Visium + Xenium ..."
+// is left intact within the "10x Genomics Visium" group.
+function getTitleWithoutPrefix(name, prefix) {
+  if (!prefix || !name.startsWith(`${prefix} `)) {
+    return name;
+  }
+  const remainder = name.slice(prefix.length + 1);
+  return /^[A-Z(]/.test(remainder) ? remainder : name;
+}
+
+function CompactExampleCard({ configKey, config, baseUrl, theme, titlePrefix }) {
   const imgSrc = useBaseUrl(`/img/examples/${theme}/${configKey}.png`);
   const pills = pillsByConfigKey[configKey] || [];
   const imgRef = useRef(null);
@@ -59,7 +73,6 @@ function CompactExampleCard({ configKey, config, baseUrl, theme }) {
     <a
       href={`${baseUrl}${configKey}`}
       className={styles.compactCard}
-      title={config.description}
     >
       {hasImageError ? (
         <span className={clsx(styles.compactCardImage, styles.compactCardImagePlaceholder)}>
@@ -76,8 +89,9 @@ function CompactExampleCard({ configKey, config, baseUrl, theme }) {
         />
       )}
       <div className={styles.compactCardBody}>
-        <span className={styles.compactCardTitle}>{config.name}</span>
-        <span className={styles.compactCardDescription}>{config.description}</span>
+        <span className={styles.compactCardTitle}>
+          {getTitleWithoutPrefix(config.name, titlePrefix)}
+        </span>
         {pills.length > 0 && (
           <span className={styles.compactCardTags}>
             {pills.map(pill => (
@@ -215,6 +229,7 @@ function ExampleSubsection({ subsection, gridProps }) {
                     config={configs[configKey]}
                     baseUrl={gridProps.baseUrl}
                     theme={gridProps.theme}
+                    titlePrefix={group.prefix}
                   />
                 ))}
               </div>
@@ -247,7 +262,8 @@ function DemoList(props) {
         <div className={styles.examplesPageHeaderText}>
           <h1>Example Visualizations</h1>
           <p>
-            Demonstration of Vitessce used to visualize single-cell multi-omics and spatial biology datasets.
+            Demonstration of Vitessce used to visualize single-cell multi-omics
+            and spatial biology datasets.
             Examples are organized by experimental technology, modality,
             data format, and specialized features.
           </p>

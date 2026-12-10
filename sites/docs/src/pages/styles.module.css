@@ -641,17 +641,14 @@
 /* Groups (e.g., technologies) flow into balanced columns */
 .examplesGroups {
   column-width: 300px;
-  column-gap: 0.75rem;
+  column-gap: 1.5rem;
   margin-top: 0.6rem;
 }
 
+/* No outline: groups are separated by whitespace only */
 .examplesGroup {
   break-inside: avoid;
-  margin-bottom: 0.75rem;
-  padding: 0.6rem 0.65rem 0.65rem;
-  border: 1px solid var(--vit-border-light);
-  border-radius: 8px;
-  background: var(--vit-bg-card);
+  margin-bottom: 1.25rem;
   scroll-margin-top: calc(var(--ifm-navbar-height) + 1rem);
 }
 
@@ -693,7 +690,6 @@
   gap: 0.2rem;
   padding: 0.65rem 0.85rem;
   border: 1px solid var(--vit-border-light);
-  border-left: 3px solid var(--ifm-color-primary);
   border-radius: 6px;
   background: var(--vit-bg-card);
   color: inherit !important;
@@ -738,9 +734,9 @@
 }
 
 .compactCardImage {
-  flex: 0 0 96px;
-  width: 96px;
-  height: 60px;
+  flex: 0 0 80px;
+  width: 80px;
+  height: 50px;
   object-fit: cover;
   border-radius: 4px;
   background: var(--vit-bg-secondary);
@@ -770,26 +766,18 @@
 
 .compactCardTitle {
   font-size: 0.8rem;
-  font-weight: 600;
+  font-weight: 500;
   line-height: 1.25;
-  color: var(--vit-text-primary);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.compactCard:hover .compactCardTitle {
-  color: var(--ifm-color-primary);
-}
-
-.compactCardDescription {
-  font-size: 0.7rem;
-  line-height: 1.3;
-  color: var(--vit-text-secondary);
+  /* Slightly lighter than the primary text color, to keep titles quiet. */
+  color: color-mix(in srgb, var(--vit-text-primary) 50%, var(--vit-text-secondary));
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
+}
+
+.compactCard:hover .compactCardTitle {
+  color: var(--ifm-color-primary);
 }
 
 .compactCardTags {
@@ -800,7 +788,8 @@
 }
 
 .exampleCardPill.compactCardPill {
-  font-size: 0.55rem;
+  font-size: 0.62rem;
+  line-height: 1.3;
   padding: 0.05rem 0.4rem;
 }
 
@@ -852,23 +841,34 @@
 }
 
 /* Tag pill colors */
-.exampleCardPill.spatial { background-color: #b8a036; }
-.exampleCardPill.imaging { background-color: #b8a036; }
-.exampleCardPill.csv { background-color: #8585d0; }
-.exampleCardPill.anndata { background-color: #54b576; }
-.exampleCardPill.omengff { background-color: #54b576; }
-.exampleCardPill.ometiff { background-color: #54b576; }
-.exampleCardPill.zarr { background-color: #c07abc; }
-.exampleCardPill.scalability { background-color: #d49040; }
-.exampleCardPill.multimodal { background-color: #d06888; }
-.exampleCardPill.nonspatial { background-color: #7a8ba0; }
-.exampleCardPill.mudata { background-color: #3f9a64; }
-.exampleCardPill.diagonal { background-color: #52acd4; }
-.exampleCardPill.mosaic { background-color: #4aa0c4; }
-.exampleCardPill._3d { background-color: #8aac3e; }
-.exampleCardPill.spatialdata { background-color: #40c4a0; }
-.exampleCardPill.xr { background-color: #8aac3e; }
-.exampleCardPill.meshes { background-color: #8aac3e; }
+.exampleCardPill.spatial { --pill-color: #b8a036; background-color: var(--pill-color); }
+.exampleCardPill.imaging { --pill-color: #b8a036; background-color: var(--pill-color); }
+.exampleCardPill.csv { --pill-color: #8585d0; background-color: var(--pill-color); }
+.exampleCardPill.anndata { --pill-color: #54b576; background-color: var(--pill-color); }
+.exampleCardPill.omengff { --pill-color: #54b576; background-color: var(--pill-color); }
+.exampleCardPill.ometiff { --pill-color: #54b576; background-color: var(--pill-color); }
+.exampleCardPill.zarr { --pill-color: #c07abc; background-color: var(--pill-color); }
+.exampleCardPill.scalability { --pill-color: #d49040; background-color: var(--pill-color); }
+.exampleCardPill.multimodal { --pill-color: #d06888; background-color: var(--pill-color); }
+.exampleCardPill.nonspatial { --pill-color: #7a8ba0; background-color: var(--pill-color); }
+.exampleCardPill.mudata { --pill-color: #3f9a64; background-color: var(--pill-color); }
+.exampleCardPill.diagonal { --pill-color: #52acd4; background-color: var(--pill-color); }
+.exampleCardPill.mosaic { --pill-color: #4aa0c4; background-color: var(--pill-color); }
+.exampleCardPill._3d { --pill-color: #8aac3e; background-color: var(--pill-color); }
+.exampleCardPill.spatialdata { --pill-color: #40c4a0; background-color: var(--pill-color); }
+.exampleCardPill.xr { --pill-color: #8aac3e; background-color: var(--pill-color); }
+.exampleCardPill.meshes { --pill-color: #8aac3e; background-color: var(--pill-color); }
+
+/* Subtle pills on the Examples page: a faint tint of the pill color with
+   colored text, instead of a solid fill with white text. */
+.compactCardTags .exampleCardPill.compactCardPill {
+  background-color: color-mix(in srgb, var(--pill-color) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--pill-color) 28%, transparent);
+  color: color-mix(in srgb, var(--pill-color) 70%, var(--vit-text-primary));
+  font-weight: 500;
+  text-transform: none;
+  letter-spacing: 0;
+}
 
 /* Small variant for blog demo list */
 .examplesGridSmall {

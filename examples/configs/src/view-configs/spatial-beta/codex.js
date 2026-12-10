@@ -10,7 +10,7 @@ import {
 function generateCodexConfig() {
   const config = new VitessceConfig({
     schemaVersion: '1.0.16',
-    name: 'HBM634.MSKL.575',
+    name: 'Akoya PhenoCycler Human large intestine (HBM634.MSKL.575)',
   });
   const dataset = config.addDataset('My dataset').addFile({
     fileType: 'image.ome-tiff',

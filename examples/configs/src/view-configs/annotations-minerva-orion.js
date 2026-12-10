@@ -2761,7 +2761,7 @@ const annotationStory = {
 };
 
 export const annotationsMinervaOrionCrc04 = {
-  name: 'Annotation Frames — Orion Multimodal CRC (Minerva compatibility)',
+  name: 'RareCyte Orion Human colorectal cancer (Lin et al., Nature Cancer 2023)',
   description: 'Demonstrates Minerva-story compatibility: Orion multimodal imaging (18-plex immunofluorescence + H&E) of a colorectal cancer specimen, presented as a guided annotation tour matching the original Minerva narrative.',
   version: '1.0.18',
   initStrategy: 'auto',

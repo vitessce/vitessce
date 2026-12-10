@@ -16,7 +16,7 @@ const vanderbiltBase = {
 export const spraggins2020 = {
   ...vanderbiltBase,
   version: '0.1.0',
-  name: 'Spraggins',
+  name: 'Fluorescence microscopy Human kidney',
   public: true,
   staticLayout: [
     {
@@ -44,7 +44,7 @@ export const spraggins2020 = {
 
 export const neumann2020 = {
   version: '1.0.1',
-  name: 'Neumann et al., 2020',
+  name: 'MALDI IMS Human kidney (HBM876.XNRH.336)',
   description: 'Four registered imaging modalities (PAS, IMS, AF) from HuBMAP collection HBM876.XNRH.336',
   datasets: [
     {

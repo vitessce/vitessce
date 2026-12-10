@@ -13,7 +13,7 @@ function createHabib2017(storeType) {
   }
   return {
     version: '1.0.17',
-    name: 'Habib et al., 2017 Nature Methods',
+    name: 'DroNc-seq Human brain (Habib et al., Nature Methods 2017)',
     description: 'Archived frozen adult human post-mortem brain tissue profiled by snRNA-seq (DroNc-seq)',
     datasets: [{
       uid: 'habib-2017',

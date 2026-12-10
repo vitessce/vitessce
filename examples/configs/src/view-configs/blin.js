@@ -1,4 +1,4 @@
-const blinName = 'Blin et al., PLoS Biol 2019';
+const blinName = 'Fluorescence microscopy Mouse blastocysts (Blin et al., PLoS Biology 2019)';
 const blinDescription = 'Mouse blastocysts imaged by confocal microscopy';
 export const blin2019 = {
   version: '1.0.17',
