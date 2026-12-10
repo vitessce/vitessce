@@ -44,7 +44,6 @@
     "clsx": "catalog:",
     "lodash-es": "catalog:",
     "math.gl": "catalog:",
-    "plur": "^5.1.0",
     "react-aria": "catalog:",
     "react-color-with-lodash": "^2.19.5"
   },

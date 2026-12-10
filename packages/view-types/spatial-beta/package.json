@@ -47,8 +47,6 @@
     "d3-array": "catalog:",
     "lodash-es": "catalog:",
     "math.gl": "catalog:",
-    "mathjs": "catalog:",
-    "plur": "^5.1.0",
     "react-aria": "catalog:",
     "short-number": "^1.0.6"
   },

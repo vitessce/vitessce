@@ -1,47 +1,64 @@
-import React, { Suspense, useMemo } from 'react';
+import React, { useEffect, useMemo, useRef } from 'react';
+import { useVegaEmbed } from 'react-vega';
 import { Handler } from 'vega-tooltip';
 import * as vegaImport from 'vega';
 import { useTooltipStyles } from '@vitessce/tooltip';
 import { getInterpolateFunction } from '@vitessce/legend';
-import ReactVega from './ReactVega.js';
-import { DATASET_NAME } from './utils.js';
+import { DATASET_NAME, renderTooltipContents } from './utils.js';
 import { VegaGlobalStyles } from './styles.js';
 
 // Register additional colormaps using vega.scheme().
 // Reference: https://vega.github.io/vega/docs/schemes/
 vegaImport.scheme('jet', getInterpolateFunction('jet'));
 
-// TODO: React.lazy is not working with Vitessce in the portal-ui.
-// For now, we can work around this by not using React.lazy,
-// but for performance benefits that come with lazy-loading
-// we should eventually try to resolve this issue.
-// const ReactVega = React.lazy(() => import('./ReactVega'));
-
 function isVega(spec) {
-  return spec.$schema === 'https://vega.github.io/schema/vega/v5.json';
-}
-
-function renderTooltipContents(tooltipText) {
-  const tableRows = Object.entries(tooltipText)
-    .map(([key, value]) => (
-      `<tr key=${key}>
-        <th>${key}</th>
-        <td>${value}</td>
-      </tr>`
-    ))
-    .join('');
-
-  return (
-    `<table>
-      <tbody>
-        ${tableRows}
-      </tbody>
-    </table>`
-  );
+  return spec.$schema?.startsWith('https://vega.github.io/schema/vega/') ?? false;
 }
 
 /**
- * A wrapper around the react-vega Vega component.
+ * Embeds the spec, and keeps the embedded view's data and signal listeners up to date.
+ * Only mounted once there is data, since the view is only created when the container
+ * element exists and is re-created when the spec or options change.
+ */
+function VegaEmbedPlot(props) {
+  const {
+    spec,
+    options,
+    data,
+    signalListeners,
+    onNewView,
+  } = props;
+  const ref = useRef(null);
+  const view = useVegaEmbed({ ref, spec, options })?.view;
+
+  useEffect(() => {
+    if (view) {
+      view.data(DATASET_NAME, data).runAsync();
+    }
+  }, [view, data]);
+
+  useEffect(() => {
+    if (!view || !signalListeners) {
+      return undefined;
+    }
+    const listeners = Object.entries(signalListeners);
+    listeners.forEach(([name, handler]) => view.addSignalListener(name, handler));
+    return () => {
+      listeners.forEach(([name, handler]) => view.removeSignalListener(name, handler));
+    };
+  }, [view, signalListeners]);
+
+  useEffect(() => {
+    if (view && typeof onNewView === 'function') {
+      onNewView(view);
+    }
+  }, [view, onNewView]);
+
+  return <div ref={ref} />;
+}
+
+/**
+ * A wrapper around vega-embed (via react-vega).
  * @param {object} props
  * @param {object} spec A vega or vega-lite spec.
  * @param {object[]} data The plot data as an array of objects.
@@ -67,9 +84,9 @@ export function VegaPlot(props) {
         offsetX: 10,
         offsetY: 10,
         // Use table element to match packages/tooltip/TooltipContent implementation.
-        formatTooltip: tooltipText => `
+        formatTooltip: (tooltipText, sanitize) => `
           <div class="${tooltipClasses.tooltipContent}">
-            ${renderTooltipContents(tooltipText)}
+            ${renderTooltipContents(tooltipText, sanitize)}
           </div>
         `,
       };
@@ -100,32 +117,29 @@ export function VegaPlot(props) {
     ),
   }), [partialSpec]);
 
-  const vegaComponent = useMemo(() => (
-    <>
-      <VegaGlobalStyles />
-      <ReactVega
-        spec={spec}
-        data={{
-          [DATASET_NAME]: data,
-        }}
-        signalListeners={signalListeners}
-        tooltip={tooltipHandler}
-        renderer={renderer}
-        scaleFactor={3}
-        // We need to force a re-render when the spec
-        // is the same except for changed width/height
-        // (to support responsive plots).
-        key={JSON.stringify({ width: spec.width, height: spec.height })}
-        onNewView={onNewView}
-      />
-    </>
-  ), [spec, data, signalListeners, tooltipHandler, renderer, onNewView]);
+  // Options for vega-embed. The scale factor applies to exported images.
+  const options = useMemo(() => ({
+    renderer,
+    tooltip: tooltipHandler,
+    scaleFactor: 3,
+  }), [renderer, tooltipHandler]);
 
   return (
     spec && data && data.length > 0 ? (
-      <Suspense fallback={<div>Loading...</div>}>
-        {vegaComponent}
-      </Suspense>
+      <>
+        <VegaGlobalStyles />
+        <VegaEmbedPlot
+          spec={spec}
+          options={options}
+          data={data}
+          signalListeners={signalListeners}
+          onNewView={onNewView}
+          // We need to force a re-render when the spec
+          // is the same except for changed width/height
+          // (to support responsive plots).
+          key={JSON.stringify({ width: spec.width, height: spec.height })}
+        />
+      </>
     ) : null
   );
 }

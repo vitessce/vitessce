@@ -36,7 +36,7 @@
     "@vitessce/vit-s": "workspace:*",
     "clsx": "catalog:",
     "lodash-es": "catalog:",
-    "react-virtualized": "^9.22.6",
+    "react-virtualized": "^10.0.2",
     "uuid": "catalog:",
     "react-aria": "catalog:"
   },

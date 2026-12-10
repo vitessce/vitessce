@@ -15,6 +15,9 @@ export function VegaGlobalStyles() {
           opacity: 0.9,
           fontSize: '12px',
           borderRadius: '4px',
+          // vega-tooltip 1.x sets pre-line, which renders the line breaks
+          // and indentation of our tooltip HTML as blank space.
+          whiteSpace: 'normal',
           '& > div': {
             backgroundColor: 'transparent',
           },

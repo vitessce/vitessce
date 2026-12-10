@@ -1,15 +1,9 @@
-import React, { useRef, useEffect, useState, type ComponentType } from 'react';
-import {
-  VariableSizeList as _VariableSizeList,
-  type VariableSizeList as VariableSizeListType,
-} from 'react-window'; // TODO: upgrade to v2
+import React, { useState } from 'react';
+import { List, type RowComponentProps } from 'react-window';
 import Autocomplete from '@mui/material/Autocomplete';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import { makeStyles } from 'tss-react/mui';
-
-// Cast to work around react-window types being incompatible with React 18 types.
-const VariableSizeList = _VariableSizeList as unknown as ComponentType<any>;
 
 export interface AutocompleteItem {
   label: string;
@@ -49,28 +43,20 @@ const useStyles = makeStyles()(() => ({
   },
 }));
 
-// Context to forward outer element props for the virtualized listbox.
-const OuterElementContext = React.createContext({});
+// Top and bottom padding of the listbox, as in the MUI Autocomplete listbox.
+const LISTBOX_PADDING = 8;
 
-const OuterElementType = React.forwardRef<
-  HTMLDivElement,
-  React.HTMLAttributes<HTMLDivElement>
->((props, ref) => {
-  const outerProps = React.useContext(OuterElementContext);
-  return <div ref={ref} {...props} {...outerProps} />;
-});
+// Each item is the array created by the renderOption function of the Autocomplete component.
+type ListRowProps = { items: any[] };
 
-function ListRow(props: { data: any[]; index: number; style: React.CSSProperties }) {
-  const { data, index, style } = props;
-  const dataSet = data[index];
+function ListRow(props: RowComponentProps<ListRowProps>) {
+  const { items, index, style } = props;
+  const [props0, option, getItemLabel] = items[index];
+  const { key, ...optionProps } = props0;
   const inlineStyle = {
     ...style,
-    top: (style.top as number) + 8,
+    top: ((style.top as number) ?? 0) + LISTBOX_PADDING,
   };
-
-  // This array is created by the renderOption function in the Autocomplete component.
-  const [props0, option, getItemLabel] = dataSet;
-  const { key, ...optionProps } = props0;
 
   return (
     <Typography key={key} component="li" {...optionProps} noWrap style={inlineStyle}>
@@ -79,45 +65,41 @@ function ListRow(props: { data: any[]; index: number; style: React.CSSProperties
   );
 }
 
-function useResetCache(itemCount: number) {
-  const ref = useRef<VariableSizeListType>(null);
-  useEffect(() => {
-    if (ref.current != null) {
-      ref.current.resetAfterIndex(0, true);
-    }
-  }, [itemCount]);
-  return ref;
-}
-
-// Virtualized listbox based on:
-// https://mui.com/material-ui/react-autocomplete/#virtualization
-const ListboxComponent = React.forwardRef<
+/**
+ * Virtualized listbox for the MUI Autocomplete `listbox` slot.
+ * The Autocomplete's `renderOption` must return `[props, option, getItemLabel]`.
+ * Based on https://mui.com/material-ui/react-autocomplete/#virtualization
+ */
+export const VirtualizedListbox = React.forwardRef<
   HTMLDivElement,
   React.HTMLAttributes<HTMLDivElement>
 >((props, ref) => {
-  const { children, ...other } = props;
+  const {
+    children, className, style, ...other
+  } = props;
 
   const items = children as any[];
   const itemCount = items.length;
-  const gridRef = useResetCache(itemCount);
 
+  // The wrapper receives the listbox props (role, ARIA, and event handlers)
+  // and the ref that the Autocomplete uses to scroll the highlighted option into view.
   return (
-    <div ref={ref}>
-      <OuterElementContext.Provider value={other}>
-        <VariableSizeList
-          height={Math.min(8, itemCount) * LIST_ROW_HEIGHT}
-          itemSize={() => LIST_ROW_HEIGHT}
-          width="100%"
-          innerElementType="ul"
-          outerElementType={OuterElementType as any}
-          overscanCount={5}
-          ref={gridRef}
-          itemCount={itemCount}
-          itemData={items}
-        >
-          {ListRow}
-        </VariableSizeList>
-      </OuterElementContext.Provider>
+    <div ref={ref} {...other}>
+      <List
+        className={className}
+        // Re-create the list when the items change, to reset its scroll position.
+        key={itemCount}
+        rowCount={itemCount}
+        rowHeight={LIST_ROW_HEIGHT}
+        rowComponent={ListRow}
+        rowProps={{ items }}
+        style={{
+          height: Math.min(8, itemCount) * LIST_ROW_HEIGHT + 2 * LISTBOX_PADDING,
+          width: '100%',
+        }}
+        overscanCount={5}
+        tagName="ul"
+      />
     </div>
   );
 });
@@ -181,7 +163,7 @@ export function SimpleAutocomplete(props: SimpleAutocompleteProps) {
       )}
       slotProps={{
         listbox: {
-          component: ListboxComponent,
+          component: VirtualizedListbox,
         },
       }}
     />
