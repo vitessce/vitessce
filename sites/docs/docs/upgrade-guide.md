@@ -233,7 +233,7 @@ If you have existing code that calls the constructor and would like to keep the 
 
 ### VitessceConfigDataset addFile calls
 
-The [`addFile`](/docs/view-config-js/#addfile-url-filetype-coordinationvalues-options-) method now accepts named arguments via an object.
+The [`addFile`](/docs/view-config-js/#addfileparams) method now accepts named arguments via an object.
 Data type is no longer a required argument.
 A new named `coordinationValues` argument can be passed.
 

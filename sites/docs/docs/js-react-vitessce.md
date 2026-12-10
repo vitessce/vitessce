@@ -96,7 +96,7 @@ Define additional coordination types. See [plugin development](/docs/dev-plugins
 ### `pluginJointFileTypes`
 - Type: `PluginJointFileType[]`
 
-Define additional [joint file type](docs/data-types-file-types/#joint-file-types) expansion functions. See [plugin development](/docs/dev-plugins) for more information.
+Define additional [joint file type](/docs/data-types-file-types/#joint-file-types) expansion functions. See [plugin development](/docs/dev-plugins) for more information.
 
 ### `pluginHelpViewTypes`
 - Type: `PluginHelpViewType[]`
