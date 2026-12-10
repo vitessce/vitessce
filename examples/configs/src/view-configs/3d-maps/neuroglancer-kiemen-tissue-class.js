@@ -29,7 +29,7 @@ function generateNeuroglancerTissueClasses() {
 
   const config = new VitessceConfig({
     schemaVersion: '1.0.16',
-    name: 'Pancreas (Kiemen et al.)',
+    name: 'H&E Human pancreas (Kiemen et al., Nature Methods 2022)',
   });
   const dataset = config.addDataset('My dataset').addFile({
     fileType: 'image.ome-tiff',

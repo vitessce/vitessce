@@ -12,7 +12,7 @@ const BASE = 'https://data-2.vitessce.io/data/sorger/tissue-map-tools-output-tab
 function generateNeuroglancerMisPairTypesConfig() {
   const config = new VitessceConfig({
     schemaVersion: '1.0.16',
-    name: 'Sorger MIS - Pair types',
+    name: 'CyCIF Human melanoma in situ, cell pairs (Yapp et al., 2025)',
   });
 
   const dataset = config.addDataset('My dataset').addFile({

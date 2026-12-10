@@ -1,5 +1,5 @@
 export const codeluppiViaZarr = {
-  name: 'Codeluppi et al., Nature Methods 2018',
+  name: 'osmFISH Mouse somatosensory cortex (Codeluppi et al., Nature Methods 2018)',
   description: 'Spatial organization of the somatosensory cortex revealed by osmFISH',
   version: '1.0.15',
   initStrategy: 'auto',

@@ -1,6 +1,6 @@
 export const meta2022azimuth = {
   version: '1.0.15',
-  name: 'Meta-analysis, Azimuth 2022',
+  name: 'Human lung (Azimuth meta-analysis 2022)',
   description: 'Meta-analysis of 10 datasets of healthy and diseased human lung',
   datasets: [{
     uid: 'azimuth_2022_meta',

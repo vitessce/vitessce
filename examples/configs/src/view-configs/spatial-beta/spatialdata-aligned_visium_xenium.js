@@ -12,7 +12,7 @@ import {
 function generateVisiumXeniumConfig() {
   const config = new VitessceConfig({
     schemaVersion: '1.0.17',
-    name: 'Janesick et al., bioRxiv 2022',
+    name: '10x Genomics Visium + Xenium Human breast cancer (Janesick et al., Nature Communications 2023)',
     description: 'High resolution mapping of the breast cancer tumor microenvironment using integrated single cell, spatial and in situ analysis of FFPE tissue',
   });
   const baseUrl = 'https://storage.googleapis.com/vitessce-demo-data/spatialdata-october-2024/visium_associated_xenium_io_aligned.zarr';

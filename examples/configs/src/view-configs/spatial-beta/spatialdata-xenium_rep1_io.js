@@ -9,7 +9,7 @@ const sdataUrl = 'https://data-2.vitessce.io/sdata-xenium/xenium_rep1_io_v2.spat
 function generateXeniumConfig() {
   const vc = new VitessceConfig({
     schemaVersion: '1.0.18',
-    name: 'SpatialData with Xenium data',
+    name: '10x Genomics Xenium Human breast cancer (Janesick et al., Nature Communications 2023)',
   });
 
   const withPoints = true;

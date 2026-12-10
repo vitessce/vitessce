@@ -1,6 +1,6 @@
 export const marshall2022iScience = {
   version: '1.0.15',
-  name: 'Marshall et al., 2022 iScience',
+  name: 'Slide-seqV2 Human kidney (Marshall et al., iScience 2022)',
   description: 'Spatial transcriptomics (Slide-seqV2) in the healthy human kidney (Puck_200903_13)',
   datasets: [{
     uid: 'marshall_2022',

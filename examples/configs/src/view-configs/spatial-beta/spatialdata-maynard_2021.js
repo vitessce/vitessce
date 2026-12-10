@@ -10,7 +10,7 @@ import {
 function generateMaynardConfig() {
   const config = new VitessceConfig({
     schemaVersion: '1.0.16',
-    name: 'Maynard et al., Nature Neuroscience 2021',
+    name: '10x Genomics Visium Human dorsolateral prefrontal cortex (Maynard et al., Nature Neuroscience 2021)',
     description: 'Human dorsolateral prefrontal cortex profiled by 10x Genomics Visium',
   });
   const baseUrl = 'https://storage.googleapis.com/vitessce-demo-data/maynard-2021/151673.sdata.zarr';

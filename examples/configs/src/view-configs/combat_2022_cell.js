@@ -1,6 +1,6 @@
 export const combat2022cell = {
   version: '1.0.15',
-  name: 'COMBAT Consortium, 2022 Cell',
+  name: 'CITE-seq Human blood (COMBAT Consortium, Cell 2022)',
   description: 'COVID-19 Multi-omic Blood Atlas',
   datasets: [{
     uid: 'a',

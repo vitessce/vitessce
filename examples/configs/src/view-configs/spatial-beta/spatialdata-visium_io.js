@@ -13,7 +13,7 @@ import {
 function generateVisiumIoConfig() {
   const config = new VitessceConfig({
     schemaVersion: '1.0.16',
-    name: 'Adult mouse olfactory bulb, 10x Genomics',
+    name: '10x Genomics Visium Mouse olfactory bulb',
     description: 'Visium Spatial Gene Expression data from 10x Genomics',
   });
   const baseUrl = 'https://storage.googleapis.com/vitessce-demo-data/spatialdata-september-2023/visium_io.zarr';

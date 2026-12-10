@@ -9,7 +9,7 @@ import {
 function generateThreeMinimalConfiguration() {
   const config = new VitessceConfig({
     schemaVersion: '1.0.16',
-    name: 'Human Liver',
+    name: 'Human liver (Tian et al., 2024)',
   });
   const dataset = config.addDataset('My dataset').addFile({
     fileType: 'image.ome-tiff',

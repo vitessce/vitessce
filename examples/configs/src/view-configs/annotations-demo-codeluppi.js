@@ -711,7 +711,7 @@ const annotationStory = {
 };
 
 export const annotationsDemoCodeluppi = {
-  name: 'Annotation Demo — Codeluppi 2018 (Full Feature)',
+  name: 'osmFISH Mouse somatosensory cortex (Codeluppi et al., Nature Methods 2018)',
   description: 'Demonstrates multiple different views (spatial, t-SNE, PCA) being controlled simultaneously by a single annotation frame — alongside shapes, gene expression coloring, cell type selection, and zoom control per view.',
   version: '1.0.18',
   initStrategy: 'auto',

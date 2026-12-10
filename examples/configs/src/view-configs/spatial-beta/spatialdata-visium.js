@@ -14,7 +14,7 @@ import {
 function generateVisiumConfig() {
   const config = new VitessceConfig({
     schemaVersion: '1.0.16',
-    name: 'Kleshchevnikov et al., Nature Biotechnology 2022',
+    name: '10x Genomics Visium Mouse brain (Kleshchevnikov et al., Nature Biotechnology 2022)',
     description: 'Mouse brain section profiled by 10x Visium and converted to SpatialData by Marconato et al., bioRxiv 2023.',
   });
   const baseUrl = 'https://storage.googleapis.com/vitessce-demo-data/spatialdata-september-2023/visium.zarr';

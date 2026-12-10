@@ -26,7 +26,7 @@ const cellTypeColors = [
 function generateNeuroglancerSorgerOnDemandLoadingConfig() {
   const config = new VitessceConfig({
     schemaVersion: '1.0.16',
-    name: 'Sorger MIS',
+    name: 'CyCIF Human melanoma in situ (Yapp et al., 2025)',
   });
 
   const dataset = config.addDataset('Melanoma dataset from Sorger lab');

@@ -763,7 +763,7 @@ const annotationStory = {
 function generateConfig() {
   const config = new VitessceConfig({
     schemaVersion: '1.0.18',
-    name: 'Annotation Frames — Neumann et al. 2020 (PAS + AF, spatialBeta)',
+    name: 'Human kidney (HBM876.XNRH.336)',
     description: 'Four registered imaging modalities from HuBMAP HBM876.XNRH.336 — PAS and AF only, rendered with spatialBeta and layerControllerBeta. Annotation frames loaded from a separate JSON file.',
   });
   const dataset = config.addDataset('Neumann 2020')

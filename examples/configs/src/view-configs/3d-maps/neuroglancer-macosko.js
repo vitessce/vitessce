@@ -10,7 +10,7 @@ import {
 function generateNeuroglancerMacosko() {
   const config = new VitessceConfig({
     schemaVersion: '1.0.18',
-    name: 'Macosko dataset',
+    name: 'Slide-seq Mouse brain (Langlieb et al., Nature 2023)',
   });
 
   const pointsUrl = 'https://data-2.vitessce.io/data/macosko/pucks';

@@ -54,7 +54,7 @@ const cellTypeColors = [
 function generateNeuroglancerMetastatic() {
   const config = new VitessceConfig({
     schemaVersion: '1.0.16',
-    name: 'LSP22409 metastatic dataset',
+    name: 'CyCIF Human metastatic tumor (Yapp et al., 2025)',
   });
 
   const dataset = config.addDataset('LSP22409 metastatic melanoma');
