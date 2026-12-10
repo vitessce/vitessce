@@ -670,6 +670,12 @@ export function useNeuroglancerViewerState(
   viewerDimensionsOverride = null,
   obsSegmentationsSetsData = null,
   obsSetColumnsByName = null,
+  imageLayerScopes = null,
+  imageChannelScopesByLayer = null,
+  imageLayerCoordination = null,
+  imageChannelCoordination = null,
+  imageUrls = null,
+  imageData = null,
 ) {
   const viewerState = useMemoCustomComparison(() => {
     let result = cloneDeep(DEFAULT_NG_PROPS);

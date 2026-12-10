@@ -25,8 +25,8 @@ function generateNeuroglancerWashUKidneyZarrConfig() {
     },
   });
   dataset.addFile({
-    fileType: 'obsSegmentations.ng-precomputed',
-    url: 'https://data-2.vitessce.io/data/washu-kidney/tissue_maps/sep-2026-conversions/20_5_gloms_precomputed',
+    fileType: 'obsSegmentations.ng-zarr',
+    url: 'https://data-2.vitessce.io/data/washu-kidney/tissue_maps/sep-2026-conversions/gloms_labeled.zarr',
     coordinationValues: {
       fileUid: 'gloms',
       obsType: 'glom',
@@ -34,10 +34,10 @@ function generateNeuroglancerWashUKidneyZarrConfig() {
   });
 
   dataset.addFile({
-    fileType: 'obsSegmentations.ng-precomputed',
+    fileType: 'obsSegmentations.ng-zarr',
     // sharded version -- use when support is added
     // url: 'https://data-2.vitessce.io/data/sanjay/20x/nerves/',
-    url: 'https://data-2.vitessce.io/data/washu-kidney/tissue_maps/sep-2026-conversions/20_5_nerves_precomputed',
+    url: 'https://data-2.vitessce.io/data/washu-kidney/tissue_maps/sep-2026-conversions/nerves_labeled.zarr',
     coordinationValues: {
       fileUid: 'nerves',
       obsType: 'nerve',

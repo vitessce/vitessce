@@ -958,8 +958,13 @@ export default class Neuroglancer extends React.Component {
     // Also check immediately in case chunks already loaded (cached)
     const timeoutId1 = setTimeout(() => checkAndMarkLoaded(), 100);
     const timeoutId2 = setTimeout(() => checkAndMarkLoaded(), 1000);
+    // Fallback: once the sources are ready, stop waiting for chunks when the view
+    // needs none (e.g. Zarr segmentation volumes, which have no meshes, in a 3D-only
+    // layout), which otherwise never reports chunk statistics.
+    const timeoutId3 = setTimeout(() => checkAndMarkLoaded(true), 5000);
     this.disposers.push(() => clearTimeout(timeoutId1));
     this.disposers.push(() => clearTimeout(timeoutId2));
+    this.disposers.push(() => clearTimeout(timeoutId3));
 
     // Prevent browser pinch-zoom when using touchpad inside NG viewer
     document.addEventListener('wheel', (e) => {
