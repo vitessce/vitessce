@@ -536,11 +536,41 @@ export default class Neuroglancer extends React.Component {
     const stripColors = layers => (layers || []).map((l) => {
       if (!l) return l;
       const { segmentColors, visible, shader, objectAlpha, segments, ...rest } = l;
+      if (l.type === 'image') {
+        // Image channel colors/contrast and opacity are applied in place
+        // (applyImageLayerControls), without re-creating the layers.
+        const { shaderControls, opacity, ...imageRest } = rest;
+        return imageRest;
+      }
       return rest;
     });
     const prevLayers = stripColors(prevVS?.layers);
     const nextLayers = stripColors(nextVS?.layers);
     return JSON.stringify(prevLayers) !== JSON.stringify(nextLayers);
+  };
+
+  // Apply image layer shader controls (channel color, contrast window) and opacity
+  // directly on the existing layers: restoreState({ layers }) would dispose and
+  // re-create every layer (including meshes) on each slider change.
+  applyImageLayerControls = (prevLayers, nextLayers) => {
+    if (!this.viewer) return;
+    (nextLayers || []).filter(l => l?.type === 'image').forEach((spec) => {
+      const prevSpec = (prevLayers || []).find(l => l?.name === spec.name);
+      const controlsChanged = JSON.stringify(prevSpec?.shaderControls)
+        !== JSON.stringify(spec.shaderControls);
+      const opacityChanged = prevSpec?.opacity !== spec.opacity;
+      if (!controlsChanged && !opacityChanged) return;
+      const managedLayer = this.viewer.layerManager.managedLayers
+        .find(l => l.name === spec.name);
+      const userLayer = managedLayer?.layer;
+      if (!userLayer) return;
+      if (controlsChanged && spec.shaderControls && userLayer.shaderControlState) {
+        userLayer.shaderControlState.restoreState(spec.shaderControls);
+      }
+      if (opacityChanged && typeof spec.opacity === 'number' && userLayer.opacity) {
+        userLayer.opacity.value = spec.opacity;
+      }
+    });
   };
 
   // Helper to preserve dimensions across restoreState calls to prevent
@@ -1092,6 +1122,10 @@ export default class Neuroglancer extends React.Component {
         this.preserveDimensions(() => {
           this.viewer.state.restoreState({ layers: nextLayers });
         });
+      });
+    } else {
+      this.withoutEmitting(() => {
+        this.applyImageLayerControls(prevLayers, nextLayers);
       });
     }
 

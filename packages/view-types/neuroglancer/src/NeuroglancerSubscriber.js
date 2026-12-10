@@ -26,6 +26,7 @@ import {
   useSegmentationMultiObsLocations,
   useGridItemSize,
   useMemoCustomComparison,
+  useMultiImages,
 } from '@vitessce/vit-s';
 import {
   ViewHelpMapping,
@@ -255,6 +256,45 @@ export function NeuroglancerSubscriber(props) {
     coordinationScopes,
   );
 
+  // Image layers (image.ng-zarr): one Neuroglancer image layer per image channel.
+  const [
+    imageLayerScopes,
+    imageChannelScopesByLayer,
+  ] = useMultiCoordinationScopesSecondaryNonNull(
+    CoordinationType.IMAGE_CHANNEL,
+    CoordinationType.IMAGE_LAYER,
+    coordinationScopes,
+    coordinationScopesBy,
+  );
+
+   // Object keys are coordination scope names for imageLayer.
+ const imageLayerCoordination = useComplexCoordination(
+     [
+       CoordinationType.FILE_UID,
+       CoordinationType.IMAGE_CHANNEL,
+       CoordinationType.SPATIAL_LAYER_VISIBLE,
+       CoordinationType.SPATIAL_LAYER_OPACITY,
+       CoordinationType.SPATIAL_LAYER_LABEL,
+     ],
+     coordinationScopes,
+     coordinationScopesBy,
+     CoordinationType.IMAGE_LAYER,
+   );
+  
+   // Object keys are coordination scope names for imageChannel.
+   const imageChannelCoordination = useComplexCoordinationSecondary(
+     [
+       CoordinationType.SPATIAL_TARGET_C,
+       CoordinationType.SPATIAL_CHANNEL_VISIBLE,
+       CoordinationType.SPATIAL_CHANNEL_COLOR,
+       CoordinationType.SPATIAL_CHANNEL_WINDOW,
+     ],
+     coordinationScopes,
+     coordinationScopesBy,
+     CoordinationType.IMAGE_LAYER,
+     CoordinationType.IMAGE_CHANNEL,
+    );
+
   // Object keys are coordination scope names for spatialSegmentationLayer.
   const segmentationLayerCoordination = useComplexCoordination(
     [
@@ -347,6 +387,12 @@ export function NeuroglancerSubscriber(props) {
   );
 
 
+  // Images data
+  const [imageData, imageDataStatus, imageUrls, imageDataErrors] = useMultiImages(
+    coordinationScopes, coordinationScopesBy, loaders, dataset,
+    mergeCoordination, uuid,
+  );
+
   // Segmentations data
   const [obsSegmentationsData, obsSegmentationsDataStatus, obsSegmentationsUrls, obsSegmentationsDataErrors] = useMultiObsSegmentations(
     coordinationScopes, coordinationScopesBy, loaders, dataset,
@@ -407,6 +453,12 @@ export function NeuroglancerSubscriber(props) {
     viewerDimensionsOverride,
     obsSegmentationsSetsData,
     obsSetColumnsByName,
+    imageLayerScopes,
+    imageChannelScopesByLayer,
+    imageLayerCoordination,
+    imageChannelCoordination,
+    imageUrls,
+    imageData,
   );
 
   // Validate the initial camera once. Invalid orientation falls back to Q_Y_UP,
@@ -479,8 +531,13 @@ export function NeuroglancerSubscriber(props) {
   ), [centroidLayerRoles, centroidLayerUrls]);
 
   // Contents of the precomputed `info` JSON files, fetched by the data loaders.
+  // Without a segmentation layer, use the first image layer's (image.ng-zarr)
+  // metadata, in the same shape, to center the camera.
+
   const segmentationInfo = obsSegmentationsData?.[segmentationLayerScopes?.[0]]
-    ?.neuroglancerInfo ?? null;
+    ?.neuroglancerInfo
+      ?? imageData?.[imageLayerScopes?.[0]]?.neuroglancerInfo
+    ?? null;
 
 
   const annotationInfoByScopeCacheRef = useRef({});
@@ -552,6 +609,7 @@ export function NeuroglancerSubscriber(props) {
   }, [segmentationUrl, derivedCenter, hasInitialNgPosition]);
 
   const errors = [
+    ...imageDataErrors,
     ...obsPointsErrors,
     ...obsSegmentationsDataErrors,
     ...obsSegmentationsSetsDataErrors,
@@ -563,6 +621,8 @@ export function NeuroglancerSubscriber(props) {
   ];
 
   const isReady = useReady([
+    // Images
+    imageDataStatus,
     // Points
     obsPointsDataStatus,
     pointMultiIndicesDataStatus,
