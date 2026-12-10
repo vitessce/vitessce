@@ -9,7 +9,7 @@ import {
   ZarritaPixelSource,
 } from '@vitessce/spatial-utils';
 import { open as zarrOpen } from 'zarrita';
-import { zarrOpenRoot, createZarrArrayAdapter } from '@vitessce/zarr-utils';
+import { zarrOpenRoot } from '@vitessce/zarr-utils';
 import { LoaderResult } from '@vitessce/abstract';
 import { rasterJsonSchema as rasterSchema } from '@vitessce/schemas';
 import JsonLoader from '../json-loaders/JsonLoader.js';
@@ -41,12 +41,10 @@ async function initLoader(imageData, queryClient) {
             paths.map(path => zarrOpen(root.resolve(path), { kind: 'array' })),
           );
           const tileSize = guessTileSize(data[0]);
-          source = data.map(d => new ZarritaPixelSource(
-            createZarrArrayAdapter(d), labels, tileSize,
-          ));
+          source = data.map(d => new ZarritaPixelSource(d, labels, tileSize));
         } else {
           const data = await zarrOpen(root, { kind: 'array' });
-          source = new ZarritaPixelSource(createZarrArrayAdapter(data), labels);
+          source = new ZarritaPixelSource(data, labels);
         }
 
         return {

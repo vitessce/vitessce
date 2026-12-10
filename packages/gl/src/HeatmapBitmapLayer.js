@@ -1,14 +1,10 @@
-import GL from '@luma.gl/constants'; // eslint-disable-line import/no-extraneous-dependencies
-import { _mergeShaders, project32, picking } from '@deck.gl/core'; // eslint-disable-line import/no-extraneous-dependencies
-import { BitmapLayer } from '@deck.gl/layers'; // eslint-disable-line import/no-extraneous-dependencies
-import { Texture2D } from '@luma.gl/core';
+/* eslint-disable import/no-extraneous-dependencies */
+import { Layer, project32, picking } from '@deck.gl/core';
+import { BitmapLayer } from '@deck.gl/layers';
+import { Texture } from '@luma.gl/core';
 import { PIXELATED_TEXTURE_PARAMETERS, TILE_SIZE } from './heatmap-constants.js';
-import {
-  GLSL_COLORMAPS,
-  GLSL_COLORMAP_DEFAULT,
-  COLORMAP_SHADER_PLACEHOLDER,
-} from './constants.js';
-import { vertexShader, fragmentShader } from './heatmap-bitmap-layer-shaders.js';
+import { GLSL_COLORMAPS, GLSL_COLORMAP_DEFAULT } from './constants.js';
+import { vertexShader, fragmentShader, heatmapModule } from './heatmap-bitmap-layer-shaders.js';
 
 const defaultProps = {
   image: { type: 'object', value: null, async: true },
@@ -19,125 +15,105 @@ const defaultProps = {
   colorScaleLo: { type: 'number', value: 0.0, compare: true },
   colorScaleHi: { type: 'number', value: 1.0, compare: true },
 };
+
+/**
+ * Create a single-channel texture for heatmap data,
+ * unless the image is already a texture.
+ * @param {object} layer The layer, used for its device.
+ * @param {Uint8Array|Texture} image The data.
+ * @param {number} size The texture width and height.
+ * @returns {{ texture: Texture, isOwned: boolean }|null} The texture,
+ * and whether the layer created it (and is responsible for destroying it).
+ */
+function getHeatmapTexture(layer, image, size) {
+  if (image instanceof Texture) {
+    return { texture: image, isOwned: false };
+  }
+  if (!image) {
+    return null;
+  }
+  return {
+    texture: layer.context.device.createTexture({
+      data: image,
+      sampler: PIXELATED_TEXTURE_PARAMETERS,
+      format: 'r8unorm',
+      width: size,
+      height: size,
+    }),
+    isOwned: true,
+  };
+}
+
 /**
  * A BitmapLayer that performs aggregation in the fragment shader,
  * and renders its texture from a Uint8Array rather than an ImageData.
  */
 export default class HeatmapBitmapLayer extends BitmapLayer {
   /**
-   * Copy of getShaders from Layer (grandparent, parent of BitmapLayer).
-   * Reference: https://github.com/visgl/deck.gl/blob/0afd4e99a6199aeec979989e0c361c97e6c17a16/modules/core/src/lib/layer.js#L302
-   * @param {object} shaders
-   * @returns {object} Merged shaders.
-   */
-  // eslint-disable-next-line no-underscore-dangle
-  _getShaders(shaders) {
-    this.props.extensions.forEach((extension) => {
-      // eslint-disable-next-line no-param-reassign
-      shaders = _mergeShaders(
-        shaders,
-        extension.getShaders.call(this, extension),
-      );
-    });
-    return shaders;
-  }
-
-  /**
    * Need to override to provide custom shaders.
+   * Skip BitmapLayer.getShaders, which would add its own shaders and modules.
    */
   getShaders() {
-    const { colormap } = this.props;
-    const fragmentShaderWithColormap = GLSL_COLORMAPS.includes(colormap)
-      ? fragmentShader.replace(COLORMAP_SHADER_PLACEHOLDER, colormap)
-      : fragmentShader.replace(
-        COLORMAP_SHADER_PLACEHOLDER,
-        GLSL_COLORMAP_DEFAULT,
-      );
-    // eslint-disable-next-line no-underscore-dangle
-    return this._getShaders({
+    return Layer.prototype.getShaders.call(this, {
       vs: vertexShader,
-      fs: fragmentShaderWithColormap,
-      modules: [project32, picking],
+      fs: fragmentShader,
+      modules: [project32, picking, heatmapModule],
     });
   }
 
   updateState(args) {
     super.updateState(args);
-    this.loadTexture(this.props.image);
     const { props, oldProps } = args;
-    if (props.colormap !== oldProps.colormap) {
-      const { gl } = this.context;
-      // eslint-disable-next-line no-unused-expressions
-      this.state.model?.delete();
-      // eslint-disable-next-line no-underscore-dangle
-      this.state.model = this._getModel(gl);
-      this.getAttributeManager().invalidateAll();
+    if (props.image !== oldProps.image) {
+      this.loadTexture(props.image);
     }
+  }
+
+  finalizeState(context) {
+    super.finalizeState(context);
+    this.loadTexture(null);
   }
 
   /**
    * Need to override to provide additional uniform values.
    * Simplified by removing video-related code.
-   * Reference: https://github.com/visgl/deck.gl/blob/0afd4e99a6199aeec979989e0c361c97e6c17a16/modules/layers/src/bitmap-layer/bitmap-layer.js#L173
-   * @param {*} opts
+   * Reference: https://github.com/visgl/deck.gl/blob/v9.4.2/modules/layers/src/bitmap-layer/bitmap-layer.ts
    */
-  draw(opts) {
-    const { uniforms } = opts;
-    const { bitmapTexture, model } = this.state;
+  draw() {
+    const { heatmapTexture, model } = this.state;
     const {
-      aggSizeX, aggSizeY, colorScaleLo, colorScaleHi,
+      aggSizeX, aggSizeY, colorScaleLo, colorScaleHi, colormap,
     } = this.props;
 
     // Render the image
-    if (bitmapTexture && model) {
-      model
-        .setUniforms(
-          Object.assign({}, uniforms, {
-            uBitmapTexture: bitmapTexture,
-            uTextureSize: [TILE_SIZE, TILE_SIZE],
-            uAggSize: [aggSizeX, aggSizeY],
-            uColorScaleRange: [colorScaleLo, colorScaleHi],
-          }),
-        )
-        .draw();
+    if (heatmapTexture && model) {
+      model.shaderInputs.setProps({
+        heatmap: {
+          uBitmapTexture: heatmapTexture.texture,
+          textureSize: [TILE_SIZE, TILE_SIZE],
+          aggSize: [aggSizeX, aggSizeY],
+          colorScaleRange: [colorScaleLo, colorScaleHi],
+          colormapIndex: GLSL_COLORMAPS.indexOf(colormap),
+        },
+      });
+      model.draw(this.context.renderPass);
     }
   }
 
+  // eslint-disable-next-line class-methods-use-this
+  getTextureSize() {
+    return TILE_SIZE;
+  }
+
   /**
-   * Need to override to provide the custom DEFAULT_TEXTURE_PARAMETERS
-   * object.
-   * Simplified by removing video-related code.
-   * Reference: https://github.com/visgl/deck.gl/blob/0afd4e99a6199aeec979989e0c361c97e6c17a16/modules/layers/src/bitmap-layer/bitmap-layer.js#L218
-   * @param {Uint8Array} image
+   * @param {Uint8Array|Texture|null} image
    */
   loadTexture(image) {
-    const { gl } = this.context;
-
-    if (this.state.bitmapTexture) {
-      this.state.bitmapTexture.delete();
+    const { heatmapTexture } = this.state;
+    if (heatmapTexture?.isOwned) {
+      heatmapTexture.texture.destroy();
     }
-
-    if (image instanceof Texture2D) {
-      this.setState({
-        bitmapTexture: image,
-      });
-    } else if (image) {
-      this.setState({
-        bitmapTexture: new Texture2D(gl, {
-          data: image,
-          mipmaps: false,
-          parameters: PIXELATED_TEXTURE_PARAMETERS,
-          // Each color contains a single luminance value.
-          // When sampled, rgb are all set to this luminance, alpha is 1.0.
-          // Reference: https://luma.gl/docs/api-reference/webgl/texture#texture-formats
-          format: GL.LUMINANCE,
-          dataFormat: GL.LUMINANCE,
-          type: GL.UNSIGNED_BYTE,
-          width: TILE_SIZE,
-          height: TILE_SIZE,
-        }),
-      });
-    }
+    this.setState({ heatmapTexture: getHeatmapTexture(this, image, this.getTextureSize()) });
   }
 }
 HeatmapBitmapLayer.layerName = 'HeatmapBitmapLayer';
