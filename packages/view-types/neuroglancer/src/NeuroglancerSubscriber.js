@@ -267,33 +267,33 @@ export function NeuroglancerSubscriber(props) {
     coordinationScopesBy,
   );
 
-   // Object keys are coordination scope names for imageLayer.
- const imageLayerCoordination = useComplexCoordination(
-     [
-       CoordinationType.FILE_UID,
-       CoordinationType.IMAGE_CHANNEL,
-       CoordinationType.SPATIAL_LAYER_VISIBLE,
-       CoordinationType.SPATIAL_LAYER_OPACITY,
-       CoordinationType.SPATIAL_LAYER_LABEL,
-     ],
-     coordinationScopes,
-     coordinationScopesBy,
-     CoordinationType.IMAGE_LAYER,
-   );
-  
-   // Object keys are coordination scope names for imageChannel.
-   const imageChannelCoordination = useComplexCoordinationSecondary(
-     [
-       CoordinationType.SPATIAL_TARGET_C,
-       CoordinationType.SPATIAL_CHANNEL_VISIBLE,
-       CoordinationType.SPATIAL_CHANNEL_COLOR,
-       CoordinationType.SPATIAL_CHANNEL_WINDOW,
-     ],
-     coordinationScopes,
-     coordinationScopesBy,
-     CoordinationType.IMAGE_LAYER,
-     CoordinationType.IMAGE_CHANNEL,
-    );
+  // Object keys are coordination scope names for imageLayer.
+  const imageLayerCoordination = useComplexCoordination(
+    [
+      CoordinationType.FILE_UID,
+      CoordinationType.IMAGE_CHANNEL,
+      CoordinationType.SPATIAL_LAYER_VISIBLE,
+      CoordinationType.SPATIAL_LAYER_OPACITY,
+      CoordinationType.SPATIAL_LAYER_LABEL,
+    ],
+    coordinationScopes,
+    coordinationScopesBy,
+    CoordinationType.IMAGE_LAYER,
+  );
+
+  // Object keys are coordination scope names for imageChannel.
+  const imageChannelCoordination = useComplexCoordinationSecondary(
+    [
+      CoordinationType.SPATIAL_TARGET_C,
+      CoordinationType.SPATIAL_CHANNEL_VISIBLE,
+      CoordinationType.SPATIAL_CHANNEL_COLOR,
+      CoordinationType.SPATIAL_CHANNEL_WINDOW,
+    ],
+    coordinationScopes,
+    coordinationScopesBy,
+    CoordinationType.IMAGE_LAYER,
+    CoordinationType.IMAGE_CHANNEL,
+  );
 
   // Object keys are coordination scope names for spatialSegmentationLayer.
   const segmentationLayerCoordination = useComplexCoordination(

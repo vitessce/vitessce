@@ -129,6 +129,7 @@ import { neuroglancerTwoPointsLayers } from './view-configs/3d-maps/neuroglancer
 import { neuroglancerMisGzmb } from './view-configs/3d-maps/neuroglancer-mis-gzmb.js';
 import { neuroglancerInvGzmb } from './view-configs/3d-maps/neuroglancer-inv-gzmb.js';
 import { neuroglancerWashuKidney } from './view-configs/3d-maps/neuroglancer-washu-kidney.js';
+import { neuroglancerWashuKidneyZarr } from './view-configs/3d-maps/neuroglancer-washu-kidney-zarr.js';
 import { neuroglancerKiemenPanin } from './view-configs/3d-maps/neuroglancer-kiemen-panin.js';
 import { neuroglancerMetastatic } from './view-configs/3d-maps/neuroglancer-metastatic.js';
 import { neuroglancerKiemenTissueClassesDetailed } from './view-configs/3d-maps/neuroglancer-kiemen-tissue-class-detailed.js';
@@ -285,6 +286,7 @@ export const configs = {
   'neuroglancer-mis-gzmb': neuroglancerMisGzmb,
   'neuroglancer-inv-gzmb': neuroglancerInvGzmb,
   'neuroglancer-washu-kidney': neuroglancerWashuKidney,
+  'neuroglancer-washu-kidney-zarr': neuroglancerWashuKidneyZarr,
   'neuroglancer-kiemen-panin': neuroglancerKiemenPanin,
   'neuroglancer-metastatic': neuroglancerMetastatic,
   'neuroglancer-kiemen-detailed': neuroglancerKiemenTissueClassesDetailed,

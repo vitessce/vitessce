@@ -343,7 +343,7 @@ export function toNgSource(url, dataSource = 'precomputed') {
   return `${dataSource}://${url}`;
 }
 
-/** 
+/**
 * Build the Neuroglancer `source` of a segmentation layer.
 * @param {string} url The data URL.
 * @param {string} [dataSource='precomputed'] The datasource protocol, set by
@@ -500,7 +500,7 @@ export function toNgLayerName(dataType, layerScope, channelScope = null) {
   }
   if (dataType === DataType.IMAGE) {
     // One Neuroglancer image layer per image layer/channel.
-     return `image-${layerScope}-${channelScope}`;
+    return `image-${layerScope}-${channelScope}`;
   }
   throw new Error(`Unsupported data type: ${dataType}`);
 }
