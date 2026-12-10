@@ -1120,12 +1120,25 @@ export default class Neuroglancer extends React.Component {
       };
     }
 
+    // 2D (cross-section) zoom changes, e.g. the default derived from the volume
+    // size once its metadata is loaded; diffCameraState covers the 3D camera only.
+    if (Number.isFinite(viewerState.crossSectionScale)
+          && prevVS?.crossSectionScale !== viewerState.crossSectionScale) {
+      this.withoutEmitting(() => {
+        this.preserveDimensions(() => {
+          this.viewer.state.restoreState({ crossSectionScale: viewerState.crossSectionScale });
+        });
+      });
+    }
+
     // Layout changes (e.g. the default switching to one with 2D panels once
     // Zarr volume layers are loaded); not part of the camera or layer updates.
     if (viewerState.layout
       && JSON.stringify(prevVS?.layout) !== JSON.stringify(viewerState.layout)) {
       this.withoutEmitting(() => {
-        this.viewer.state.restoreState({ layout: viewerState.layout });
+        this.preserveDimensions(() => {
+          this.viewer.state.restoreState({ layout: viewerState.layout });
+        });
       });
     }
 

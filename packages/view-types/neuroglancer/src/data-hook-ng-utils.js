@@ -482,11 +482,11 @@ export function getDefaultNgLayout(layers) {
  * @returns {number|null}
  */
 export function getDefaultCrossSectionScale(info, panelPx = 512) {
-    const { size, resolution } = info?.scales?.[0] ?? {};
-    if (!Array.isArray(size) || !Array.isArray(resolution)) return null;
-    const extentNm = Math.max(size[0] * resolution[0], size[1] * resolution[1]);
-    return Number.isFinite(extentNm) && extentNm > 0 ? extentNm / panelPx : null;
-  }
+  const { size, resolution } = info?.scales?.[0] ?? {};
+  if (!Array.isArray(size) || !Array.isArray(resolution)) return null;
+  const extentNm = Math.max(size[0] * resolution[0], size[1] * resolution[1]);
+  return Number.isFinite(extentNm) && extentNm > 0 ? extentNm / panelPx : null;
+}
 
 /**
    * Normalize dimensionX/Y/Z to nanometers.

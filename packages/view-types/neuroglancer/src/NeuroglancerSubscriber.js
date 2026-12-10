@@ -615,14 +615,21 @@ export function NeuroglancerSubscriber(props) {
     () => getDefaultCrossSectionScale(segmentationInfo),
     [segmentationInfo],
   );
+
+  // Only for layouts with 2D panels: precomputed-only (3D) views keep their
+  // camera state untouched.
+  const effectiveLayout = validInitialNgCamera.layout ?? initialViewerState.layout;
+
+
   useEffect(() => {
-      if ('crossSectionScale' in validInitialNgCamera || !derivedCrossSectionScale) return;
-      latestViewerStateRef.current = {
-        ...latestViewerStateRef.current,
-        crossSectionScale: derivedCrossSectionScale,
-      };
-      incrementLatestViewerStateIteration();
-  }, [derivedCrossSectionScale, validInitialNgCamera]);
+    if ('crossSectionScale' in validInitialNgCamera || !derivedCrossSectionScale) return;
+    if (effectiveLayout === '3d') return;
+    latestViewerStateRef.current = {
+      ...latestViewerStateRef.current,
+      crossSectionScale: derivedCrossSectionScale,
+    };
+    incrementLatestViewerStateIteration();
+  }, [derivedCrossSectionScale, validInitialNgCamera, effectiveLayout]);
   const errors = [
     ...imageDataErrors,
     ...obsPointsErrors,
