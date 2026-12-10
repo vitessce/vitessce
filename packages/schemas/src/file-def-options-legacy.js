@@ -9,12 +9,11 @@ export const anndataCellsZarrSchema = z.object({
   xy: z.string().optional(),
   poly: z.string().optional(),
   factors: z.array(z.string()).optional(),
-  mappings: z.record(
+  mappings: z.record(z.string(),
     z.object({
       key: z.string(),
       dims: z.array(z.number()).length(2),
-    }),
-  ).optional(),
+    })).optional(),
 });
 
 export const anndataCellSetsZarrSchema = z.array(z.object({

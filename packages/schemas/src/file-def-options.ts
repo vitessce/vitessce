@@ -320,7 +320,7 @@ export const ngPrecomputedMeshSchema = z.object({
   // projectionScale: z.number(),
   // position: z.array(z.number()).length(3),
   // projectionOrientation: z.array(z.number()).length(4),
-  subsources: z.record(z.boolean())
+  subsources: z.record(z.string(), z.boolean())
     .describe('Subsources are the individual data components of a source (e.g. meshes, skeletons, etc.). Each entry explicitly enables or disables a subsource.')
     .optional(),
   enableDefaultSubsources: z.boolean()
@@ -329,7 +329,7 @@ export const ngPrecomputedMeshSchema = z.object({
 }).partial().nullable();
 const ngAnnotationTransformSchema = z.object({
   matrix: z.array(z.array(z.number())),
-  outputDimensions: z.record(z.tuple([z.number(), z.string()])),
+  outputDimensions: z.record(z.string(), z.tuple([z.number(), z.string()])),
 }).optional()
   .describe('A coordinate transformation matrix to apply to the annotation layer source to map annotation coordinates to the global coordinate space.');
 

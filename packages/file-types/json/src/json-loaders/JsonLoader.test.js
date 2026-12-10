@@ -23,7 +23,7 @@ describe('loaders/JsonLoader', () => {
       expect(loader.schema).toBeDefined();
       const [valid, reason] = loader.validate(cellsBadFixture);
       expect(valid).toBeFalsy();
-      expect(JSON.parse(reason)[0].message).toEqual("Unrecognized key(s) in object: 'tsne'");
+      expect(JSON.parse(reason)[0].message).toEqual('Unrecognized key: "tsne"');
     });
   });
 });

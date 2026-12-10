@@ -9,7 +9,7 @@ export const imageLayerObj = z.array(
             'The color to use when rendering this channel under the null colormap.',
           )
           .optional(),
-        selection: z.record(z.any())
+        selection: z.record(z.string(), z.any())
           .describe(
             'Determines the channel selection, e.g. some Z and time slice.',
           ),

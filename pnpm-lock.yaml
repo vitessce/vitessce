@@ -240,8 +240,8 @@ catalogs:
       specifier: 0.7.5
       version: 0.7.5
     zod:
-      specifier: ^3.21.4
-      version: 3.22.4
+      specifier: ^4.6.7
+      version: 4.6.7
     zustand:
       specifier: ^5.0.4
       version: 5.0.5
@@ -720,7 +720,7 @@ importers:
         version: 0.7.5
       zod:
         specifier: 'catalog:'
-        version: 3.22.4
+        version: 4.6.7
 
   packages/file-types/ome-tiff:
     dependencies:
@@ -1080,9 +1080,6 @@ importers:
       '@vitessce/schemas':
         specifier: workspace:*
         version: link:../schemas
-      zod-to-json-schema:
-        specifier: ^3.20.4
-        version: 3.21.1(zod@4.6.7)
     devDependencies:
       '@vitessce/all':
         specifier: workspace:*
@@ -1222,10 +1219,10 @@ importers:
   packages/main/all:
     dependencies:
       '@react-three/drei':
-        specifier: ^9.0.0 || ^10.0.0
+        specifier: ^10.0.0
         version: 10.7.7(@react-three/fiber@9.5.0(@types/react@19.1.6)(immer@9.0.15)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(three@0.165.0))(@types/react@19.1.6)(@types/three@0.162.0)(immer@9.0.15)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(three@0.165.0)
       '@react-three/fiber':
-        specifier: ^8.0.0 || ^9.0.0
+        specifier: ^9.0.0
         version: 9.5.0(@types/react@19.1.6)(immer@9.0.15)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(three@0.165.0)
       '@react-three/xr':
         specifier: ^6.0.0
@@ -1337,7 +1334,7 @@ importers:
         version: 0.165.0
       zod:
         specifier: 'catalog:'
-        version: 3.22.4
+        version: 4.6.7
     devDependencies:
       '@types/react':
         specifier: 'catalog:'
@@ -1355,14 +1352,14 @@ importers:
   packages/main/comparative:
     dependencies:
       '@react-three/drei':
-        specifier: ^9.0.0 || ^10.0.0
-        version: 10.7.7(@react-three/fiber@9.5.0(@types/react@19.1.6)(immer@9.0.15)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(three@0.165.0))(@types/react@19.1.6)(@types/three@0.162.0)(immer@9.0.15)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(three@0.165.0)
+        specifier: ^10.0.0
+        version: 10.7.7(@react-three/fiber@9.5.0(@types/react@19.1.6)(immer@9.0.15)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(three@0.165.0))(@types/react@19.1.6)(@types/three@0.162.0)(immer@9.0.15)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(three@0.165.0)
       '@react-three/fiber':
-        specifier: ^8.0.0 || ^9.0.0
-        version: 9.5.0(@types/react@19.1.6)(immer@9.0.15)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(three@0.165.0)
+        specifier: ^9.0.0
+        version: 9.5.0(@types/react@19.1.6)(immer@9.0.15)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(three@0.165.0)
       '@react-three/xr':
         specifier: ^6.0.0
-        version: 6.6.29(@react-three/fiber@9.5.0(@types/react@19.1.6)(immer@9.0.15)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(three@0.165.0))(@types/react@19.1.6)(immer@9.0.15)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(three@0.165.0)
+        version: 6.6.29(@react-three/fiber@9.5.0(@types/react@19.1.6)(immer@9.0.15)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(three@0.165.0))(@types/react@19.1.6)(immer@9.0.15)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(three@0.165.0)
       '@vitessce/abstract':
         specifier: workspace:*
         version: link:../../file-types/abstract
@@ -1404,19 +1401,19 @@ importers:
         version: 4.17.21
       nuqs:
         specifier: ^2.6.0
-        version: 2.8.6(react-router-dom@5.3.4(react@18.3.1))(react-router@5.3.4(react@18.3.1))(react@18.3.1)
+        version: 2.8.6(react-router-dom@5.3.4(react@19.2.6))(react-router@5.3.4(react@19.2.6))(react@19.2.6)
       react:
-        specifier: ^18.0.0 || ^19.0.0
-        version: 18.3.1
+        specifier: ^19.0.0
+        version: 19.2.6
       react-dom:
-        specifier: ^18.0.0 || ^19.0.0
-        version: 18.3.1(react@18.3.1)
+        specifier: ^19.0.0
+        version: 19.2.6(react@19.2.6)
       react-sticky-el:
         specifier: ^2.1.1
-        version: 2.1.1(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
+        version: 2.1.1(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
       react-window:
         specifier: ^1.8.10
-        version: 1.8.10(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
+        version: 1.8.10(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
       three:
         specifier: '>=0.162.0'
         version: 0.165.0
@@ -1455,11 +1452,11 @@ importers:
         specifier: workspace:*
         version: link:../../utils/export-utils
       react:
-        specifier: ^16.8.0 || ^17.0.0 || ^18.0.0 || ^19.0.0
-        version: 18.3.1
+        specifier: ^19.0.0
+        version: 19.2.6
       react-dom:
-        specifier: ^16.8.0 || ^17.0.0 || ^18.0.0 || ^19.0.0
-        version: 18.3.1(react@18.3.1)
+        specifier: ^19.0.0
+        version: 19.2.6(react@19.2.6)
     devDependencies:
       '@vitejs/plugin-react':
         specifier: 'catalog:'
@@ -1477,14 +1474,14 @@ importers:
   packages/main/prod:
     dependencies:
       '@react-three/drei':
-        specifier: ^9.0.0 || ^10.0.0
-        version: 10.7.7(@react-three/fiber@9.5.0(@types/react@19.1.6)(immer@9.0.15)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(three@0.165.0))(@types/react@19.1.6)(@types/three@0.162.0)(immer@9.0.15)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(three@0.165.0)
+        specifier: ^10.0.0
+        version: 10.7.7(@react-three/fiber@9.5.0(@types/react@19.1.6)(immer@9.0.15)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(three@0.165.0))(@types/react@19.1.6)(@types/three@0.162.0)(immer@9.0.15)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(three@0.165.0)
       '@react-three/fiber':
-        specifier: ^8.0.0 || ^9.0.0
-        version: 9.5.0(@types/react@19.1.6)(immer@9.0.15)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(three@0.165.0)
+        specifier: ^9.0.0
+        version: 9.5.0(@types/react@19.1.6)(immer@9.0.15)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(three@0.165.0)
       '@react-three/xr':
         specifier: ^6.0.0
-        version: 6.6.29(@react-three/fiber@9.5.0(@types/react@19.1.6)(immer@9.0.15)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(three@0.165.0))(@types/react@19.1.6)(immer@9.0.15)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(three@0.165.0)
+        version: 6.6.29(@react-three/fiber@9.5.0(@types/react@19.1.6)(immer@9.0.15)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(three@0.165.0))(@types/react@19.1.6)(immer@9.0.15)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(three@0.165.0)
       '@vitessce/abstract':
         specifier: workspace:*
         version: link:../../file-types/abstract
@@ -1504,11 +1501,11 @@ importers:
         specifier: workspace:*
         version: link:../../utils/export-utils
       react:
-        specifier: ^18.0.0 || ^19.0.0
-        version: 18.3.1
+        specifier: ^19.0.0
+        version: 19.2.6
       react-dom:
-        specifier: ^18.0.0 || ^19.0.0
-        version: 18.3.1(react@18.3.1)
+        specifier: ^19.0.0
+        version: 19.2.6(react@19.2.6)
       three:
         specifier: '>=0.162.0'
         version: 0.165.0
@@ -1548,7 +1545,7 @@ importers:
     dependencies:
       zod:
         specifier: 'catalog:'
-        version: 3.22.4
+        version: 4.6.7
     devDependencies:
       '@types/react':
         specifier: 'catalog:'
@@ -1631,20 +1628,14 @@ importers:
         version: 9.0.1
       zod:
         specifier: 'catalog:'
-        version: 3.22.4
+        version: 4.6.7
     devDependencies:
-      json-schema-to-zod:
-        specifier: ^0.6.3
-        version: 0.6.3
       vite:
         specifier: 'catalog:'
         version: 7.1.4(jiti@1.21.7)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
       vitest:
         specifier: 'catalog:'
         version: 3.2.4(@types/debug@4.1.12)(@vitest/ui@3.2.4)(jiti@1.21.7)(jsdom@26.1.0)(lightningcss@1.22.1)(sass@1.89.1)(terser@5.40.0)
-      zod-to-json-schema:
-        specifier: ^3.20.4
-        version: 3.21.1(zod@3.22.4)
 
   packages/styles:
     dependencies:
@@ -3438,11 +3429,11 @@ importers:
   sites/html:
     dependencies:
       react:
-        specifier: ^18.0.0
-        version: 18.3.1
+        specifier: 'catalog:'
+        version: 19.2.6
       react-dom:
-        specifier: ^18.0.0
-        version: 18.3.1(react@18.3.1)
+        specifier: 'catalog:'
+        version: 19.2.6(react@19.2.6)
       vitessce:
         specifier: workspace:*
         version: link:../../packages/main/prod
@@ -3537,9 +3528,6 @@ packages:
   '@ampproject/remapping@2.3.0':
     resolution: {integrity: sha512-30iZtAPgz+LTIYoeivqYo853f02jBYSd5uGnGpkFV0M3xOt9aN73erkgYAmZU43x4VfqcnLxW9Kpg3R5LC4YYw==}
     engines: {node: '>=6.0.0'}
-
-  '@apidevtools/json-schema-ref-parser@9.1.2':
-    resolution: {integrity: sha512-r1w81DpR+KyRWd3f+rk6TNqMgedmAxZP5v5KWlXQWlgMUUtyEJch0DKEci1SorPMiSeM8XPl7MZ3miJ60JIpQg==}
 
   '@asamuzakjp/css-color@3.2.0':
     resolution: {integrity: sha512-K1A6z8tS3XsmCMM86xoWdn7Fkdn9m6RSVtocUrJYIwZnFVkng/PvkEoWtOWmP+Scc6saYWHWZYbndEEXxl24jw==}
@@ -5558,9 +5546,6 @@ packages:
 
   '@jridgewell/trace-mapping@0.3.29':
     resolution: {integrity: sha512-uw6guiW/gcAGPDhLmd77/6lW8QLeiV5RUTsAX46Db6oLhGaVj4lhnPwb184s1bkc8kdVg/+h988dro8GRDpmYQ==}
-
-  '@jsdevtools/ono@7.1.3':
-    resolution: {integrity: sha512-4JQNk+3mVzK3xh2rqd6RB4J46qUR19azEHBneZyTZM+c456qOrbbM/5xcR8huNCCcbVt7+UmizG6GuUvPvKUYg==}
 
   '@json2csv/formatters@7.0.8':
     resolution: {integrity: sha512-YYpeZF7qKSX55FMYEl0m7Hn188l050k171/KwDHSMPHLHvWxDbzjmH1qVfXyV7XO7MMpDx1P7xksd/jXqlLxDw==}
@@ -8847,9 +8832,6 @@ packages:
     resolution: {integrity: sha512-+ys997U96po4Kx/ABpBCqhA9EuxJaQWDQg7295H4hBphv3IZg0boBKuwYpt4YXp6MZ5AmZQnU/tyMTlRpaSejg==}
     engines: {node: '>= 0.4'}
 
-  call-me-maybe@1.0.2:
-    resolution: {integrity: sha512-HpX65o1Hnr9HH25ojC1YGs7HCQLq0GCOibSaWER0eNpgJ/Z1MZv2mTc7+xh6WOPxbRVcmgbv4hGU+uSQ/2xFZQ==}
-
   callsites@3.1.0:
     resolution: {integrity: sha512-P8BjAsXvZS+VIDUI11hHCQEv74YT67YUi5JJFNWIqL235sBmjX4+qx9Muvls5ivyNENctx46xQLQ3aTuE7ssaQ==}
     engines: {node: '>=6'}
@@ -11870,10 +11852,6 @@ packages:
   json-parse-even-better-errors@2.3.1:
     resolution: {integrity: sha512-xyFwyhro/JEof6Ghe2iz2NcXoj2sloNsWr/XsERDK/oiPCfaNhl5ONfp+jQdAZRQQ0IJWNzH9zIZF7li91kh2w==}
 
-  json-schema-to-zod@0.6.3:
-    resolution: {integrity: sha512-G/B51WWBeY1+ozbE4ZOPHblY8CJ5Frk5f4wUPynWfzkD0ysB2nXsrEnkRlx5UFNOe/WKFErMP/NAUhwK3nd4jg==}
-    hasBin: true
-
   json-schema-traverse@0.4.1:
     resolution: {integrity: sha512-xbbCH5dCYU5T8LcEhhuh7HJ88HXuW3qsI3Y0zOZFKfZEHcpWiHU/Jxzk629Brsab/mMiHQti9wMP+845RPe3Vg==}
 
@@ -14089,11 +14067,6 @@ packages:
     peerDependencies:
       react: '*'
 
-  react-dom@18.3.1:
-    resolution: {integrity: sha512-5m4nQKp+rZRb09LNH59GM4BxTh9251/ylbKIbpe7TpGxfJ+9kv6BLkLBXIjjspbgbnIBNqlI23tRnTWT0snUIw==}
-    peerDependencies:
-      react: ^18.3.1
-
   react-dom@19.1.0:
     resolution: {integrity: sha512-Xs1hdnE+DyKgeHJeJznQmYMIBG3TKIHJJT95Q58nHLSrElKlGQqDTR2HQ9fx5CN/Gk6Vh/kupBTDLU11/nDk/g==}
     peerDependencies:
@@ -14273,10 +14246,6 @@ packages:
     peerDependencies:
       react: ^15.0.0 || ^16.0.0 || ^17.0.0 || ^18.0.0
       react-dom: ^15.0.0 || ^16.0.0 || ^17.0.0 || ^18.0.0
-
-  react@18.3.1:
-    resolution: {integrity: sha512-wS+hAgJShR0KhEvPJArfuPVN1+Hz1t0Y6n5jLrGQbkb4urgPE/0Rve+1kMB1v/oWgHgm4WIcV+i7F2pTVj+2iQ==}
-    engines: {node: '>=0.10.0'}
 
   react@19.1.0:
     resolution: {integrity: sha512-FS+XFBNvn3GTAWq26joslQgWNoFu08F4kl0J4CgdNKADkdSGXQyTCnKteIAJy96Br6YbpEU1LSzV5dYtjMkMDg==}
@@ -14716,9 +14685,6 @@ packages:
   saxes@6.0.0:
     resolution: {integrity: sha512-xAg7SOnEhrm5zI3puOOKyy1OMcMlIJZYNJY7xLBwSze0UjhPLnWfj2GF2EpT0jmzaJKIWKHLsaSSajf35bcYnA==}
     engines: {node: '>=v12.22.7'}
-
-  scheduler@0.23.2:
-    resolution: {integrity: sha512-UOShsPwz7NrMUqhR6t0hWjFduvOzbtv7toDH1/hIrfRNIDBnnBWd0CwJTGvTpngVlmwGCdP9/Zl/tVrDqcuYzQ==}
 
   scheduler@0.26.0:
     resolution: {integrity: sha512-NlHwttCI/l5gCPR3D1nNXtWABUmBwvZpEQiD4IXSbIDq8BzLIK/7Ir5gTFSGZDUu37K5cMNp0hFtzO38sC7gWA==}
@@ -16514,11 +16480,6 @@ packages:
   zarrita@0.7.5:
     resolution: {integrity: sha512-ZriOSEne+Wf2iuM0yjDZvUKpHNlug3dO7qJ6mAxXoOgsYV18DPOkAkwB9e0rf21bHcKcOffFuwoZwn5g6pvUeA==}
 
-  zod-to-json-schema@3.21.1:
-    resolution: {integrity: sha512-y5g0MPxDq+YG/T+cHGPYH4PcBpyCqwK6wxeJ76MR563y0gk/14HKfebq8xHiItY7lkc9GDFygCnkvNDTvAhYAg==}
-    peerDependencies:
-      zod: ^3.21.4
-
   zod@3.22.4:
     resolution: {integrity: sha512-iC+8Io04lddc+mVqQ9AZ7OQ2MrUKGN+oIQyq1vemgt46jwCwLfhq7/pwnBnNXXXZb8VTVLKwp9EDkx+ryxIWmg==}
 
@@ -16682,13 +16643,6 @@ snapshots:
     dependencies:
       '@jridgewell/gen-mapping': 0.3.12
       '@jridgewell/trace-mapping': 0.3.29
-
-  '@apidevtools/json-schema-ref-parser@9.1.2':
-    dependencies:
-      '@jsdevtools/ono': 7.1.3
-      '@types/json-schema': 7.0.15
-      call-me-maybe: 1.0.2
-      js-yaml: 4.1.0
 
   '@asamuzakjp/css-color@3.2.0':
     dependencies:
@@ -19645,8 +19599,6 @@ snapshots:
       '@jridgewell/resolve-uri': 3.1.0
       '@jridgewell/sourcemap-codec': 1.5.0
 
-  '@jsdevtools/ono@7.1.3': {}
-
   '@json2csv/formatters@7.0.8': {}
 
   '@json2csv/plainjs@7.0.8':
@@ -20636,7 +20588,7 @@ snapshots:
       '@pixi/settings': 6.5.10(@pixi/constants@6.5.10)
       '@pixi/ticker': 6.5.10(@pixi/extensions@6.5.10)(@pixi/settings@6.5.10(@pixi/constants@6.5.10))
       '@pixi/utils': 6.5.10(@pixi/constants@6.5.10)(@pixi/settings@6.5.10(@pixi/constants@6.5.10))
-      '@types/offscreencanvas': 2019.7.0
+      '@types/offscreencanvas': 2019.7.3
 
   '@pixi/display@6.5.10(@pixi/constants@6.5.10)(@pixi/math@6.5.10)(@pixi/settings@6.5.10(@pixi/constants@6.5.10))(@pixi/utils@6.5.10(@pixi/constants@6.5.10)(@pixi/settings@6.5.10(@pixi/constants@6.5.10)))':
     dependencies:
@@ -20856,20 +20808,6 @@ snapshots:
       - react
 
   '@pmndrs/pointer-events@6.6.29': {}
-
-  '@pmndrs/xr@6.6.29(@types/react@19.1.6)(immer@9.0.15)(react@18.3.1)(three@0.165.0)':
-    dependencies:
-      '@iwer/devui': 1.1.2(@types/react@19.1.6)(immer@9.0.15)(iwer@2.1.1)
-      '@iwer/sem': 0.2.5(iwer@2.1.1)
-      '@pmndrs/pointer-events': 6.6.29
-      iwer: 2.1.1
-      meshline: 3.3.1(three@0.165.0)
-      three: 0.165.0
-      zustand: 4.5.2(@types/react@19.1.6)(immer@9.0.15)(react@18.3.1)
-    transitivePeerDependencies:
-      - '@types/react'
-      - immer
-      - react
 
   '@pmndrs/xr@6.6.29(@types/react@19.1.6)(immer@9.0.15)(react@19.1.0)(three@0.165.0)':
     dependencies:
@@ -21812,39 +21750,6 @@ snapshots:
       '@swc/helpers': 0.5.13
       react: 19.2.6
 
-  '@react-three/drei@10.7.7(@react-three/fiber@9.5.0(@types/react@19.1.6)(immer@9.0.15)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(three@0.165.0))(@types/react@19.1.6)(@types/three@0.162.0)(immer@9.0.15)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(three@0.165.0)':
-    dependencies:
-      '@babel/runtime': 7.27.4
-      '@mediapipe/tasks-vision': 0.10.17
-      '@monogrid/gainmap-js': 3.4.0(three@0.165.0)
-      '@react-three/fiber': 9.5.0(@types/react@19.1.6)(immer@9.0.15)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(three@0.165.0)
-      '@use-gesture/react': 10.3.1(react@18.3.1)
-      camera-controls: 3.1.2(three@0.165.0)
-      cross-env: 7.0.3
-      detect-gpu: 5.0.70
-      glsl-noise: 0.0.0
-      hls.js: 1.6.15
-      maath: 0.10.8(@types/three@0.162.0)(three@0.165.0)
-      meshline: 3.3.1(three@0.165.0)
-      react: 18.3.1
-      stats-gl: 2.4.2(@types/three@0.162.0)(three@0.165.0)
-      stats.js: 0.17.0
-      suspend-react: 0.1.3(react@18.3.1)
-      three: 0.165.0
-      three-mesh-bvh: 0.8.3(three@0.165.0)
-      three-stdlib: 2.36.1(three@0.165.0)
-      troika-three-text: 0.52.4(three@0.165.0)
-      tunnel-rat: 0.1.2(@types/react@19.1.6)(immer@9.0.15)(react@18.3.1)
-      use-sync-external-store: 1.6.0(react@18.3.1)
-      utility-types: 3.11.0
-      zustand: 5.0.5(@types/react@19.1.6)(immer@9.0.15)(react@18.3.1)(use-sync-external-store@1.6.0(react@18.3.1))
-    optionalDependencies:
-      react-dom: 18.3.1(react@18.3.1)
-    transitivePeerDependencies:
-      - '@types/react'
-      - '@types/three'
-      - immer
-
   '@react-three/drei@10.7.7(@react-three/fiber@9.5.0(@types/react@19.1.6)(immer@9.0.15)(react-dom@19.1.0(react@19.1.0))(react@19.1.0)(three@0.165.0))(@types/react@19.1.6)(@types/three@0.162.0)(immer@9.0.15)(react-dom@19.1.0(react@19.1.0))(react@19.1.0)(three@0.165.0)':
     dependencies:
       '@babel/runtime': 7.27.4
@@ -21944,26 +21849,6 @@ snapshots:
       - '@types/three'
       - immer
 
-  '@react-three/fiber@9.5.0(@types/react@19.1.6)(immer@9.0.15)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(three@0.165.0)':
-    dependencies:
-      '@babel/runtime': 7.27.4
-      '@types/webxr': 0.5.10
-      base64-js: 1.5.1
-      buffer: 6.0.3
-      its-fine: 2.0.0(@types/react@19.1.6)(react@18.3.1)
-      react: 18.3.1
-      react-use-measure: 2.1.7(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
-      scheduler: 0.27.0
-      suspend-react: 0.1.3(react@18.3.1)
-      three: 0.165.0
-      use-sync-external-store: 1.6.0(react@18.3.1)
-      zustand: 5.0.5(@types/react@19.1.6)(immer@9.0.15)(react@18.3.1)(use-sync-external-store@1.6.0(react@18.3.1))
-    optionalDependencies:
-      react-dom: 18.3.1(react@18.3.1)
-    transitivePeerDependencies:
-      - '@types/react'
-      - immer
-
   '@react-three/fiber@9.5.0(@types/react@19.1.6)(immer@9.0.15)(react-dom@19.1.0(react@19.1.0))(react@19.1.0)(three@0.165.0)':
     dependencies:
       '@babel/runtime': 7.27.4
@@ -22020,21 +21905,6 @@ snapshots:
       zustand: 5.0.5(@types/react@19.1.6)(immer@9.0.15)(react@19.2.6)(use-sync-external-store@1.6.0(react@19.2.6))
     optionalDependencies:
       react-dom: 19.2.6(react@19.2.6)
-    transitivePeerDependencies:
-      - '@types/react'
-      - immer
-
-  '@react-three/xr@6.6.29(@react-three/fiber@9.5.0(@types/react@19.1.6)(immer@9.0.15)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(three@0.165.0))(@types/react@19.1.6)(immer@9.0.15)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(three@0.165.0)':
-    dependencies:
-      '@pmndrs/pointer-events': 6.6.29
-      '@pmndrs/xr': 6.6.29(@types/react@19.1.6)(immer@9.0.15)(react@18.3.1)(three@0.165.0)
-      '@react-three/fiber': 9.5.0(@types/react@19.1.6)(immer@9.0.15)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(three@0.165.0)
-      react: 18.3.1
-      react-dom: 18.3.1(react@18.3.1)
-      suspend-react: 0.1.3(react@18.3.1)
-      three: 0.165.0
-      tunnel-rat: 0.1.2(@types/react@19.1.6)(immer@9.0.15)(react@18.3.1)
-      zustand: 4.5.2(@types/react@19.1.6)(immer@9.0.15)(react@18.3.1)
     transitivePeerDependencies:
       - '@types/react'
       - immer
@@ -23598,11 +23468,6 @@ snapshots:
 
   '@use-gesture/core@10.3.1': {}
 
-  '@use-gesture/react@10.3.1(react@18.3.1)':
-    dependencies:
-      '@use-gesture/core': 10.3.1
-      react: 18.3.1
-
   '@use-gesture/react@10.3.1(react@19.1.0)':
     dependencies:
       '@use-gesture/core': 10.3.1
@@ -24569,8 +24434,6 @@ snapshots:
     dependencies:
       call-bind-apply-helpers: 1.0.2
       get-intrinsic: 1.3.0
-
-  call-me-maybe@1.0.2: {}
 
   callsites@3.1.0: {}
 
@@ -28162,13 +28025,6 @@ snapshots:
       es-get-iterator: 1.1.3
       iterate-iterator: 1.0.2
 
-  its-fine@2.0.0(@types/react@19.1.6)(react@18.3.1):
-    dependencies:
-      '@types/react-reconciler': 0.28.9(@types/react@19.1.6)
-      react: 18.3.1
-    transitivePeerDependencies:
-      - '@types/react'
-
   its-fine@2.0.0(@types/react@19.1.6)(react@19.1.0):
     dependencies:
       '@types/react-reconciler': 0.28.9(@types/react@19.1.6)
@@ -28353,12 +28209,6 @@ snapshots:
       lodash: 4.18.1
 
   json-parse-even-better-errors@2.3.1: {}
-
-  json-schema-to-zod@0.6.3:
-    dependencies:
-      '@apidevtools/json-schema-ref-parser': 9.1.2
-      '@types/json-schema': 7.0.15
-      prettier: 2.8.8
 
   json-schema-traverse@0.4.1: {}
 
@@ -29600,13 +29450,13 @@ snapshots:
     dependencies:
       fflate: 0.8.2
 
-  nuqs@2.8.6(react-router-dom@5.3.4(react@18.3.1))(react-router@5.3.4(react@18.3.1))(react@18.3.1):
+  nuqs@2.8.6(react-router-dom@5.3.4(react@19.2.6))(react-router@5.3.4(react@19.2.6))(react@19.2.6):
     dependencies:
       '@standard-schema/spec': 1.0.0
-      react: 18.3.1
+      react: 19.2.6
     optionalDependencies:
-      react-router: 5.3.4(react@18.3.1)
-      react-router-dom: 5.3.4(react@18.3.1)
+      react-router: 5.3.4(react@19.2.6)
+      react-router-dom: 5.3.4(react@19.2.6)
 
   nwmatcher@1.4.4: {}
 
@@ -31028,12 +30878,6 @@ snapshots:
       reactcss: 1.2.3(react@19.2.6)
       tinycolor2: 1.4.2
 
-  react-dom@18.3.1(react@18.3.1):
-    dependencies:
-      loose-envify: 1.4.0
-      react: 18.3.1
-      scheduler: 0.23.2
-
   react-dom@19.1.0(react@19.1.0):
     dependencies:
       react: 19.1.0
@@ -31169,18 +31013,6 @@ snapshots:
       react: 19.2.6
       react-router: 5.3.4(react@19.2.6)
 
-  react-router-dom@5.3.4(react@18.3.1):
-    dependencies:
-      '@babel/runtime': 7.27.4
-      history: 4.10.1
-      loose-envify: 1.4.0
-      prop-types: 15.8.1
-      react: 18.3.1
-      react-router: 5.3.4(react@18.3.1)
-      tiny-invariant: 1.3.1
-      tiny-warning: 1.0.3
-    optional: true
-
   react-router-dom@5.3.4(react@19.2.6):
     dependencies:
       '@babel/runtime': 7.27.4
@@ -31191,20 +31023,6 @@ snapshots:
       react-router: 5.3.4(react@19.2.6)
       tiny-invariant: 1.3.1
       tiny-warning: 1.0.3
-
-  react-router@5.3.4(react@18.3.1):
-    dependencies:
-      '@babel/runtime': 7.27.4
-      history: 4.10.1
-      hoist-non-react-statics: 3.3.2
-      loose-envify: 1.4.0
-      path-to-regexp: 1.8.0
-      prop-types: 15.8.1
-      react: 18.3.1
-      react-is: 16.13.1
-      tiny-invariant: 1.3.1
-      tiny-warning: 1.0.3
-    optional: true
 
   react-router@5.3.4(react@19.2.6):
     dependencies:
@@ -31224,11 +31042,6 @@ snapshots:
       react: 19.2.6
       react-dom: 19.2.6(react@19.2.6)
 
-  react-sticky-el@2.1.1(react-dom@18.3.1(react@18.3.1))(react@18.3.1):
-    dependencies:
-      react: 18.3.1
-      react-dom: 18.3.1(react@18.3.1)
-
   react-sticky-el@2.1.1(react-dom@19.2.6(react@19.2.6))(react@19.2.6):
     dependencies:
       react: 19.2.6
@@ -31242,12 +31055,6 @@ snapshots:
       prop-types: 15.8.1
       react: 19.2.6
       react-dom: 19.2.6(react@19.2.6)
-
-  react-use-measure@2.1.7(react-dom@18.3.1(react@18.3.1))(react@18.3.1):
-    dependencies:
-      react: 18.3.1
-    optionalDependencies:
-      react-dom: 18.3.1(react@18.3.1)
 
   react-use-measure@2.1.7(react-dom@19.1.0(react@19.1.0))(react@19.1.0):
     dependencies:
@@ -31282,23 +31089,12 @@ snapshots:
       react-dom: 19.2.6(react@19.2.6)
       react-lifecycles-compat: 3.0.4
 
-  react-window@1.8.10(react-dom@18.3.1(react@18.3.1))(react@18.3.1):
-    dependencies:
-      '@babel/runtime': 7.27.4
-      memoize-one: 5.2.1
-      react: 18.3.1
-      react-dom: 18.3.1(react@18.3.1)
-
   react-window@1.8.10(react-dom@19.2.6(react@19.2.6))(react@19.2.6):
     dependencies:
       '@babel/runtime': 7.27.4
       memoize-one: 5.2.1
       react: 19.2.6
       react-dom: 19.2.6(react@19.2.6)
-
-  react@18.3.1:
-    dependencies:
-      loose-envify: 1.4.0
 
   react@19.1.0: {}
 
@@ -31879,10 +31675,6 @@ snapshots:
   saxes@6.0.0:
     dependencies:
       xmlchars: 2.2.0
-
-  scheduler@0.23.2:
-    dependencies:
-      loose-envify: 1.4.0
 
   scheduler@0.26.0: {}
 
@@ -32527,10 +32319,6 @@ snapshots:
 
   supports-preserve-symlinks-flag@1.0.0: {}
 
-  suspend-react@0.1.3(react@18.3.1):
-    dependencies:
-      react: 18.3.1
-
   suspend-react@0.1.3(react@19.1.0):
     dependencies:
       react: 19.1.0
@@ -32866,14 +32654,6 @@ snapshots:
     dependencies:
       safe-buffer: 5.2.1
 
-  tunnel-rat@0.1.2(@types/react@19.1.6)(immer@9.0.15)(react@18.3.1):
-    dependencies:
-      zustand: 4.5.2(@types/react@19.1.6)(immer@9.0.15)(react@18.3.1)
-    transitivePeerDependencies:
-      - '@types/react'
-      - immer
-      - react
-
   tunnel-rat@0.1.2(@types/react@19.1.6)(immer@9.0.15)(react@19.1.0):
     dependencies:
       zustand: 4.5.2(@types/react@19.1.6)(immer@9.0.15)(react@19.1.0)
@@ -33156,10 +32936,6 @@ snapshots:
       react-dom: 19.2.6(react@19.2.6)
       serialize-query-params: 1.3.6(query-string@6.14.1)
 
-  use-sync-external-store@1.2.0(react@18.3.1):
-    dependencies:
-      react: 18.3.1
-
   use-sync-external-store@1.2.0(react@19.1.0):
     dependencies:
       react: 19.1.0
@@ -33167,10 +32943,6 @@ snapshots:
   use-sync-external-store@1.2.0(react@19.2.6):
     dependencies:
       react: 19.2.6
-
-  use-sync-external-store@1.6.0(react@18.3.1):
-    dependencies:
-      react: 18.3.1
 
   use-sync-external-store@1.6.0(react@19.1.0):
     dependencies:
@@ -34115,14 +33887,6 @@ snapshots:
       '@zarrita/storage': 0.2.0
       numcodecs: 0.3.2
 
-  zod-to-json-schema@3.21.1(zod@3.22.4):
-    dependencies:
-      zod: 3.22.4
-
-  zod-to-json-schema@3.21.1(zod@4.6.7):
-    dependencies:
-      zod: 4.6.7
-
   zod@3.22.4: {}
 
   zod@4.6.7: {}
@@ -34131,14 +33895,6 @@ snapshots:
     optional: true
 
   zstddec@0.1.0: {}
-
-  zustand@4.5.2(@types/react@19.1.6)(immer@9.0.15)(react@18.3.1):
-    dependencies:
-      use-sync-external-store: 1.2.0(react@18.3.1)
-    optionalDependencies:
-      '@types/react': 19.1.6
-      immer: 9.0.15
-      react: 18.3.1
 
   zustand@4.5.2(@types/react@19.1.6)(immer@9.0.15)(react@19.1.0):
     dependencies:
@@ -34155,13 +33911,6 @@ snapshots:
       '@types/react': 19.1.6
       immer: 9.0.15
       react: 19.2.6
-
-  zustand@5.0.5(@types/react@19.1.6)(immer@9.0.15)(react@18.3.1)(use-sync-external-store@1.6.0(react@18.3.1)):
-    optionalDependencies:
-      '@types/react': 19.1.6
-      immer: 9.0.15
-      react: 18.3.1
-      use-sync-external-store: 1.6.0(react@18.3.1)
 
   zustand@5.0.5(@types/react@19.1.6)(immer@9.0.15)(react@19.1.0)(use-sync-external-store@1.6.0(react@19.1.0)):
     optionalDependencies:
