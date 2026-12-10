@@ -163,7 +163,7 @@ export const DATA_TYPE_COORDINATION_VALUE_USAGE = {
 // For Zarr-based file types, we keep a mapping to file types
 // corresponding to alternative store implementations,
 // to avoid having to rely on file extensions.
-export const ALT_ZARR_STORE_TYPES = {
+export const ALT_ZARR_STORE_TYPES: Record<string, { zip: string; h5ad?: string }> = {
   // For AnnData:
   [FileType.OBS_FEATURE_MATRIX_ANNDATA_ZARR]: {
     zip: FileType.OBS_FEATURE_MATRIX_ANNDATA_ZARR_ZIP,

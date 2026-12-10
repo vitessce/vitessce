@@ -10,7 +10,7 @@ type Channel = {
     start: number;
     end: number;
   };
-}
+};
 
 type Omero = {
   channels: Channel[];
@@ -20,21 +20,21 @@ type Omero = {
     model: string;
   };
   name?: string;
-}
+};
 
 // See https://ngff.openmicroscopy.org/latest/#axes-md
 type Axis = {
   name: string;
   type?: string;
   unit?: string;
-}
+};
 
 type Multiscale = {
   datasets: { path: string }[];
   axes?: string[] | Axis[];
   version?: string;
   coordinateTransformations?: object[]; // TODO: stricter type
-}
+};
 
 type SpatialDataTempAttrs = {
   spatialdata_attrs?: {
@@ -44,7 +44,7 @@ type SpatialDataTempAttrs = {
     channels: { label: number }[];
   }
   'image-label'?: { version: string };
-}
+};
 
 type RootAttrs = {
   omero: Omero;

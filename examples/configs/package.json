@@ -24,5 +24,8 @@
     "react-sticky-el": "^2.1.1",
     "clsx": "catalog:",
     "@json2csv/plainjs": "^7.0.8"
+  },
+  "devDependencies": {
+    "@types/react": "catalog:"
   }
 }

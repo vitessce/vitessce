@@ -33,7 +33,10 @@ function VegaEmbedPlot(props) {
 
   useEffect(() => {
     if (view) {
-      view.data(DATASET_NAME, data).runAsync();
+      // The view is first rendered without data, so the autosize layout
+      // (e.g., the padding for axis labels) must be re-computed once the
+      // data is inserted. Vega does not do this automatically on data changes.
+      view.data(DATASET_NAME, data).resize().runAsync();
     }
   }, [view, data]);
 
