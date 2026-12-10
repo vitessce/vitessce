@@ -50,6 +50,7 @@ export {
   ngPrecomputedMeshSchema,
   ngPointAnnotationSchema,
   ngLocationsAnnotationSchema,
+  ngZarrSegmentationsSchema,
 } from './file-def-options.js';
 export {
   anndataCellsZarrSchema,

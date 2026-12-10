@@ -304,7 +304,7 @@ export const meshGlbSchema = z.object({
 }).partial().nullable();
 
 // NG SegmentationLayer
-export const ngPrecomputedMeshSchema = z.object({
+const ngSegmentationBaseSchema = z.object({
   // TODO: Should this explicitly specify sharded vs. unsharded?
   // Or can/should that be inferred from the data?
 
@@ -326,7 +326,11 @@ export const ngPrecomputedMeshSchema = z.object({
   enableDefaultSubsources: z.boolean()
     .describe('When true (default), automatically loads all subsources (defined in mesh metadata), when false loads what is explicitly enabled in `subsources`.')
     .optional(),
-}).partial().nullable();
+});
+
+export const ngPrecomputedMeshSchema = ngSegmentationBaseSchema.partial().nullable();
+export const ngZarrSegmentationsSchema = ngSegmentationBaseSchema.partial().nullable();
+
 const ngAnnotationTransformSchema = z.object({
   matrix: z.array(z.array(z.number())),
   outputDimensions: z.record(z.tuple([z.number(), z.string()])),
