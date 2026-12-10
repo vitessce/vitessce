@@ -452,6 +452,43 @@ function isInNanometerRange(value, unit, minNm = 1, maxNm = 100) {
 }
 
 /**
+ * Default Neuroglancer layout for the given layers. Zarr volumes
+ * (obsSegmentations.ng-zarr, image.ng-zarr) are drawn in the 2D cross-section
+ * panels only (segmentations have no meshes; images have no volume rendering
+ * by default), so a 3D-only layout would show nothing: use one with 2D panels.
+ * @param {object[]} layers Neuroglancer layer specs.
+ * @returns {string} A Neuroglancer layout name.
+ */
+export function getDefaultNgLayout(layers) {
+  const sourceUrls = layer => [].concat(layer?.source ?? [])
+    .map(s => (typeof s === 'string' ? s : s?.url))
+    .filter(Boolean);
+  const hasZarrVolume = (layers ?? []).some(layer => (
+    (layer?.type === 'segmentation' || layer?.type === 'image')
+    && sourceUrls(layer).some(url => url.startsWith('zarr://'))
+  ));
+  return hasZarrVolume ? '4panel' : DEFAULT_NG_PROPS.layout;
+}
+
+
+/**
+ * Default 2D (cross-section) zoom: fit the volume's x/y extent in about
+ * `panelPx` screen pixels. Neuroglancer's crossSectionScale is in viewer
+ * units (nm) per screen pixel, so the default of 1 shows a single voxel
+ * of a micrometer-scale volume.
+ * @param {object|null} info A precomputed `info` (or the same shape derived
+ * from Zarr metadata): scales[0].size and scales[0].resolution (nm), x, y, z.
+ * @param {number} [panelPx=512] Approximate 2D panel size in pixels.
+ * @returns {number|null}
+ */
+export function getDefaultCrossSectionScale(info, panelPx = 512) {
+    const { size, resolution } = info?.scales?.[0] ?? {};
+    if (!Array.isArray(size) || !Array.isArray(resolution)) return null;
+    const extentNm = Math.max(size[0] * resolution[0], size[1] * resolution[1]);
+    return Number.isFinite(extentNm) && extentNm > 0 ? extentNm / panelPx : null;
+  }
+
+/**
    * Normalize dimensionX/Y/Z to nanometers.
    * @param {object} opts
    * @returns {{ x:[number,'nm'], y:[number,'nm'], z:[number,'nm'] }}
@@ -945,7 +982,7 @@ export function useNeuroglancerViewerState(
         };
       }
     });
-    return result;
+    return { ...result, layout: getDefaultNgLayout(result.layers) };
   }, {
     theme,
     showAxisLines,

@@ -49,6 +49,7 @@ import {
   getObsSetColumnsByName,
   CENTROID_POINT_STROKE_WIDTH,
   countSelectedObs,
+  getDefaultCrossSectionScale,
 } from './data-hook-ng-utils.js';
 import { DEFAULT_POINT_MARKER_SIZE } from './shader-utils.js';
 import {
@@ -608,6 +609,20 @@ export function NeuroglancerSubscriber(props) {
     setHasResolvedInitialCamera(true);
   }, [segmentationUrl, derivedCenter, hasInitialNgPosition]);
 
+  // 2D zoom from the volume size, unless set in the config
+  // (initialNgCameraState.crossSectionScale).
+  const derivedCrossSectionScale = useMemo(
+    () => getDefaultCrossSectionScale(segmentationInfo),
+    [segmentationInfo],
+  );
+  useEffect(() => {
+      if ('crossSectionScale' in validInitialNgCamera || !derivedCrossSectionScale) return;
+      latestViewerStateRef.current = {
+        ...latestViewerStateRef.current,
+        crossSectionScale: derivedCrossSectionScale,
+      };
+      incrementLatestViewerStateIteration();
+  }, [derivedCrossSectionScale, validInitialNgCamera]);
   const errors = [
     ...imageDataErrors,
     ...obsPointsErrors,
@@ -1235,16 +1250,20 @@ export function NeuroglancerSubscriber(props) {
       position: latestViewerStateRef.current.position,
       projectionOrientation: latestViewerStateRef.current.projectionOrientation,
       projectionScale: latestViewerStateRef.current.projectionScale,
+      crossSectionScale: latestViewerStateRef.current.crossSectionScale,
     };
     latestViewerStateRef.current = {
       ...initialViewerState,
+      // A layout from the config (initialNgCameraState.layout) takes precedence
+      // over the data-derived default (getDefaultNgLayout).
+      ...(validInitialNgCamera.layout ? { layout: validInitialNgCamera.layout } : {}),
       ...prevNgCameraState,
     };
     // Force a re-render by incrementing a piece of state.
     // This works because we have made latestViewerStateIteration
     // a dependency for derivedViewerState, triggering the useMemo downstream.
     incrementLatestViewerStateIteration();
-  }, [initialViewerState]);
+  }, [initialViewerState, validInitialNgCamera]);
 
   // True when at least one centroid layer (obsType matches a segmentation
   // channel) has a source URL -- i.e., on-demand mesh culling is active for

@@ -1120,6 +1120,15 @@ export default class Neuroglancer extends React.Component {
       };
     }
 
+    // Layout changes (e.g. the default switching to one with 2D panels once
+    // Zarr volume layers are loaded); not part of the camera or layer updates.
+    if (viewerState.layout
+      && JSON.stringify(prevVS?.layout) !== JSON.stringify(viewerState.layout)) {
+      this.withoutEmitting(() => {
+        this.viewer.state.restoreState({ layout: viewerState.layout });
+      });
+    }
+
     // Structural layer changes (source URL, layer type, name, subsources etc.)
     // segments/colors/visibility/opacity/shader are handled separately below
     if (this.didLayersChange(prevVS, viewerState)) {

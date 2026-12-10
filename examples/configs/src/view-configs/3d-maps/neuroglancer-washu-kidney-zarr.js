@@ -26,7 +26,7 @@ function generateNeuroglancerWashUKidneyZarrConfig() {
   });
   dataset.addFile({
     fileType: 'obsSegmentations.ng-zarr',
-    url: 'https://data-2.vitessce.io/data/washu-kidney/tissue_maps/sep-2026-conversions/gloms_labeled.zarr',
+    url: 'https://data-2.vitessce.io/data/washu-kidney/tissue_maps/sep-2026-conversions/gloms_labeled.ome.zarr',
     coordinationValues: {
       fileUid: 'gloms',
       obsType: 'glom',
@@ -35,9 +35,7 @@ function generateNeuroglancerWashUKidneyZarrConfig() {
 
   dataset.addFile({
     fileType: 'obsSegmentations.ng-zarr',
-    // sharded version -- use when support is added
-    // url: 'https://data-2.vitessce.io/data/sanjay/20x/nerves/',
-    url: 'https://data-2.vitessce.io/data/washu-kidney/tissue_maps/sep-2026-conversions/nerves_labeled.zarr',
+    url: 'https://data-2.vitessce.io/data/washu-kidney/tissue_maps/sep-2026-conversions/nerves_labeled.ome.zarr',
     coordinationValues: {
       fileUid: 'nerves',
       obsType: 'nerve',
@@ -89,6 +87,8 @@ function generateNeuroglancerWashUKidneyZarrConfig() {
     initialNgCameraState: {
       position: [424553, 423639, 496523],
       projectionScale: 2526713,
+      layout: 'xy',
+      crossSectionScale: 1700,
     },
   });
 
