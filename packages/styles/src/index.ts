@@ -124,9 +124,15 @@ export { default as ClearIcon } from '@mui/icons-material/Clear';
 export { default as SortIcon } from '@mui/icons-material/Sort';
 export { default as ContentCopy } from '@mui/icons-material/ContentCopy';
 export { default as Check } from '@mui/icons-material/Check';
+export { default as WaterDrop } from '@mui/icons-material/WaterDrop';
+export { default as WaterDropOutlined } from '@mui/icons-material/WaterDropOutlined';
 
 // Data Grid
 export { DataGrid } from '@mui/x-data-grid/DataGrid';
+
+// Tree View (MIT package only; drag-and-drop reordering is a paid feature.)
+export { SimpleTreeView } from '@mui/x-tree-view/SimpleTreeView';
+export { TreeItem } from '@mui/x-tree-view/TreeItem';
 
 // Local exports
 export { Popper as PopperV4 } from './Popper.js';

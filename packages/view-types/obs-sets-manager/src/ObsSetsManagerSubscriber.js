@@ -170,6 +170,21 @@ export function ObsSetsManagerSubscriber(props) {
     setObsSetColorEncoding();
   }, [obsSetSelection, setObsSetColorEncoding, setObsSetSelection]);
 
+  // The user wants to check or uncheck every set in a hierarchy
+  // (via the checkbox of its level zero node).
+  // Checking selects the sets one level below the level zero node,
+  // in addition to any sets checked in other hierarchies.
+  const onCheckGroup = useCallback((levelZeroPath, checked) => {
+    const otherPaths = (obsSetSelection || []).filter(d => !isEqualOrPrefix(levelZeroPath, d));
+    if (checked) {
+      const lzn = treeFindNodeByNamePath(mergedObsSets, levelZeroPath);
+      setObsSetSelection([...otherPaths, ...nodeToLevelDescendantNamePaths(lzn, 1, [], true)]);
+    } else {
+      setObsSetSelection(otherPaths);
+    }
+    setObsSetColorEncoding();
+  }, [mergedObsSets, obsSetSelection, setObsSetColorEncoding, setObsSetSelection]);
+
   // The user wants to expand or collapse a node in the tree.
   const onExpandNode = useCallback((expandedKeys, targetKey, expanded) => {
     const prevObsSetExpansion = obsSetExpansion || [];
@@ -251,7 +266,9 @@ export function ObsSetsManagerSubscriber(props) {
     // Update index values after temporarily removing the dragged node.
     // Names are unique as children of their parents.
     if (!dropNodeIsLevelZero) {
-      dropNodeCurrIndex = dropParentNode.children.findIndex(c => c.name === dropNode.name);
+      // Look up the parent in the updated tree, which no longer has the dragged node.
+      dropNodeCurrIndex = treeFindNodeByNamePath(nextAdditionalObsSets, dropParentPath)
+        .children.findIndex(c => c.name === dropNode.name);
     } else {
       dropNodeCurrIndex = nextAdditionalObsSets.tree.findIndex(
         lzn => lzn.name === dropNode.name,
@@ -604,6 +621,7 @@ export function ObsSetsManagerSubscriber(props) {
       datatype={SETS_DATATYPE_OBS}
       onError={setWarning}
       onCheckNode={onCheckNode}
+      onCheckGroup={onCheckGroup}
       onExpandNode={onExpandNode}
       onDropNode={onDropNode}
       onCheckLevel={onCheckLevel}
@@ -626,10 +644,11 @@ export function ObsSetsManagerSubscriber(props) {
       theme={theme}
     />
   ), [additionalObsSets, obsColorEncoding, obsSetColor, obsSetExpansion, obsSetSelection,
-    cellSets, checkedLevel, onCheckLevel, onCheckNode, onComplement, onCreateLevelZeroNode,
-    onDropNode, onExpandNode, onExportLevelZeroNodeJSON, onExportLevelZeroNodeTabular,
-    onExportSetJSON, onImportTree, onIntersection, onNodeCheckNewName, onNodeRemove, onNodeSetColor,
-    onNodeSetName, onNodeView, onUnion, setWarning, theme,
+    cellSets, checkedLevel, onCheckGroup, onCheckLevel, onCheckNode, onComplement,
+    onCreateLevelZeroNode, onDropNode, onExpandNode, onExportLevelZeroNodeJSON,
+    onExportLevelZeroNodeTabular, onExportSetJSON, onImportTree, onIntersection,
+    onNodeCheckNewName, onNodeRemove, onNodeSetColor, onNodeSetName, onNodeView, onUnion,
+    setWarning, theme,
   ]);
 
 
