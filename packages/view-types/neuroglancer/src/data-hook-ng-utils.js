@@ -343,7 +343,7 @@ export function toNgSource(url, dataSource = 'precomputed') {
   return `${dataSource}://${url}`;
 }
 
-/**
+/** 
 * Build the Neuroglancer `source` of a segmentation layer.
 * @param {string} url The data URL.
 * @param {string} [dataSource='precomputed'] The datasource protocol, set by
@@ -363,6 +363,81 @@ export function toNgSegmentationSource(url, dataSource = 'precomputed', ngOption
       enableDefaultSubsources: enableDefaultSubsources ?? false,
     }
     : sourceUrl;
+}
+
+
+// Shader of one image channel: the channel's value is mapped to [0, 1] by
+// the contrast window and multiplied by the channel color. This is the
+// shader Neuroglancer itself uses for multi-channel images (one image layer
+// per channel, additively blended).
+export const NG_IMAGE_CHANNEL_SHADER = `#uicontrol invlerp contrast
+#uicontrol vec3 color color
+void main() {
+  float contrast_value = contrast();
+  if (VOLUME_RENDERING) {
+    emitRGBA(vec4(color * contrast_value, contrast_value));
+  }
+  else {
+    emitRGB(color * contrast_value);
+  }
+}
+`;
+
+function rgbToNgHex(rgb) {
+  if (!Array.isArray(rgb) || rgb.length < 3) return '#ffffff';
+  return `#${rgb.slice(0, 3)
+    .map(v => Math.max(0, Math.min(255, Math.round(Number(v) || 0))).toString(16).padStart(2, '0'))
+    .join('')}`;
+}
+
+/**
+ * Build the Neuroglancer image layer of one image channel.
+ * @param {object} params
+ * @param {string} params.name The Neuroglancer layer name.
+ * @param {string} params.url The image URL.
+ * @param {string} [params.dataSource='zarr'] The datasource protocol.
+ * @param {number} params.channelIndex Index along the image's channel axis.
+ * @param {boolean} [params.hasChannelAxis=true] Whether the image has a
+ * channel axis (exposed by Neuroglancer as the local dimension c').
+ * @param {number[]} [params.color] Channel color, [r, g, b] in 0-255.
+ * @param {number[]|null} [params.window] Contrast window [min, max];
+ * when null, Neuroglancer computes a default range from the data.
+ * @param {boolean} [params.visible=true]
+ * @param {number} [params.opacity=1]
+ * @param {object} [params.ngOptions] File options (blend, volumeRendering).
+ * @returns {object} A Neuroglancer image layer.
+ */
+export function toNgImageChannelLayer({
+  name,
+  url,
+  dataSource = 'zarr',
+  channelIndex,
+  hasChannelAxis = true,
+  color,
+  window,
+  visible = true,
+  opacity = 1.0,
+  ngOptions,
+}) {
+  const { blend, volumeRendering } = ngOptions ?? {};
+  return {
+    type: 'image',
+    name,
+    source: toNgSource(url, dataSource),
+    // Neuroglancer positions within a voxel: index i spans [i, i + 1).
+    ...(hasChannelAxis ? { localPosition: [(channelIndex ?? 0) + 0.5] } : {}),
+    shader: NG_IMAGE_CHANNEL_SHADER,
+    shaderControls: {
+      color: rgbToNgHex(color),
+      ...(Array.isArray(window) && window.length === 2
+        ? { contrast: { range: [window[0], window[1]] } }
+        : {}),
+    },
+    blend: blend ?? 'additive',
+    ...(volumeRendering ? { volumeRendering } : {}),
+    opacity,
+    visible,
+  };
 }
 
 function isInNanometerRange(value, unit, minNm = 1, maxNm = 100) {
@@ -422,6 +497,10 @@ export function toNgLayerName(dataType, layerScope, channelScope = null) {
   if (dataType === DataType.OBS_LOCATIONS) {
     // Centroids of a segmentation layer/channel.
     return `obsLocations-${layerScope}-${channelScope}`;
+  }
+  if (dataType === DataType.IMAGE) {
+    // One Neuroglancer image layer per image layer/channel.
+     return `image-${layerScope}-${channelScope}`;
   }
   throw new Error(`Unsupported data type: ${dataType}`);
 }
@@ -611,6 +690,50 @@ export function useNeuroglancerViewerState(
       viewerDimensionsOverride,
     );
     result = { ...result, dimensions: viewerDimensions };
+
+    // ======= IMAGES =======
+    // One Neuroglancer image layer per image layer/channel (additively blended),
+    // added first so that segmentations and points are drawn on top.
+    (imageLayerScopes ?? []).forEach((layerScope) => {
+      const layerData = imageData?.[layerScope];
+      const layerUrl = imageUrls?.[layerScope]?.[0]?.url;
+      if (!layerUrl || !layerData) return;
+      const {
+        spatialLayerVisible = true,
+        spatialLayerOpacity = 1.0,
+      } = imageLayerCoordination?.[0]?.[layerScope] ?? {};
+      const imageInstance = layerData.image?.instance;
+      (imageChannelScopesByLayer?.[layerScope] ?? []).forEach((channelScope) => {
+        const {
+          spatialTargetC,
+          spatialChannelVisible = true,
+          spatialChannelColor,
+          spatialChannelWindow,
+        } = imageChannelCoordination?.[0]?.[layerScope]?.[channelScope] ?? {};
+        const channelIndex = imageInstance?.getChannelIndex
+          ? imageInstance.getChannelIndex(spatialTargetC ?? 0)
+          : (spatialTargetC ?? 0);
+        if (typeof channelIndex !== 'number' || channelIndex < 0) return;
+        result = {
+          ...result,
+          layers: [
+            ...result.layers,
+            toNgImageChannelLayer({
+              name: toNgLayerName(DataType.IMAGE, layerScope, channelScope),
+              url: layerUrl,
+              dataSource: layerData.neuroglancerDataSource,
+              channelIndex,
+              hasChannelAxis: layerData.neuroglancerHasChannelAxis ?? true,
+              color: spatialChannelColor,
+              window: spatialChannelWindow,
+              visible: Boolean(spatialLayerVisible && spatialChannelVisible),
+              opacity: spatialLayerOpacity,
+              ngOptions: layerData.neuroglancerOptions,
+            }),
+          ],
+        };
+      });
+    });
 
     // ======= SEGMENTATIONS =======
 
@@ -835,6 +958,12 @@ export function useNeuroglancerViewerState(
     viewerDimensionsOverride,
     obsSegmentationsSetsData,
     obsSetColumnsByName,
+    imageLayerScopes,
+    imageChannelScopesByLayer,
+    imageLayerCoordination,
+    imageChannelCoordination,
+    imageUrls,
+    imageData,
   }, customIsEqualForInitialViewerState);
 
   return viewerState;
