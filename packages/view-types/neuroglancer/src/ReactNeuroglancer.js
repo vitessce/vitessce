@@ -564,12 +564,17 @@ export default class Neuroglancer extends React.Component {
         .find(l => l.name === spec.name);
       const userLayer = managedLayer?.layer;
       if (!userLayer) return;
-      if (controlsChanged && spec.shaderControls && userLayer.shaderControlState) {
-        userLayer.shaderControlState.restoreState(spec.shaderControls);
-      }
-      if (opacityChanged && typeof spec.opacity === 'number' && userLayer.opacity) {
-        userLayer.opacity.value = spec.opacity;
-      }
+      // Mute only when something is applied: withoutEmitting stays on until the
+      // next frame and would also swallow camera changes (e.g. recenter) emitted
+      // later in the same update.
+      this.withoutEmitting(() => {
+        if (controlsChanged && spec.shaderControls && userLayer.shaderControlState) {
+          userLayer.shaderControlState.restoreState(spec.shaderControls);
+        }
+        if (opacityChanged && typeof spec.opacity === 'number' && userLayer.opacity) {
+          userLayer.opacity.value = spec.opacity;
+        }
+      });
     });
   };
 
@@ -1151,9 +1156,7 @@ export default class Neuroglancer extends React.Component {
         });
       });
     } else {
-      this.withoutEmitting(() => {
-        this.applyImageLayerControls(prevLayers, nextLayers);
-      });
+      this.applyImageLayerControls(prevLayers, nextLayers);
     }
 
     // Colors or segments changed — re-apply colors and segment visibility.
