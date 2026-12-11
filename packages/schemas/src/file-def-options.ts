@@ -331,6 +331,13 @@ const ngSegmentationBaseSchema = z.object({
 export const ngPrecomputedMeshSchema = ngSegmentationBaseSchema.partial().nullable();
 export const ngZarrSegmentationsSchema = ngSegmentationBaseSchema.partial().nullable();
 
+export const ngZarrImageSchema = z.object({
+  blend: z.enum(['default', 'additive']).optional()
+    .describe('How Neuroglancer blends the channel layers.'),
+  volumeRendering: z.enum(['off', 'on', 'max', 'min']).optional()
+    .describe('Neuroglancer volume rendering mode for the image in the 3D view.'),
+}).partial().nullable();
+
 const ngAnnotationTransformSchema = z.object({
   matrix: z.array(z.array(z.number())),
   outputDimensions: z.record(z.tuple([z.number(), z.string()])),

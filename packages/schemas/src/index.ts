@@ -51,6 +51,7 @@ export {
   ngPointAnnotationSchema,
   ngLocationsAnnotationSchema,
   ngZarrSegmentationsSchema,
+  ngZarrImageSchema,
 } from './file-def-options.js';
 export {
   anndataCellsZarrSchema,

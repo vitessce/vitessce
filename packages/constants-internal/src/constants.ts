@@ -211,8 +211,8 @@ export const FileType = {
   OBS_SEGMENTATIONS_NG_PRECOMPUTED: 'obsSegmentations.ng-precomputed',
   // Zarr / OME-Zarr (v0.4, v0.5) label volume
   OBS_SEGMENTATIONS_NG_ZARR: 'obsSegmentations.ng-zarr',
-  // Zarr / OME-Zarr (v0.4, v0.5) image, shown as Neuroglancer image lyaers
-  IMAGE_NG_ZARR: 'obsSegmentations.ng-zarr',
+  // Zarr / OME-Zarr (v0.4, v0.5) image, shown as Neuroglancer image layers
+  IMAGE_NG_ZARR: 'image.ng-zarr',
   OBS_POINTS_NG_ANNOTATIONS: 'obsPoints.ng-annotations',
   OBS_LOCATIONS_NG_ANNOTATIONS: 'obsLocations.ng-annotations',
   // New file types to support old file types:

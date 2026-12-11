@@ -134,6 +134,7 @@ import { neuroglancerKiemenPanin } from './view-configs/3d-maps/neuroglancer-kie
 import { neuroglancerMetastatic } from './view-configs/3d-maps/neuroglancer-metastatic.js';
 import { neuroglancerKiemenTissueClassesDetailed } from './view-configs/3d-maps/neuroglancer-kiemen-tissue-class-detailed.js';
 import { neuroglancerSkin } from './view-configs/3d-maps/neuroglancer-skin.js';
+import { neuroglancerJaneliaHela } from './view-configs/3d-maps/neuroglancer-janelia-hela.js';
 // Nature Methods figures
 import { citeSeq } from './view-configs/paper-figures/cite-seq.js';
 import { codex } from './view-configs/paper-figures/codex.js';
@@ -290,6 +291,7 @@ export const configs = {
   'neuroglancer-kiemen-panin': neuroglancerKiemenPanin,
   'neuroglancer-metastatic': neuroglancerMetastatic,
   'neuroglancer-kiemen-detailed': neuroglancerKiemenTissueClassesDetailed,
+  'neuroglancer-janelia-hela': neuroglancerJaneliaHela,
   // Spatial Accelerated
   's-a-lsp1': saLsp1,
   's-a-lsp2': saLsp2,
