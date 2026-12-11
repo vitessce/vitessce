@@ -15,6 +15,7 @@ export { colormaps } from './glsl/index.js';
 // Layer extensions
 export { default as ScaledExpressionExtension } from './ScaledExpressionExtension/index.js';
 export { default as SelectionExtension } from './SelectionExtension/index.js';
+export { TransparentColor3DExtensions } from './TransparentColor3DExtensions.js';
 export { default as BitmaskLayer } from './BitmaskLayer.js';
 export { default as BitmaskLayerBeta } from './BitmaskLayerBeta.js';
 export { default as ContourLayerWithText } from './ContourLayerWithText.js';
