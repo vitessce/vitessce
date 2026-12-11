@@ -1,9 +1,10 @@
 import { describe, it, expect } from 'vitest';
 import { Matrix4 } from 'math.gl';
-import { viv } from '@vitessce/gl';
+import { viv, TransparentColor3DExtensions } from '@vitessce/gl';
 import { getPhysicalSizeScalingMatrix } from '@vitessce/spatial-utils';
 import {
   getVolumeModelMatrix, isLayerVisible, getLayerLoaderTuple, getInitialSpatialTargets,
+  getVivLayerExtensions,
 } from './utils.js';
 
 /**
@@ -169,6 +170,62 @@ describe('view-types/spatial-beta/utils', () => {
         width: 100, height: 100, images, is3dMode, isReady: true,
       });
       expect(initialZoom).toBeCloseTo(-zoomBackoff);
+    });
+  });
+
+  describe('getVivLayerExtensions', () => {
+    const MIP = 'maximumIntensityProjection';
+    const MINIP = 'minimumIntensityProjection';
+
+    it('uses the transparent-color projections in 3D when zero is transparent', () => {
+      const [mip] = getVivLayerExtensions(true, null, MIP, true);
+      const [minip] = getVivLayerExtensions(true, null, MINIP, true);
+      const {
+        MaximumIntensityProjectionExtension, MinimumIntensityProjectionExtension,
+      } = TransparentColor3DExtensions;
+      expect(mip).toBeInstanceOf(MaximumIntensityProjectionExtension);
+      expect(minip).toBeInstanceOf(MinimumIntensityProjectionExtension);
+      // The shader code still starts from viv's projection.
+      const vivMip = new viv.ColorPalette3DExtensions.MaximumIntensityProjectionExtension();
+      /* eslint-disable no-underscore-dangle */
+      expect(mip.rendering._RENDER).toBe(vivMip.rendering._RENDER);
+      expect(mip.rendering._AFTER_RENDER.startsWith(vivMip.rendering._AFTER_RENDER)).toBe(true);
+      expect(mip.rendering._AFTER_RENDER).toContain('color.a = 0.0;');
+      /* eslint-enable no-underscore-dangle */
+    });
+
+    it('keeps viv\'s extensions when zero is not transparent', () => {
+      const [mip] = getVivLayerExtensions(true, null, MIP, false);
+      expect(mip.constructor)
+        .toBe(viv.ColorPalette3DExtensions.MaximumIntensityProjectionExtension);
+    });
+
+    it('does not change additive or colormapped volumes, or 2D layers', () => {
+      expect(getVivLayerExtensions(true, null, 'additive', true)[0].constructor)
+        .toBe(viv.ColorPalette3DExtensions.AdditiveBlendExtension);
+      expect(getVivLayerExtensions(true, 'viridis', MIP, true)[0].constructor)
+        .toBe(viv.AdditiveColormap3DExtensions.MaximumIntensityProjectionExtension);
+      expect(getVivLayerExtensions(false, null, MIP, true)[0].constructor)
+        .toBe(viv.ColorPaletteExtension);
+    });
+
+    it('declares and sets the transparentColor uniform', () => {
+      const [mip] = getVivLayerExtensions(true, null, MIP, true);
+      const setUniforms = [];
+      // deck.gl calls extension methods with the layer as `this`.
+      const layer = {
+        props: {
+          colors: [[255, 0, 0]],
+          channelsVisible: [true],
+          selections: [{}],
+          transparentColor: [0, 0, 255],
+        },
+        state: { model: { setUniforms: u => setUniforms.push(u) } },
+      };
+      const { modules } = mip.getShaders.call(layer, mip);
+      expect(modules.map(m => m.fs).join('\n')).toContain('uniform vec3 transparentColor;');
+      mip.draw.call(layer, {}, mip);
+      expect(setUniforms.at(-1)).toEqual({ transparentColor: [0, 0, 1] });
     });
   });
 });
