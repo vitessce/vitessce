@@ -88,4 +88,4 @@ function generateCubeCameraSyncConfiguration() {
   return config.toJSON();
 }
 
-export const testCubeNeuroglancer = generateCubeCameraSyncConfiguration();
+export const cube3dtm = generateCubeCameraSyncConfiguration();

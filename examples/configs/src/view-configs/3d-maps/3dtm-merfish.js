@@ -6,7 +6,7 @@ import {
   getInitialCoordinationScopePrefix,
 } from '@vitessce/config';
 
-function generateNeuroglancerMerfish() {
+function generateMerfish3dtm() {
   const config = new VitessceConfig({
     schemaVersion: '1.0.18',
     name: 'MERFISH mouse ileum dataset',
@@ -154,4 +154,4 @@ function generateNeuroglancerMerfish() {
   return configJSON;
 }
 
-export const neuroglancerMerfish = generateNeuroglancerMerfish();
+export const merfish3dtm = generateMerfish3dtm();

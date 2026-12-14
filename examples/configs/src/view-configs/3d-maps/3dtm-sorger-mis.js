@@ -23,7 +23,7 @@ const cellTypeColors = [
 ];
 
 
-function generateNeuroglancerSorgerOnDemandLoadingConfig() {
+function generateSorgerMis3dtm() {
   const config = new VitessceConfig({
     schemaVersion: '1.0.16',
     name: 'Sorger MIS',
@@ -229,4 +229,4 @@ function generateNeuroglancerSorgerOnDemandLoadingConfig() {
   return configJSON;
 }
 
-export const neuroglancerSorgerMis = generateNeuroglancerSorgerOnDemandLoadingConfig();
+export const sorgerMis3dtm = generateSorgerMis3dtm();

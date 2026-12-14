@@ -5,7 +5,7 @@ import {
   getInitialCoordinationScopePrefix,
 } from '@vitessce/config';
 
-function generateNeuroglancerCentroidsConfig() {
+function generateSkin3dtmConfig() {
   const config = new VitessceConfig({
     schemaVersion: '1.0.18',
     name: 'Centroids demo',
@@ -81,4 +81,4 @@ function generateNeuroglancerCentroidsConfig() {
 }
 
 
-export const neuroglancerSkin = generateNeuroglancerCentroidsConfig();
+export const skin3dtm = generateSkin3dtmConfig();
