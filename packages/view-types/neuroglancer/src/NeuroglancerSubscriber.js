@@ -1165,15 +1165,6 @@ export function NeuroglancerSubscriber(props) {
           nextBySegLayer[segLayer] = Array.from(merged);
         });
       });
-      console.debug('[cull]', {
-        projectionScale,
-        viewport: [width, height],
-        margin,
-        entries: entriesByScope.map(e => e.length),
-        visible: Object.fromEntries(
-          Object.entries(nextBySegLayer).map(([k, v]) => [k, v.length]),
-        ),
-      });
       // obsIdToMeshIdRef.current = obsIdToMeshIdByScope;
       // The "Loading meshes..." chip follows NG's chunk statistics (onMeshLoadingChange).
       commitVisibleIds(nextBySegLayer);
