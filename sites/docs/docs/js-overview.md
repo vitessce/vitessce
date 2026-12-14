@@ -99,7 +99,7 @@ Vitessce can be used in a plain HTML page by including `<script/>` tags.
 </html>
 ```
 
-<!--
+{/*
 ### Note about importmaps
 
 If the browser version you are targeting does not support importmaps, then include the following above `<script type="importmap">`:
@@ -107,7 +107,7 @@ If the browser version you are targeting does not support importmaps, then inclu
 ```html
 <script async src="https://ga.jspm.io/npm:es-module-shims@1.6.1/dist/es-module-shims.js"></script>
 ```
--->
+*/}
 
 ### Note about JavaScript formats
 

@@ -197,7 +197,7 @@ Alternatively, use the [tiffcomment](https://bio-formats.readthedocs.io/en/stabl
 To create a multi-resolution OME-TIFF image, we recommend using the tool [bioformats2raw](https://github.com/glencoesoftware/bioformats2raw) followed by [raw2ometiff](https://github.com/glencoesoftware/raw2ometiff), developed by the Open Microscopy Environment.
 Use the parameter `--resolutions` of `bioformats2raw`. For example, to create a pyramid with six level, specify `--resolutions 6`.
 
-<!--While we recommend `bioformats2raw`+`raw2ometiff`, an alternative method is to use [bfconvert](https://bio-formats.readthedocs.io/en/stable/users/comlinetools/conversion.html#cmdoption-bfconvert-pyramid-resolutions) with the `-pyramid-resolutions` parameter.-->
+{/*While we recommend `bioformats2raw`+`raw2ometiff`, an alternative method is to use [bfconvert](https://bio-formats.readthedocs.io/en/stable/users/comlinetools/conversion.html#cmdoption-bfconvert-pyramid-resolutions) with the `-pyramid-resolutions` parameter.*/}
 
 ### OME-TIFF offsets
 
