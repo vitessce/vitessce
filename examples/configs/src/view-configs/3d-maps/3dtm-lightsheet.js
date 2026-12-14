@@ -7,21 +7,26 @@ import {
   getInitialCoordinationScopePrefix,
 } from '@vitessce/config';
 
-const ZOOM = 5;
-const INITIAL_CAMERA = {
-  projectionScale: 750,
-  position: [500, 122, 189],
-};
-
-function generateNeuroglancerKidneyDetailedConfig() {
+function generateLightSheet3dtmConfig() {
   const config = new VitessceConfig({
     schemaVersion: '1.0.16',
     name: 'Melanoma',
   });
 
-  const dataset = config.addDataset('My dataset').addFile({
+  const dataset = config.addDataset('My dataset');
+  dataset.addFile({
+    fileType: 'image.ome-tiff',
+    url: 'https://data-2.vitessce.io/data/washu-kidney/LS_20x_5_Stitched.pyramid.ome.tiff',
+    options: {
+      offsetsUrl: 'https://data-2.vitessce.io/data/washu-kidney/LS_20x_5_Stitched.pyramid.offsets.json',
+    },
+    coordinationValues: {
+      fileUid: 'preview-kidney',
+    },
+  });
+  dataset.addFile({
     fileType: 'obsSegmentations.ng-precomputed',
-    url: 'https://data-2.vitessce.io/data/washu-kidney/ng-meshes/20_10_new',
+    url: 'https://data-2.vitessce.io/data/washu-kidney/tissue_maps/sep-2026-conversions/20_5_gloms_precomputed',
     coordinationValues: {
       fileUid: 'gloms',
       obsType: 'glom',
@@ -30,8 +35,9 @@ function generateNeuroglancerKidneyDetailedConfig() {
 
   dataset.addFile({
     fileType: 'obsSegmentations.ng-precomputed',
-
-    url: 'https://data-2.vitessce.io/data/washu-kidney/ng-meshes/20_10',
+    // sharded version -- use when support is added
+    // url: 'https://data-2.vitessce.io/data/sanjay/20x/nerves/',
+    url: 'https://data-2.vitessce.io/data/washu-kidney/tissue_maps/sep-2026-conversions/20_5_nerves_precomputed',
     coordinationValues: {
       fileUid: 'nerves',
       obsType: 'nerve',
@@ -40,7 +46,7 @@ function generateNeuroglancerKidneyDetailedConfig() {
 
   dataset.addFile({
     fileType: 'obsSets.csv',
-    url: 'https://data-2.vitessce.io/data/washu-kidney/ng-meshes/gloms_layer.csv',
+    url: 'https://data-2.vitessce.io/data/washu-kidney/tissue_maps/sep-2026-conversions/20x5_ids/gloms_ids.csv',
     coordinationValues: {
       obsType: 'glom',
     },
@@ -48,8 +54,8 @@ function generateNeuroglancerKidneyDetailedConfig() {
       obsIndex: 'id',
       obsSets: [
         {
-          name: 'Glom',
-          column: 'layer',
+          name: 'Gloms',
+          column: 'cell_type',
         },
 
       ],
@@ -58,7 +64,7 @@ function generateNeuroglancerKidneyDetailedConfig() {
 
   dataset.addFile({
     fileType: 'obsSets.csv',
-    url: 'https://data-2.vitessce.io/data/washu-kidney/ng-meshes/nerves.csv',
+    url: 'https://data-2.vitessce.io/data/washu-kidney/tissue_maps/sep-2026-conversions/20x5_ids/nerves_ids.csv',
     coordinationValues: {
       obsType: 'nerve',
     },
@@ -66,8 +72,8 @@ function generateNeuroglancerKidneyDetailedConfig() {
       obsIndex: 'id',
       obsSets: [
         {
-          name: 'Nerve',
-          column: 'layer',
+          name: 'Nerves',
+          column: 'cell_type',
         },
 
       ],
@@ -77,18 +83,12 @@ function generateNeuroglancerKidneyDetailedConfig() {
 
   const nerveSets = config.addView(dataset, 'obsSets');
   const glomSets = config.addView(dataset, 'obsSets');
-  const layerController = config.addView(dataset, 'layerControllerBeta');
-
+  const layerController = config.addView(dataset, 'layerControllerBeta').setProps({ forceEnable3d: true });
+  const spatialView = config.addView(dataset, 'spatialBeta');
   const neuroglancerView = config.addView(dataset, 'neuroglancer').setProps({
-    initialNgCameraState: INITIAL_CAMERA,
-  });
-
-  const neuroglancerZoomView = config.addView(dataset, 'neuroglancer').setProps({
-    title: `Spatial Zoomed (${ZOOM}×)`,
-    cameraZoomFactor: ZOOM,
     initialNgCameraState: {
-      ...INITIAL_CAMERA,
-      projectionScale: INITIAL_CAMERA.projectionScale / ZOOM,
+      position: [424553, 423639, 496523],
+      projectionScale: 2526713,
     },
   });
 
@@ -104,13 +104,11 @@ function generateNeuroglancerKidneyDetailedConfig() {
     'obsSetColor',
   );
 
-  config.linkViews(
-    [neuroglancerView, neuroglancerZoomView],
-    ['spatialCameraSnapshot', 'spatialRenderingMode'],
-    [null, '3D'],
-  );
+  config.linkViewsByObject([neuroglancerView, spatialView, layerController], {
+    spatialRenderingMode: '3D',
+  }, { meta: false });
 
-  config.linkViewsByObject([neuroglancerView, neuroglancerZoomView, layerController], {
+  config.linkViewsByObject([neuroglancerView, layerController], {
     segmentationLayer: CL([
       {
         fileUid: 'gloms',
@@ -125,6 +123,7 @@ function generateNeuroglancerKidneyDetailedConfig() {
             obsColorEncoding: 'spatialChannelColor',
             obsSetSelection: glomSetSelectionScope,
             obsSetColor: glomSetColor,
+            spatialLayerOpacityUnselected: 0,
           },
         ]),
       },
@@ -141,6 +140,7 @@ function generateNeuroglancerKidneyDetailedConfig() {
             obsColorEncoding: 'spatialChannelColor',
             obsSetSelection: nerveSetSelectionScope,
             obsSetColor: nerveSetColor,
+            spatialLayerOpacityUnselected: 0,
           },
         ]),
       },
@@ -159,11 +159,35 @@ function generateNeuroglancerKidneyDetailedConfig() {
     obsSetColor: nerveSetColor,
   }, { meta: false });
 
-
-  config.layout(hconcat(neuroglancerView, neuroglancerZoomView, vconcat(layerController, glomSets, nerveSets)));
+  config.linkViewsByObject([spatialView, layerController], {
+    imageLayer: CL([
+      {
+        fileUid: 'preview-kidney',
+        spatialLayerOpacity: 1,
+        spatialTargetResolution: null,
+        imageChannel: CL([
+          {
+            spatialTargetC: 0,
+            spatialChannelColor: [221, 52, 151],
+            spatialChannelVisible: true,
+            spatialChannelOpacity: 1.0,
+            spatialChannelWindow: [773, 7733],
+          },
+          {
+            spatialTargetC: 1,
+            spatialChannelColor: [30, 143, 189],
+            spatialChannelVisible: true,
+            spatialChannelOpacity: 1.0,
+            spatialChannelWindow: [2290, 6724],
+          },
+        ]),
+      },
+    ]),
+  }, { scopePrefix: getInitialCoordinationScopePrefix('A', 'image') });
+  config.layout(hconcat(neuroglancerView, spatialView, vconcat(layerController, glomSets, nerveSets)));
 
   const configJSON = config.toJSON();
   return configJSON;
 }
 
-export const neuroglancerKidneyDetailed = generateNeuroglancerKidneyDetailedConfig();
+export const lightsheet3dtm = generateLightSheet3dtmConfig();

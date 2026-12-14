@@ -9,7 +9,7 @@ import {
 
 const BASE = 'https://data-2.vitessce.io/data/sorger/tissue-map-tools-output-tab/gzmb-spot-counts';
 
-function generateNeuroglancerMisPairTypesConfig() {
+function generaterMisPairTypesConfig() {
   const config = new VitessceConfig({
     schemaVersion: '1.0.16',
     name: 'Sorger MIS - Pair types',
@@ -149,4 +149,4 @@ function generateNeuroglancerMisPairTypesConfig() {
   return configJSON;
 }
 
-export const neuroglancerMisGzmb = generateNeuroglancerMisPairTypesConfig();
+export const misGzmb3dtm = generaterMisPairTypesConfig();

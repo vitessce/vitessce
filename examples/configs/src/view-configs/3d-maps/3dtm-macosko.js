@@ -7,7 +7,7 @@ import {
   getInitialCoordinationScopePrefix,
 } from '@vitessce/config';
 
-function generateNeuroglancerMacosko() {
+function generateMerfish3dtm() {
   const config = new VitessceConfig({
     schemaVersion: '1.0.18',
     name: 'Macosko dataset',
@@ -145,4 +145,4 @@ function generateNeuroglancerMacosko() {
   return configJSON;
 }
 
-export const neuroglancerMacosko = generateNeuroglancerMacosko();
+export const macosko3dtm = generateMerfish3dtm();
