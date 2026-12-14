@@ -4,6 +4,12 @@ import { VegaPlot, VEGA_THEMES } from '@vitessce/vega';
 import { colorArrayToString } from '@vitessce/sets-utils';
 import { capitalize, getDefaultColor } from '@vitessce/utils';
 
+// The maximum length (in pixels) of an x-axis label, and the maximum
+// fraction of the view height that a label may take up. Longer labels
+// are truncated by Vega-Lite with an ellipsis.
+const MAX_LABEL_LIMIT = 180;
+const MAX_LABEL_HEIGHT_FRACTION = 0.4;
+
 /**
  * Cell set sizes displayed as a bar chart,
  * implemented with the VegaPlot component.
@@ -17,8 +23,9 @@ import { capitalize, getDefaultColor } from '@vitessce/utils';
  * on the right side of the plot, to account for the vega menu button.
  * By default, 90.
  * @param {number} props.marginBottom The size of the margin
- * on the bottom of the plot, to account for long x-axis labels.
- * By default, 120.
+ * below the view. The axis labels and title are already included
+ * in the fitted view height, so this only needs to be small.
+ * By default, 8.
  * @param {number} props.keyLength The length of the `key` property of
  * each data point. Assumes all key strings have the same length.
  * By default, 36.
@@ -30,7 +37,7 @@ export default function CellSetSizesPlot(props) {
     width,
     height,
     marginRight = 90,
-    marginBottom = 120,
+    marginBottom = 8,
     keyLength = 36,
     obsType,
     onBarSelect,
@@ -60,6 +67,13 @@ export default function CellSetSizesPlot(props) {
     }),
   };
   const captializedObsType = capitalize(obsType);
+
+  // Truncate long x-axis labels with an ellipsis,
+  // so that they cannot take up most of the view height.
+  const labelLimit = Math.max(0, Math.min(
+    MAX_LABEL_LIMIT,
+    height * MAX_LABEL_HEIGHT_FRACTION,
+  ));
 
   const spec = {
     mark: { type: 'bar', stroke: 'black', cursor: 'pointer' },
@@ -98,7 +112,10 @@ export default function CellSetSizesPlot(props) {
       x: {
         field: 'keyName',
         type: 'nominal',
-        axis: { labelExpr: `substring(datum.label, ${keyLength})` },
+        axis: {
+          labelExpr: `substring(datum.label, ${keyLength})`,
+          labelLimit,
+        },
         title: `${captializedObsType} Set`,
         sort: keys,
       },
@@ -140,6 +157,10 @@ export default function CellSetSizesPlot(props) {
         value: 0,
       },
     },
+    // Fit the full view height (including the x-axis labels and title)
+    // to the container, so that Vega-Lite computes the plot height
+    // from the actual size of the axis, rather than from an estimate.
+    autosize: { type: 'fit-y', contains: 'padding' },
     width: clamp(width - marginRight, 10, Infinity),
     height: clamp(height - marginBottom, 10, Infinity),
     config: VEGA_THEMES[theme],
