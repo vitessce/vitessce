@@ -56,7 +56,8 @@ function generateNeuroglancerJaneliaHelaConfig() {
       position: [24000, 3200, 16684],
       projectionScale: 150000,
       crossSectionScale: 94, // 48000 nm / 512 px
-      layout: '4panel',
+      // layout: 'xy-3d',
+      layout: '3d',
     },
   });
 
