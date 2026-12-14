@@ -37,5 +37,8 @@
     "@vitessce/config": "workspace:*",
     "d3-array": "catalog:",
     "d3-dsv": "catalog:"
+  },
+  "devDependencies": {
+    "@vitessce/types": "workspace:*"
   }
 }

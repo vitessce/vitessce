@@ -1,7 +1,7 @@
 import react from '@vitejs/plugin-react';
 import serveStatic from 'serve-static';
 import svgInlineLoader from "svg-inline-loader"
-import { defineConfig } from 'vite';
+import { defineConfig, transformWithOxc } from 'vite';
 import { readFileSync } from 'fs';
 import { resolve } from 'path';
 
@@ -29,7 +29,11 @@ export function svgLoaderForNeuroglancerIcons(options) {
     transform: function (code, id) {
       if (id.endsWith('.svg')) {
         const extractedSvg = readFileSync(id, "utf8")
-        return `export default '${getExtractedSVG(extractedSvg, options)}'`
+        return {
+          code: `export default '${getExtractedSVG(extractedSvg, options)}'`,
+          // Rolldown infers module types from file extensions.
+          moduleType: 'js',
+        };
       }
       return code;
     }
@@ -48,35 +52,11 @@ const IGNORED_NEUROGLANCER_CSS_ID = '\0ignored-neuroglancer-css';
  * The styles that we need are defined in `@vitessce/neuroglancer` (see its `styles.js`).
  *
  * Covers both Vite's own module resolution (builds, non-prebundled modules)
- * and esbuild dependency pre-bundling (`optimizeDeps`) in the dev server.
+ * and Rolldown dependency pre-bundling (`optimizeDeps`) in the dev server.
  */
 export function ignoreNeuroglancerCss() {
-  const esbuildPlugin = {
+  const hooks = {
     name: 'ignore-neuroglancer-css',
-    setup(build) {
-      build.onResolve({ filter: /\.css$/ }, args => (
-        NEUROGLANCER_PATH_RE.test(args.importer)
-          ? { path: args.path, namespace: 'ignored-neuroglancer-css' }
-          : undefined
-      ));
-      build.onLoad({ filter: /.*/, namespace: 'ignored-neuroglancer-css' }, () => ({
-        contents: '',
-        loader: 'js',
-      }));
-    },
-  };
-  return {
-    name: 'ignore-neuroglancer-css',
-    enforce: 'pre',
-    config() {
-      return {
-        optimizeDeps: {
-          esbuildOptions: {
-            plugins: [esbuildPlugin],
-          },
-        },
-      };
-    },
     resolveId(source, importer) {
       if (importer && CSS_RE.test(source) && NEUROGLANCER_PATH_RE.test(importer)) {
         return IGNORED_NEUROGLANCER_CSS_ID;
@@ -84,7 +64,63 @@ export function ignoreNeuroglancerCss() {
       return null;
     },
     load(id) {
-      return id === IGNORED_NEUROGLANCER_CSS_ID ? 'export default "";' : null;
+      return id === IGNORED_NEUROGLANCER_CSS_ID
+        ? { code: 'export default "";', moduleType: 'js' }
+        : null;
+    },
+  };
+  return {
+    ...hooks,
+    enforce: 'pre',
+    config() {
+      return {
+        optimizeDeps: {
+          rolldownOptions: {
+            plugins: [hooks],
+          },
+        },
+      };
+    },
+  };
+}
+
+// Modules that library builds leave external, for use with
+// `esmExternalRequirePlugin({ external: [...] })`.
+// Rolldown keeps `require('react')` calls from bundled CommonJS dependencies
+// as-is in ES output, where they throw at runtime; the plugin turns them into imports.
+// Do not also list these in `build.rolldownOptions.external`, or the plugin skips them.
+// Reference: https://rolldown.rs/builtin-plugins/esm-external-require
+// React (including subpath imports like react/jsx-runtime).
+export const REACT_EXTERNALS = [/^react(-dom)?(\/|$)/];
+// react-three and three (including subpath imports like three/addons/...).
+export const THREE_EXTERNALS = [/^@react-three\//, /^three(\/|$)/];
+
+// Code splitting for the main bundles (@vitessce/all and friends).
+// The modules that the entry loads up front (its static imports) go in one
+// `index-[hash].js` chunk, and the entry file re-exports from it, as with Rollup (Vite 7).
+// Otherwise Rolldown keeps them in the entry file, which has no hash in its name,
+// or splits them into many small chunks. The hash busts caches when the code changes.
+// Reference: https://rolldown.rs/in-depth/manual-code-splitting
+export const MAIN_BUNDLE_CODE_SPLITTING = {
+  groups: [{ name: 'index', tags: ['$initial'] }],
+};
+
+/**
+ * Compiles JSX in .js files within src/ directories (using the classic JSX runtime),
+ * since Vite (Oxc) only parses JSX in .jsx and .tsx files.
+ * Used by Vitest tests and by sub-package bundles.
+ * Reference: https://github.com/vitest-dev/vitest/issues/1564
+ */
+export function jsxInJs() {
+  return {
+    name: 'jsx-in-js',
+    enforce: 'pre',
+    transform: {
+      filter: { id: /src\/.*\.js$/ },
+      async handler(code, id) {
+        const result = await transformWithOxc(code, id, { lang: 'jsx', jsx: { runtime: 'classic' } });
+        return { code: result.code, map: result.map };
+      },
     },
   };
 }
@@ -104,11 +140,11 @@ export function serveTestFixtures() {
     index: false,
     maxAge: 1000 * 60 * 60 * 24, // 24 hours
   };
-  const dirZarr = resolve(__dirname, './packages/file-types/zarr/fixtures');
+  const dirZarr = resolve(import.meta.dirname, './packages/file-types/zarr/fixtures');
   const serveZarr = serveStatic(dirZarr, serveOptions);
-  const dirJson = resolve(__dirname, './packages/file-types/json/src/legacy-loaders/schemas/fixtures');
+  const dirJson = resolve(import.meta.dirname, './packages/file-types/json/src/legacy-loaders/schemas/fixtures');
   const serveJson = serveStatic(dirJson, serveOptions);
-  const dirVitS = resolve(__dirname, './packages/vit-s/src/schemas/fixtures');
+  const dirVitS = resolve(import.meta.dirname, './packages/vit-s/src/schemas/fixtures');
   const serveVitS = serveStatic(dirVitS, serveOptions);
   return {
     name: 'serve-test-fixtures-dir',
@@ -137,6 +173,7 @@ export function serveTestFixtures() {
 // For tests.
 export default defineConfig({
   plugins: [
+    jsxInJs(),
     react({
       jsxRuntime: 'classic',
     }),
@@ -150,10 +187,10 @@ export default defineConfig({
     testTimeout: 15000,
     globals: true,
     environment: 'jsdom',
-    setupFiles: [resolve(__dirname, './vitest.setup.js')],
+    setupFiles: [resolve(import.meta.dirname, './vitest.setup.js')],
     deps: {
       optimizer: {
-        web: {
+        client: {
           include: ['vitest-canvas-mock'],
         }
       }
@@ -173,19 +210,15 @@ export default defineConfig({
       include: [
         // Do not include hits from dist-tsc/ files
         // (e.g., from sibling sub-packages) in the coverage report.
-        '**/src/**',
+        // Vitest 4 removed coverage.extensions, so list the extensions here.
+        '**/src/**/*.{js,cjs,mjs,ts,cts,mts,jsx,tsx}',
       ],
       exclude: [
         // Exclude test fixtures.
-        '**/*.{test,spec}.fixtures.?(c|m)[jt]s?(x)'
+        '**/*.{test,spec}.fixtures.?(c|m)[jt]s?(x)',
+        // The Docusaurus site imports @theme/ and @docusaurus/ modules that Vite cannot resolve.
+        'sites/docs/**',
       ]
     },
-  },
-  // To enable .js files that contain JSX to be imported by Vitest tests.
-  // Reference: https://github.com/vitest-dev/vitest/issues/1564
-  esbuild: {
-    loader: 'tsx',
-    include: /src\/.*\.[tj]sx?$/,
-    exclude: [],
   },
 });

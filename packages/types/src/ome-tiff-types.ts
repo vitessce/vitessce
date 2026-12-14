@@ -94,7 +94,7 @@ type Pixels = {
   ID: string;
   DimensionOrder: DimensionOrder;
   Type: PixelType;
-}
+};
 
 type Image = {
   ID: string;
@@ -104,12 +104,12 @@ type Image = {
   Pixels: Pixels;
   InstrumentRef: { ID: string };
   ObjectiveSettings: { ID: string };
-}
+};
 
 type OME = {
   Instrument: Instrument;
   Image: Image | Image[];
-}
+};
 
 export type LoadOmeTiffReturnValue<S extends string[]> = {
   data: TiffPixelSource<S>[];

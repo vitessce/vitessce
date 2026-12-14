@@ -19,7 +19,7 @@
   },
   "devDependencies": {
     "@vitessce/all": "workspace:*",
-    "jsdom": "^26.1.0",
+    "jsdom": "^31.0.1",
     "vite-node": "catalog:"
   }
 }

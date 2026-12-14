@@ -72,8 +72,7 @@ const cellSets3 = z.object({
   tree: z.array(treeNodeNonLeafProbabilistic),
 });
 
-type TreeNode =
-  TreeNodeLeaf
+type TreeNode = TreeNodeLeaf
   | TreeNodeNonLeaf
   | TreeNodeLeafProbabilistic
   | TreeNodeNonLeafProbabilistic;

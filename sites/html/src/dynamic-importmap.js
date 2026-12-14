@@ -1,5 +1,5 @@
 /* eslint-disable */
-import { importWithMap } from 'https://unpkg.com/dynamic-importmap@0.0.1';
+import { importWithMap } from 'https://unpkg.com/dynamic-importmap@0.1.0';
 
 const importMap = {
   imports: {

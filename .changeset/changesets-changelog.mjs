@@ -1,7 +1,14 @@
 // Adapted from https://github.com/svitejs/changesets-changelog-github-compact/blob/7a9b5648150e6a9b22aef6214c53fb82fba4c33c/packages/changesets-changelog-github-compact/src/index.ts#L1
 // in order to ignore updated dependencies from within the repo.
-const getGithubInfo = require('@changesets/get-github-info');
-const { getInfo, getInfoFromPullRequest } = getGithubInfo;
+import { getCommitInfo, getPullRequestInfo } from '@changesets/get-github-info';
+
+// Get the Markdown links from the result of getCommitInfo or getPullRequestInfo.
+function getLinks(info) {
+	return {
+		commit: info?.commit?.markdownLink ?? null,
+		pull: info?.pull?.markdownLink ?? null,
+	};
+}
 
 async function getDependencyReleaseLine(changesets, dependenciesUpdated, options) {
 
@@ -18,11 +25,11 @@ async function getDependencyReleaseLine(changesets, dependenciesUpdated, options
 		await Promise.all(
 			changesets.map(async (cs) => {
 				if (cs.commit) {
-					const { links } = await getInfo({
+					const info = await getCommitInfo({
 						repo: options.repo,
 						commit: cs.commit
 					});
-					return links.commit;
+					return getLinks(info).commit;
 				}
 			})
 		)
@@ -61,10 +68,10 @@ async function getReleaseLine(changeset, type, options) {
 
 	const links = await (async () => {
 		if (prFromSummary !== undefined) {
-			let { links } = await getInfoFromPullRequest({
+			let links = getLinks(await getPullRequestInfo({
 				repo,
 				pull: prFromSummary
-			});
+			}));
 			if (commitFromSummary) {
 				links = {
 					...links,
@@ -75,17 +82,12 @@ async function getReleaseLine(changeset, type, options) {
 		}
 		const commitToFetchFrom = commitFromSummary || changeset.commit;
 		if (commitToFetchFrom) {
-			const { links } = await getInfo({
+			return getLinks(await getCommitInfo({
 				repo,
 				commit: commitToFetchFrom
-			});
-			return links;
+			}));
 		}
-		return {
-			commit: null,
-			pull: null,
-			user: null
-		};
+		return getLinks();
 	})();
 
 	// only link PR or merge commit not both
@@ -94,7 +96,7 @@ async function getReleaseLine(changeset, type, options) {
 	return `\n- ${firstLine}${suffix}\n${futureLines.map((l) => `  ${l}`).join('\n')}`;
 }
 
-module.exports = {
+export default {
   getReleaseLine,
   getDependencyReleaseLine,
 };

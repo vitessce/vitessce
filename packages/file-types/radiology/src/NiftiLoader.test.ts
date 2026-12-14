@@ -44,7 +44,7 @@ function gzip(buffer: ArrayBuffer) {
 }
 
 function makeLoader(body: ArrayBuffer | Uint8Array, options?: { name: string }) {
-  vi.stubGlobal('fetch', vi.fn(async () => new Response(body)));
+  vi.stubGlobal('fetch', vi.fn(async () => new Response(body as BodyInit)));
   const url = 'https://example.com/ct.nii.gz';
   return new NiftiLoader(new RadiologySource({ url }), {
     type: 'image', fileType: 'image.nifti', url, options,
