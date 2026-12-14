@@ -8,11 +8,11 @@ const membershipCache = new WeakMap();
 
 /**
  * Run a task on a fresh obs sets worker.
- * @param {object} payload The message payload.
- * @param {Transferable[]} transfers Buffers to transfer rather than copy.
- * @returns {Promise<object>} The worker's reply.
+ * @param payload The message payload.
+ * @param transfers Buffers to transfer rather than copy.
+ * @returns The worker's reply.
  */
-function runInWorker(payload, transfers) {
+function runInWorker(payload: Record<string, unknown>, transfers: Transferable[]): Promise<Record<string, unknown>> {
   return new Promise((resolve, reject) => {
     let worker;
     try {
@@ -40,9 +40,9 @@ function runInWorker(payload, transfers) {
 
 /**
  * Run a callback when the main thread is next idle.
- * @param {Function} callback The callback to run.
+ * @param callback The callback to run.
  */
-function whenIdle(callback) {
+function whenIdle(callback: ((...args: unknown[]) => unknown)) {
   if (typeof requestIdleCallback === 'function') {
     // The timeout bounds how long a busy page can defer this. The result is only
     // needed once a tooltip is shown, so it does not need to be prompt.
@@ -61,13 +61,13 @@ function whenIdle(callback) {
  * worker replies, lookups fall back to building the map synchronously — so this is
  * never less correct than doing the work eagerly, only less costly.
  *
- * @param {object} currTree A tree object.
- * @param {string[]} [obsIndex] The observation index to align the encoding to. When
+ * @param currTree A tree object.
+ * @param [obsIndex] The observation index to align the encoding to. When
  * omitted, no worker is used and the map is built lazily on the main thread.
- * @returns {{ get: Function, has: Function, size: number }} A Map-like lookup
+ * @returns A Map-like lookup
  * exposing the subset of the Map interface that consumers use.
  */
-export function lazyTreeToMembershipMap(currTree, obsIndex = undefined) {
+export function lazyTreeToMembershipMap(currTree: Record<string, unknown>, obsIndex: string[] = undefined): { get: ((...args: unknown[]) => unknown); has: ((...args: unknown[]) => unknown); size: number; } {
   let state = currTree ? membershipCache.get(currTree) : undefined;
   if (!state) {
     state = { csr: null, leafSets: null, syncMap: null, dispatched: false };
@@ -179,13 +179,12 @@ export function lazyTreeToMembershipMap(currTree, obsIndex = undefined) {
  * hierarchy. Matches the answers a tree-based membership map would give for the
  * tree that codesToCellSetsTree builds from the same columns, including the
  * placeholder-named set that holds observations with a negative (missing) code.
- * @param {string[]} obsIndex The observation index shared by all columns.
- * @param {{ name: string, codes: ArrayLike<number>, categories: string[] }[]} columns
+ * @param obsIndex The observation index shared by all columns.
  * Raw codes and category names per hierarchy, with the hierarchy name.
- * @returns {{ get: Function, has: Function, size: number }} A Map-like lookup
+ * @returns A Map-like lookup
  * exposing the subset of the Map interface that consumers use.
  */
-export function membershipFromCodes(obsIndex, columns) {
+export function membershipFromCodes(obsIndex: string[], columns: { name: string; codes: ArrayLike<number>; categories: string[]; }[]): { get: ((...args: unknown[]) => unknown); has: ((...args: unknown[]) => unknown); size: number; } {
   // The only per-observation cost left is the obsId-to-position map, which is
   // shared via getObsIndexMap. Warm it during idle time so the first tooltip
   // hover does not pay for building it.

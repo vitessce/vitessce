@@ -8,11 +8,11 @@ import {
 
 /**
  * Execute a callback function based on a keypress event.
- * @param {object} event The event from onKeyPress
- * @param {string} key The key identifier to match.
- * @param {Function} callback The function to execute.
+ * @param event The event from onKeyPress
+ * @param key The key identifier to match.
+ * @param callback The function to execute.
  */
-export function callbackOnKeyPress(event, key, callback) {
+export function callbackOnKeyPress(event: Record<string, unknown>, key: string, callback: ((...args: unknown[]) => unknown)) {
   if (event.key === key) {
     event.preventDefault();
     callback();
@@ -21,29 +21,29 @@ export function callbackOnKeyPress(event, key, callback) {
 
 /**
  * Convert an array of [r, g, b] numbers to a hex color.
- * @param {number[]} rgbArray The color [r, g, b] array.
- * @returns {string} The hex color as a string.
+ * @param rgbArray The color [r, g, b] array.
+ * @returns The hex color as a string.
  */
-export function colorArrayToString(rgbArray) {
+export function colorArrayToString(rgbArray: number[]): string {
   return tinycolor({ r: rgbArray[0], g: rgbArray[1], b: rgbArray[2] }).toHexString();
 }
 
 /**
  * Convert a string color representation to an array of [r,g,b].
- * @param {string} colorString The color as a string.
- * @returns {number[]} The color as an array.
+ * @param colorString The color as a string.
+ * @returns The color as an array.
  */
-export function colorStringToArray(colorString) {
+export function colorStringToArray(colorString: string): number[] {
   const colorObj = tinycolor(colorString).toRgb();
   return [colorObj.r, colorObj.g, colorObj.b];
 }
 
 /**
  * Get a string of help text for coloring a particular hierarchy level.
- * @param {integer} i The level. 1 for cluster, 2 for subcluster, etc.
- * @returns {string} The tooltip text for coloring the level.
+ * @param i The level. 1 for cluster, 2 for subcluster, etc.
+ * @returns The tooltip text for coloring the level.
  */
-export function getLevelTooltipText(i) {
+export function getLevelTooltipText(i: integer): string {
   if (i === 0) return 'Color by hierarchy';
   if (i <= 2) {
     const subs = j => ('sub'.repeat(j));
@@ -88,12 +88,12 @@ export function getNextNumberedNodeName(nodes, prefix, suffix) {
 
 /**
  * Create a new selected cell set based on a cell selection.
- * @param {string[]} cellSelection An array of cell IDs.
- * @param {object[]} additionalCellSets The previous array of user-defined cell sets.
- * @param {function} setCellSetSelection The setter function for cell set selections.
- * @param {function} setAdditionalCellSets The setter function for user-defined cell sets.
+ * @param cellSelection An array of cell IDs.
+ * @param additionalCellSets The previous array of user-defined cell sets.
+ * @param setCellSetSelection The setter function for cell set selections.
+ * @param setAdditionalCellSets The setter function for user-defined cell sets.
  */
-export function setObsSelection(cellSelection, additionalCellSets, cellSetColor, setCellSetSelection, setAdditionalCellSets, setCellSetColor, setCellColorEncoding, prefix = 'Selection ', suffix = '') {
+export function setObsSelection(cellSelection: string[], additionalCellSets: Record<string, unknown>[], cellSetColor, setCellSetSelection: ((...args: unknown[]) => unknown), setAdditionalCellSets: ((...args: unknown[]) => unknown), setCellSetColor, setCellColorEncoding, prefix = 'Selection ', suffix = '') {
   const CELL_SELECTIONS_LEVEL_ZERO_NAME = 'My Selections';
 
   const selectionsLevelZeroNode = additionalCellSets?.tree.find(

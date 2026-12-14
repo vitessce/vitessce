@@ -12,14 +12,14 @@ import {
 /**
  * Check if an imported tree has an old schema version that we know how to
  * "upgrade" to the latest schema version.  Validate against the schema.
- * @param {object} currTree A hierarchical tree object with a .version property,
+ * @param currTree A hierarchical tree object with a .version property,
  * which has already passed schema validation, but may not have the latest schema version.
- * @param {string} datatype The data type of the items in the schema.
- * @returns {[object, boolean]} The upgraded tree object and a boolean indicating
+ * @param datatype The data type of the items in the schema.
+ * @returns The upgraded tree object and a boolean indicating
  * whether the tree was upgraded.
  */
 // eslint-disable-next-line no-unused-vars
-export function tryUpgradeTreeToLatestSchema(currTree, datatype) {
+export function tryUpgradeTreeToLatestSchema(currTree: Record<string, unknown>, datatype: string): [Record<string, unknown>, boolean] {
   const zodSchema = HIERARCHICAL_SCHEMAS.schema;
   const latestSchemaVersion = HIERARCHICAL_SCHEMAS.latestVersion;
   const parseResult = zodSchema.safeParse(currTree);
@@ -36,14 +36,14 @@ export function tryUpgradeTreeToLatestSchema(currTree, datatype) {
 
 /**
  * Handler for JSON imports. Validates and upgrades against the hierarchical sets schema.
- * @param {string} result The data passed from the FileReader as a string.
- * @param {string} datatype The data type to validate against.
- * @param {string} theme "light" or "dark" for the vitessce theme
- * @returns {object} The imported tree object.
+ * @param result The data passed from the FileReader as a string.
+ * @param datatype The data type to validate against.
+ * @param theme "light" or "dark" for the vitessce theme
+ * @returns The imported tree object.
  * @throws {Error} Throws error if validation fails or if the datatype does not match.
  */
 // eslint-disable-next-line no-unused-vars
-export function handleImportJSON(result, datatype, theme) {
+export function handleImportJSON(result: string, datatype: string, theme: string): Record<string, unknown> {
   let importData = JSON.parse(result);
   // Validate the imported file.
   [importData] = tryUpgradeTreeToLatestSchema(importData, datatype);
@@ -52,13 +52,13 @@ export function handleImportJSON(result, datatype, theme) {
 
 /**
  * Handler for tabular imports. Validates against the tabular sets schema.
- * @param {string} result The data passed from the FileReader as a string.
- * @param {string} datatype The data type to validate against.
- * @param {string} theme "light" or "dark" for the vitessce theme
- * @returns {object} The imported tree object.
+ * @param result The data passed from the FileReader as a string.
+ * @param datatype The data type to validate against.
+ * @param theme "light" or "dark" for the vitessce theme
+ * @returns The imported tree object.
  * @throws {Error} Throws error if validation fails or if the datatype does not match.
  */
-export function handleImportTabular(result, datatype, theme) {
+export function handleImportTabular(result: string, datatype: string, theme: string): Record<string, unknown> {
   const dsvParser = dsvFormat(SEPARATOR_TABULAR);
   const importData = dsvParser.parse(result, row => ({
     groupName: row.groupName,
@@ -114,10 +114,10 @@ export function handleImportTabular(result, datatype, theme) {
 
 /**
  * Convert a tree object to a JSON representation.
- * @param {object} result The object to export.
- * @returns {string} The data in a string representation.
+ * @param result The object to export.
+ * @returns The data in a string representation.
  */
-export function handleExportJSON(result) {
+export function handleExportJSON(result: Record<string, unknown>): string {
   const jsonString = JSON.stringify(result);
   const dataString = `data:${MIME_TYPE_JSON};charset=utf-8,${encodeURIComponent(jsonString)}`;
   return dataString;
@@ -125,10 +125,10 @@ export function handleExportJSON(result) {
 
 /**
  * Convert a tree object with one level (height === 1) to a tabular representation.
- * @param {object} result The object to export.
- * @returns {string} The data in a string representation.
+ * @param result The object to export.
+ * @returns The data in a string representation.
  */
-export function handleExportTabular(result) {
+export function handleExportTabular(result: Record<string, unknown>): string {
   // Convert a tree object to an array of JSON objects.
   const exportData = [];
   result.tree.forEach((levelZeroNode) => {
@@ -157,10 +157,10 @@ export function handleExportTabular(result) {
 
 /**
  * Download a file. Appends and removes an anchor node in the DOM.
- * @param {string} dataString The function that converts the data to a string.
- * @param {string} fileName The name of the file to be downloaded.
+ * @param dataString The function that converts the data to a string.
+ * @param fileName The name of the file to be downloaded.
  */
-export function downloadForUser(dataString, fileName) {
+export function downloadForUser(dataString: string, fileName: string) {
   const downloadAnchorNode = document.createElement('a');
   downloadAnchorNode.setAttribute('href', dataString);
   downloadAnchorNode.setAttribute('download', fileName);

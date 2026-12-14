@@ -247,7 +247,6 @@ describe('src/api/VitessceConfig.js', () => {
       etxScope.setValue(11);
       etyScope.setValue(12);
 
-
       const configJSON = config.toJSON();
       expect(configJSON).toEqual({
         coordinationSpace: {

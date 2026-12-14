@@ -1,10 +1,10 @@
 /**
  * Get the data source and data loader class.
- * @param {string} type The fileType name.
- * @param {PluginFileType[]} fileTypes The array of file types.
- * @returns {array} [dataSourceClass, dataLoaderClass].
+ * @param type The fileType name.
+ * @param fileTypes The array of file types.
+ * @returns [dataSourceClass, dataLoaderClass].
  */
-export function getSourceAndLoaderFromFileType(type, fileTypes) {
+export function getSourceAndLoaderFromFileType(type: string, fileTypes: PluginFileType[]): unknown[] {
   if (Array.isArray(fileTypes)) {
     const matchingFileType = fileTypes.find(ft => ft.name === type);
     if (matchingFileType) {

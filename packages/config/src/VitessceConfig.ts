@@ -6,16 +6,18 @@ import { getNextScope, createPrefixedGetNextScopeNumeric } from '@vitessce/utils
  * Class representing a file within a Vitessce config dataset.
  */
 export class VitessceConfigDatasetFile {
+  file: { requestInit?: any; options?: unknown[] | Record<string, unknown> | undefined; coordinationValues?: any; url: string; fileType: string; };
+
   /**
    * Construct a new file definition instance.
-   * @param {string} url The URL to the file.
-   * @param {string} dataType The type of data contained in the file.
-   * @param {string} fileType The file type.
-   * @param {object|array|null} options An optional object or array
+   * @param url The URL to the file.
+   * @param dataType The type of data contained in the file.
+   * @param fileType The file type.
+   * @param options An optional object or array
    * which may provide additional parameters to the loader class
    * corresponding to the specified fileType.
    */
-  constructor(url, fileType, coordinationValues, options, requestInit) {
+  constructor(url: string, fileType: string, coordinationValues, options: Record<string, unknown> | unknown[] | null, requestInit) {
     this.file = {
       url,
       fileType,
@@ -26,9 +28,9 @@ export class VitessceConfigDatasetFile {
   }
 
   /**
-   * @returns {object} This dataset file as a JSON object.
+   * @returns This dataset file as a JSON object.
    */
-  toJSON() {
+  toJSON(): Record<string, unknown> {
     return this.file;
   }
 }
@@ -37,13 +39,15 @@ export class VitessceConfigDatasetFile {
  * Class representing a dataset within a Vitessce config.
  */
 export class VitessceConfigDataset {
+  dataset: { uid: string; name: string; description: string; files: never[]; };
+
   /**
    * Construct a new dataset definition instance.
-   * @param {string} uid The unique ID for the dataset.
-   * @param {string} name The name of the dataset.
-   * @param {string} description A description for the dataset.
+   * @param uid The unique ID for the dataset.
+   * @param name The name of the dataset.
+   * @param description A description for the dataset.
    */
-  constructor(uid, name, description) {
+  constructor(uid: string, name: string, description: string) {
     this.dataset = {
       uid,
       name,
@@ -54,16 +58,16 @@ export class VitessceConfigDataset {
 
   /**
    * Add a file definition to the dataset.
-   * @param {object} params An object with named arguments.
-   * @param {string|undefined} params.url The URL to the file.
-   * @param {string} params.fileType The file type.
-   * @param {object|undefined} params.coordinationValues The coordination values.
-   * @param {object|array|undefined} params.options An optional object or array
+   * @param params An object with named arguments.
+   * @param params.url The URL to the file.
+   * @param params.fileType The file type.
+   * @param params.coordinationValues The coordination values.
+   * @param params.options An optional object or array
    * which may provide additional parameters to the loader class
    * corresponding to the specified fileType.
-   * @returns {VitessceConfigDataset} This, to allow chaining.
+   * @returns This, to allow chaining.
    */
-  addFile(params, ...args) {
+  addFile(params: { url: string | undefined; fileType: string; coordinationValues: Record<string, unknown> | undefined; options: Record<string, unknown> | unknown[] | undefined; }, ...args): VitessceConfigDataset {
     let url;
     let fileType;
     let coordinationValues;
@@ -94,9 +98,9 @@ export class VitessceConfigDataset {
   }
 
   /**
-   * @returns {object} This dataset as a JSON object.
+   * @returns This dataset as a JSON object.
    */
-  toJSON() {
+  toJSON(): Record<string, unknown> {
     return {
       ...this.dataset,
       files: this.dataset.files.map(f => f.toJSON()),
@@ -244,19 +248,25 @@ function useCoordinationByObjectHelper(scopes, coordinationScopes, coordinationS
  * Class representing a view within a Vitessce layout.
  */
 export class VitessceConfigView {
+  view: {
+    props: any;
+    component: string; coordinationScopes: Record<string, unknown>; coordinationScopesBy: undefined; // TODO: initialize from parameter?
+    x: number; y: number; w: number; h: number; uid: any; coordinationValues: Record<string, unknown>;
+  };
+
   /**
    * Construct a new view instance.
-   * @param {string} component The name of the Vitessce component type.
-   * @param {object} coordinationScopes A mapping from coordination type
+   * @param component The name of the Vitessce component type.
+   * @param coordinationScopes A mapping from coordination type
    * names to coordination scope names.
-   * @param {number} x The x-coordinate of the view in the layout.
-   * @param {number} y The y-coordinate of the view in the layout.
-   * @param {number} w The width of the view in the layout.
-   * @param {number} h The height of the view in the layout.
-   * @param {object} coordinationValues A mapping from coordination type names
+   * @param x The x-coordinate of the view in the layout.
+   * @param y The y-coordinate of the view in the layout.
+   * @param w The width of the view in the layout.
+   * @param h The height of the view in the layout.
+   * @param coordinationValues A mapping from coordination type names
    * to coordination values which this view defines directly.
    */
-  constructor(component, coordinationScopes, x, y, w, h, uid, coordinationValues) {
+  constructor(component: string, coordinationScopes: Record<string, unknown>, x: number, y: number, w: number, h: number, uid, coordinationValues: Record<string, unknown>) {
     this.view = {
       component,
       coordinationScopes,
@@ -272,11 +282,11 @@ export class VitessceConfigView {
 
   /**
    * Attach coordination scopes to this view.
-   * @param  {...VitessceConfigCoordinationScope} args A variable number of
+   * @param  args A variable number of
    * coordination scope instances.
-   * @returns {VitessceConfigView} This, to allow chaining.
+   * @returns This, to allow chaining.
    */
-  useCoordination(...args) {
+  useCoordination(...args: VitessceConfigCoordinationScope[]): VitessceConfigView {
     const cScopes = args;
     cScopes.forEach((cScope) => {
       this.view.coordinationScopes[cScope.cType] = cScope.cScope;
@@ -286,11 +296,11 @@ export class VitessceConfigView {
 
   /**
    * Attach potentially multi-level coordination scopes to this view.
-   * @param {object} scopes A value returned by `VitessceConfig.addCoordinationByObject`.
+   * @param scopes A value returned by `VitessceConfig.addCoordinationByObject`.
    * Not intended to be a manually-constructed object.
-   * @returns {VitessceConfigView} This, to allow chaining.
+   * @returns This, to allow chaining.
    */
-  useCoordinationByObject(scopes) {
+  useCoordinationByObject(scopes: Record<string, unknown>): VitessceConfigView {
     if (!this.view.coordinationScopes) {
       this.view.coordinationScopes = {};
     }
@@ -312,10 +322,10 @@ export class VitessceConfigView {
    * scope in the coordination space as an intermediary.
    * These values take precedence over any coordination scope
    * (from coordinationScopes or metaCoordinationScopes) for the same type.
-   * @param {object} cValues A mapping from coordination type names to values.
-   * @returns {VitessceConfigView} This, to allow chaining.
+   * @param cValues A mapping from coordination type names to values.
+   * @returns This, to allow chaining.
    */
-  setCoordinationValues(cValues) {
+  setCoordinationValues(cValues: Record<string, unknown>): VitessceConfigView {
     this.view.coordinationValues = {
       ...(this.view.coordinationValues || {}),
       ...cValues,
@@ -325,10 +335,10 @@ export class VitessceConfigView {
 
   /**
    * Attach meta coordination scopes to this view.
-   * @param {VitessceConfigMetaCoordinationScope} metaScope A meta coordination scope instance.
-   * @returns {VitessceConfigView} This, to allow chaining.
+   * @param metaScope A meta coordination scope instance.
+   * @returns This, to allow chaining.
    */
-  useMetaCoordination(metaScope) {
+  useMetaCoordination(metaScope: VitessceConfigMetaCoordinationScope): VitessceConfigView {
     if (!this.view.coordinationScopes) {
       this.view.coordinationScopes = {};
     }
@@ -345,13 +355,13 @@ export class VitessceConfigView {
 
   /**
     * Set the x, y, w, h values for this view.
-    * @param {number} x The x-coordinate of the view in the layout.
-    * @param {number} y The y-coordinate of the view in the layout.
-    * @param {number} w The width of the view in the layout.
-    * @param {number} h The height of the view in the layout.
-    * @returns {VitessceConfigView} This, to allow chaining.
+    * @param x The x-coordinate of the view in the layout.
+    * @param y The y-coordinate of the view in the layout.
+    * @param w The width of the view in the layout.
+    * @param h The height of the view in the layout.
+    * @returns This, to allow chaining.
     */
-  setXYWH(x, y, w, h) {
+  setXYWH(x: number, y: number, w: number, h: number): VitessceConfigView {
     this.view.x = x;
     this.view.y = y;
     this.view.w = w;
@@ -362,9 +372,9 @@ export class VitessceConfigView {
 
   /**
    * Set props for this view.
-   * @returns {VitessceConfigView} This, to allow chaining.
+   * @returns This, to allow chaining.
    */
-  setProps(props) {
+  setProps(props): VitessceConfigView {
     this.view.props = {
       ...(this.view.props || {}),
       ...props,
@@ -373,9 +383,9 @@ export class VitessceConfigView {
   }
 
   /**
-   * @returns {object} This view as a JSON object.
+   * @returns This view as a JSON object.
    */
-  toJSON() {
+  toJSON(): Record<string, unknown> {
     return this.view;
   }
 }
@@ -384,6 +394,8 @@ export class VitessceConfigView {
  * Class representing a horizontal concatenation of views.
  */
 export class VitessceConfigViewHConcat {
+  views: any;
+
   constructor(views) {
     this.views = views;
   }
@@ -393,6 +405,8 @@ export class VitessceConfigViewHConcat {
  * Class representing a vertical concatenation of views.
  */
 export class VitessceConfigViewVConcat {
+  views: any;
+
   constructor(views) {
     this.views = views;
   }
@@ -400,28 +414,32 @@ export class VitessceConfigViewVConcat {
 
 /**
  * A helper function to create a horizontal concatenation of views.
- * @param  {...(VitessceConfigView|VitessceConfigViewHConcat|VitessceConfigViewVConcat)} views A
+ * @param  views A
  * variable number of views or view concatenations.
- * @returns {VitessceConfigViewHConcat} A new horizontal view concatenation instance.
+ * @returns A new horizontal view concatenation instance.
  */
-export function hconcat(...views) {
+export function hconcat(...views: (VitessceConfigView | VitessceConfigViewHConcat | VitessceConfigViewVConcat)[]): VitessceConfigViewHConcat {
   const vcvhc = new VitessceConfigViewHConcat(views);
   return vcvhc;
 }
 
 /**
  * A helper function to create a vertical concatenation of views.
- * @param  {...(VitessceConfigView|VitessceConfigViewHConcat|VitessceConfigViewVConcat)} views A
+ * @param  views A
  * variable number of views or view concatenations.
- * @returns {VitessceConfigViewVConcat} A new vertical view concatenation instance.
+ * @returns A new vertical view concatenation instance.
  */
-export function vconcat(...views) {
+export function vconcat(...views: (VitessceConfigView | VitessceConfigViewHConcat | VitessceConfigViewVConcat)[]): VitessceConfigViewVConcat {
   const vcvvc = new VitessceConfigViewVConcat(views);
   return vcvvc;
 }
 
 // would import as CL for convenience
 class CoordinationLevel {
+  cachedValue: null;
+
+  value: any;
+
   constructor(value) {
     this.value = value;
     this.cachedValue = null;
@@ -448,13 +466,19 @@ export function CL(value) {
  * Class representing a coordination scope in the coordination space.
  */
 export class VitessceConfigCoordinationScope {
+  cValue: [unknown];
+
+  cScope: any;
+
+  cType: any;
+
   /**
    * Construct a new coordination scope instance.
-   * @param {string} cType The coordination type for this coordination scope.
-   * @param {string} cScope The name of the coordination scope.
-   * @param {[any]} cValue Optional. The coordination value of the coordination scope.
+   * @param cType The coordination type for this coordination scope.
+   * @param cScope The name of the coordination scope.
+   * @param cValue Optional. The coordination value of the coordination scope.
    */
-  constructor(cType, cScope, cValue = null) {
+  constructor(cType: string, cScope: string, cValue: [unknown] = null) {
     this.cType = cType;
     this.cScope = cScope;
     this.cValue = cValue;
@@ -462,10 +486,10 @@ export class VitessceConfigCoordinationScope {
 
   /**
    * Set the coordination value of the coordination scope.
-   * @param {any} cValue The value to set.
-   * @returns {VitessceConfigCoordinationScope} This, to allow chaining.
+   * @param cValue The value to set.
+   * @returns This, to allow chaining.
    */
-  setValue(cValue) {
+  setValue(cValue: unknown): VitessceConfigCoordinationScope {
     this.cValue = cValue;
     return this;
   }
@@ -477,12 +501,16 @@ export class VitessceConfigCoordinationScope {
  * respectively, in the coordination space.
  */
 export class VitessceConfigMetaCoordinationScope {
+  metaByScope: any;
+
+  metaScope: any;
+
   /**
    * Construct a new coordination scope instance.
-   * @param {string} metaScope The name of the coordination scope for metaCoordinationScopes.
-   * @param {string} metaByScope The name of the coordination scope for metaCoordinationScopesBy.
+   * @param metaScope The name of the coordination scope for metaCoordinationScopes.
+   * @param metaByScope The name of the coordination scope for metaCoordinationScopesBy.
    */
-  constructor(metaScope, metaByScope) {
+  constructor(metaScope: string, metaByScope: string) {
     this.metaScope = new VitessceConfigCoordinationScope(
       CoordinationType.META_COORDINATION_SCOPES,
       metaScope,
@@ -495,11 +523,11 @@ export class VitessceConfigMetaCoordinationScope {
 
   /**
    * Attach coordination scopes to this meta scope.
-   * @param  {...VitessceConfigCoordinationScope} args A variable number of
+   * @param  args A variable number of
    * coordination scope instances.
-   * @returns {VitessceConfigMetaCoordinationScope} This, to allow chaining.
+   * @returns This, to allow chaining.
    */
-  useCoordination(...args) {
+  useCoordination(...args: VitessceConfigCoordinationScope[]): VitessceConfigMetaCoordinationScope {
     const cScopes = args;
     const metaScopesVal = this.metaScope.cValue;
     cScopes.forEach((cScope) => {
@@ -512,11 +540,11 @@ export class VitessceConfigMetaCoordinationScope {
   /**
    * Attach potentially multi-level coordination scopes to this meta coordination
    * scope instance.
-   * @param {object} scopes A value returned by `VitessceConfig.addCoordinationByObject`.
+   * @param scopes A value returned by `VitessceConfig.addCoordinationByObject`.
    * Not intended to be a manually-constructed object.
-   * @returns {VitessceConfigView} This, to allow chaining.
+   * @returns This, to allow chaining.
    */
-  useCoordinationByObject(scopes) {
+  useCoordinationByObject(scopes: Record<string, unknown>): VitessceConfigView {
     if (!this.metaScope.cValue) {
       this.metaScope.setValue({});
     }
@@ -538,14 +566,18 @@ export class VitessceConfigMetaCoordinationScope {
  * Class representing a Vitessce view config.
  */
 export class VitessceConfig {
+  getNextScope: (prevScopes: string[]) => string;
+
+  config: { version: string; name: string; description: any; datasets: never[]; coordinationSpace: {}; layout: never[]; initStrategy: string; };
+
   /**
    * Construct a new view config instance.
-   * @param {object} params An object with named arguments.
-   * @param {string} params.schemaVersion The view config schema version. Required.
-   * @param {string} params.name A name for the config. Optional.
-   * @param {string|undefined} params.description A description for the config. Optional.
+   * @param params An object with named arguments.
+   * @param params.schemaVersion The view config schema version. Required.
+   * @param params.name A name for the config. Optional.
+   * @param params.description A description for the config. Optional.
    */
-  constructor(params, ...args) {
+  constructor(params: { schemaVersion: string; name: string; description: string | undefined; }, ...args) {
     let name;
     let description;
     let schemaVersion;
@@ -583,14 +615,14 @@ export class VitessceConfig {
 
   /**
    * Add a new dataset to the config.
-   * @param {string} name A name for the dataset. Optional.
-   * @param {string} description A description for the dataset. Optional.
-   * @param {object} options Extra parameters to be used internally. Optional.
-   * @param {string} options.uid Override the automatically-generated dataset ID.
+   * @param name A name for the dataset. Optional.
+   * @param description A description for the dataset. Optional.
+   * @param options Extra parameters to be used internally. Optional.
+   * @param options.uid Override the automatically-generated dataset ID.
    * Intended for internal usage by the VitessceConfig.fromJSON code.
-   * @returns {VitessceConfigDataset} A new dataset instance.
+   * @returns A new dataset instance.
    */
-  addDataset(name = undefined, description = undefined, options = undefined) {
+  addDataset(name: string = undefined, description: string = undefined, options: { uid: string; } = undefined): VitessceConfigDataset {
     const { uid } = options || {};
     const prevDatasetUids = this.config.datasets.map(d => d.dataset.uid);
     const nextUid = (uid || this.getNextScope(prevDatasetUids));
@@ -603,25 +635,25 @@ export class VitessceConfig {
 
   /**
    * Add a new view to the config.
-   * @param {VitessceConfigDataset} dataset The dataset instance which defines the data
+   * @param dataset The dataset instance which defines the data
    * that will be displayed in the view.
-   * @param {string} component A component name, such as "scatterplot"
+   * @param component A component name, such as "scatterplot"
    * or "spatial".
-   * @param {object|undefined} options Extra options for the component.
-   * @param {number|undefined} options.x The x-coordinate for the view
+   * @param options Extra options for the component.
+   * @param options.x The x-coordinate for the view
    * in the grid layout.
-   * @param {number|undefined} options.y The y-coordinate for the view
+   * @param options.y The y-coordinate for the view
    * in the grid layout.
-   * @param {number|undefined} options.w The width for the view in the
+   * @param options.w The width for the view in the
    * grid layout.
-   * @param {number|undefined} options.h The height for the view in the
+   * @param options.h The height for the view in the
    * grid layout.
-   * @param {string|undefined} options.mapping A convenience parameter
+   * @param options.mapping A convenience parameter
    * for setting the EMBEDDING_TYPE
    * coordination value. Only applicable if the component is "scatterplot".
-   * @returns {VitessceConfigView} A new view instance.
+   * @returns A new view instance.
    */
-  addView(dataset, component, options) {
+  addView(dataset: VitessceConfigDataset, component: string, options: Record<string, unknown> | undefined): VitessceConfigView {
     const {
       x = 0,
       y = 0,
@@ -660,10 +692,10 @@ export class VitessceConfig {
   /**
    * Get an array of new coordination scope instances corresponding to coordination types
    * of interest.
-   * @param {...string} args A variable number of coordination type names.
-   * @returns {VitessceConfigCoordinationScope[]} An array of coordination scope instances.
+   * @param args A variable number of coordination type names.
+   * @returns An array of coordination scope instances.
    */
-  addCoordination(...args) {
+  addCoordination(...args: string[]): VitessceConfigCoordinationScope[] {
     const cTypes = args;
     const result = [];
     cTypes.forEach((cTypeOrObj) => {
@@ -700,9 +732,9 @@ export class VitessceConfig {
   /**
    * Initialize a new meta coordination scope in the coordination space,
    * and get a reference to it in the form of a meta coordination scope instance.
-   * @returns {VitessceConfigMetaCoordinationScope} A new meta coordination scope instance.
+   * @returns A new meta coordination scope instance.
    */
-  addMetaCoordination() {
+  addMetaCoordination(): VitessceConfigMetaCoordinationScope {
     const prevMetaScopes = (
       this.config.coordinationSpace[CoordinationType.META_COORDINATION_SCOPES]
         ? Object.keys(this.config.coordinationSpace[CoordinationType.META_COORDINATION_SCOPES])
@@ -734,16 +766,16 @@ export class VitessceConfig {
    * Set up the initial values for multi-level coordination in the coordination space.
    * Get a reference to these values to pass to the `useCoordinationByObject` method
    * of either view or meta coordination scope instances.
-   * @param {object} input A (potentially nested) object with coordination types as keys
+   * @param input A (potentially nested) object with coordination types as keys
    * and values being either the initial coordination value, a `VitessceConfigCoordinationScope`
    * instance, or a `CoordinationLevel` instance.
    * The CL function takes an array of objects as its argument, and returns a CoordinationLevel
    * instance, to support nesting.
-   * @returns {object} A (potentially nested) object with coordination types as keys and values
+   * @returns A (potentially nested) object with coordination types as keys and values
    * being either { scope }, { scope, children }, or an array of these. Not intended to be
    * manipulated before being passed to a `useCoordinationByObject` function.
    */
-  addCoordinationByObject(input) {
+  addCoordinationByObject(input: Record<string, unknown>): Record<string, unknown> {
     /*
       // The value for `input` might look like:
       {
@@ -878,13 +910,13 @@ export class VitessceConfig {
 
   /**
    * A convenience function for setting up new coordination scopes across a set of views.
-   * @param {VitessceConfigView[]} views An array of view objects to link together.
-   * @param {string[]} cTypes The coordination types on which to coordinate the views.
-   * @param {any[]} cValues Initial values corresponding to each coordination type.
+   * @param views An array of view objects to link together.
+   * @param cTypes The coordination types on which to coordinate the views.
+   * @param cValues Initial values corresponding to each coordination type.
    * Should have the same length as the cTypes array. Optional.
-   * @returns {VitessceConfig} This, to allow chaining.
+   * @returns This, to allow chaining.
    */
-  linkViews(views, cTypes, cValues = null) {
+  linkViews(views: VitessceConfigView[], cTypes: string[], cValues: unknown[] = null): VitessceConfig {
     const cScopes = this.addCoordination(...cTypes);
     views.forEach((view) => {
       cScopes.forEach((cScope) => {
@@ -902,20 +934,19 @@ export class VitessceConfig {
   /**
    * A convenience function for setting up multi-level and meta-coordination scopes
    * across a set of views.
-   * @param {VitessceConfigView[]} views An array of view objects to link together.
-   * @param {object} input A (potentially nested) object with coordination types as keys
+   * @param views An array of view objects to link together.
+   * @param input A (potentially nested) object with coordination types as keys
    * and values being either the initial coordination value, a `VitessceConfigCoordinationScope`
    * instance, or a `CoordinationLevel` instance.
    * The CL function takes an array of objects as its argument, and returns a CoordinationLevel
    * instance, to support nesting.
-   * @param {object|null} options
-   * @param {bool} options.meta Should meta-coordination be used? Optional.
+   * @param options.meta Should meta-coordination be used? Optional.
    * By default, true.
-   * @param {string|null} options.scopePrefix A prefix to add to all
+   * @param options.scopePrefix A prefix to add to all
    * coordination scope names. Optional.
-   * @returns {VitessceConfig} This, to allow chaining.
+   * @returns This, to allow chaining.
    */
-  linkViewsByObject(views, input, options = null) {
+  linkViewsByObject(views: VitessceConfigView[], input: Record<string, unknown>, options: Record<string, unknown> | null = null): VitessceConfig {
     const { meta = true, scopePrefix = null } = options || {};
 
     if (scopePrefix) {
@@ -944,12 +975,12 @@ export class VitessceConfig {
    * Set the value for a coordination scope.
    * If a coordination object for the coordination type does not yet exist
    * in the coordination space, it will be created.
-   * @param {string} cType The coordination type.
-   * @param {string} cScope The coordination scope.
-   * @param {any} cValue The initial value for the coordination scope.
-   * @returns {VitessceConfigCoordinationScope} A coordination scope instance.
+   * @param cType The coordination type.
+   * @param cScope The coordination scope.
+   * @param cValue The initial value for the coordination scope.
+   * @returns A coordination scope instance.
    */
-  setCoordinationValue(cType, cScope, cValue) {
+  setCoordinationValue(cType: string, cScope: string, cValue: unknown): VitessceConfigCoordinationScope {
     const scope = new VitessceConfigCoordinationScope(cType, cScope, cValue);
     if (!this.config.coordinationSpace[scope.cType]) {
       this.config.coordinationSpace[scope.cType] = {};
@@ -960,11 +991,11 @@ export class VitessceConfig {
 
   /**
    * Set the layout of views.
-   * @param {VitessceConfigView|VitessceConfigViewHConcat|VitessceConfigViewVConcat} viewConcat A
+   * @param viewConcat A
    * view or a concatenation of views.
-   * @returns {VitessceConfig} This, to allow chaining.
+   * @returns This, to allow chaining.
    */
-  layout(viewConcat) {
+  layout(viewConcat: VitessceConfigView | VitessceConfigViewHConcat | VitessceConfigViewVConcat): VitessceConfig {
     function layoutAux(obj, xMin, xMax, yMin, yMax) {
       const w = xMax - xMin;
       const h = yMax - yMin;
@@ -992,9 +1023,9 @@ export class VitessceConfig {
 
   /**
    * Convert this instance to a JSON object that can be passed to the Vitessce component.
-   * @returns {object} The view config as a JSON object.
+   * @returns The view config as a JSON object.
    */
-  toJSON() {
+  toJSON(): Record<string, unknown> {
     return {
       ...this.config,
       datasets: this.config.datasets.map(d => d.toJSON()),
@@ -1016,11 +1047,11 @@ export class VitessceConfig {
   /**
    * Create a VitessceConfig instance from an existing view config, to enable
    * manipulation with the JavaScript API.
-   * @param {object} config An existing Vitessce view config as a JSON object.
-   * @returns {VitessceConfig} A new config instance, with values set to match
+   * @param config An existing Vitessce view config as a JSON object.
+   * @returns A new config instance, with values set to match
    * the config parameter.
    */
-  static fromJSON(config) {
+  static fromJSON(config: Record<string, unknown>): VitessceConfig {
     const { name, description, version: schemaVersion } = config;
     const vc = new VitessceConfig({ schemaVersion, name, description });
     config.datasets.forEach((d) => {

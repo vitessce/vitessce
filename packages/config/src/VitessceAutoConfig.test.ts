@@ -472,7 +472,6 @@ describe('generateConfig', () => {
     expect(config).toEqual(expectedConfig);
   });
 
-
   it('Does the parsing when .zmetadata file not present in folder', async () => {
     const urls = ['http://localhost:4204/@fixtures/zarr/anndata-0.8/anndata-csr.adata.zarr'];
     const expectedConfig = {

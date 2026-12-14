@@ -76,7 +76,6 @@ describe('Utility functions for processing expression data', () => {
     const featureValueTransformCoefficient = 1;
     const featureAggregationStrategy = 'first';
 
-
     it('stratifyExpressionData: stratify by cell set, then sample set', () => {
       const [result, exprMax] = stratifyExpressionData(
         sampleEdges, sampleSets, sampleSetSelection,

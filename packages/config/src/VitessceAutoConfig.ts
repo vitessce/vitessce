@@ -6,16 +6,16 @@ import {
 
 import { HINTS_CONFIG, HINT_TYPE_TO_FILE_TYPE_MAP } from './constants.js';
 /**
- * @param {Object} hintsConfig. The hints config for the given dataset.
+ * @param hintsConfig. The hints config for the given dataset.
  *
- * @param {Array} possibleViews. All views for a given file type, supported by the dataset.
+ * @param possibleViews. All views for a given file type, supported by the dataset.
  * The array contains arrays of strings, each of size >= 1, where the first element of each string
  * is a VitessceConfig view name ('description', 'spatial', 'layerController', etc.)
  *
- * @returns {Array of strings} the intersection of VitessceConfig view names in
+ * @returns the intersection of VitessceConfig view names in
  * possibleViews and requiredViews.
  */
-const filterViews = (hintsConfig, possibleViews) => {
+const filterViews = (hintsConfig, possibleViews): unknown[] => {
   const requiredViews = Object.keys(hintsConfig.views);
 
   if (requiredViews.length === 0) {
@@ -46,6 +46,12 @@ class AbstractAutoConfig {
 }
 
 class OmeTiffAutoConfig extends AbstractAutoConfig {
+  fileName: any;
+
+  fileType: string;
+
+  fileUrl: any;
+
   constructor(fileUrl) {
     super();
     this.fileUrl = fileUrl;
@@ -82,6 +88,12 @@ class OmeTiffAutoConfig extends AbstractAutoConfig {
 }
 
 class OmeZarrAutoConfig extends AbstractAutoConfig {
+  fileName: any;
+
+  fileType: string;
+
+  fileUrl: any;
+
   constructor(fileUrl) {
     super();
     this.fileUrl = fileUrl;
@@ -106,6 +118,14 @@ class OmeZarrAutoConfig extends AbstractAutoConfig {
 }
 
 class AnndataZarrAutoConfig extends AbstractAutoConfig {
+  metadataSummary: {};
+
+  fileName: any;
+
+  fileType: string;
+
+  fileUrl: any;
+
   constructor(fileUrl) {
     super();
     this.fileUrl = fileUrl;
@@ -401,10 +421,10 @@ const spatialSegmentationLayerValue = {
 
 /**
  * Inserts the spatial coordination space into the VitessceConfig views.
- * @param {Array of VitessceConfigView} of views
- * @param {VitessceConfig} vc instance
+ * @param of views
+ * @param vc instance
  */
-function insertCoordinationSpaceForSpatial(views, vc) {
+function insertCoordinationSpaceForSpatial(views, vc: VitessceConfig) {
   const [
     spatialSegmentationLayer,
     spatialImageLayer,
@@ -495,12 +515,12 @@ function insertCoordinationSpaceForSpatial(views, vc) {
 
 /**
  * Returns the type of the file, based on the file extension.
- * @param {string} url of the file.
- * @returns {object} An element from the `configClasses` array, which will be an object with
+ * @param url of the file.
+ * @returns An element from the `configClasses` array, which will be an object with
  * the properties `extensions: string[]`, `class` (an AutoConfig class definition) and
  * `name`: string.
  */
-function getFileType(url) {
+function getFileType(url: string): Record<string, unknown> {
   const match = configClasses.find(obj => obj.extensions.filter(
     ext => url.endsWith(ext),
   ).length === 1);
@@ -574,10 +594,10 @@ async function generateViewDefinition(url, vc, dataset, hintsConfig) {
 
 /**
  * Returns the hints that are available for the given file URLs, depending on their types.
- * @param {Array} fileUrls containing urls of files to be loaded into Vitessce
+ * @param fileUrls containing urls of files to be loaded into Vitessce
  * @returns the hints available for these file URLs
  */
-export function getHintOptions(fileUrls) {
+export function getHintOptions(fileUrls: unknown[]) {
   const fileTypes = {};
 
   fileUrls.forEach((url) => {
@@ -597,11 +617,11 @@ export function getHintOptions(fileUrls) {
 
 /**
  *
- * @param {Array} fileUrls containing urls of files to be loaded into Vitessce
- * @param {String} the hints config to be used for the dataset. Null by default
+ * @param fileUrls containing urls of files to be loaded into Vitessce
+ * @param the hints config to be used for the dataset. Null by default
  * @returns ViewConfig as JSON
  */
-export async function generateConfig(fileUrls, hintTitle = null) {
+export async function generateConfig(fileUrls: unknown[], hintTitle = null) {
   const vc = new VitessceConfig({
     schemaVersion: '1.0.15',
     name: 'An automatically generated config. Adjust values and add layout components if needed.',

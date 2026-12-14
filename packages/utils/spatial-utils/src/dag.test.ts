@@ -1,7 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { DAG } from './dag.js';
 
-
 describe('DAG', () => {
   describe('findPath', () => {
     it('Can find a path from start to end.', () => {
