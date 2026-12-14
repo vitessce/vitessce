@@ -110,15 +110,15 @@ export type ObsSegmentationsPolygons = {
 export type ObsSegmentationsBitmask = {
   obsSegmentations: {
     instance: AbstractImageWrapper;
-    image?: any;
-    metadata?: any;
+    image?: unknown;
+    metadata?: unknown;
   };
   obsSegmentationsType: 'bitmask';
 };
 
 export type ObsSegmentationsMesh = {
   obsSegmentations: {
-    scene: any; // TODO: add type
+    scene: unknown; // TODO: add type
   };
   obsSegmentationsType: 'mesh';
 };
@@ -132,8 +132,8 @@ export type ObsSegmentationsData = (
 export type ImageData = {
   image: {
     instance: AbstractImageWrapper;
-    image?: any;
-    metadata?: any;
+    image?: unknown;
+    metadata?: unknown;
   };
   featureIndex: string[];
 };
@@ -151,8 +151,8 @@ export type LoaderParams = {
   fileType: string,
   url?: string,
   requestInit?: RequestInit,
-  options?: any,
-  coordinationValues?: { [key: string]: any },
+  options?: unknown,
+  coordinationValues?: Record<string, unknown>,
 };
 
 /*

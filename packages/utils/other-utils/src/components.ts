@@ -90,7 +90,7 @@ export function createDefaultUpdateStatus(componentName: string) {
 }
 
 export function createDefaultUpdateCellsSelection(componentName: string) {
-  return (cellsSelection: any) => log.warn(`${componentName} updateCellsSelection: ${cellsSelection}`);
+  return (cellsSelection: unknown) => log.warn(`${componentName} updateCellsSelection: ${cellsSelection}`);
 }
 
 export function createDefaultUpdateCellsHover(componentName: string) {
@@ -102,11 +102,11 @@ export function createDefaultUpdateGenesHover(componentName: string) {
 }
 
 export function createDefaultUpdateTracksHover(componentName: string) {
-  return (hoverInfo: any) => log.warn(`${componentName} updateTracksHover: ${hoverInfo}`);
+  return (hoverInfo: unknown) => log.warn(`${componentName} updateTracksHover: ${hoverInfo}`);
 }
 
 export function createDefaultUpdateViewInfo(componentName: string) {
-  return (viewInfo: any) => log.warn(`${componentName} updateViewInfo: ${viewInfo}`);
+  return (viewInfo: unknown) => log.warn(`${componentName} updateViewInfo: ${viewInfo}`);
 }
 
 export function createDefaultClearPleaseWait() {
@@ -127,7 +127,7 @@ export function copyUint8Array(arr: Uint8Array) {
   return newArr;
 }
 
-export function asEsModule(component: any) {
+export function asEsModule<T>(component: T) {
   return {
     __esModule: true,
     default: component,

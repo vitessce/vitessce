@@ -221,7 +221,7 @@ export class Volume {
    * the value will be replaced
    */
   // eslint-disable-next-line max-len
-  map(functionToMap: (value: number, index: number, data: TypedArray) => number, contextParam?: any): this {
+  map(functionToMap: (value: number, index: number, data: TypedArray) => number, contextParam?: unknown): this {
     const { length } = this.data;
     const context = contextParam || this;
 

@@ -34,8 +34,5 @@
     "@zarrita/storage": "catalog:",
     "hdf5-as-virtual-zarr": "catalog:",
     "@vitessce/globals": "workspace:*"
-  },
-  "devDependencies": {
-    "unzipit": "^2.0.1"
   }
 }

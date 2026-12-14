@@ -42,5 +42,11 @@ describe('src/app/view-config-utils.js', () => {
       const latestConfig = upgradeAndParse(legacyViewConfig1_0_0);
       expect(latestConfig.version).toEqual('1.0.18');
     });
+    it('rejects a config without a version', () => {
+      expect(() => upgradeAndParse({})).toThrow('Missing version');
+    });
+    it('rejects a null config', () => {
+      expect(() => upgradeAndParse(null)).toThrow('Config version was not recognized');
+    });
   });
 });

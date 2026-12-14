@@ -47,6 +47,7 @@
     "ol": "^10.2.1"
   },
   "devDependencies": {
-    "@vitessce/types": "workspace:*"
+    "@vitessce/types": "workspace:*",
+    "@types/lodash-es": "catalog:"
   }
 }

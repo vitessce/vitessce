@@ -17,8 +17,8 @@ import {
   PluginAsyncFunction,
 } from '@vitessce/plugins';
 import type {
-  DataLoader,
-  DataSource,
+  DataLoaderClass,
+  DataSourceClass,
 } from '@vitessce/plugins';
 import {
   z,
@@ -250,27 +250,28 @@ import {
 // Biomarker select UI and default async functions.
 
 // Helper function to use COMPONENT_COORDINATION_TYPES.
-function makeViewType(name: string, component: any) {
+function makeViewType<P>(name: string, component: ComponentType<P>) {
+  // Each view type component declares its own props, which VitS provides.
   return new PluginViewType(name, component as ComponentType, COMPONENT_COORDINATION_TYPES[name]);
 }
 
-function makeFileType<T1 extends DataLoader, T2 extends DataSource>(name: string, dataType: string, dataLoaderClass: any, dataSourceClass: any, optionsSchema: z.ZodTypeAny) {
-  return new PluginFileType(name, dataType, dataLoaderClass as T1, dataSourceClass as T2, optionsSchema);
+function makeFileType(name: string, dataType: string, dataLoaderClass: DataLoaderClass, dataSourceClass: DataSourceClass, optionsSchema: z.ZodTypeAny) {
+  return new PluginFileType(name, dataType, dataLoaderClass, dataSourceClass, optionsSchema);
 }
 // For when we have multiple file types with the same data type and options schema,
 // e.g., for Zip- and H5AD- variants of Zarr file types.
-function makeZarrFileTypes<T1 extends DataLoader, T2 extends DataSource>(name: string, dataType: string, dataLoaderClass: any, dataSourceClass: any, optionsSchema: z.ZodObject<any>) {
+function makeZarrFileTypes(name: string, dataType: string, dataLoaderClass: DataLoaderClass, dataSourceClass: DataSourceClass, optionsSchema: z.ZodObject) {
   const altFileTypes = ALT_ZARR_STORE_TYPES[name];
   if (!altFileTypes) {
     throw new Error(`No alternative file types found for Zarr-based fileType ${name}`);
   }
   return [
-    new PluginFileType(name, dataType, dataLoaderClass as T1, dataSourceClass as T2, optionsSchema),
+    new PluginFileType(name, dataType, dataLoaderClass, dataSourceClass, optionsSchema),
     ...Object.entries(altFileTypes).map(([key, fileType]) => {
       const extendedOptionsSchema = key === 'h5ad' ? optionsSchema.extend({
         refSpecUrl: z.string().optional(),
       }) : optionsSchema;
-      return new PluginFileType(fileType, dataType, dataLoaderClass as T1, dataSourceClass as T2, extendedOptionsSchema);
+      return new PluginFileType(fileType, dataType, dataLoaderClass, dataSourceClass, extendedOptionsSchema);
     }),
   ];
 }

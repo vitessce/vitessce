@@ -45,5 +45,9 @@
     "lodash-es": "catalog:",
     "zarrita": "catalog:",
     "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@types/d3-array": "catalog:",
+    "@types/lodash-es": "catalog:"
   }
 }

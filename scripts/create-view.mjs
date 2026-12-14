@@ -236,15 +236,15 @@ function createViewPackage(viewName) {
 
   // Create child component
   const childContent = generateViewComponent(viewName);
-  createFile(`${packageDir}/src/${toPascalCase(viewName)}.js`, childContent);
+  createFile(`${packageDir}/src/${toPascalCase(viewName)}.tsx`, childContent);
 
   // Create parent component
   const subscriberContent = generateSubscriberComponent(viewName);
-  createFile(`${packageDir}/src/${toPascalCase(viewName)}Subscriber.js`, subscriberContent);
+  createFile(`${packageDir}/src/${toPascalCase(viewName)}Subscriber.tsx`, subscriberContent);
 
-  // Create index.js
+  // Create index.ts
   const indexContent = generateIndexFile(viewName);
-  createFile(`${packageDir}/src/index.js`, indexContent);
+  createFile(`${packageDir}/src/index.ts`, indexContent);
 }
 
 /**
@@ -329,7 +329,7 @@ function main() {
   console.log('1. Run `pnpm install` to update the internal monorepo dependencies.');
   console.log('2. Run `pnpm run start-demo` to start the development server.');
   console.log(`3. Open browser to http://localhost:3000/?dataset=${viewName}-example`);
-  console.log('4. Implement the view component in packages/view-types/' + viewName + '/src/' + toPascalCase(viewName) + 'Subscriber.js');
+  console.log('4. Implement the view component in packages/view-types/' + viewName + '/src/' + toPascalCase(viewName) + 'Subscriber.tsx');
   console.log('5. Run `pnpm lint-fix` and check for linting messages.');
 }
 
