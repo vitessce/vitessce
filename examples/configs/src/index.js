@@ -125,14 +125,14 @@ import { cube3dtm } from './view-configs/3d-maps/3dtm-cube.js';
 import { multiplePointsLayers3dtm } from './view-configs/3d-maps/3dtm-multiple-points-layer.js';
 import { misGzmb3dtm } from './view-configs/3d-maps/3dtm-mis-gzmb.js';
 import { invGzmb3dtm } from './view-configs/3d-maps/3dtm-inv-gzmb.js';
-import { lightsheet3dtm} from './view-configs/3d-maps/3dtm-lightsheet.js';
+import { lightsheet3dtm } from './view-configs/3d-maps/3dtm-lightsheet.js';
 import { metastatic3dtm } from './view-configs/3d-maps/3dtm-metastatic.js';
 import { hne3dtm } from './view-configs/3d-maps/3dtm-h&e.js';
 import { hneDetailed3dtm } from './view-configs/3d-maps/3dtm-h&e-detailed.js';
 import { skin3dtm } from './view-configs/3d-maps/3dtm-skin.js';
 import { melanomaSegments3dtm } from './view-configs/3d-maps/3dtm-melanoma-with-segments.js';
 import { merfish3dtm } from './view-configs/3d-maps/3dtm-merfish.js';
-import {kidneyDetailed3dtm} from './view-configs/3d-maps/3dtm-kidney-detailed.js';
+import { kidneyDetailed3dtm } from './view-configs/3d-maps/3dtm-kidney-detailed.js';
 
 // Nature Methods figures
 import { citeSeq } from './view-configs/paper-figures/cite-seq.js';
@@ -285,9 +285,8 @@ export const configs = {
   '3dtm-interscellar': misInterscellar3dtm,
   '3dtm-mis-gzmb': misGzmb3dtm,
   '3dtm-inv-gzmb': invGzmb3dtm,
-
   '3dtm-metastatic': metastatic3dtm,
-
+  '3dtm-kidney-detailed': kidneyDetailed3dtm,
   // Spatial Accelerated
   's-a-lsp1': saLsp1,
   's-a-lsp2': saLsp2,
