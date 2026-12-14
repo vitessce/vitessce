@@ -416,7 +416,7 @@ export function projectToScreen(mat, [x, y, z], width, height) {
  * Spatial-index chunks (precomputed annotation `info.spatial`) whose bounding
  * box can be on screen. Each chunk's 8 corners are projected with NG's
  * view-projection matrix (same convention as projectToScreen); a chunk is kept
- * when the screen bounds of its corners overlap the viewport extended by `margin`.
+ * when the screen bounds of its corners overlap the viewport extended by `margin` (per axis).
  * Conservative: a chunk with any corner behind the camera (w <= 0) is kept.
  * All levels are visited, since in the precomputed format each annotation is
  * stored at exactly one level.
@@ -429,7 +429,8 @@ export function projectToScreen(mat, [x, y, z], width, height) {
  * @param {Float32Array|number[]|null} mat Column-major view-projection matrix.
  * @param {number} width Viewport width in pixels.
  * @param {number} height Viewport height in pixels.
- * @param {number} [margin=0] Extra pixels on each side of the viewport.
+ * @param {number|{ x: number, y: number }} [margin=0] Extra pixels on each side
+ *   of the viewport; a number applies to both axes.
  * @returns {Array<{ level: string, cx: number, cy: number, cz: number }>}
  *   Every chunk of every level when `mat` is missing.
  */
@@ -439,10 +440,12 @@ export function getVisibleAnnotationChunks(info, scale, mat, width, height, marg
   const sx = scale?.x || 1;
   const sy = scale?.y || 1;
   const sz = scale?.z || 1;
-  const minX = -margin;
-  const maxX = width + margin;
-  const minY = -margin;
-  const maxY = height + margin;
+  const marginX = typeof margin === 'number' ? margin : (margin?.x ?? 0);
+  const marginY = typeof margin === 'number' ? margin : (margin?.y ?? 0);
+  const minX = -marginX;
+  const maxX = width + marginX;
+  const minY = -marginY;
+  const maxY = height + marginY;
 
   const isChunkVisible = (x0, y0, z0, x1, y1, z1) => {
     let sxMin = Infinity;

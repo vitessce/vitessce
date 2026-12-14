@@ -270,4 +270,11 @@ describe('getVisibleAnnotationChunks', () => {
     behind[15] = -1;
     expect(getVisibleAnnotationChunks(info, scale, behind, 100, 100, 0)).toHaveLength(26);
   });
+  it('applies the margin per axis', () => {
+    // x margin 50px (1 clip unit, [-2, 2]: 5 columns), y margin 0 ([-1, 1]: 3 rows).
+    const coords = getVisibleAnnotationChunks(info, scale, I, 100, 100, { x: 50, y: 0 });
+    const l1 = coords.filter(c => c.level === 'L1');
+    expect(l1).toHaveLength(15);
+    expect(new Set(l1.map(c => c.cy))).toEqual(new Set([1, 2, 3]));
+  });
 });

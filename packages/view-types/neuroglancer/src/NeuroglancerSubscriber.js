@@ -88,6 +88,8 @@ const MAT_RETRY_DELAY_MS = 250;
 
 const GUIDE_URL = 'https://vitessce.io/docs/ng-guide/';
 const DEFAULT_UNSELECTED_OPACITY = 0.25;
+// Culling margin on each side, as a fraction of the viewport size on that axis.
+const MESH_LOAD_VIEWPORT_MARGIN = 0.25;
 
 const LAST_INTERACTION_SOURCE = {
   vitessce: 'vitessce',
@@ -109,12 +111,9 @@ export function NeuroglancerSubscriber(props) {
     subtitle = 'Powered by Neuroglancer',
     helpText = ViewHelpMapping.NEUROGLANCER,
     meshLoadProjectionScaleThreshold,
-    // Note: this is a temporary mechanism
-    // to pass an initial NG camera state.
-    // Ideally, all camera state should be passed via
-    // the existing spatialZoom, spatialTargetX, spatialRotationOrbit, etc,
-    // and then NeuroglancerSubscriber should internally convert
-    // to NG-compatible values, which would eliminate the need for this.
+    // Extra area around the view (for on-demand loading) in which meshes are loaded (for panning), per side,
+    // as a fraction of the viewport width (x) and height (y). Default 0.25.
+    meshLoadViewportMargin,
     initialNgCameraState,
     // Detail mode: render only the meshes selected (obsSets) or hovered
     // (obsHighlight) elsewhere, with an independent camera.
@@ -166,6 +165,8 @@ export function NeuroglancerSubscriber(props) {
   const [isLayersLoaded, setIsLayersLoaded] = useState(false);
   // For overlay when meshes are loaded on demand (from NG's chunk stats)
   const [isMeshLoading, setIsMeshLoading] = useState(false);
+  // True once NG reports the meshes needed for the current view as loaded.
+  const [meshesLoaded, setMeshesLoaded] = useState(false);
 
   // Incremented whenever a centroid point layer has both its info JSON and
   // its NG chunk transform available (one bump per newly-ready layer).
@@ -988,7 +989,7 @@ export function NeuroglancerSubscriber(props) {
       Parse binary to array of { id, x, y, z, ... } per point
       Deduplicate by id across LOD levels
       Project each centroid through NG's view-projection matrix to screen pixels
-      Keep only centroids within [-margin, ngWidth+margin] × [-margin, ngHeight+margin]
+      Keep only centroids within [-marginX, ngWidth+marginX] × [-marginY, ngHeight+marginY]
       visibleSegmentIdsBySegLayerRef[segLayer] = surviving IDs (per centroid layer, routed by obsType)
       Increment latestViewerStateIteration, derivedViewerState re-runs
       derivedViewerState puts IDs into segmentation layer's segments array
@@ -1055,8 +1056,11 @@ export function NeuroglancerSubscriber(props) {
       return;
     }
     matRetryCountRef.current = 0;
-    // Extend the viewport by 50% on each side (to allow mesh-loading when panning around)
-    const margin = Math.max(width, height) * 0.5;
+    // Extend the viewport on each side (to allow mesh-loading when panning around),
+    // per axis: a margin from the larger side would be several view heights tall
+    // in a wide, short panel and pull in nearly every centroid.
+    const marginFraction = meshLoadViewportMargin ?? MESH_LOAD_VIEWPORT_MARGIN;
+    const margin = { x: width * marginFraction, y: height * marginFraction };
 
     const fetchChunkWithPositions = async (cellsInfoUrl, serializer, layout, { level, cx, cy, cz }) => {
       const chunkUrl = `${cellsInfoUrl}/${level}/${cx}_${cy}_${cz}`;
@@ -1149,8 +1153,8 @@ export function NeuroglancerSubscriber(props) {
           // Perspective divide to screen pixels
           const screenX = ((cx / cw) + 1) * 0.5 * width;
           const screenY = (1 - (cy / cw)) * 0.5 * height;
-          return screenX >= -margin && screenX <= width + margin
-            && screenY >= -margin && screenY <= height + margin;
+          return screenX >= -margin.x && screenX <= width + margin.x
+            && screenY >= -margin.y && screenY <= height + margin.y;
         });
 
         // Route this centroid layer's visible IDs to every segmentation layer
@@ -1176,7 +1180,7 @@ export function NeuroglancerSubscriber(props) {
     } catch (e) {
       console.warn('[updateVisibleSegments] error:', e);
     }
-  }, [segmentationLayerScopes, centroidLayerRoles, meshLoadProjectionScaleThreshold, detailMode]);
+  }, [segmentationLayerScopes, centroidLayerRoles, meshLoadProjectionScaleThreshold, meshLoadViewportMargin, detailMode]);
 
   useEffect(() => {
     updateVisibleSegmentsThrottledRef.current = throttle(updateVisibleSegments, 500);
@@ -1419,8 +1423,9 @@ export function NeuroglancerSubscriber(props) {
 
   // Centroid layer name -> true while its meshes are shown (on-demand meshes are
   // loaded once zoomed in past the mesh-load threshold). Centroids are hidden
-  // after a delay, to give the meshes time to load, and shown again immediately
-  // once the meshes are unloaded (zoomed out, or panned to an empty area).
+  // only once NG reports the meshes for the view as loaded (so the view never
+  // goes empty while they load), and shown again immediately once the meshes
+  // are unloaded (zoomed out, or panned to an empty area).
   const [centroidsHiddenByMeshes, setCentroidsHiddenByMeshes] = useState({});
   // Centroid layer name -> 'show' | 'auto' | 'hide' (gear menu).
   const centroidVisibilityByNameRef = useRef({});
@@ -1449,7 +1454,7 @@ export function NeuroglancerSubscriber(props) {
     });
     // Hide after a delay.
     clearTimeout(hideCentroidsTimerRef.current);
-    if (meshesShownNames.length > 0) {
+    if (meshesShownNames.length > 0 && meshesLoaded) {
       hideCentroidsTimerRef.current = setTimeout(() => {
         setCentroidsHiddenByMeshes((prev) => {
           const next = { ...prev };
@@ -1458,7 +1463,7 @@ export function NeuroglancerSubscriber(props) {
         });
       }, 100);
     }
-  }, [latestViewerStateIteration, centroidLayerRoles]);
+  }, [latestViewerStateIteration, centroidLayerRoles, meshesLoaded]);
   useEffect(() => () => clearTimeout(hideCentroidsTimerRef.current), []);
 
 
@@ -2081,6 +2086,7 @@ export function NeuroglancerSubscriber(props) {
             orthographic={orthographicEffective}
             cameraResetRequest={cameraResetTick}
             backgroundTheme={spatialBackgroundTheme ?? 'dark'}
+            onMeshesLoadedChange={setMeshesLoaded}
           />
           {!disableTooltip && !detailMode ? (
           // Overlay pinned to the container's top-left so the tooltip anchor's (x, y)

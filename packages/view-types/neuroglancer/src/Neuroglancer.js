@@ -192,6 +192,7 @@ export class NeuroglancerComp extends PureComponent {
       scaleBarVisible,
       cameraResetRequest,
       backgroundTheme,
+      onMeshesLoadedChange,
     } = this.props;
     const { createChunkWorker } = this.state;
     return (
@@ -217,6 +218,7 @@ export class NeuroglancerComp extends PureComponent {
                 cameraResetRequest={cameraResetRequest}
                 backgroundTheme={backgroundTheme}
                 onMeshLoadingChange={onMeshLoadingChange}
+                onMeshesLoadedChange={onMeshesLoadedChange}
               />
             )}
           </Suspense>

@@ -105,6 +105,15 @@ function generateMerfish3dtm() {
   const heatmap = config.addView(dataset, 'heatmap', { x: 0, y: 7, w: 6, h: 5 });
   const obsSets = config.addView(dataset, 'obsSets', { x: 6, y: 7, w: 3, h: 5 });
   const violin = config.addView(dataset, 'obsSetFeatureValueDistribution', { x: 9, y: 7, w: 3, h: 5 });
+  const [
+    featureSelectionScope, colorEncodingScope, obsSetSelectionScope, obsSetColorScope,
+  ] = config.addCoordination('featureSelection', 'obsColorEncoding', 'obsSetSelection', 'obsSetColor');
+  colorEncodingScope.setValue('cellSetSelection');
+  featureSelectionScope.setValue(null);
+
+  [umap, geneList, heatmap, obsSets, violin].forEach((view) => {
+    view.useCoordination(featureSelectionScope, colorEncodingScope, obsSetSelectionScope, obsSetColorScope);
+  });
 
   config.linkViewsByObject([violin], { featureValueTransform: 'log1p' }, { meta: false });
   config.linkViewsByObject([neuroglancerView, lcView], {
@@ -118,10 +127,15 @@ function generateMerfish3dtm() {
         segmentationChannel: CL([
           {
             obsType: 'cell',
+            featureType: 'gene',
+            featureValueType: 'expression',
+            featureSelection: featureSelectionScope,
+            obsColorEncoding: colorEncodingScope,
+            obsSetSelection: obsSetSelectionScope,
+            obsSetColor: obsSetColorScope,
             spatialChannelColor: [255, 0, 0],
             spatialChannelVisible: true,
             spatialChannelOpacity: 1.0,
-            obsColorEncoding: 'cellSetSelection',
             spatialLayerOpacityUnselected: 0,
           },
         ]),
@@ -140,7 +154,8 @@ function generateMerfish3dtm() {
           spatialLayerVisible: true,
           obsColorEncoding: 'geneSelection',
           spatialLayerLabel: 'Transcripts',
-          spatialPointRadius: 2.5,
+          spatialPointRadius: 0.1,
+          featureSelection: featureSelectionScope,
           featureColor: [
             { name: 'Ada', color: [255, 0, 0] },
           ],
