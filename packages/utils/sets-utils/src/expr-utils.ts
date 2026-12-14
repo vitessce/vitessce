@@ -1,19 +1,33 @@
 /* eslint-disable camelcase */
 import { InternMap } from 'internmap';
 import { getValueTransformFunction } from '@vitessce/utils';
+import type { ObsSetsColumns, SetsTree } from '@vitessce/types';
 import {
   treeToSelectedSetMap,
   treeToSetIndicesArray,
   setIndicesFromCodes,
 } from './cell-set-utils.js';
 
-const hasSelection = selection => Array.isArray(selection) && selection.length > 0;
+/** A selected set path, or null when there is no selection to stratify by. */
+type StratumKey = string[] | null;
+
+/**
+ * Keyed by cell set path, then by sample set path. The maps are InternMaps, so a
+ * lookup with an equal (rather than identical) path finds the entry.
+ */
+type StratifiedMap<V> = Map<StratumKey, Map<StratumKey, V>>;
+
+type WritableNumericArray = { [index: number]: number | undefined; readonly length: number };
+
+const hasSelection = <T>(selection: T[] | null | undefined): selection is T[] => (
+  Array.isArray(selection) && selection.length > 0
+);
 
 /**
  * The smallest unsigned typed array able to hold 1..count plus 0.
  * @param count The number of selected sets.
  */
-function getSlotArrayType(count: number): Uint8ArrayConstructor | Uint16ArrayConstructor | Uint32ArrayConstructor {
+function getSlotArrayType(count: number) {
   if (count + 1 <= 256) {
     return Uint8Array;
   }
@@ -37,7 +51,15 @@ function getSlotArrayType(count: number): Uint8ArrayConstructor | Uint16ArrayCon
 function computeStrata({
   obsIndex, mergedCellSets, cellSetSelection, obsSetsColumns,
   sampleEdges, sampleSets, sampleSetSelection,
-}: Record<string, unknown>): { cellSlot: ArrayLike<number> | null; sampleSlot: ArrayLike<number> | null; } {
+}: {
+  obsIndex: string[];
+  mergedCellSets: SetsTree | null;
+  cellSetSelection: string[][] | null;
+  obsSetsColumns: ObsSetsColumns | null;
+  sampleEdges: Map<string, string> | null;
+  sampleSets: SetsTree | null;
+  sampleSetSelection: string[][] | null;
+}): { cellSlot: ArrayLike<number> | null; sampleSlot: ArrayLike<number> | null } {
   const numObs = obsIndex?.length || 0;
   let cellSlot = null;
   if (hasSelection(cellSetSelection)) {
@@ -59,11 +81,11 @@ function computeStrata({
     if (sampleSets && sampleEdges) {
       // Sample sets are small: resolve sampleId -> slot once, then one map lookup
       // per observation to find its sample.
-      const slotByPath = new InternMap(
+      const slotByPath = new InternMap<string[], number>(
         sampleSetSelection.map((path, i) => [path, i + 1]),
         JSON.stringify,
       );
-      const sampleIdToSlot = new Map();
+      const sampleIdToSlot = new Map<string, number>();
       treeToSelectedSetMap(sampleSets, sampleSetSelection).forEach((path, sampleId) => {
         sampleIdToSlot.set(sampleId, slotByPath.get(path) ?? 0);
       });
@@ -89,7 +111,13 @@ function computeStrata({
  */
 function assignGroups({
   numObs, cellSlot, sampleSlot, numSampleGroups, numCellGroups,
-}: { numObs: number; cellSlot: ArrayLike<number> | null; sampleSlot: ArrayLike<number> | null; numSampleGroups: number; numCellGroups: number; }): { groupOfObs: Int32Array; counts: Int32Array; numGroups: number; } {
+}: {
+  numObs: number;
+  cellSlot: ArrayLike<number> | null;
+  sampleSlot: ArrayLike<number> | null;
+  numSampleGroups: number;
+  numCellGroups: number;
+}): { groupOfObs: Int32Array; counts: Int32Array; numGroups: number } {
   const numGroups = numCellGroups * numSampleGroups;
   const groupOfObs = new Int32Array(numObs);
   const counts = new Int32Array(numGroups);
@@ -132,12 +160,17 @@ function assignGroups({
  * observations placed.
  */
 export function stratifyArrays(
-  sampleEdges: Map<string, string> | null, sampleSets: Record<string, unknown> | null, sampleSetSelection: unknown[] | null,
-  obsIndex: string[], mergedCellSets: Record<string, unknown> | null, cellSetSelection: unknown[] | null,
-  arraysToStratify: Record<string, unknown>, // Assumed to be sorted with respect to the obsIndex.
+  sampleEdges: Map<string, string> | null,
+  sampleSets: SetsTree | null,
+  sampleSetSelection: string[][] | null,
+  obsIndex: string[],
+  mergedCellSets: SetsTree | null,
+  cellSetSelection: string[][] | null,
+  // Assumed to be sorted with respect to the obsIndex.
+  arraysToStratify: Record<string, ArrayLike<number> | ArrayLike<number>[]>,
   featureAggregationStrategy: string | number,
-  options: Record<string, unknown> = {},
-): [InternMap, number] {
+  options: { obsSetsColumns?: ObsSetsColumns | null } = {},
+): [StratifiedMap<Map<string, WritableNumericArray | string[]>>, number] {
   const { obsSetsColumns = null } = options;
   const arrKeys = Object.keys(arraysToStratify);
   if (arrKeys.includes('obsIndex') || arrKeys.includes('i')) {
@@ -145,8 +178,8 @@ export function stratifyArrays(
   }
   const hasSampleSetSelection = hasSelection(sampleSetSelection);
   const hasCellSetSelection = hasSelection(cellSetSelection);
-  const sampleSetKeys = hasSampleSetSelection ? sampleSetSelection : [null];
-  const cellSetKeys = hasCellSetSelection ? cellSetSelection : [null];
+  const sampleSetKeys: StratumKey[] = hasSampleSetSelection ? sampleSetSelection : [null];
+  const cellSetKeys: StratumKey[] = hasCellSetSelection ? cellSetSelection : [null];
   const numObs = obsIndex?.length || 0;
 
   const { cellSlot, sampleSlot } = computeStrata({
@@ -167,11 +200,13 @@ export function stratifyArrays(
   });
 
   // One accessor per array, resolved once rather than per observation.
-  const getters = arrKeys.map((arrKey) => {
-    const arr = arraysToStratify[arrKey];
+  const getters = arrKeys.map((arrKey): ((i: number) => number | undefined) => {
     if (arrKey !== 'featureValue') {
-      return i => arr[i];
+      // Every key other than featureValue holds a single array.
+      const values = arraysToStratify[arrKey] as ArrayLike<number>;
+      return i => values[i];
     }
+    const arr = arraysToStratify[arrKey] as ArrayLike<number>[];
     if (featureAggregationStrategy === 'first') {
       return i => arr[0][i];
     }
@@ -197,11 +232,16 @@ export function stratifyArrays(
   });
 
   // Allocate every group's arrays at their final size.
-  const groupArrays = new Array(numGroups);
+  const groupArrays = new Array<{ arrays: WritableNumericArray[]; obsIndex: string[] }>(numGroups);
   for (let g = 0; g < numGroups; g += 1) {
     groupArrays[g] = {
-      arrays: arrKeys.map(arrKey => new arraysToStratify[arrKey].constructor(counts[g])),
-      obsIndex: new Array(counts[g]),
+      // Of the same type as each input array.
+      arrays: arrKeys.map((arrKey) => {
+        const ArrayType = arraysToStratify[arrKey].constructor as
+          new (length: number) => WritableNumericArray;
+        return new ArrayType(counts[g]);
+      }),
+      obsIndex: new Array<string>(counts[g]),
     };
   }
   const positions = new Int32Array(numGroups);
@@ -220,13 +260,17 @@ export function stratifyArrays(
     }
   }
 
-  const result = new InternMap([], JSON.stringify);
+  const result: StratifiedMap<Map<string, WritableNumericArray | string[]>> = new InternMap(
+    [], JSON.stringify,
+  );
   cellSetKeys.forEach((cellSetKey, c) => {
-    const sampleMap = new InternMap([], JSON.stringify);
+    const sampleMap = new InternMap<StratumKey, Map<string, WritableNumericArray | string[]>>(
+      [], JSON.stringify,
+    );
     result.set(cellSetKey, sampleMap);
     sampleSetKeys.forEach((sampleSetKey, s) => {
       const group = groupArrays[c * sampleSetKeys.length + s];
-      const arrayMap = new InternMap([], JSON.stringify);
+      const arrayMap = new InternMap<string, WritableNumericArray | string[]>([], JSON.stringify);
       arrKeys.forEach((arrKey, a) => {
         arrayMap.set(arrKey, group.arrays[a]);
       });
@@ -261,13 +305,19 @@ export function stratifyArrays(
  * @returns The stratified values and the maximum.
  */
 export function stratifyExpressionData(
-  sampleEdges: Map<string, string> | null, sampleSets: Record<string, unknown> | null, sampleSetSelection: unknown[] | null,
-  expressionData: ArrayLike<number>[], obsIndex: string[], mergedCellSets: Record<string, unknown> | null,
-  geneSelection: string[], cellSetSelection: unknown[] | null,
-  cellSetColor: Record<string, unknown>[], // TODO: remove this parameter
-  featureValueTransform: string | null, featureValueTransformCoefficient: number,
-  options: Record<string, unknown> = {},
-): [InternMap | null, number | null] {
+  sampleEdges: Map<string, string> | null,
+  sampleSets: SetsTree | null,
+  sampleSetSelection: string[][] | null,
+  expressionData: (ArrayLike<number> | null | undefined)[],
+  obsIndex: string[],
+  mergedCellSets: SetsTree | null,
+  geneSelection: string[],
+  cellSetSelection: string[][] | null,
+  cellSetColor: unknown, // TODO: remove this parameter
+  featureValueTransform: Parameters<typeof getValueTransformFunction>[0],
+  featureValueTransformCoefficient: number,
+  options: { obsSetsColumns?: ObsSetsColumns | null } = {},
+): [StratifiedMap<Map<string, number[]>> | null, number | null] {
   const { obsSetsColumns = null } = options;
   if (!(mergedCellSets && cellSetSelection
     && geneSelection && geneSelection.length >= 1
@@ -277,16 +327,16 @@ export function stratifyExpressionData(
   }
   const hasSampleSetSelection = hasSelection(sampleSetSelection);
   const hasCellSetSelection = hasSelection(cellSetSelection);
-  const sampleSetKeys = hasSampleSetSelection ? sampleSetSelection : [null];
-  const cellSetKeys = hasCellSetSelection ? cellSetSelection : [null];
+  const sampleSetKeys: StratumKey[] = hasSampleSetSelection ? sampleSetSelection : [null];
+  const cellSetKeys: StratumKey[] = hasCellSetSelection ? cellSetSelection : [null];
   const geneKeys = geneSelection;
   const numObs = obsIndex?.length || 0;
   let exprMax = -Infinity;
 
   const numGroups = cellSetKeys.length * sampleSetKeys.length;
   // With an empty cell set selection nothing is assigned; the groups stay empty.
-  let groupOfObs = null;
-  let counts = new Int32Array(numGroups);
+  let groupOfObs: Int32Array | null = null;
+  let counts: Int32Array = new Int32Array(numGroups);
   if (hasCellSetSelection) {
     const { cellSlot, sampleSlot } = computeStrata({
       obsIndex,
@@ -311,11 +361,12 @@ export function stratifyExpressionData(
   );
   // leaves[group][geneI] is the plain array of values for that group and gene,
   // allocated at its final size (consumers rely on Array methods such as flat()).
-  const leaves = new Array(numGroups);
+  const leaves = new Array<number[][]>(numGroups);
   for (let g = 0; g < numGroups; g += 1) {
-    leaves[g] = geneKeys.map(() => new Array(counts[g]));
+    leaves[g] = geneKeys.map(() => new Array<number>(counts[g]));
   }
   if (groupOfObs) {
+    const obsGroups = groupOfObs;
     const positions = new Int32Array(numGroups);
     geneKeys.forEach((geneKey, geneI) => {
       const column = expressionData[geneI];
@@ -325,7 +376,7 @@ export function stratifyExpressionData(
       }
       positions.fill(0);
       for (let i = 0; i < numObs; i += 1) {
-        const g = groupOfObs[i];
+        const g = obsGroups[i];
         if (g >= 0) {
           const value = transform(column[i]);
           if (value > exprMax) {
@@ -338,12 +389,12 @@ export function stratifyExpressionData(
     });
   }
 
-  const result = new InternMap([], JSON.stringify);
+  const result: StratifiedMap<Map<string, number[]>> = new InternMap([], JSON.stringify);
   cellSetKeys.forEach((cellSetKey, c) => {
-    const sampleMap = new InternMap([], JSON.stringify);
+    const sampleMap = new InternMap<StratumKey, Map<string, number[]>>([], JSON.stringify);
     result.set(cellSetKey, sampleMap);
     sampleSetKeys.forEach((sampleSetKey, s) => {
-      const geneMap = new InternMap([], JSON.stringify);
+      const geneMap = new InternMap<string, number[]>([], JSON.stringify);
       const group = leaves[c * sampleSetKeys.length + s];
       geneKeys.forEach((geneKey, geneI) => {
         geneMap.set(geneKey, group[geneI]);
@@ -363,19 +414,29 @@ export function stratifyExpressionData(
  * I.e., aggregate along the gene axis.
  */
 export function aggregateStratifiedExpressionData(
-  stratifiedResult: unknown, geneSelection: unknown, featureAggregationStrategy: number | string,
-) {
-  const result = new InternMap([], JSON.stringify);
+  stratifiedResult: StratifiedMap<Map<string, number[]>>,
+  geneSelection: string[],
+  featureAggregationStrategy: number | string,
+): StratifiedMap<number[] | undefined> {
+  const result: StratifiedMap<number[] | undefined> = new InternMap([], JSON.stringify);
   Array.from(stratifiedResult.entries()).forEach(([cellSetKey, firstLevelInternMap]) => {
-    result.set(cellSetKey, new InternMap([], JSON.stringify));
+    const sampleMap = new InternMap<StratumKey, number[] | undefined>([], JSON.stringify);
+    result.set(cellSetKey, sampleMap);
     Array.from(firstLevelInternMap.entries()).forEach(([sampleSetKey, secondLevelInternMap]) => {
+      const getFeatureValues = (geneId: string) => {
+        const featureValues = secondLevelInternMap.get(geneId);
+        if (!featureValues) {
+          throw new Error(`No stratified values were found for the feature ${geneId}.`);
+        }
+        return featureValues;
+      };
       // For now, we just take the first gene.
       // TODO: support multiple genes via signature score method.
-      let values;
+      let values: number[] | undefined;
       if (featureAggregationStrategy === 'first') {
         values = secondLevelInternMap.get(geneSelection[0]);
       } else if (featureAggregationStrategy === 'last') {
-        values = secondLevelInternMap.get(geneSelection.at(-1));
+        values = secondLevelInternMap.get(geneSelection[geneSelection.length - 1]);
       } else if (typeof featureAggregationStrategy === 'number') {
         const i = featureAggregationStrategy;
         if (i >= 0 && i < geneSelection.length) {
@@ -385,8 +446,7 @@ export function aggregateStratifiedExpressionData(
         }
       } else if (featureAggregationStrategy === 'sum' || featureAggregationStrategy === 'mean') {
         // Array of per-gene arrays.
-        const subarrays = geneSelection
-          .map(geneId => secondLevelInternMap.get(geneId));
+        const subarrays = geneSelection.map(getFeatureValues);
         // Use reduce+map to sum the arrays element-wise.
         values = subarrays
           .reduce((acc, curr) => acc.map((val, idx) => val + curr[idx]));
@@ -396,15 +456,14 @@ export function aggregateStratifiedExpressionData(
         }
       } else if (featureAggregationStrategy === 'difference') {
         if (geneSelection.length === 2) {
-          const subarrays = geneSelection
-            .map(geneId => secondLevelInternMap.get(geneId));
+          const subarrays = geneSelection.map(getFeatureValues);
           values = subarrays
             .reduce((acc, curr) => acc.map((val, idx) => val - curr[idx]));
         } else {
           throw new Error('Expected exactly two selected features when featureAggregationStrategy is difference.');
         }
       }
-      result.get(cellSetKey).set(sampleSetKey, values);
+      sampleMap.set(sampleSetKey, values);
     });
   });
   return result;

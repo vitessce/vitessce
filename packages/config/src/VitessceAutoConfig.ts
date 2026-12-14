@@ -3,26 +3,43 @@ import { log } from '@vitessce/globals';
 import {
   VitessceConfig,
 } from './VitessceConfig.js';
+import type {
+  FileDefinition, VitessceConfigDataset, VitessceConfigView,
+} from './VitessceConfig.js';
 
 import { HINTS_CONFIG, HINT_TYPE_TO_FILE_TYPE_MAP } from './constants.js';
+import type { HintsConfig } from './constants.js';
+
+/** A view name, and the options to pass to `VitessceConfig.addView`. */
+type ViewSpec = [component: string, options?: { mapping: string }];
+
+type MetadataSummary = {
+  // Array of keys in obsm that were found.
+  obsm: string[];
+  // Array of keys in obs that were found.
+  obs: string[];
+  // Whether the X array was found.
+  X: boolean;
+};
+
 /**
- * @param hintsConfig. The hints config for the given dataset.
+ * @param hintsConfig The hints config for the given dataset.
  *
- * @param possibleViews. All views for a given file type, supported by the dataset.
+ * @param possibleViews All views for a given file type, supported by the dataset.
  * The array contains arrays of strings, each of size >= 1, where the first element of each string
  * is a VitessceConfig view name ('description', 'spatial', 'layerController', etc.)
  *
  * @returns the intersection of VitessceConfig view names in
  * possibleViews and requiredViews.
  */
-const filterViews = (hintsConfig, possibleViews): unknown[] => {
+const filterViews = (hintsConfig: HintsConfig, possibleViews: ViewSpec[]): ViewSpec[] => {
   const requiredViews = Object.keys(hintsConfig.views);
 
   if (requiredViews.length === 0) {
     return possibleViews;
   }
 
-  const resultViews = [];
+  const resultViews: ViewSpec[] = [];
 
   requiredViews.forEach((requiredView) => {
     const match = possibleViews.find(possibleView => possibleView[0] === requiredView);
@@ -35,31 +52,28 @@ const filterViews = (hintsConfig, possibleViews): unknown[] => {
   return resultViews;
 };
 
-class AbstractAutoConfig {
-  async composeViewsConfig() { /* eslint-disable-line class-methods-use-this */
-    throw new Error('The composeViewsConfig() method has not been implemented.');
-  }
+abstract class AbstractAutoConfig {
+  abstract composeViewsConfig(hintsConfig: HintsConfig): Promise<ViewSpec[]>;
 
-  async composeFileConfig() { /* eslint-disable-line class-methods-use-this */
-    throw new Error('The composeFileConfig() method has not been implemented.');
-  }
+  abstract composeFileConfig(): Promise<FileDefinition>;
 }
 
 class OmeTiffAutoConfig extends AbstractAutoConfig {
-  fileName: any;
+  fileName: string | undefined;
 
   fileType: string;
 
-  fileUrl: any;
+  fileUrl: string;
 
-  constructor(fileUrl) {
+  constructor(fileUrl: string) {
     super();
     this.fileUrl = fileUrl;
     this.fileType = FileType.RASTER_JSON;
     this.fileName = fileUrl.split('/').at(-1);
   }
 
-  async composeViewsConfig(hintsConfig) { /* eslint-disable-line class-methods-use-this */
+  // eslint-disable-next-line class-methods-use-this
+  async composeViewsConfig(hintsConfig: HintsConfig) {
     return filterViews(
       hintsConfig,
       [['description'], ['spatial'], ['layerController']],
@@ -88,20 +102,21 @@ class OmeTiffAutoConfig extends AbstractAutoConfig {
 }
 
 class OmeZarrAutoConfig extends AbstractAutoConfig {
-  fileName: any;
+  fileName: string | undefined;
 
   fileType: string;
 
-  fileUrl: any;
+  fileUrl: string;
 
-  constructor(fileUrl) {
+  constructor(fileUrl: string) {
     super();
     this.fileUrl = fileUrl;
     this.fileType = FileType.RASTER_OME_ZARR;
     this.fileName = fileUrl.split('/').at(-1);
   }
 
-  async composeViewsConfig(hintsConfig) { /* eslint-disable-line class-methods-use-this */
+  // eslint-disable-next-line class-methods-use-this
+  async composeViewsConfig(hintsConfig: HintsConfig) {
     return filterViews(
       hintsConfig,
       [['description'], ['spatial'], ['layerController']],
@@ -118,33 +133,40 @@ class OmeZarrAutoConfig extends AbstractAutoConfig {
 }
 
 class AnndataZarrAutoConfig extends AbstractAutoConfig {
-  metadataSummary: {};
+  metadataSummary: MetadataSummary | null;
 
-  fileName: any;
+  fileName: string | undefined;
 
   fileType: string;
 
-  fileUrl: any;
+  fileUrl: string;
 
-  constructor(fileUrl) {
+  constructor(fileUrl: string) {
     super();
     this.fileUrl = fileUrl;
     this.fileType = FileType.ANNDATA_ZARR;
     this.fileName = fileUrl.split('/').at(-1);
-    this.metadataSummary = {};
+    this.metadataSummary = null;
   }
 
   async composeFileConfig() {
-    this.metadataSummary = await this.setMetadataSummary();
+    const metadataSummary = await this.setMetadataSummary();
+    this.metadataSummary = metadataSummary;
 
-    const options = {
+    const options: {
+      obsEmbedding: { path: string; embeddingType: string }[];
+      obsFeatureMatrix: { path: string };
+      obsSegmentations?: { path: string };
+      obsLocations?: { path: string };
+      obsSets?: { name: string; path: string | string[] }[];
+    } = {
       obsEmbedding: [],
       obsFeatureMatrix: {
         path: 'X',
       },
     };
 
-    this.metadataSummary.obsm.forEach((key) => {
+    metadataSummary.obsm.forEach((key) => {
       if (key.toLowerCase().includes(('obsm/x_segmentations'))) {
         options.obsSegmentations = { path: key };
       }
@@ -166,35 +188,25 @@ class AnndataZarrAutoConfig extends AbstractAutoConfig {
       'cluster', 'clusters', 'subcluster', 'cell_type', 'celltype', 'leiden', 'louvain', 'disease', 'organism', 'self_reported_ethnicity', 'tissue', 'sex',
     ];
 
-    this.metadataSummary.obs.forEach((key) => {
+    const obsSetsPaths: string[] = [];
+    metadataSummary.obs.forEach((key) => {
       supportedObsSetsKeys.forEach((supportedKey) => {
         if (key.toLowerCase() === ['obs', supportedKey].join('/')) {
-          if (!('obsSets' in options)) {
-            options.obsSets = [
-              {
-                name: 'Cell Type',
-                path: [key],
-              },
-            ];
-          } else {
-            options.obsSets[0].path.push(key);
-          }
+          obsSetsPaths.push(key);
         }
       });
     });
 
-    // if length of path is 1, storing the value as an array doesn't work
-    // es-lint-disable-next-line max-len
-    // Example: https://data-1.vitessce.io/0.0.33/main/human-lymph-node-10x-visium/human_lymph_node_10x_visium.h5ad.zarr
-    options.obsSets = options.obsSets?.map((obsSet) => {
-      if (obsSet.path.length === 1) {
-        return {
-          ...obsSet,
-          path: obsSet.path[0],
-        };
-      }
-      return obsSet;
-    });
+    if (obsSetsPaths.length > 0) {
+      options.obsSets = [
+        {
+          name: 'Cell Type',
+          // if length of path is 1, storing the value as an array doesn't work
+          // Example: https://data-1.vitessce.io/0.0.33/main/human-lymph-node-10x-visium/human_lymph_node_10x_visium.h5ad.zarr
+          path: obsSetsPaths.length === 1 ? obsSetsPaths[0] : obsSetsPaths,
+        },
+      ];
+    }
 
     return {
       options,
@@ -208,11 +220,12 @@ class AnndataZarrAutoConfig extends AbstractAutoConfig {
     };
   }
 
-  async composeViewsConfig(hintsConfig) {
-    this.metadataSummary = await this.setMetadataSummary();
-    const possibleViews = [];
+  async composeViewsConfig(hintsConfig: HintsConfig) {
+    const metadataSummary = await this.setMetadataSummary();
+    this.metadataSummary = metadataSummary;
+    const possibleViews: ViewSpec[] = [];
 
-    const hasCellSetData = this.metadataSummary.obs
+    const hasCellSetData = metadataSummary.obs
       .filter(key => key.toLowerCase().includes('cluster')
         || key.toLowerCase().includes('cell_type')
         || key.toLowerCase().includes('celltype'));
@@ -221,7 +234,7 @@ class AnndataZarrAutoConfig extends AbstractAutoConfig {
       possibleViews.push(['obsSets']);
     }
 
-    this.metadataSummary.obsm.forEach((key) => {
+    metadataSummary.obsm.forEach((key) => {
       if (key.toLowerCase().includes('obsm/x_umap')) {
         possibleViews.push(['scatterplot', { mapping: 'UMAP' }]);
       }
@@ -242,7 +255,7 @@ class AnndataZarrAutoConfig extends AbstractAutoConfig {
     possibleViews.push(['obsSetSizes']);
     possibleViews.push(['obsSetFeatureValueDistribution']);
 
-    if (this.metadataSummary.X) {
+    if (metadataSummary.X) {
       possibleViews.push(['heatmap']);
       possibleViews.push(['featureList']);
     }
@@ -251,8 +264,10 @@ class AnndataZarrAutoConfig extends AbstractAutoConfig {
     return views;
   }
 
-  async setMetadataSummaryWithZmetadata(response) { /* eslint-disable-line class-methods-use-this */
-    const metadataFile = await response.json();
+  async setMetadataSummaryWithZmetadata(/* eslint-disable-line class-methods-use-this */
+    response: Response,
+  ): Promise<MetadataSummary> {
+    const metadataFile: { metadata?: Record<string, unknown> } = await response.json();
     if (!metadataFile.metadata) {
       throw new Error('Could not generate config: .zmetadata file is not valid.');
     }
@@ -264,7 +279,7 @@ class AnndataZarrAutoConfig extends AbstractAutoConfig {
     const obsKeysArr = Object.keys(metadataFile.metadata)
       .filter(key => key.startsWith('obs/')).map(key => key.split('/.za')[0]);
 
-    function uniq(a) {
+    function uniq(a: string[]) {
       return a.sort().filter((item, pos, ary) => !pos || item !== ary[pos - 1]);
     }
     const obsKeys = uniq(obsKeysArr);
@@ -281,7 +296,7 @@ class AnndataZarrAutoConfig extends AbstractAutoConfig {
     };
   }
 
-  async setMetadataSummaryWithoutZmetadata() {
+  async setMetadataSummaryWithoutZmetadata(): Promise<MetadataSummary> {
     const knownMetadataFileSuffixes = [
       '/obsm/X_pca/.zarray',
       '/obsm/X_umap/.zarray',
@@ -293,7 +308,7 @@ class AnndataZarrAutoConfig extends AbstractAutoConfig {
       '/X/data/.zarray', // for https://data-1.vitessce.io/0.0.33/main/human-lymph-node-10x-visium/human_lymph_node_10x_visium.h5ad.zarr
     ];
 
-    const getObsmKey = (url) => {
+    const getObsmKey = (url: string) => {
       // Get the substring "X_pca" from a URL like
       // http://example.com/foo/adata.zarr/obsm/X_pca/.zarray
       const obsmKeyStartIndex = `${this.fileUrl}/`.length;
@@ -305,12 +320,9 @@ class AnndataZarrAutoConfig extends AbstractAutoConfig {
 
     const fetchResults = await Promise.all(promises);
     const okFetchResults = fetchResults.filter(j => j.ok);
-    const metadataSummary = {
-      // Array of keys in obsm that are found by the fetches above
+    const metadataSummary: MetadataSummary = {
       obsm: [],
-      // Array of keys in obs that are found by the fetches above
       obs: [],
-      // Boolean indicating whether the X array was found by the fetches above
       X: false,
     };
 
@@ -318,14 +330,17 @@ class AnndataZarrAutoConfig extends AbstractAutoConfig {
       r => r.url === (`${this.fileUrl}/obs/.zattrs`),
     );
 
-    const isObsValid = obsAttr => Object.keys(obsAttr).includes('column-order')
+    type ObsAttrs = Record<string, unknown>;
+    const isObsValid = (
+      obsAttr: ObsAttrs,
+    ): obsAttr is ObsAttrs & { 'column-order': string[] } => Object.keys(obsAttr).includes('column-order')
       && Object.keys(obsAttr).includes('encoding-version')
       && Object.keys(obsAttr).includes('encoding-type')
       && obsAttr['encoding-type'] === 'dataframe'
       && (obsAttr['encoding-version'] === '0.1.0' || obsAttr['encoding-version'] === '0.2.0');
 
     if (obsPromiseResult) {
-      const obsAttrs = await obsPromiseResult.json();
+      const obsAttrs: ObsAttrs = await obsPromiseResult.json();
       if (isObsValid(obsAttrs)) {
         obsAttrs['column-order'].forEach(key => metadataSummary.obs.push(`obs/${key}`));
       } else {
@@ -348,8 +363,8 @@ class AnndataZarrAutoConfig extends AbstractAutoConfig {
     return metadataSummary;
   }
 
-  async setMetadataSummary() {
-    if (Object.keys(this.metadataSummary).length > 0) {
+  async setMetadataSummary(): Promise<MetadataSummary> {
+    if (this.metadataSummary) {
       return this.metadataSummary;
     }
 
@@ -368,7 +383,11 @@ class AnndataZarrAutoConfig extends AbstractAutoConfig {
   }
 }
 
-const configClasses = [
+const configClasses: {
+  extensions: string[];
+  class: new (fileUrl: string) => AbstractAutoConfig;
+  name: string;
+}[] = [
   {
     extensions: ['.ome.tif', '.ome.tiff', '.ome.tf2', '.ome.tf8'],
     class: OmeTiffAutoConfig,
@@ -386,12 +405,12 @@ const configClasses = [
   },
 ];
 
-function calculateCoordinates(viewsNumb) {
+function calculateCoordinates(viewsNumb: number) {
   const rows = Math.ceil(Math.sqrt(viewsNumb));
   const cols = Math.ceil(viewsNumb / rows);
   const width = 12 / cols;
   const height = 12 / rows;
-  const coords = [];
+  const coords: [number, number, number, number][] = [];
 
   for (let i = 0; i < viewsNumb; i++) {
     const row = Math.floor(i / cols);
@@ -421,10 +440,10 @@ const spatialSegmentationLayerValue = {
 
 /**
  * Inserts the spatial coordination space into the VitessceConfig views.
- * @param of views
- * @param vc instance
+ * @param views The views.
+ * @param vc The config instance.
  */
-function insertCoordinationSpaceForSpatial(views, vc: VitessceConfig) {
+function insertCoordinationSpaceForSpatial(views: VitessceConfigView[], vc: VitessceConfig) {
   const [
     spatialSegmentationLayer,
     spatialImageLayer,
@@ -520,7 +539,7 @@ function insertCoordinationSpaceForSpatial(views, vc: VitessceConfig) {
  * the properties `extensions: string[]`, `class` (an AutoConfig class definition) and
  * `name`: string.
  */
-function getFileType(url: string): Record<string, unknown> {
+function getFileType(url: string): (typeof configClasses)[number] {
   const match = configClasses.find(obj => obj.extensions.filter(
     ext => url.endsWith(ext),
   ).length === 1);
@@ -530,7 +549,9 @@ function getFileType(url: string): Record<string, unknown> {
   return match;
 }
 
-async function generateViewDefinition(url, vc, dataset, hintsConfig) {
+async function generateViewDefinition(
+  url: string, vc: VitessceConfig, dataset: VitessceConfigDataset, hintsConfig: HintsConfig,
+): Promise<VitessceConfigView[]> {
   let ConfigClassName;
   try {
     ConfigClassName = getFileType(url).class;
@@ -539,8 +560,8 @@ async function generateViewDefinition(url, vc, dataset, hintsConfig) {
   }
 
   const configInstance = new ConfigClassName(url);
-  let fileConfig;
-  let viewsConfig;
+  let fileConfig: FileDefinition;
+  let viewsConfig: ViewSpec[];
   try {
     fileConfig = await configInstance.composeFileConfig();
     viewsConfig = await configInstance.composeViewsConfig(hintsConfig);
@@ -551,9 +572,9 @@ async function generateViewDefinition(url, vc, dataset, hintsConfig) {
 
   dataset.addFile(fileConfig);
 
-  let layerControllerView = false;
-  let spatialView = false;
-  const views = [];
+  let layerControllerView: VitessceConfigView | null = null;
+  let spatialView: VitessceConfigView | null = null;
+  const views: VitessceConfigView[] = [];
 
   viewsConfig.forEach((v) => {
     const view = vc.addView(dataset, ...v);
@@ -597,8 +618,8 @@ async function generateViewDefinition(url, vc, dataset, hintsConfig) {
  * @param fileUrls containing urls of files to be loaded into Vitessce
  * @returns the hints available for these file URLs
  */
-export function getHintOptions(fileUrls: unknown[]) {
-  const fileTypes = {};
+export function getHintOptions(fileUrls: string[]): string[] {
+  const fileTypes: Record<string, boolean> = {};
 
   fileUrls.forEach((url) => {
     const match = getFileType(url);
@@ -618,17 +639,17 @@ export function getHintOptions(fileUrls: unknown[]) {
 /**
  *
  * @param fileUrls containing urls of files to be loaded into Vitessce
- * @param the hints config to be used for the dataset. Null by default
+ * @param hintTitle the hints config to be used for the dataset. Null by default
  * @returns ViewConfig as JSON
  */
-export async function generateConfig(fileUrls: unknown[], hintTitle = null) {
+export async function generateConfig(fileUrls: string[], hintTitle: string | null = null) {
   const vc = new VitessceConfig({
     schemaVersion: '1.0.15',
     name: 'An automatically generated config. Adjust values and add layout components if needed.',
     description: 'Populate with text relevant to this visualisation.',
   });
 
-  const allViews = [];
+  const allViews: Promise<VitessceConfigView[]>[] = [];
 
   const dataset = vc.addDataset('An automatically generated view config for dataset. Adjust values and add layout components if needed.');
 
@@ -661,8 +682,10 @@ export async function generateConfig(fileUrls: unknown[], hintTitle = null) {
       }
     } else {
       flattenedViews.forEach((vitessceConfigView) => {
-        const coordinates = Object.values(hintsConfig.views[vitessceConfigView.view.component]);
-        vitessceConfigView.setXYWH(...coordinates);
+        const {
+          x, y, w, h,
+        } = hintsConfig.views[vitessceConfigView.view.component];
+        vitessceConfigView.setXYWH(x, y, w, h);
       });
     }
     return vc.toJSON();

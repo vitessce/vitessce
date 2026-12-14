@@ -36,11 +36,11 @@
     "@vitessce/constants-internal": "workspace:*",
     "@vitessce/globals": "workspace:*",
     "@vitessce/error": "workspace:*",
+    "@vitessce/types": "workspace:*",
     "lodash-es": "catalog:",
     "zarrita": "catalog:",
     "math.gl": "catalog:",
-    "mathjs": "catalog:",
-    "internmap": "catalog:"
+    "mathjs": "catalog:"
   },
   "devDependencies": {
     "@types/lodash-es": "catalog:"

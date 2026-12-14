@@ -1,7 +1,8 @@
-// TODO: ts-check
-
 import { FileType } from '@vitessce/constants-internal';
-import { withConsolidatedMetadata, extendStore, FetchStore, open as zarrOpen } from 'zarrita';
+import {
+  withConsolidatedMetadata, extendStore, FetchStore, open as zarrOpen,
+} from 'zarrita';
+import type { AsyncReadable } from 'zarrita';
 // eslint-disable-next-line import/no-unresolved
 import ZipFileStore from '@zarrita/storage/zip';
 import { transformEntriesForZipFileStore, relaxedFetch } from '@vitessce/zarr-utils';
@@ -10,6 +11,9 @@ import { VitessceConfig } from './VitessceConfig.js';
 import { AnnDataAutoConfig } from './generate-config-anndata.js';
 import { SpatialDataAutoConfig } from './generate-config-spatialdata.js';
 import { OmeAutoConfig } from './generate-config-ome.js';
+import type { AbstractAutoConfig, ParsedStore, ZmetadataEntry } from './generate-config-helpers.js';
+
+type ParsedUrl = { url: string; fileType: string; store?: AsyncReadable | null };
 
 // TODO: make this a function parameter?
 const FILE_TYPE_DELIM = '$';
@@ -28,7 +32,7 @@ const fileTypeToExtensions = {
   [FileType.GENOMIC_PROFILES_ZARR_ZIP]: ['.multivec.zarr.zip'],
 };
 
-const fileTypeToClass = {
+const fileTypeToClass: Record<string, new (parsedStore: ParsedStore) => AbstractAutoConfig> = {
   // OME-TIFF
   [FileType.IMAGE_OME_TIFF]: OmeAutoConfig,
   [FileType.OBS_SEGMENTATIONS_OME_TIFF]: OmeAutoConfig,
@@ -47,7 +51,7 @@ const fileTypeToClass = {
 
 // This list contains file types that can be mapped to a regular Zarr store
 // (e.g., FetchStore or ZipStore).
-const ZARR_FILETYPES = [
+const ZARR_FILETYPES: string[] = [
   FileType.ANNDATA_ZARR,
   FileType.ANNDATA_ZARR_ZIP,
   FileType.SPATIALDATA_ZARR,
@@ -60,13 +64,12 @@ const ZARR_FILETYPES = [
   FileType.GENOMIC_PROFILES_ZARR_ZIP,
 ];
 
-function urlToFileType(url) {
+function urlToFileType(url: string): string {
   // TODO: for plain .zarr, we could open the root .attrs and try to guess a fileType
   // (we can probably infer at least whether OME-Zarr vs. AnnData vs. SpatialData).
 
   const match = Object.entries(fileTypeToExtensions).find(
-    // eslint-disable-next-line no-unused-vars
-    ([fileType, extensions]) => extensions.some(ext => url.endsWith(ext)),
+    ([, extensions]) => extensions.some(ext => url.endsWith(ext)),
   );
   if (match) {
     return match[0];
@@ -74,7 +77,7 @@ function urlToFileType(url) {
   throw new Error('The file extension contained in the URL did not map to a supported fileType.');
 }
 
-function getStore(parsedUrl: { fileType; url; }): Readable {
+function getStore(parsedUrl: ParsedUrl): AsyncReadable | null {
   const { fileType, url } = parsedUrl;
   if (!ZARR_FILETYPES.includes(fileType)) {
     return null;
@@ -94,7 +97,7 @@ function getStore(parsedUrl: { fileType; url; }): Readable {
  * Ensure that each object { url, fileType, [store] }
  * contains a `store`.
  */
-function ensureStores(parsedUrls: Record<string, unknown>[]): Record<string, unknown>[] {
+function ensureStores(parsedUrls: ParsedUrl[]): ParsedUrl[] {
   return parsedUrls.map((parsedUrl) => {
     if (parsedUrl.store) {
       return parsedUrl;
@@ -143,17 +146,19 @@ export function parseUrlsFromString(s: string): { url: string; fileType: string;
   return parseUrls(urlsWithHashes);
 }
 
-export async function parsedUrlToZmetadata(parsedUrl) {
+export async function parsedUrlToZmetadata(
+  parsedUrl: Pick<ParsedUrl, 'store'>,
+): Promise<ZmetadataEntry[] | null> {
   const { store: initialStore } = parsedUrl;
 
   if (!initialStore) {
     return null;
   }
 
-  let store;
-  let promises = [];
+  let promises: Promise<ZmetadataEntry | null>[] = [];
 
   try {
+    let store;
     try {
       store = await extendStore(
         initialStore,
@@ -172,7 +177,7 @@ export async function parsedUrlToZmetadata(parsedUrl) {
     // Open all entries to get their attributes.
     const consolidatedRoot = await zarrOpen(store, { kind: 'group' });
     promises = contents.map(async (value) => {
-      let item;
+      let item: { attrs: Record<string, unknown> };
       try {
         // Note: if `kind` is not provided,
         // then zarrita must make extra network requests.
@@ -198,7 +203,7 @@ export async function parsedUrlToZmetadata(parsedUrl) {
       };
     });
   } catch {
-    store = initialStore;
+    const store = initialStore;
     // Is not consolidated.
     const keysToTry = [
       // Note: OME-NGFF metadata is stored in the root attrs.
@@ -247,14 +252,14 @@ export async function parsedUrlToZmetadata(parsedUrl) {
  *
  * @return The layoutOptions.
  */
-export function parsedUrlsToLayoutOptions(parsedUrls: { url; fileType; store; }[]): string[] {
-  // eslint-disable-next-line no-unused-vars
+export function parsedUrlsToLayoutOptions(parsedUrls: ParsedUrl[]) {
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const parsedStores = ensureStores(parsedUrls);
 
   // TODO: implement
 }
 
-export async function generateConfig(parsedUrls: { url; fileType; store; }[], layoutOption: string | null = null) {
+export async function generateConfig(parsedUrls: ParsedUrl[], layoutOption: string | null = null) {
   // Map each URL to a Zarr store.
   const parsedStores = ensureStores(parsedUrls);
 
@@ -282,6 +287,9 @@ export async function generateConfig(parsedUrls: { url; fileType; store; }[], la
   zmetadataStores.forEach((parsedStore) => {
     const { fileType } = parsedStore;
     const AutoConfigClass = fileTypeToClass[fileType];
+    if (!AutoConfigClass) {
+      throw new Error(`Configs cannot be generated for the file type ${fileType}.`);
+    }
     const autoConfig = new AutoConfigClass(parsedStore);
 
     autoConfig.addFiles(vc, dataset);

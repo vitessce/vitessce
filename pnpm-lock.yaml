@@ -753,6 +753,9 @@ importers:
       '@vitessce/spatial-utils':
         specifier: workspace:*
         version: link:../../utils/spatial-utils
+      '@vitessce/types':
+        specifier: workspace:*
+        version: link:../../types
       '@vitessce/utils':
         specifier: workspace:*
         version: link:../../utils/other-utils
@@ -1888,6 +1891,9 @@ importers:
       '@vitessce/schemas':
         specifier: workspace:*
         version: link:../../schemas
+      '@vitessce/types':
+        specifier: workspace:*
+        version: link:../../types
       '@vitessce/utils':
         specifier: workspace:*
         version: link:../other-utils
@@ -1934,15 +1940,15 @@ importers:
       '@vitessce/globals':
         specifier: workspace:*
         version: link:../../globals
+      '@vitessce/types':
+        specifier: workspace:*
+        version: link:../../types
       '@vitessce/utils':
         specifier: workspace:*
         version: link:../other-utils
       '@vitessce/zarr-utils':
         specifier: workspace:*
         version: link:../zarr-utils
-      internmap:
-        specifier: 'catalog:'
-        version: 2.0.3
       lodash-es:
         specifier: 'catalog:'
         version: 4.17.21

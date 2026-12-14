@@ -2,8 +2,8 @@
 
 import fetchJsonp from 'fetch-jsonp';
 
-export async function fetchConfigFromGist(gist) {
-  let metadata = null;
+export async function fetchConfigFromGist(gist: string) {
+  let metadata: { files: string[]; description: string } | null = null;
   try {
     // Don't ask me why but due to CORS we need to treat the JSON as JSONP
     // which is not supported by the normal `fetch()` so we need `fetchJsonp()`

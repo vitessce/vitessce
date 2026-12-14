@@ -1,5 +1,5 @@
-import { InternMap } from 'internmap';
 import { MISSING_VALUE_PLACEHOLDER } from '@vitessce/utils';
+import type { SetsTree, SetsTreeNode, SetsTreeNodeLeaf, SetsTreeNodeNonLeaf } from '@vitessce/types';
 import {
   treeInitialize,
   nodeAppendChild,
@@ -8,13 +8,19 @@ import {
   SETS_DATATYPE_OBS,
 } from './constants.js';
 
+/** A decoded set value, i.e. the name of the set that an observation is in. */
+type SetValue = string | null | undefined;
+
+/** One set column, or one column per hierarchy level. */
+type SetColumns = SetValue[] | SetValue[][];
+
 /**
  * Whether a decoded set value is missing. A negative categorical code decodes to
  * categories[-1] === undefined on the string route; other sources may yield null.
  * @param value A decoded set value.
  * @returns True when the value is missing.
  */
-function isMissing(value: unknown): boolean {
+function isMissing(value: SetValue): value is null | undefined {
   return value === undefined || value === null;
 }
 
@@ -25,7 +31,7 @@ function isMissing(value: unknown): boolean {
  * @param value A decoded set value.
  * @returns The set name.
  */
-function toSetName(value: unknown): string {
+function toSetName(value: SetValue): string {
   return isMissing(value) ? MISSING_VALUE_PLACEHOLDER : value;
 }
 
@@ -41,11 +47,17 @@ function toSetName(value: unknown): string {
  * @param options The obsSets options, providing hierarchy names.
  * @returns A tree object.
  */
-export function codesToCellSetsTree({ obsIndex, columns }: { obsIndex: string[]; columns: { codes: ArrayLike<number>; categories: string[]; }[]; }, options: { name: string; }[]): Record<string, unknown> {
+export function codesToCellSetsTree(
+  { obsIndex, columns }: {
+    obsIndex: string[];
+    columns: { codes: ArrayLike<number>; categories: string[] }[];
+  },
+  options: { name: string }[],
+): SetsTree {
   const cellSetsTree = treeInitialize(SETS_DATATYPE_OBS);
   columns.forEach(({ codes, categories }, j) => {
     const { name } = options[j];
-    let levelZeroNode = {
+    let levelZeroNode: SetsTreeNodeNonLeaf = {
       name,
       children: [],
     };
@@ -67,17 +79,18 @@ export function codesToCellSetsTree({ obsIndex, columns }: { obsIndex: string[];
       // placeholder and ordered after every real category, as in dataToCellSetsTree.
       uniqueCellSetIds.push(MISSING_VALUE_PLACEHOLDER);
     }
-    const clusters = {};
+    const clusters: Record<string, SetsTreeNodeLeaf> = {};
     // eslint-disable-next-line no-return-assign
     uniqueCellSetIds.forEach(id => (clusters[id] = { name: id, set: [] }));
     // Resolve each observed code to its cluster once, so the per-observation
-    // loop is a typed-array read plus a push.
+    // loop is a typed-array read plus a push. Every code read below was marked
+    // as seen above, as was the missing cluster.
     const clusterByCode = categories.map((cat, k) => (seen[k] ? clusters[cat] : null));
     const missingCluster = hasMissing ? clusters[MISSING_VALUE_PLACEHOLDER] : null;
     for (let i = 0; i < codes.length; i += 1) {
       const code = codes[i];
       const cluster = code >= 0 ? clusterByCode[code] : missingCluster;
-      cluster.set.push([obsIndex[i], null]);
+      cluster?.set.push([obsIndex[i], null]);
     }
     Object.values(clusters).forEach(
       // eslint-disable-next-line no-return-assign
@@ -88,75 +101,97 @@ export function codesToCellSetsTree({ obsIndex, columns }: { obsIndex: string[];
   return cellSetsTree;
 }
 
-export function dataToCellSetsTree(data, options) {
+/**
+ * Whether the set columns of one hierarchy have one column per level.
+ * @param cellSetIds The set columns.
+ * @returns True for the multi-level case.
+ */
+function isMultiLevel(cellSetIds: SetColumns): cellSetIds is SetValue[][] {
+  return cellSetIds.length > 0 && Array.isArray(cellSetIds[0]);
+}
+
+/**
+ * Build a cell sets tree from decoded set values.
+ * @param data Per hierarchy: the observation IDs, the set
+ * columns, and the optional confidence scores.
+ * @param options The obsSets options, providing hierarchy names.
+ * @returns A tree object.
+ */
+export function dataToCellSetsTree(
+  data: [string[][], SetColumns[], (ArrayLike<number | null> | null | undefined)[]],
+  options: { name: string }[],
+): SetsTree {
   // obsIndex is an array of all cell IDs, for the purposes of set complement operations only.
   // cellNames is per-cellSets arrays of cell IDs.
   const [cellNames, cellSets, cellSetScores] = data;
   const cellSetsTree = treeInitialize(SETS_DATATYPE_OBS);
   cellSets.forEach((cellSetIds, j) => {
     const { name } = options[j];
-    let levelZeroNode = {
+    let levelZeroNode: SetsTreeNodeNonLeaf = {
       name,
       children: [],
     };
-    if (cellSetIds.length > 0 && Array.isArray(cellSetIds[0])) {
+    if (isMultiLevel(cellSetIds)) {
       // Multi-level case.
       // TODO: throw a warning if the levels are not in order coarser->finer.
-      const levelSets = new InternMap([], JSON.stringify);
+      // Keyed by the JSON of the path of set names, so that equal paths share an entry.
+      const levelSets = new Map<string, { classes: string[]; set: [string, null][] }>();
 
       cellNames[j].forEach((id, i) => {
         const classes = cellSetIds.map(col => toSetName(col[i]));
-        if (levelSets.has(classes)) {
-          levelSets.get(classes).push([id, null]);
+        const key = JSON.stringify(classes);
+        const levelSet = levelSets.get(key);
+        if (levelSet) {
+          levelSet.set.push([id, null]);
         } else {
-          levelSets.set(classes, [[id, null]]);
+          levelSets.set(key, { classes, set: [[id, null]] });
         }
       });
 
-      const levels = Array.from(levelSets.keys());
+      const levels = Array.from(levelSets.values(), ({ classes }) => classes);
+      const getLevelSet = (classes: string[]) => levelSets.get(JSON.stringify(classes))?.set ?? [];
 
-      const getNextLevelNames = (levelSuffixes) => {
+      const getNextLevelNames = (levelSuffixes: string[][]) => {
         const nextLevelNames = Array.from(new Set(levelSuffixes.map(l => l[0])));
         return nextLevelNames.sort((a, b) => a.localeCompare(b));
       };
 
       // Recursive function to create nodes.
-      const getNode = (parentLevelPrefixes, currLevelName, childLevelSuffixes) => {
+      const getNode = (
+        parentLevelPrefixes: string[], currLevelName: string, childLevelSuffixes: string[][],
+      ): SetsTreeNode => {
         const isLeaf = childLevelSuffixes.length === 0;
-        const resultNode = {
-          name: currLevelName,
-        };
         if (isLeaf) {
           // Base case: this is a leaf node.
-          resultNode.set = levelSets.get([...parentLevelPrefixes, currLevelName]);
-        } else {
-          // Are the remaining suffices redundant?
-          // Consider ["Parent", "Child", "Child"]
-          // where parentLevelPrefixes is ["Parent"] and currLevelName is "Child".
-          const shouldBeLeaf = (
-            childLevelSuffixes.length === 1
-            && currLevelName === childLevelSuffixes[0][childLevelSuffixes[0].length - 1]
-          );
-          if (shouldBeLeaf) {
-            resultNode.set = levelSets.get(
-              [...parentLevelPrefixes, currLevelName, ...childLevelSuffixes[0]],
-            );
-          } else {
-            // Recursion, run getNode() on each of the unique names at the next level.
-            const nextLevelNames = getNextLevelNames(childLevelSuffixes);
-
-            resultNode.children = nextLevelNames
-              .map(nextLevelName => getNode(
-                [...parentLevelPrefixes, currLevelName],
-                nextLevelName,
-                childLevelSuffixes
-                  .filter(l => l[0] === nextLevelName)
-                  .map(l => l.slice(1))
-                  .filter(v => v.length > 0),
-              ));
-          }
+          return { name: currLevelName, set: getLevelSet([...parentLevelPrefixes, currLevelName]) };
         }
-        return resultNode;
+        // Are the remaining suffices redundant?
+        // Consider ["Parent", "Child", "Child"]
+        // where parentLevelPrefixes is ["Parent"] and currLevelName is "Child".
+        const shouldBeLeaf = (
+          childLevelSuffixes.length === 1
+          && currLevelName === childLevelSuffixes[0][childLevelSuffixes[0].length - 1]
+        );
+        if (shouldBeLeaf) {
+          return {
+            name: currLevelName,
+            set: getLevelSet([...parentLevelPrefixes, currLevelName, ...childLevelSuffixes[0]]),
+          };
+        }
+        // Recursion, run getNode() on each of the unique names at the next level.
+        const nextLevelNames = getNextLevelNames(childLevelSuffixes);
+        return {
+          name: currLevelName,
+          children: nextLevelNames
+            .map(nextLevelName => getNode(
+              [...parentLevelPrefixes, currLevelName],
+              nextLevelName,
+              childLevelSuffixes
+                .filter(l => l[0] === nextLevelName)
+                .map(l => l.slice(1))
+                .filter(v => v.length > 0),
+            )),
+        };
       };
       // Start the recursion.
       const levelOneNodes = getNextLevelNames(levels)
@@ -174,17 +209,18 @@ export function dataToCellSetsTree(data, options) {
       const setNames = cellSetIds.map(toSetName);
       const hasMissing = cellSetIds.some(isMissing);
       const uniqueCellSetIds = Array.from(
-        new Set(hasMissing ? cellSetIds.filter(id => !isMissing(id)) : cellSetIds),
+        new Set(cellSetIds.filter(id => !isMissing(id))),
       ).sort();
       if (hasMissing) {
         uniqueCellSetIds.push(MISSING_VALUE_PLACEHOLDER);
       }
-      const clusters = {};
+      const clusters: Record<string, SetsTreeNodeLeaf> = {};
       // eslint-disable-next-line no-return-assign
       uniqueCellSetIds.forEach(id => (clusters[id] = { name: id, set: [] }));
-      if (cellSetScores[j]) {
+      const scores = cellSetScores[j];
+      if (scores) {
         setNames.forEach((setName, i) => (
-          clusters[setName].set.push([cellNames[j][i], cellSetScores[j][i]])
+          clusters[setName].set.push([cellNames[j][i], scores[i]])
         ));
       } else {
         setNames.forEach((setName, i) => (

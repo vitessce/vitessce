@@ -37,9 +37,17 @@ export type {
   ChannelWindowStats,
 } from './imaging.js';
 export type {
+  NgffAxis,
+  NgffCoordinateSystem,
+  CoordinateTransformation,
+  NgffDataset,
+} from './ngff-types.js';
+export type {
   SetsTreeNodeLeaf,
   SetsTreeNodeNonLeaf,
+  SetsTreeNode,
   SetsTree,
+  SetColor,
 } from './sets.js';
 export type {
   KgNode,

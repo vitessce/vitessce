@@ -1,10 +1,26 @@
 import { ObsSetsWorker, packStrings } from '@vitessce/workers';
 import { MISSING_VALUE_PLACEHOLDER } from '@vitessce/utils';
+import type { ObsSetsMembership, SetsTree } from '@vitessce/types';
 import { treeToLeafSets, treeToMembershipMap, getObsIndexMap } from './cell-set-utils.js';
+
+type MembershipPayload = {
+  obsIndexBuffer: Uint8Array;
+  setObsIdsBuffer: Uint8Array;
+  setSizes: Uint32Array;
+};
+
+type MembershipCsr = { offsets: Uint32Array; setIds: Uint32Array };
+
+type MembershipState = {
+  csr: MembershipCsr | null;
+  leafSets: ReturnType<typeof treeToLeafSets> | null;
+  syncMap: Map<string, string[][]> | null;
+  dispatched: boolean;
+};
 
 // Built membership encodings, keyed weakly by the set tree they came from, so that
 // repeated loader invocations and multiple views over one tree share the result.
-const membershipCache = new WeakMap();
+const membershipCache = new WeakMap<SetsTree, MembershipState>();
 
 /**
  * Run a task on a fresh obs sets worker.
@@ -12,9 +28,11 @@ const membershipCache = new WeakMap();
  * @param transfers Buffers to transfer rather than copy.
  * @returns The worker's reply.
  */
-function runInWorker(payload: Record<string, unknown>, transfers: Transferable[]): Promise<Record<string, unknown>> {
+function runInWorker(
+  payload: MembershipPayload, transfers: Transferable[],
+): Promise<MembershipCsr> {
   return new Promise((resolve, reject) => {
-    let worker;
+    let worker: Worker;
     try {
       worker = new ObsSetsWorker();
     } catch (e) {
@@ -22,7 +40,7 @@ function runInWorker(payload: Record<string, unknown>, transfers: Transferable[]
       reject(e);
       return;
     }
-    const settle = (fn, value) => {
+    const settle = <T>(fn: (value: T) => void, value: T) => {
       worker.terminate();
       fn(value);
     };
@@ -42,7 +60,7 @@ function runInWorker(payload: Record<string, unknown>, transfers: Transferable[]
  * Run a callback when the main thread is next idle.
  * @param callback The callback to run.
  */
-function whenIdle(callback: ((...args: unknown[]) => unknown)) {
+function whenIdle(callback: () => void) {
   if (typeof requestIdleCallback === 'function') {
     // The timeout bounds how long a busy page can defer this. The result is only
     // needed once a tooltip is shown, so it does not need to be prompt.
@@ -67,13 +85,13 @@ function whenIdle(callback: ((...args: unknown[]) => unknown)) {
  * @returns A Map-like lookup
  * exposing the subset of the Map interface that consumers use.
  */
-export function lazyTreeToMembershipMap(currTree: Record<string, unknown>, obsIndex: string[] = undefined): { get: ((...args: unknown[]) => unknown); has: ((...args: unknown[]) => unknown); size: number; } {
-  let state = currTree ? membershipCache.get(currTree) : undefined;
-  if (!state) {
-    state = { csr: null, leafSets: null, syncMap: null, dispatched: false };
-    if (currTree) {
-      membershipCache.set(currTree, state);
-    }
+export function lazyTreeToMembershipMap(
+  currTree: SetsTree | null, obsIndex?: string[],
+): ObsSetsMembership {
+  const state: MembershipState = (currTree && membershipCache.get(currTree))
+    || { csr: null, leafSets: null, syncMap: null, dispatched: false };
+  if (currTree) {
+    membershipCache.set(currTree, state);
   }
 
   function getSyncMap() {
@@ -93,12 +111,12 @@ export function lazyTreeToMembershipMap(currTree: Record<string, unknown>, obsIn
         // Already answered synchronously, so the worker would be wasted effort.
         return;
       }
-      let payload;
-      let transfers;
+      let payload: MembershipPayload;
+      let transfers: Transferable[];
       try {
         const leafSets = treeToLeafSets(currTree);
         const setSizes = new Uint32Array(leafSets.length);
-        const setObsIds = [];
+        const setObsIds: string[] = [];
         leafSets.forEach(({ set }, i) => {
           setSizes[i] = set.length;
           set.forEach(([obsId]) => setObsIds.push(obsId));
@@ -129,9 +147,9 @@ export function lazyTreeToMembershipMap(currTree: Record<string, unknown>, obsIn
 
   dispatchToWorker();
 
-  function get(obsId) {
+  function get(obsId: string): string[][] | undefined {
     const { csr, leafSets } = state;
-    if (csr && leafSets) {
+    if (csr && leafSets && obsIndex) {
       const obsI = getObsIndexMap(obsIndex).get(obsId);
       if (obsI === undefined) {
         return undefined;
@@ -141,7 +159,7 @@ export function lazyTreeToMembershipMap(currTree: Record<string, unknown>, obsIn
       if (start === end) {
         return undefined;
       }
-      const paths = new Array(end - start);
+      const paths = new Array<string[]>(end - start);
       for (let i = start; i < end; i += 1) {
         paths[i - start] = leafSets[csr.setIds[i]].path;
       }
@@ -155,7 +173,7 @@ export function lazyTreeToMembershipMap(currTree: Record<string, unknown>, obsIn
 
   return {
     get,
-    has: obsId => get(obsId) !== undefined,
+    has: (obsId: string) => get(obsId) !== undefined,
     get size() {
       const { csr } = state;
       if (csr) {
@@ -184,17 +202,19 @@ export function lazyTreeToMembershipMap(currTree: Record<string, unknown>, obsIn
  * @returns A Map-like lookup
  * exposing the subset of the Map interface that consumers use.
  */
-export function membershipFromCodes(obsIndex: string[], columns: { name: string; codes: ArrayLike<number>; categories: string[]; }[]): { get: ((...args: unknown[]) => unknown); has: ((...args: unknown[]) => unknown); size: number; } {
+export function membershipFromCodes(
+  obsIndex: string[], columns: { name: string; codes: ArrayLike<number>; categories: string[] }[],
+): ObsSetsMembership {
   // The only per-observation cost left is the obsId-to-position map, which is
   // shared via getObsIndexMap. Warm it during idle time so the first tooltip
   // hover does not pay for building it.
   whenIdle(() => getObsIndexMap(obsIndex));
-  function get(obsId) {
+  function get(obsId: string): string[][] | undefined {
     const obsI = getObsIndexMap(obsIndex).get(obsId);
     if (obsI === undefined) {
       return undefined;
     }
-    const paths = new Array(columns.length);
+    const paths = new Array<string[]>(columns.length);
     for (let j = 0; j < columns.length; j += 1) {
       const { name, codes, categories } = columns[j];
       const code = codes[obsI];
@@ -206,7 +226,7 @@ export function membershipFromCodes(obsIndex: string[], columns: { name: string;
   }
   return {
     get,
-    has: obsId => get(obsId) !== undefined,
+    has: (obsId: string) => get(obsId) !== undefined,
     get size() {
       // Every observation belongs to one set per hierarchy (possibly the
       // undefined-named one), so membership covers the whole index.

@@ -589,7 +589,7 @@ describe('generateConfig', () => {
     // arrives as a 403. Reference: the meta-2022-azimuth dataset on data-1.vitessce.io.
     const urls = ['http://localhost:4204/@fixtures/zarr/anndata-0.8/anndata-csr.adata.zarr'];
     const realFetch = fetch;
-    vi.stubGlobal('fetch', async (input, init) => {
+    vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
       const response = await realFetch(input, init);
       if (String(input).endsWith('/.zmetadata') && response.status === 404) {
         return new Response('<Error><Code>AccessDenied</Code></Error>', { status: 403 });
@@ -599,8 +599,8 @@ describe('generateConfig', () => {
 
     const config = await generateConfig(urls);
     const [file] = config.datasets[0].files;
-    expect(file.options.obsEmbedding).toEqual([{ path: 'obsm/X_umap', embeddingType: 'UMAP' }]);
-    expect(file.options.obsSets).toEqual([{ name: 'Cell Type', path: 'obs/leiden' }]);
+    expect(file.options).toHaveProperty('obsEmbedding', [{ path: 'obsm/X_umap', embeddingType: 'UMAP' }]);
+    expect(file.options).toHaveProperty('obsSets', [{ name: 'Cell Type', path: 'obs/leiden' }]);
     expect(config.layout.map(v => v.component)).toContain('heatmap');
   });
 
@@ -1030,10 +1030,7 @@ describe('generateConfig', () => {
   it('raises an error if no hints options are found for the supplied dataset URLs', async () => {
     const urls = ['unsupportedfiletype.txt', 'unsupportedfiletype2.ome.tiff'];
 
-    try {
-      getHintOptions(urls);
-    } catch (e) {
-      expect(e.message).toContain('One or more of the URLs provided point to unsupported file types.');
-    }
+    expect(() => getHintOptions(urls))
+      .toThrow('One or more of the URLs provided point to unsupported file types.');
   });
 });

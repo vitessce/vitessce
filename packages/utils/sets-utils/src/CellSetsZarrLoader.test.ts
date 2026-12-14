@@ -4,7 +4,7 @@ import { dataToCellSetsTree, codesToCellSetsTree } from './CellSetsZarrLoader.js
 
 describe('loaders/CellSetsZarrLoader', () => {
   it('dataToCellSetsTree constructs a hierarchy from an array of columns', async () => {
-    const data = [
+    const data: Parameters<typeof dataToCellSetsTree>[0] = [
       [
         ['cell_1', 'cell_2', 'cell_3', 'cell_4'],
       ],
@@ -76,7 +76,7 @@ describe('loaders/CellSetsZarrLoader', () => {
   });
 
   it('dataToCellSetsTree creates a flat tree from a single column', async () => {
-    const data = [
+    const data: Parameters<typeof dataToCellSetsTree>[0] = [
       [
         ['cell_1', 'cell_2', 'cell_3', 'cell_4'],
       ],
@@ -119,7 +119,7 @@ describe('loaders/CellSetsZarrLoader', () => {
   });
 
   it('dataToCellSetsTree creates a flat tree from a single column with scores', async () => {
-    const data = [
+    const data: Parameters<typeof dataToCellSetsTree>[0] = [
       [
         ['cell_1', 'cell_2', 'cell_3', 'cell_4'],
       ],
@@ -167,7 +167,8 @@ describe('loaders/CellSetsZarrLoader', () => {
 describe('loaders/codesToCellSetsTree', () => {
   // Decode codes to strings the way AnnDataSource._loadColumn does, so that the
   // string route (dataToCellSetsTree) can serve as the reference output.
-  const decode = (codes, categories) => Array.from(codes).map(c => categories[c]);
+  const decode = (codes: Int8Array, categories: string[]) => Array.from(codes)
+    .map(c => categories[c]);
 
   it('matches dataToCellSetsTree for unsorted categories with an unused one', () => {
     const obsIndex = ['cell_1', 'cell_2', 'cell_3', 'cell_4', 'cell_5'];
@@ -213,9 +214,9 @@ describe('loaders/codesToCellSetsTree', () => {
     ], options);
     const levelOne = tree.tree[0].children;
     expect(levelOne.map(n => n.name)).toEqual([MISSING_VALUE_PLACEHOLDER, 'Immune']);
-    expect(levelOne[0].children.map(n => n.name)).toEqual(['T cell']);
-    expect(levelOne[1].children.map(n => n.name)).toEqual([MISSING_VALUE_PLACEHOLDER, 'B cell']);
-    expect(levelOne[1].children[0].set).toEqual([['cell_3', null]]);
+    expect(levelOne[0].children?.map(n => n.name)).toEqual(['T cell']);
+    expect(levelOne[1].children?.map(n => n.name)).toEqual([MISSING_VALUE_PLACEHOLDER, 'B cell']);
+    expect(levelOne[1].children?.[0].set).toEqual([['cell_3', null]]);
     expect(JSON.parse(JSON.stringify(tree))).toEqual(tree);
   });
 

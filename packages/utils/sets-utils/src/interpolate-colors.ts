@@ -1,6 +1,8 @@
 /* eslint-disable no-nested-ternary */
 /* eslint-disable no-param-reassign */
 import { getDefaultColor } from '@vitessce/utils';
+import type { Theme } from '@vitessce/utils';
+import type { SetColor, SetsTree } from '@vitessce/types';
 import { treeToCellColorsBySetNames } from './cell-set-utils.js';
 
 // The functions defined here have been adapted from d3-interpolate,
@@ -29,12 +31,12 @@ const schemeJet = Array.from({ length: 256 }, (_, i) => {
 const schemeGreys = Array.from({ length: 256 }, (_, i) => [i, i, i]);
 
 // Reference: https://github.com/d3/d3-interpolate/blob/96d54051d1c2fec55f240edd0ec5401715b10390/src/rgb.js
-function rgbSpline(spline/* : (values: number[]) => ((t: number) => number) */) {
-  return (colors/* : number[][] */) => {
+function rgbSpline(spline: (values: number[]) => ((t: number) => number)) {
+  return (colors: number[][]) => {
     const n = colors.length;
-    const r/* : number[] */ = new Array(n);
-    const g/* : number[] */ = new Array(n);
-    const b/* : number[] */ = new Array(n);
+    const r = new Array<number>(n);
+    const g = new Array<number>(n);
+    const b = new Array<number>(n);
     let i; let
       color;
     // eslint-disable-next-line no-plusplus
@@ -44,17 +46,17 @@ function rgbSpline(spline/* : (values: number[]) => ((t: number) => number) */) 
       g[i] = color[1] || 0;
       b[i] = color[2] || 0;
     }
-    const rFunc/* : (t: number) => number */ = spline(r);
-    const gFunc/* : (t: number) => number */ = spline(g);
-    const bFunc/* : (t: number) => number */ = spline(b);
-    return (t/* : number */) => [rFunc(t), gFunc(t), bFunc(t)];
+    const rFunc = spline(r);
+    const gFunc = spline(g);
+    const bFunc = spline(b);
+    return (t: number) => [rFunc(t), gFunc(t), bFunc(t)];
   };
 }
 
 // Reference: https://github.com/d3/d3-interpolate/blob/594a32af1fe1118812b439012c2cb742e907c0c0/src/basis.js
-function basis(values/* : number[] */) {
+function basis(values: number[]) {
   function innerBasis(
-    t1/* : number */, v0/* : number */, v1/* : number */, v2/* : number */, v3/* : number */,
+    t1: number, v0: number, v1: number, v2: number, v3: number,
   ) {
     const t2 = t1 * t1; const
       t3 = t2 * t1;
@@ -65,7 +67,7 @@ function basis(values/* : number[] */) {
   }
 
   const n = values.length - 1;
-  return (t/* : number */) => {
+  return (t: number) => {
     const i = t <= 0 ? (t = 0) : t >= 1 ? (t = 1, n - 1) : Math.floor(t * n);
     const v1 = values[i];
     const v2 = values[i + 1];
@@ -78,9 +80,9 @@ function basis(values/* : number[] */) {
 // Reference: https://github.com/d3/d3-scale-chromatic/blob/ade54c13e8dfdb9807801a794eaec1a37f926b8a/src/ramp.js
 const interpolateRgbBasis = rgbSpline(basis);
 
-function interpolateSequentialMulti(range/* : number[][] */) {
+function interpolateSequentialMulti(range: number[][]) {
   const n = range.length;
-  return (t/* : number */) => range[Math.max(0, Math.min(n - 1, Math.floor(t * n)))];
+  return (t: number) => range[Math.max(0, Math.min(n - 1, Math.floor(t * n)))];
 }
 
 export const interpolateRdBu = interpolateRgbBasis(schemeRdBu);
@@ -89,17 +91,10 @@ export const interpolateViridis = interpolateSequentialMulti(schemeViridis);
 export const interpolateJet = interpolateSequentialMulti(schemeJet);
 export const interpolateGreys = interpolateSequentialMulti(schemeGreys);
 
-/* type GetCellColorsParams = {
-  cellSetSelection: string[][] | null;
-  cellSetColor: { path: string[]; color: [number, number, number] }[] | null;
-  cellSets: object; // TODO(ts): more strict typing here
-  obsIndex: string[] | null;
-  theme: 'light' | 'dark' | null;
-} */
-
 /**
  * Get a mapping of cell IDs to cell colors based on
  * gene / cell set selection coordination state.
+ * @param params.cellSets The cell sets tree.
  * @param params.cellSetSelection Selected cell sets.
  * @param params.cellSetColor Array of cell set color
  * objects, each containing a path and color [r, g, b].
@@ -109,7 +104,13 @@ export const interpolateGreys = interpolateSequentialMulti(schemeGreys);
  * in order to get the theme-based default color.
  * @returns Mapping from cell IDs to [r, g, b] color arrays.
  */
-export function getCellColors(params: { cellSetSelection: unknown[][]; cellSetColor: Record<string, unknown>[]; obsIndex: string[]; theme: string; }/* : GetCellColorsParams */): Map<unknown, unknown>/* : Map<string, number[]> */ {
+export function getCellColors(params: {
+  cellSets: SetsTree | null;
+  cellSetSelection: string[][] | null;
+  cellSetColor: SetColor[] | null;
+  obsIndex: string[] | null;
+  theme: Theme;
+}): Map<string, number[]> {
   const {
     cellSets,
     cellSetSelection,
@@ -118,9 +119,8 @@ export function getCellColors(params: { cellSetSelection: unknown[][]; cellSetCo
     theme,
   } = params;
   if (cellSetSelection && cellSets) {
-    // TODO(ts): fix typing here once better typing in sets-utils.
     return treeToCellColorsBySetNames(
-      cellSets, cellSetSelection, cellSetColor/* as object[] */, theme/* as string */,
+      cellSets, cellSetSelection, cellSetColor, theme,
     );
   }
   if (obsIndex && theme) {

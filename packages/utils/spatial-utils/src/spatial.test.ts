@@ -1,11 +1,14 @@
 import { describe, it, expect } from 'vitest';
+import type { CoordinateTransformation, NgffDataset } from '@vitessce/types';
 import {
   coordinateTransformationsToMatrix,
   normalizeCoordinateTransformations,
   getSwapAxesMatrix,
   coordinateTransformationsToMatrixForSpatialData,
   getDatasetScale,
+  hexToRgb,
 } from './spatial.js';
+import type { SpatialDataNgffMetadata } from './spatial.js';
 
 const defaultAxes = [
   { type: 'time', name: 't' },
@@ -18,7 +21,7 @@ const defaultAxes = [
 describe('Spatial.js', () => {
   describe('coordinateTransformationsToMatrix', () => {
     it('returns an Array instance', () => {
-      const transformations = [
+      const transformations: CoordinateTransformation[] = [
         {
           type: 'translation',
           translation: [0, 0, 0, 1, 1],
@@ -79,7 +82,7 @@ describe('Spatial.js', () => {
     });
 
     it('supports 3D affine transformation, for coordinate system with C axis', () => {
-      const coordinateTransformations = [
+      const coordinateTransformations: CoordinateTransformation[] = [
         { type: 'scale', scale: [1, 1, 1, 1] },
         {
           type: 'affine',
@@ -124,7 +127,7 @@ describe('Spatial.js', () => {
       ]);
     });
     it('supports 3D affine transformation, for coordinate system without C axis', () => {
-      const coordinateTransformations = [
+      const coordinateTransformations: CoordinateTransformation[] = [
         { type: 'scale', scale: [1, 1, 1] },
         {
           type: 'affine',
@@ -167,7 +170,7 @@ describe('Spatial.js', () => {
   });
   describe('normalizeCoordinateTransformations', () => {
     it('does nothing for OME-NGFF v0.4 input', () => {
-      const datasets = [
+      const datasets: NgffDataset[] = [
         {
           coordinateTransformations: [
             {
@@ -228,7 +231,7 @@ describe('Spatial.js', () => {
       ]);
     });
     it('transforms SpatialData input', () => {
-      const newCoordinateTransformations = [
+      const newCoordinateTransformations: CoordinateTransformation[] = [
         {
           input: {
             axes: [
@@ -276,7 +279,7 @@ describe('Spatial.js', () => {
           type: 'scale',
         },
       ];
-      const datasets = [
+      const datasets: NgffDataset[] = [
         {
           coordinateTransformations: [
             {
@@ -358,7 +361,22 @@ describe('Spatial.js', () => {
       ]);
     });
   });
+  describe('hexToRgb', () => {
+    it('converts a hex color to RGB', () => {
+      expect(hexToRgb('#FF8000')).toEqual([255, 128, 0]);
+    });
+
+    it('throws a descriptive error for a value that is not a hex color', () => {
+      expect(() => hexToRgb('red')).toThrow('Expected a hex color like #FF0000, got "red".');
+    });
+  });
+
   describe('coordinateTransformationsToMatrixForSpatialData', () => {
+    it('throws a descriptive error when the metadata does not define axes', () => {
+      expect(() => coordinateTransformationsToMatrixForSpatialData({}, 'global'))
+        .toThrow('The SpatialData element metadata does not define axes.');
+    });
+
     it('supports transformations from visium_hd_3.0.0_io.zip labels/rasterized_016um element', () => {
       const zattrs = {
         'image-label': {
@@ -851,7 +869,7 @@ describe('Spatial.js', () => {
         spatialdata_attrs: {
           version: '0.2',
         },
-      };
+      } satisfies { multiscales: SpatialDataNgffMetadata[]; [key: string]: unknown };
       const firstMultiscales = zattrs.multiscales[0];
       const targetCoordinateSystem = 'Visium_HD_Mouse_Small_Intestine';
       const matrix = coordinateTransformationsToMatrixForSpatialData(

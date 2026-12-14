@@ -1,3 +1,11 @@
+type ViewLayout = { x: number; y: number; w: number; h: number };
+
+export type HintsConfig = {
+  views: Record<string, ViewLayout>;
+  coordinationValues?: Record<string, unknown>;
+  coordinationSpaceRequired?: boolean;
+};
+
 const SINGLE_CELL_WITH_HEATMAP_VIEWS = {
   obsSets: { x: 4, y: 0, w: 4, h: 4 },
   obsSetSizes: { x: 8, y: 0, w: 4, h: 4 },
@@ -36,12 +44,12 @@ const IMAGE_VIEWS = {
   description: { x: 8, y: 9, w: 4, h: 5 },
 };
 
-export const NO_HINTS_CONFIG = {
+export const NO_HINTS_CONFIG: HintsConfig = {
   views: {},
   coordinationValues: {},
 };
 
-export const HINTS_CONFIG = {
+export const HINTS_CONFIG: Record<string, HintsConfig> = {
   'No hints are available. Generate config with no hints.': NO_HINTS_CONFIG,
   Basic: NO_HINTS_CONFIG,
   'Transcriptomics / scRNA-seq (with heatmap)': {
@@ -74,7 +82,7 @@ export const HINTS_CONFIG = {
   },
 };
 
-export const HINT_TYPE_TO_FILE_TYPE_MAP = {
+export const HINT_TYPE_TO_FILE_TYPE_MAP: Record<string, string[]> = {
   'AnnData-Zarr': [
     'Basic',
     'Transcriptomics / scRNA-seq (with heatmap)',

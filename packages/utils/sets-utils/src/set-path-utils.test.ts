@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import type { SetsTree } from '@vitessce/types';
 import {
   filterPathsByExpansionAndSelection,
   findChangedHierarchy,
@@ -65,7 +66,7 @@ describe('Tests for findChangedHierarchy', () => {
   });
 
   it('Works when nothing was previously selected', () => {
-    const prevSelectedPaths = [];
+    const prevSelectedPaths: string[][] = [];
     const currSelectedPaths = [
       ['Louvain Clustering', 'Cluster 1'],
     ];
@@ -78,7 +79,7 @@ describe('Tests for findChangedHierarchy', () => {
     const prevSelectedPaths = [
       ['Louvain Clustering', 'Cluster 1'],
     ];
-    const currSelectedPaths = [];
+    const currSelectedPaths: string[][] = [];
 
     const changedHierarchy = findChangedHierarchy(prevSelectedPaths, currSelectedPaths);
     expect(changedHierarchy).toEqual(['Louvain Clustering']);
@@ -86,7 +87,7 @@ describe('Tests for findChangedHierarchy', () => {
 });
 
 describe('Tests for filterPathsByExpansionAndSelection', () => {
-  const tree = {
+  const tree: SetsTree = {
     version: '0.1.3',
     datatype: 'cell',
     tree: [
@@ -171,7 +172,7 @@ describe('Tests for filterPathsByExpansionAndSelection', () => {
 
   it('Generates correct cell set paths when not expanded and no nested hierarchy', () => {
     const hierarchy = ['Louvain Clustering'];
-    const cellSetExpansion = [
+    const cellSetExpansion: string[][] = [
     ];
     const cellSetSelection = [
       ['Louvain Clustering', 'Cluster 1'],

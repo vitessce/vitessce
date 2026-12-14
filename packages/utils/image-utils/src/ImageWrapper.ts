@@ -897,6 +897,6 @@ export default class ImageWrapper implements AbstractImageWrapper {
    */
   getChannelDtypeExtent(): [number, number] | null {
     const dtype = this.getDtype();
-    return (dtype ? (DOMAINS as Record<string, [number, number]>)[dtype] : null) ?? null;
+    return (dtype ? DOMAINS[dtype] : null) ?? null;
   }
 }

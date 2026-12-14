@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { MISSING_VALUE_PLACEHOLDER } from '@vitessce/utils';
+import type { SetsTree } from '@vitessce/types';
 import { cloneDeep } from 'lodash-es';
 import { buildMembershipCsr } from '@vitessce/workers';
 import { treeToLeafSets, treeToMembershipMap } from './cell-set-utils.js';
@@ -10,7 +11,12 @@ import { tree } from './cell-set-utils.test.fixtures.js';
 const PERICYTES = ['Cell Type Annotations', 'Vasculature', 'Pericytes'];
 
 // Decode a CSR encoding the way the membership store's lookup does.
-function decode(csr, leafSets, obsIndex, obsId) {
+function decode(
+  csr: { offsets: Uint32Array; setIds: Uint32Array },
+  leafSets: ReturnType<typeof treeToLeafSets>,
+  obsIndex: string[],
+  obsId: string,
+) {
   const obsI = obsIndex.indexOf(obsId);
   if (obsI === -1) return undefined;
   const start = csr.offsets[obsI];
@@ -27,7 +33,7 @@ describe('obs set membership store', () => {
     // the CSR off-thread, then resolve set IDs back to paths on lookup.
     const leafSets = treeToLeafSets(tree);
     const setSizes = new Uint32Array(leafSets.length);
-    const setObsIds = [];
+    const setObsIds: string[] = [];
     leafSets.forEach(({ set }, i) => {
       setSizes[i] = set.length;
       set.forEach(([obsId]) => setObsIds.push(obsId));
@@ -60,7 +66,7 @@ describe('obs set membership store', () => {
     // built. The value is stable because the traversal reads it more than once.
     const treeValue = cloneDeep(tree).tree;
     let reads = 0;
-    const spyTree = {
+    const spyTree: SetsTree = {
       version: '0.1.3',
       datatype: 'cell',
       get tree() {
@@ -77,7 +83,7 @@ describe('obs set membership store', () => {
   it('builds once and shares across instances', () => {
     const treeValue = cloneDeep(tree).tree;
     let reads = 0;
-    const spyTree = {
+    const spyTree: SetsTree = {
       version: '0.1.3',
       datatype: 'cell',
       get tree() {

@@ -1,61 +1,45 @@
-import { InternMap } from 'internmap';
+type Edge<Attributes> = { from: string; to: string; attributes: Attributes };
 
 // Simple DAG class, with minimum functionality:
 // to find a path from targetInput-to-targetOutput.
 // Edges can have arbitrary attributes.
-export class DAG {
-  edgeData: any;
-
-  graph: Map<any, any>;
-
+export class DAG<Attributes = unknown> {
   /**
-     * DAG constructor.
-     */
-  constructor(edges: { from: string; to: string; attributes: unknown; }[]) {
-    /**
-     * Adjacency list representation of the DAG.
-     * Maps each input to an array of outputs.
-     */
-    this.graph = new Map();
-    /**
-     * Mapping from [from, to] pairs to edge data.
-     */
-    this.edgeData = new InternMap([], JSON.stringify);
+   * Adjacency list representation of the DAG.
+   * Maps each input to its outgoing edges.
+   */
+  graph: Map<string, Edge<Attributes>[]>;
 
-    // Build adjacency list
+  constructor(edges: Edge<Attributes>[]) {
+    this.graph = new Map();
     edges.forEach((edge) => {
-      const { from, to } = edge;
-      if (!this.graph.has(from)) {
-        this.graph.set(from, []);
-      }
-      this.graph.get(from).push(to);
-      this.edgeData.set([from, to], edge.attributes);
+      const outgoing = this.graph.get(edge.from) ?? [];
+      outgoing.push(edge);
+      this.graph.set(edge.from, outgoing);
     });
   }
 
   /**
    * Find a path from start to end using DFS.
-   * @returns Returns
-   * the path as an array of edges or null if no path exists.
+   * @returns The path as an array of edges, or null if no path exists.
    */
-  findPath(start: string, end: string): { from: string; to: string; attributes: unknown; }[] | null {
-    const path = [];
-    const visited = new Set();
+  findPath(start: string, end: string): Edge<Attributes>[] | null {
+    const path: Edge<Attributes>[] = [];
+    const visited = new Set<string>();
 
     // Depth-first search (DFS) to find a path from start to end.
-    const dfs = (node) => {
+    const dfs = (node: string): boolean => {
       if (node === end) {
         return true;
       }
       visited.add(node);
 
-      const neighbors = this.graph.get(node) || [];
       // Do not use forEach to allow early exit (returning).
       // eslint-disable-next-line no-restricted-syntax
-      for (const neighbor of neighbors) {
-        if (!visited.has(neighbor)) {
-          path.push([node, neighbor]);
-          if (dfs(neighbor)) {
+      for (const edge of this.graph.get(node) ?? []) {
+        if (!visited.has(edge.to)) {
+          path.push(edge);
+          if (dfs(edge.to)) {
             return true;
           }
           path.pop(); // backtrack
@@ -65,17 +49,6 @@ export class DAG {
       return false;
     };
 
-    // Start DFS from the start node.
-    const found = dfs(start);
-    if (found) {
-      // Convert path to a list of edge objects with info
-      return path.map(([from, to]) => ({
-        from,
-        to,
-        attributes: this.edgeData.get([from, to]),
-      }));
-    }
-    // If no path is found, return null.
-    return null;
+    return dfs(start) ? path : null;
   }
 }

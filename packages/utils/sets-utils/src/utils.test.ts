@@ -10,7 +10,7 @@ describe('getObsInfoFromDataWithinRange', () => {
       { value: 34.11764705882353, gene: null, cellId: '1302' },
       { value: 75.68627450980392, gene: null, cellId: '1285' },
     ];
-    const range = [0, 100];
+    const range: [number, number] = [0, 100];
     const expectedObsInfo = ['1409', '1302', '1285'];
 
     const actualObsInfo = getObsInfoFromDataWithinRange(range, data);
@@ -32,7 +32,7 @@ describe('getObsInfoFromDataWithinRange', () => {
       { value: 34.11764705882353, gene: 'ABC', cellId: '1302' },
       { value: 75.68627450980392, gene: 'ABC', cellId: '1285' },
     ];
-    const range = [0, 100];
+    const range: [number, number] = [0, 100];
     const expectedObsInfo = ['1409', '1302', '1285'];
 
     const actualObsInfo = getObsInfoFromDataWithinRange(range, data);

@@ -6,9 +6,27 @@ import {
   formatBytes,
 } from '@vitessce/utils';
 
+type AllocateParams<T> = {
+  source: string;
+  shape: number[];
+  bytesPerElement?: number;
+  allocate: () => T;
+};
+
+// Checked by name as well as by class: the error may come from another realm.
+function isRangeError(e: unknown): e is RangeError {
+  return e instanceof RangeError
+    || (typeof e === 'object' && e !== null && 'name' in e && e.name === 'RangeError');
+}
+
+function isPromiseLike(value: unknown): value is PromiseLike<unknown> {
+  return typeof value === 'object' && value !== null
+    && 'then' in value && typeof value.then === 'function';
+}
+
 const TOO_LARGE_DOCS_URL = 'https://vitessce.io/docs/data-troubleshooting/#my-obsfeaturematrix-is-too-large-to-render-everything';
 
-const describeBytes = bytes => (
+const describeBytes = (bytes: number) => (
   Number.isFinite(bytes) ? formatBytes(bytes) : 'more memory than can be addressed'
 );
 
@@ -27,9 +45,11 @@ const describeBytes = bytes => (
  * @returns Whatever allocate returns: a value for synchronous callers, a
  * promise for asynchronous ones.
  */
+export function allocateDenseMatrix<T>(params: AllocateParams<Promise<T>>): Promise<T>;
+export function allocateDenseMatrix<T>(params: AllocateParams<T>): T;
 export function allocateDenseMatrix({
   source, shape, bytesPerElement = 4, allocate,
-}: { source: string; shape: number[]; bytesPerElement?: number; allocate: ((...args: unknown[]) => unknown); }): unknown {
+}: AllocateParams<unknown>): unknown {
   const bytes = shape[0] * shape[1] * bytesPerElement;
   const message = `Loading the full observation-by-feature matrix from ${source} (shape [${shape.join(', ')}]) needs about ${describeBytes(bytes)} of memory, more than this browser's ~${formatBytes(getAllocationBudgetBytes())} budget. Consider pointing at a smaller matrix or filtering features. See ${TOO_LARGE_DOCS_URL}`;
   if (exceedsAllocationBudget(bytes)) {
@@ -37,16 +57,15 @@ export function allocateDenseMatrix({
     // reported descriptively below.
     log.warn(message);
   }
-  // Checked by name as well as by class: the error may come from another realm.
-  const toError = e => (
-    (e instanceof RangeError || e?.name === 'RangeError')
+  const toError = (e: unknown) => (
+    isRangeError(e)
       ? new MatrixTooLargeError(`${message} (${e.message})`)
       : e
   );
   try {
     const result = allocate();
-    if (result && typeof result.then === 'function') {
-      return result.catch((e) => { throw toError(e); });
+    if (isPromiseLike(result)) {
+      return result.then(undefined, (e) => { throw toError(e); });
     }
     return result;
   } catch (e) {

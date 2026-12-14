@@ -1,11 +1,11 @@
-/* eslint-disable no-unused-vars */
-import { hconcat, vconcat } from './VitessceConfig.js';
+import { hconcat } from './VitessceConfig.js';
 import { AbstractAutoConfig } from './generate-config-helpers.js';
+import type { VitessceConfig, VitessceConfigDataset } from './VitessceConfig.js';
 
 // TODO: split into separate classes for OME-TIFF and OME-Zarr?
 // TODO: split into separate classes for image and obsSegmentations?
 export class OmeAutoConfig extends AbstractAutoConfig {
-  addFiles(vc, dataset) {
+  addFiles(vc: VitessceConfig, dataset: VitessceConfigDataset) {
     const { url, fileType } = this;
     dataset.addFile({
       url,
@@ -16,7 +16,7 @@ export class OmeAutoConfig extends AbstractAutoConfig {
   }
 
   // eslint-disable-next-line class-methods-use-this
-  addViews(vc, dataset, layoutOption) {
+  addViews(vc: VitessceConfig, dataset: VitessceConfigDataset) {
     // Add spatialBeta/layerControllerBeta views.
     const spatialView = vc.addView(dataset, 'spatialBeta');
     const lcView = vc.addView(dataset, 'layerControllerBeta');

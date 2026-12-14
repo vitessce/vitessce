@@ -1,6 +1,7 @@
 import tinycolor from 'tinycolor2';
 import { isEqual } from 'lodash-es';
 import { PALETTE } from '@vitessce/utils';
+import type { SetColor, SetsTree } from '@vitessce/types';
 import {
   SETS_DATATYPE_OBS,
   HIERARCHICAL_SCHEMAS,
@@ -12,7 +13,9 @@ import {
  * @param key The key identifier to match.
  * @param callback The function to execute.
  */
-export function callbackOnKeyPress(event: Record<string, unknown>, key: string, callback: ((...args: unknown[]) => unknown)) {
+export function callbackOnKeyPress(
+  event: { key: string; preventDefault(): void }, key: string, callback: () => void,
+) {
   if (event.key === key) {
     event.preventDefault();
     callback();
@@ -43,23 +46,25 @@ export function colorStringToArray(colorString: string): number[] {
  * @param i The level. 1 for cluster, 2 for subcluster, etc.
  * @returns The tooltip text for coloring the level.
  */
-export function getLevelTooltipText(i: integer): string {
+export function getLevelTooltipText(i: number): string {
   if (i === 0) return 'Color by hierarchy';
   if (i <= 2) {
-    const subs = j => ('sub'.repeat(j));
+    const subs = (j: number) => ('sub'.repeat(j));
     return `Color by ${subs(i - 1)}cluster`;
   }
   return `Color by cluster level ${i}`;
 }
 
-export function isEqualOrPrefix(targetPath, testPath) {
+export function isEqualOrPrefix(targetPath: string[], testPath: string[]): boolean {
   if (targetPath.length <= testPath.length) {
     return isEqual(targetPath, testPath.slice(0, targetPath.length));
   }
   return false;
 }
 
-export function tryRenamePath(targetPath, testPath, nextTargetPath) {
+export function tryRenamePath(
+  targetPath: string[], testPath: string[], nextTargetPath: string[],
+): string[] {
   if (isEqualOrPrefix(targetPath, testPath)) {
     return [...nextTargetPath, ...testPath.slice(nextTargetPath.length)];
   }
@@ -68,13 +73,15 @@ export function tryRenamePath(targetPath, testPath, nextTargetPath) {
 
 export const PATH_SEP = '___';
 
-export function pathToKey(path) {
+export function pathToKey(path: string[]): string {
   return path.join(PATH_SEP);
 }
 
 // Moved from src/components/utils.js
 
-export function getNextNumberedNodeName(nodes, prefix, suffix) {
+export function getNextNumberedNodeName(
+  nodes: { name: string }[] | undefined, prefix: string, suffix: string,
+): string {
   let i = 1;
   if (nodes) {
     // eslint-disable-next-line no-loop-func
@@ -89,17 +96,32 @@ export function getNextNumberedNodeName(nodes, prefix, suffix) {
 /**
  * Create a new selected cell set based on a cell selection.
  * @param cellSelection An array of cell IDs.
- * @param additionalCellSets The previous array of user-defined cell sets.
+ * @param additionalCellSets The previous tree of user-defined cell sets.
+ * @param cellSetColor The previous cell set colors.
  * @param setCellSetSelection The setter function for cell set selections.
  * @param setAdditionalCellSets The setter function for user-defined cell sets.
+ * @param setCellSetColor The setter function for cell set colors.
+ * @param setCellColorEncoding The setter function for the cell color encoding.
+ * @param prefix The prefix of the new set name.
+ * @param suffix The suffix of the new set name.
  */
-export function setObsSelection(cellSelection: string[], additionalCellSets: Record<string, unknown>[], cellSetColor, setCellSetSelection: ((...args: unknown[]) => unknown), setAdditionalCellSets: ((...args: unknown[]) => unknown), setCellSetColor, setCellColorEncoding, prefix = 'Selection ', suffix = '') {
+export function setObsSelection(
+  cellSelection: string[],
+  additionalCellSets: SetsTree | null,
+  cellSetColor: SetColor[] | null,
+  setCellSetSelection: (paths: string[][]) => void,
+  setAdditionalCellSets: (tree: SetsTree) => void,
+  setCellSetColor: (colors: SetColor[]) => void,
+  setCellColorEncoding: (encoding: 'cellSetSelection') => void,
+  prefix = 'Selection ',
+  suffix = '',
+) {
   const CELL_SELECTIONS_LEVEL_ZERO_NAME = 'My Selections';
 
   const selectionsLevelZeroNode = additionalCellSets?.tree.find(
     n => n.name === CELL_SELECTIONS_LEVEL_ZERO_NAME,
   );
-  const nextAdditionalCellSets = {
+  const nextAdditionalCellSets: SetsTree = {
     version: HIERARCHICAL_SCHEMAS.latestVersion,
     datatype: SETS_DATATYPE_OBS,
     tree: [...(additionalCellSets ? additionalCellSets.tree : [])],
@@ -112,7 +134,7 @@ export function setObsSelection(cellSelection: string[], additionalCellSets: Rec
     colorIndex = selectionsLevelZeroNode.children.length;
     selectionsLevelZeroNode.children.push({
       name: nextName,
-      set: cellSelection.map(d => [d, null]),
+      set: cellSelection.map((d): [string, null] => [d, null]),
     });
   } else {
     nextAdditionalCellSets.tree.push({
@@ -120,7 +142,7 @@ export function setObsSelection(cellSelection: string[], additionalCellSets: Rec
       children: [
         {
           name: nextName,
-          set: cellSelection.map(d => [d, null]),
+          set: cellSelection.map((d): [string, null] => [d, null]),
         },
       ],
     });
@@ -138,7 +160,9 @@ export function setObsSelection(cellSelection: string[], additionalCellSets: Rec
   setCellColorEncoding('cellSetSelection');
 }
 
-export function mergeObsSets(cellSets, additionalCellSets) {
+export function mergeObsSets(
+  cellSets: SetsTree | null, additionalCellSets: SetsTree | null,
+): SetsTree {
   return {
     version: HIERARCHICAL_SCHEMAS.latestVersion,
     datatype: SETS_DATATYPE_OBS,
@@ -149,7 +173,9 @@ export function mergeObsSets(cellSets, additionalCellSets) {
   };
 }
 
-export function getObsInfoFromDataWithinRange(range, data) {
+export function getObsInfoFromDataWithinRange(
+  range: [number, number], data: { value: number; cellId: string }[],
+): string[] {
   const [lowerBound, upperBound] = range;
 
   const cellIds = data
