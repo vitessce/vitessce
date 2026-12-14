@@ -101,8 +101,7 @@
       }
     },
     "patchedDependencies": {
-      "neuroglancer@2.41.2": "patches/neuroglancer@2.41.2.patch",
-      "rc-tree@2.1.0": "patches/rc-tree@2.1.0.patch"
+      "neuroglancer@2.41.2": "patches/neuroglancer@2.41.2.patch"
     }
   },
   "license": "MIT",

@@ -33,6 +33,7 @@
     "@mui/material": "catalog:",
     "@mui/icons-material": "catalog:",
     "@mui/x-data-grid": "catalog:",
+    "@mui/x-tree-view": "catalog:",
     "tss-react": "^4.9.21",
     "@emotion/styled": "^11.14.0",
     "@emotion/react": "^11.14.0",

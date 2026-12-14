@@ -1,7 +1,7 @@
 import React, { useRef } from 'react';
 import RcTooltip from '@rc-component/tooltip';
 import { useVitessceContainer } from '@vitessce/vit-s';
-import { useHelpTooltipStyles, HelpTooltipGlobalStyles, PopoverGlobalStyles } from './styles.js';
+import { useHelpTooltipStyles } from './styles.js';
 
 /**
  * This is a small wrapper around the Tooltip component from the rc-tooltip library,
@@ -11,6 +11,8 @@ import { useHelpTooltipStyles, HelpTooltipGlobalStyles, PopoverGlobalStyles } fr
  * We want theme styles to be applied relative to the closest `.vitessce-container`
  * ancestor element.
  * https://github.com/vitessce/vitessce/pull/494#discussion_r395957914
+ * The tooltip styles are global styles, rendered once by SetsManager
+ * (see TooltipGlobalStyles), not once per tooltip.
  * @param {object} props Props are passed through to the <RcTooltip/> from the library.
  */
 export default function HelpTooltip(props) {
@@ -31,14 +33,8 @@ export default function HelpTooltip(props) {
 
   const { classes } = useHelpTooltipStyles();
 
-
   return (
     <>
-      {overlayClassName === 'helpTooltip' ? (
-        <HelpTooltipGlobalStyles classes={classes} />
-      ) : (
-        <PopoverGlobalStyles classes={classes} />
-      )}
       <span ref={spanRef} />
       <RcTooltip
         {...props}
