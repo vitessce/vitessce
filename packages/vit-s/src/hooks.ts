@@ -1,8 +1,8 @@
 import {
   useRef, useState, useEffect, useCallback, useMemo,
 } from 'react';
+import type { RefObject } from 'react';
 import { debounce, every } from 'lodash-es';
-import { extent } from 'd3-array';
 import { useQuery } from '@tanstack/react-query';
 import { capitalize } from '@vitessce/utils';
 import { getObsIndexMap, filterObsMembershipForTooltip } from '@vitessce/sets-utils';
@@ -10,6 +10,8 @@ import { STATUS, AsyncFunctionType } from '@vitessce/constants-internal';
 import { VITESSCE_CONTAINER } from './classNames.js';
 import { useGridResize, useEmitGridResize } from './state/hooks.js';
 import { useAsyncFunction } from './contexts.js';
+import { getExtentAndNormData } from './data-hook-utils.js';
+import type { DataUrl } from './data-hook-utils.js';
 
 function getWindowDimensions() {
   const { innerWidth: width, innerHeight: height } = window;
@@ -19,10 +21,10 @@ function getWindowDimensions() {
   };
 }
 
-export function useVitessceContainer(ref) {
+export function useVitessceContainer(ref: RefObject<HTMLElement | null>) {
   return useCallback(() => {
     if (ref.current) {
-      return ref.current.closest(`.${VITESSCE_CONTAINER}`);
+      return ref.current.closest<HTMLElement>(`.${VITESSCE_CONTAINER}`);
     }
     return null;
   }, [ref]);
@@ -30,10 +32,10 @@ export function useVitessceContainer(ref) {
 
 /**
  * Custom hook, gets the full window dimensions.
- * @returns `[width, height]` where width and height
+ * @returns `{ width, height }` where width and height
  * are numbers.
  */
-export function useWindowDimensions(): unknown[] {
+export function useWindowDimensions(): { width: number; height: number } {
   const [windowDimensions, setWindowDimensions] = useState(
     getWindowDimensions(),
   );
@@ -51,7 +53,12 @@ export function useWindowDimensions(): unknown[] {
   return windowDimensions;
 }
 
-const EMPTY_SIZE = { width: undefined, height: undefined };
+type Size = { width: number | undefined; height: number | undefined };
+
+const EMPTY_SIZE: Size = { width: undefined, height: undefined };
+
+/** [width, height, ref] for a measured element. */
+type SizeAndRef<T> = [number | undefined, number | undefined, RefObject<T | null>];
 
 /**
  * Custom hook, observes the size of a grid item's container element.
@@ -63,10 +70,10 @@ const EMPTY_SIZE = { width: undefined, height: undefined };
  * @returns `[width, height, containerRef]` where width and height
  * are numbers and containerRef is a React ref.
  */
-export function useGridItemSize(): unknown[] {
-  const containerRef = useRef();
-  const observerRef = useRef(null);
-  const observedRef = useRef(null);
+export function useGridItemSize(): SizeAndRef<HTMLDivElement> {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const observerRef = useRef<ResizeObserver | null>(null);
+  const observedRef = useRef<Element | null>(null);
 
   const [size, setSize] = useState(EMPTY_SIZE);
 
@@ -75,7 +82,7 @@ export function useGridItemSize(): unknown[] {
     if (typeof ResizeObserver === 'undefined') {
       // Environments without a ResizeObserver implementation (such as jsdom)
       // do not receive size updates.
-      return () => {};
+      return undefined;
     }
     const observer = new ResizeObserver(([entry]) => {
       if (!entry) return;
@@ -123,17 +130,23 @@ export function useGridItemSize(): unknown[] {
   return [size.width, size.height, containerRef];
 }
 
+/** The part of a DeckGL ref that is used to measure its canvas. */
+type DeckRef = {
+  deck?: { getCanvas(): HTMLCanvasElement | null; props: { canvas?: unknown } };
+};
+
 /**
  * Custom hook, subscribes to GRID_RESIZE and window resize events.
  * @returns `[width, height, deckRef]` where width and height
  * are numbers and deckRef is a React ref to be used with
  * a <DeckGL/> element (or a forwardRef to one).
+ * The type parameter can name the type of the DeckGL ref.
  */
-export function useDeckCanvasSize(): unknown[] {
-  const deckRef = useRef();
+export function useDeckCanvasSize<T extends DeckRef = DeckRef>(): SizeAndRef<T> {
+  const deckRef = useRef<T>(null);
 
-  const [height, setHeight] = useState();
-  const [width, setWidth] = useState();
+  const [height, setHeight] = useState<number>();
+  const [width, setWidth] = useState<number>();
 
   const resizeCount = useGridResize();
   const incrementResizeCount = useEmitGridResize();
@@ -158,8 +171,9 @@ export function useDeckCanvasSize(): unknown[] {
     // deck.gl creates its device (and sets deck.canvas) asynchronously,
     // but the canvas element passed by the React component is available immediately.
     const canvas = deck?.getCanvas() ?? deck?.props.canvas;
-    if (!canvas) return undefined;
+    if (!(canvas instanceof HTMLCanvasElement)) return undefined;
     function measure() {
+      if (!(canvas instanceof HTMLCanvasElement)) return;
       const canvasRect = canvas.getBoundingClientRect();
       setHeight(canvasRect.height);
       setWidth(canvasRect.width);
@@ -197,7 +211,7 @@ export function useReady(statusValues: string[]): boolean {
  * @param urls Array of (null or array of { url, name }).
  * @returns An array of { url, name } objects (flattened from the input).
  */
-export function useUrls(urls: (null | Record<string, unknown>[])[]): unknown[] {
+export function useUrls(urls: (DataUrl[] | null | undefined)[]): DataUrl[] {
   const mergedUrls = useMemo(
     () => urls.filter(a => Array.isArray(a)).flat().filter((url, index, array) => {
       const firstIndex = array.findIndex(u => u && url && u.name === url.name);
@@ -216,16 +230,19 @@ export function useUrls(urls: (null | Record<string, unknown>[])[]): unknown[] {
  * @returns `[width, height]` where width and height
  * are numbers.
  */
-export function useClosestVitessceContainerSize(ref: Ref, sidebarWidth): unknown[] {
-  const [height, setHeight] = useState();
-  const [width, setWidth] = useState();
+export function useClosestVitessceContainerSize(
+  ref: RefObject<HTMLElement | null>, sidebarWidth?: number,
+): [number | undefined, number | undefined] {
+  const [height, setHeight] = useState<number>();
+  const [width, setWidth] = useState<number>();
 
   useEffect(() => {
     function onWindowResize() {
-      if (ref.current) {
+      const container = ref.current?.closest(`.${VITESSCE_CONTAINER}`);
+      if (container) {
         const {
           clientHeight: componentHeight, clientWidth: componentWidth,
-        } = ref.current.closest(`.${VITESSCE_CONTAINER}`);
+        } = container;
         setWidth(componentWidth - (sidebarWidth ?? 0));
         setHeight(componentHeight);
       }
@@ -251,15 +268,12 @@ export function useClosestVitessceContainerSize(ref: Ref, sidebarWidth): unknown
  * params.obsFeatureMatrix.data, and dataExtent is the
  * [min, max] of the original data.
  */
-export function useUint8ObsFeatureMatrix({ obsFeatureMatrix }: { obsFeatureMatrix: Record<string, unknown>; }): unknown[] {
+export function useUint8ObsFeatureMatrix({ obsFeatureMatrix }: {
+  obsFeatureMatrix: { data?: ArrayLike<number> & Iterable<number> } | null | undefined;
+}): [{ data: Uint8Array } | null, [number, number] | [undefined, undefined] | null] {
   return useMemo(() => {
     if (obsFeatureMatrix && obsFeatureMatrix.data) {
-      const dataExtent = extent(obsFeatureMatrix.data);
-      const [min, max] = dataExtent;
-      const ratio = 255 / (max - min);
-      const data = new Uint8Array(
-        obsFeatureMatrix.data.map(i => Math.floor((i - min) * ratio)),
-      );
+      const [dataExtent, data] = getExtentAndNormData(obsFeatureMatrix.data);
       return [{ data }, dataExtent];
     }
     return [null, null];
@@ -280,21 +294,16 @@ export function useUint8ObsFeatureMatrix({ obsFeatureMatrix }: { obsFeatureMatri
  */
 export function useUint8FeatureSelection(expressionData: Float32Array[] | null): {
   normData: Uint8Array[] | null;
-  extents: [number, number][] | null;
-  missing: number[];
+  extents: ([number, number] | [undefined, undefined])[] | null;
+  missing: number[] | null;
 } {
   return useMemo(() => {
     if (expressionData?.[0] == null) {
       return { normData: null, extents: null, missing: null };
     }
-    const extents = expressionData.map(arr => extent(arr));
-    const normData = expressionData.map((arr, i) => {
-      const [min, max] = extents[i];
-      const ratio = 255 / (max - min);
-      return new Uint8Array(
-        arr.map(j => Math.floor((j - min) * ratio)),
-      );
-    });
+    const extentsAndNormData = expressionData.map(arr => getExtentAndNormData(arr));
+    const extents = extentsAndNormData.map(([dataExtent]) => dataExtent);
+    const normData = extentsAndNormData.map(([, arrNormData]) => arrNormData);
     const missing = expressionData.map((arr) => {
       const numMissing = arr.reduce((prev, curr) => (Number.isNaN(curr) ? prev + 1 : prev), 0);
       return numMissing / arr.length;
@@ -308,7 +317,11 @@ export function useUint8FeatureSelection(expressionData: Float32Array[] | null):
 const IDENTITY_MAPPING = 'identity';
 
 export function useExpressionValueGetter(
-  { instanceObsIndex, matrixObsIndex, expressionData },
+  { instanceObsIndex, matrixObsIndex, expressionData }: {
+    instanceObsIndex: string[] | null | undefined;
+    matrixObsIndex: string[] | null | undefined;
+    expressionData: ArrayLike<number>[] | null | undefined;
+  },
 ) {
   // Get a mapping from cell ID to row index in the gene expression matrix.
   // Since the two obsIndices (instanceObsIndex = the obsIndex from obsEmbedding)
@@ -336,7 +349,9 @@ export function useExpressionValueGetter(
 
   // Set up a getter function for gene expression values, to be used
   // by the DeckGL layer to obtain values for instanced attributes.
-  const getExpressionValue = useCallback((entry, { index: instanceIndex }) => {
+  const getExpressionValue = useCallback((
+    entry: unknown, { index: instanceIndex }: { index: number },
+  ) => {
     if (toMatrixIndexMap && expressionData && expressionData[0]) {
       const rowIndex = toMatrixIndexMap === IDENTITY_MAPPING
         ? instanceIndex
@@ -350,8 +365,11 @@ export function useExpressionValueGetter(
   return getExpressionValue;
 }
 
-export function useGetObsMembership(obsSetsMembership) {
-  return useCallback((obsId) => {
+/** Keys are obs IDs and values are the paths of the sets that contain the obs. */
+type ObsSetsMembership = Map<string, string[][]>;
+
+export function useGetObsMembership(obsSetsMembership: ObsSetsMembership | null | undefined) {
+  return useCallback((obsId: string | null | undefined) => {
     if (obsId) {
       return obsSetsMembership?.get(obsId) || [];
     }
@@ -360,10 +378,16 @@ export function useGetObsMembership(obsSetsMembership) {
 }
 
 export function useGetObsInfo(
-  obsType, obsLabelsTypes, obsLabelsData, obsSetsMembership,
-  obsSetSelection, tooltipObsSetsMode,
+  obsType: string,
+  obsLabelsTypes: Record<string, unknown>,
+  obsLabelsData: Record<string, {
+    obsLabels?: string[]; obsIndex?: string[];
+  } | null | undefined> | null | undefined,
+  obsSetsMembership: ObsSetsMembership | null | undefined,
+  obsSetSelection: string[][] | null,
+  tooltipObsSetsMode?: 'all' | 'selected',
 ) {
-  return useCallback((obsId) => {
+  return useCallback((obsId: string | null | undefined) => {
     if (obsId) {
       const obsMembership = obsSetsMembership?.get(obsId) || [];
       return {
@@ -376,15 +400,17 @@ export function useGetObsInfo(
             ]))),
         ),
         ...Object.fromEntries(
-          Object.entries(obsLabelsTypes).map(([scopeKey, obsLabelsType]) => ([
-            obsLabelsType,
-            obsLabelsData?.[scopeKey]?.obsLabels?.[
-              // TODO: Maybe all loaders that return obsIndex should also return an obsIndexMap
-              // with keys: obsId, values: obsIdx
-              // which would avoid the indexOf calls.
-              obsLabelsData?.[scopeKey]?.obsIndex?.indexOf(obsId)
-            ],
-          ])).filter(([obsLabelsType]) => Boolean(obsLabelsType)),
+          Object.entries(obsLabelsTypes).flatMap(([scopeKey, obsLabelsType]) => (
+            typeof obsLabelsType === 'string' && obsLabelsType ? [[
+              obsLabelsType,
+              obsLabelsData?.[scopeKey]?.obsLabels?.[
+                // TODO: Maybe all loaders that return obsIndex should also return an obsIndexMap
+                // with keys: obsId, values: obsIdx
+                // which would avoid the indexOf calls.
+                obsLabelsData?.[scopeKey]?.obsIndex?.indexOf(obsId) ?? -1
+              ],
+            ]] : []
+          )),
         ),
       };
     }
@@ -404,14 +430,18 @@ export function useGetObsInfo(
  * @param featureType A feature type. Fetching is only done for 'gene'.
  * @param featureLabelsMap An optional user-supplied feature labels
  * mapping from the dataset.
- * @returns An options object.
+ * @returns [featureLabelsMap, status]
  */
-export function useExpandedFeatureLabelsMap(featureType: string, featureLabelsMap: Map<unknown, unknown> | null, options): { stripCuriePrefixes: boolean; } | null {
+export function useExpandedFeatureLabelsMap(
+  featureType: string,
+  featureLabelsMap: Map<string, string> | null | undefined,
+  options?: { stripCuriePrefixes?: boolean },
+): [Map<string, string> | null | undefined, string] {
   // TODO: Should this be done via a hook?
   // We could alternatively expand these types of mappings in the featureLabels data loader class.
   // TODO: Add an option to opt-out?
   const { stripCuriePrefixes = true } = options || {};
-  const getTermMapping = useAsyncFunction(AsyncFunctionType.GET_TERM_MAPPING);
+  const getTermMapping = useAsyncFunction<Map<string, string>>(AsyncFunctionType.GET_TERM_MAPPING);
 
   const enabled = (featureType === 'gene');
   const termMappingQuery = useQuery({
@@ -423,9 +453,9 @@ export function useExpandedFeatureLabelsMap(featureType: string, featureLabelsMa
 
   const updatedFeatureLabelsMap = useMemo(() => {
     if (!fetchedMapping) return featureLabelsMap;
-    return new Map([
+    return new Map<string, string>([
       ...(stripCuriePrefixes
-        ? Array.from(fetchedMapping).map(([k, v]) => ([k.split(':')[1], v.split(':')[1]]))
+        ? Array.from(fetchedMapping, ([k, v]): [string, string] => ([k.split(':')[1], v.split(':')[1]]))
         : fetchedMapping
       ),
       ...Array.from(featureLabelsMap?.entries() || []),
@@ -440,6 +470,12 @@ export function useExpandedFeatureLabelsMap(featureType: string, featureLabelsMa
   return [updatedFeatureLabelsMap, dataStatus];
 }
 
+/** The options of an obsSets or sampleSets loader, for each column of sets. */
+type SetsLoaderOptions = {
+  obsSets?: { name: string; path?: string; column?: string }[];
+  sampleSets?: { name: string; path?: string; column?: string }[];
+};
+
 /**
  * Using a loader object's options,
  * return a mapping from group name to column name.
@@ -448,20 +484,22 @@ export function useExpandedFeatureLabelsMap(featureType: string, featureLabelsMa
  * (so, return column name to group name mapping).
  * @returns Mapping from group name to column name.
  */
-export function useColumnNameMapping(loader: unknown, reverse: [boolean] = false): Record<string, string> {
+export function useColumnNameMapping(
+  loader: { options?: SetsLoaderOptions } | null | undefined, reverse = false,
+): Record<string, string> {
   return useMemo(() => {
-    const result = {};
+    const result: Record<string, string> = {};
     if (loader?.options) {
       const optionsArray = loader.options.obsSets
         ? loader.options.obsSets
         : loader.options.sampleSets;
-      optionsArray.forEach((optionObject) => {
+      optionsArray?.forEach((optionObject) => {
         const { name, path } = optionObject;
-        let columnName;
+        let columnName: string;
         if (optionObject.column) {
           columnName = optionObject.column;
         } else if (path) {
-          columnName = path.split('/').at(-1);
+          columnName = path.split('/').at(-1) ?? path;
         } else {
           columnName = name;
         }

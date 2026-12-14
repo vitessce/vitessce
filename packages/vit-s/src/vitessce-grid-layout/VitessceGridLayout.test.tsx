@@ -5,7 +5,7 @@ import React from 'react';
 import { PluginViewType } from '@vitessce/plugins';
 import { VitessceGridLayout } from './VitessceGridLayout.js';
 
-function FakeComponent(props) {
+function FakeComponent(props: { text?: string }) {
   const { text } = props;
   return <span>{text}</span>;
 }
@@ -53,7 +53,20 @@ describe('VitessceGridLayout.js', () => {
         rowHeight={123}
       />);
 
-      expect(container.querySelector('.react-grid-item').style.height).toEqual('123px');
+      expect(container.querySelector<HTMLElement>('.react-grid-item')?.style.height).toEqual('123px');
+    });
+
+    it('fills the window height when rowHeight is omitted', () => {
+      const viewTypes = [new PluginViewType('FakeComponent', FakeComponent, [])];
+      const { container } = render(<VitessceGridLayout
+        layout={layoutJson}
+        viewTypes={viewTypes}
+        draggableHandle=".my-handle"
+      />);
+
+      // One row: the window height minus the container padding (10px on each side).
+      expect(container.querySelector<HTMLElement>('.react-grid-item')?.style.height)
+        .toEqual(`${window.innerHeight - 20}px`);
     });
   });
 });

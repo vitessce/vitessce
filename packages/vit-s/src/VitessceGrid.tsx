@@ -3,10 +3,20 @@ import React, {
   useCallback,
   useMemo,
 } from 'react';
+import type { ReactNode } from 'react';
 import clsx from 'clsx';
+import type { QueryClient } from '@tanstack/react-query';
+import type {
+  PluginCoordinationType,
+  PluginFileType,
+  PluginHelpViewType,
+  PluginViewType,
+} from '@vitessce/plugins';
 import { VITESSCE_CONTAINER } from './classNames.js';
 import { VitessceGridLayout } from './vitessce-grid-layout/index.js';
 import { useRowHeight, createLoaders } from './vitessce-grid-utils.js';
+import type { Stores } from './vitessce-grid-utils.js';
+import type { ViewConfig } from './view-config-types.js';
 import {
   useViewConfigStoreApi,
   useSetViewConfig,
@@ -37,9 +47,24 @@ const margin = 5;
  * @param props.height Total height for grid. Optional.
  * @param props.onWarn A callback for warning messages. Optional.
  */
-export default function VitessceGrid(props: { rowHeight: number; config: Record<string, unknown>; theme: string; height: number; onWarn: ((...args: unknown[]) => unknown); viewTypes: PluginViewType[]; fileTypes: PluginFileType[]; coordinationTypes: PluginCoordinationType[]; pageMode: boolean; helpViewTypes: PluginHelpViewType[]; }) {
+export default function VitessceGrid(props: {
+  configKey: string;
+  rowHeight?: number;
+  config: ViewConfig;
+  theme: string;
+  height?: number;
+  isBounded?: boolean;
+  viewTypes: PluginViewType[];
+  fileTypes: PluginFileType[];
+  coordinationTypes: PluginCoordinationType[];
+  stores?: Stores | null;
+  pageMode?: boolean;
+  children?: ReactNode;
+  queryClient: QueryClient;
+  areAnnotationsEditable?: boolean;
+  helpViewTypes?: PluginHelpViewType[];
+}) {
   const {
-    success,
     configKey,
     rowHeight: initialRowHeight,
     config,
@@ -79,8 +104,10 @@ export default function VitessceGrid(props: { rowHeight: number; config: Record<
   const changeLayout = useChangeLayout();
   const layout = useLayout();
 
-  const changeLayoutPostMount = useCallback((newComponentProps) => {
-    if (componentWidth > 0) {
+  const changeLayoutPostMount = useCallback((
+    newComponentProps: Parameters<typeof changeLayout>[0],
+  ) => {
+    if (componentWidth !== undefined && componentWidth > 0) {
       changeLayout(newComponentProps);
     }
   }, [changeLayout, componentWidth]);
@@ -89,24 +116,20 @@ export default function VitessceGrid(props: { rowHeight: number; config: Record<
   // This effect is needed for the controlled component case in which
   // the store has already been initialized with a view config,
   // and we want to replace it with a new view config.
+  // VitS only renders the VitessceGrid for a valid view config.
   useEffect(() => {
-    let newLoaders = null;
-    let newConfig = null;
-    if (success) {
-      newLoaders = createLoaders(
-        config.datasets,
-        config.description,
-        fileTypes,
-        coordinationTypes,
-        stores,
-        queryClient,
-      );
-      newConfig = config;
-    }
-    setViewConfig(newConfig);
+    const newLoaders = createLoaders(
+      config.datasets,
+      config.description,
+      fileTypes,
+      coordinationTypes,
+      stores,
+      queryClient,
+    );
+    setViewConfig(config);
     setLoaders(newLoaders);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [success, configKey]);
+  }, [configKey]);
 
   return (
     <div
@@ -119,7 +142,6 @@ export default function VitessceGrid(props: { rowHeight: number; config: Record<
       {layout ? (
         <VitessceGridLayout
           pageMode={pageMode}
-          role="group"
           layout={layout}
           height={height}
           rowHeight={rowHeight}

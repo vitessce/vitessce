@@ -1,6 +1,14 @@
 /* eslint-disable max-len */
 import { getNextScope } from '@vitessce/utils';
 import { CoordinationType } from '@vitessce/constants-internal';
+import type { CoordinationScopes, CoordinationScopesBy, CoordinationSpace } from '@vitessce/types';
+import {
+  asCoordinationScopes,
+  asCoordinationScopesBy,
+  asObject,
+  scopeKey,
+  toScopeArray,
+} from './coordination-utils.js';
 
 /**
  * Get the name of the metaCoordinationScopes coordination scope
@@ -11,8 +19,10 @@ import { CoordinationType } from '@vitessce/constants-internal';
  * @param parameter The parameter for which to get the metaScope.
  * @returns The metaCoordinationScopes coordination scope name.
  */
-export function getMetaScope(coordinationScopes: unknown, coordinationSpace: unknown, parameter: string): string | undefined {
-  let latestMetaScope;
+export function getMetaScope(
+  coordinationScopes: CoordinationScopes, coordinationSpace: CoordinationSpace | undefined, parameter: string,
+): string | undefined {
+  let latestMetaScope: string | undefined;
   // Check if there is a matching meta-scope.
   if (coordinationSpace) {
     // Determine if there is a meta-scope that would take precedence.
@@ -25,7 +35,7 @@ export function getMetaScope(coordinationScopes: unknown, coordinationSpace: unk
       metaScopesArr.forEach((metaScope) => {
         // Merge the original coordinationScopes with the matching meta-coordinationScopes
         // from the coordinationSpace.
-        if (metaSpace[metaScope]?.[parameter]) {
+        if (asObject(metaSpace[metaScope])[parameter]) {
           latestMetaScope = metaScope;
         }
       });
@@ -45,8 +55,14 @@ export function getMetaScope(coordinationScopes: unknown, coordinationSpace: unk
  * @param byScope The byScope for the byParameter in which to look for the metaScope.
  * @returns The metaCoordinationScopesBy coordination scope name.
  */
-export function getMetaScopeBy(coordinationScopes: unknown, coordinationSpace: unknown, byParameter: string, parameter: string, byScope: string): string | undefined {
-  let latestMetaScope;
+export function getMetaScopeBy(
+  coordinationScopes: CoordinationScopes,
+  coordinationSpace: CoordinationSpace | undefined,
+  byParameter: string,
+  parameter: string,
+  byScope: string,
+): string | undefined {
+  let latestMetaScope: string | undefined;
   // Check if there is a matching meta-scope.
   if (coordinationSpace) {
     // Determine if there is a meta-scope that would take precedence.
@@ -59,7 +75,7 @@ export function getMetaScopeBy(coordinationScopes: unknown, coordinationSpace: u
       metaScopesArr.forEach((metaScope) => {
         // Merge the original coordinationScopesBy with the matching meta-coordinationScopesBy
         // from the coordinationSpace.
-        if (metaSpaceBy[metaScope]?.[byParameter]?.[parameter]?.[byScope]) {
+        if (asCoordinationScopesBy(metaSpaceBy[metaScope])[byParameter]?.[parameter]?.[byScope]) {
           latestMetaScope = metaScope;
         }
       });
@@ -68,7 +84,54 @@ export function getMetaScopeBy(coordinationScopes: unknown, coordinationSpace: u
   return latestMetaScope;
 }
 
-export function removeImageChannelInMetaCoordinationScopesHelper(coordinationScopesRaw, layerScope, channelScope, coordinationSpace) {
+/**
+ * The image channel scopes of an image layer: in the metaCoordinationScopesBy scope
+ * when channels are per-layer, otherwise in the metaCoordinationScopes scope.
+ */
+function getPrevChannels(
+  coordinationSpace: CoordinationSpace,
+  channelMetaScopeBy: string | undefined,
+  channelMetaScope: string | undefined,
+  layerScope: string,
+): string[] {
+  if (channelMetaScopeBy) {
+    const metaScopesBy = asCoordinationScopesBy(
+      coordinationSpace[CoordinationType.META_COORDINATION_SCOPES_BY]?.[channelMetaScopeBy],
+    );
+    return toScopeArray(
+      metaScopesBy[CoordinationType.IMAGE_LAYER]?.[CoordinationType.IMAGE_CHANNEL]?.[layerScope],
+    );
+  }
+  const metaScopes = asCoordinationScopes(
+    coordinationSpace[CoordinationType.META_COORDINATION_SCOPES]?.[scopeKey(channelMetaScope)],
+  );
+  return toScopeArray(metaScopes[CoordinationType.IMAGE_CHANNEL]);
+}
+
+/**
+ * The metaCoordinationScopesBy scope with new per-layer image channel scopes for a layer.
+ */
+function withLayerChannels(
+  metaScopesBy: CoordinationScopesBy, layerScope: string, channels: string[],
+): CoordinationScopesBy {
+  return {
+    ...metaScopesBy,
+    [CoordinationType.IMAGE_LAYER]: {
+      ...metaScopesBy[CoordinationType.IMAGE_LAYER],
+      [CoordinationType.IMAGE_CHANNEL]: {
+        ...metaScopesBy[CoordinationType.IMAGE_LAYER]?.[CoordinationType.IMAGE_CHANNEL],
+        [layerScope]: channels,
+      },
+    },
+  };
+}
+
+export function removeImageChannelInMetaCoordinationScopesHelper(
+  coordinationScopesRaw: CoordinationScopes,
+  layerScope: string,
+  channelScope: string,
+  coordinationSpace: CoordinationSpace,
+): CoordinationSpace {
   const metaCoordinationScopes = coordinationSpace[CoordinationType.META_COORDINATION_SCOPES];
   const metaCoordinationScopesBy = coordinationSpace[CoordinationType.META_COORDINATION_SCOPES_BY];
 
@@ -85,39 +148,27 @@ export function removeImageChannelInMetaCoordinationScopesHelper(coordinationSco
   );
   // Only used in fallback case.
   const channelMetaScope = getMetaScope(coordinationScopesRaw, coordinationSpace, CoordinationType.IMAGE_CHANNEL);
-  const hasPerLayerChannels = !!channelMetaScopeBy;
 
-  const prevChannels = hasPerLayerChannels
-    ? metaCoordinationScopesBy // Per-layer channels case.
-      ?.[channelMetaScopeBy]
-      ?.[CoordinationType.IMAGE_LAYER]
-      ?.[CoordinationType.IMAGE_CHANNEL]
-      ?.[layerScope]
-    : metaCoordinationScopes // Fallback case.
-      ?.[channelMetaScope]
-      ?.[CoordinationType.IMAGE_CHANNEL];
+  const prevChannels = getPrevChannels(
+    coordinationSpace, channelMetaScopeBy, channelMetaScope, layerScope,
+  );
 
   const nextChannels = prevChannels.filter(channel => channel !== channelScope);
 
-  if (hasPerLayerChannels) {
+  if (channelMetaScopeBy) {
     newMetaCoordinationScopesBy = {
       ...metaCoordinationScopesBy,
-      [channelMetaScopeBy]: {
-        ...metaCoordinationScopesBy?.[channelMetaScopeBy],
-        [CoordinationType.IMAGE_LAYER]: {
-          ...metaCoordinationScopesBy?.[channelMetaScopeBy]?.[CoordinationType.IMAGE_LAYER],
-          [CoordinationType.IMAGE_CHANNEL]: {
-            ...metaCoordinationScopesBy?.[channelMetaScopeBy]?.[CoordinationType.IMAGE_LAYER]?.[CoordinationType.IMAGE_CHANNEL],
-            [layerScope]: nextChannels,
-          },
-        },
-      },
+      [channelMetaScopeBy]: withLayerChannels(
+        asCoordinationScopesBy(metaCoordinationScopesBy?.[channelMetaScopeBy]),
+        layerScope,
+        nextChannels,
+      ),
     };
   } else {
     newMetaCoordinationScopes = {
       ...metaCoordinationScopes,
-      [channelMetaScope]: {
-        ...metaCoordinationScopes?.[channelMetaScope],
+      [scopeKey(channelMetaScope)]: {
+        ...asObject(metaCoordinationScopes?.[scopeKey(channelMetaScope)]),
         [CoordinationType.IMAGE_CHANNEL]: nextChannels,
       },
     };
@@ -130,7 +181,11 @@ export function removeImageChannelInMetaCoordinationScopesHelper(coordinationSco
   };
 }
 
-export function addImageChannelInMetaCoordinationScopesHelper(coordinationScopesRaw, layerScope, coordinationSpace) {
+export function addImageChannelInMetaCoordinationScopesHelper(
+  coordinationScopesRaw: CoordinationScopes,
+  layerScope: string,
+  coordinationSpace: CoordinationSpace,
+): CoordinationSpace {
   const metaCoordinationScopes = coordinationSpace[CoordinationType.META_COORDINATION_SCOPES];
   const metaCoordinationScopesBy = coordinationSpace[CoordinationType.META_COORDINATION_SCOPES_BY];
 
@@ -148,17 +203,10 @@ export function addImageChannelInMetaCoordinationScopesHelper(coordinationScopes
 
   // Only used in fallback case.
   const channelMetaScope = getMetaScope(coordinationScopesRaw, coordinationSpace, CoordinationType.IMAGE_CHANNEL);
-  const hasPerLayerChannels = !!channelMetaScopeBy;
 
-  const prevChannels = hasPerLayerChannels
-    ? metaCoordinationScopesBy // Per-layer channels case.
-      ?.[channelMetaScopeBy]
-      ?.[CoordinationType.IMAGE_LAYER]
-      ?.[CoordinationType.IMAGE_CHANNEL]
-      ?.[layerScope]
-    : metaCoordinationScopes // Fallback case.
-      ?.[channelMetaScope]
-      ?.[CoordinationType.IMAGE_CHANNEL];
+  const prevChannels = getPrevChannels(
+    coordinationSpace, channelMetaScopeBy, channelMetaScope, layerScope,
+  );
 
   const allPrevChannelScopes = Object.keys(coordinationSpace[CoordinationType.IMAGE_CHANNEL] || {});
   const nextChannelScope = getNextScope(allPrevChannelScopes);
@@ -205,93 +253,58 @@ export function addImageChannelInMetaCoordinationScopesHelper(coordinationScopes
     },
     [CoordinationType.SPATIAL_MAX_RESOLUTION]: {
       ...coordinationSpace[CoordinationType.SPATIAL_MAX_RESOLUTION],
-      [nextOpacityScope]: 1,
+      [nextMaxResolutionScope]: 1,
     },
   };
 
-  if (hasPerLayerChannels) {
+  // The scopes of the new channel's coordination types.
+  const newChannelScopes: Record<string, string> = {
+    [CoordinationType.SPATIAL_TARGET_C]: nextTargetCScope,
+    [CoordinationType.SPATIAL_CHANNEL_COLOR]: nextColorScope,
+    [CoordinationType.SPATIAL_CHANNEL_WINDOW]: nextWindowScope,
+    [CoordinationType.SPATIAL_CHANNEL_VISIBLE]: nextVisibleScope,
+    [CoordinationType.SPATIAL_CHANNEL_OPACITY]: nextOpacityScope,
+    [CoordinationType.SPATIAL_MAX_RESOLUTION]: nextMaxResolutionScope,
+  };
+  const withChannelScopes = (metaScopesBy: CoordinationScopesBy): CoordinationScopesBy => ({
+    ...metaScopesBy,
+    [CoordinationType.IMAGE_CHANNEL]: {
+      ...metaScopesBy[CoordinationType.IMAGE_CHANNEL],
+      ...Object.fromEntries(Object.entries(newChannelScopes).map(([coordinationType, scope]) => ([
+        coordinationType,
+        {
+          ...metaScopesBy[CoordinationType.IMAGE_CHANNEL]?.[coordinationType],
+          [nextChannelScope]: scope,
+        },
+      ]))),
+    },
+  });
+
+  if (channelMetaScopeBy) {
     // Per-layer channels case.
     newMetaCoordinationScopesBy = {
       ...metaCoordinationScopesBy,
-      [channelMetaScopeBy]: {
-        ...metaCoordinationScopesBy?.[channelMetaScopeBy],
-        [CoordinationType.IMAGE_LAYER]: {
-          ...metaCoordinationScopesBy?.[channelMetaScopeBy]?.[CoordinationType.IMAGE_LAYER],
-          [CoordinationType.IMAGE_CHANNEL]: {
-            ...metaCoordinationScopesBy?.[channelMetaScopeBy]?.[CoordinationType.IMAGE_LAYER]?.[CoordinationType.IMAGE_CHANNEL],
-            [layerScope]: nextChannels,
-          },
-        },
-        [CoordinationType.IMAGE_CHANNEL]: {
-          ...metaCoordinationScopesBy?.[channelMetaScopeBy]?.[CoordinationType.IMAGE_CHANNEL],
-          [CoordinationType.SPATIAL_TARGET_C]: {
-            ...metaCoordinationScopesBy?.[channelMetaScopeBy]?.[CoordinationType.IMAGE_CHANNEL]?.[CoordinationType.SPATIAL_TARGET_C],
-            [nextChannelScope]: nextTargetCScope,
-          },
-          [CoordinationType.SPATIAL_CHANNEL_COLOR]: {
-            ...metaCoordinationScopesBy?.[channelMetaScopeBy]?.[CoordinationType.IMAGE_CHANNEL]?.[CoordinationType.SPATIAL_CHANNEL_COLOR],
-            [nextChannelScope]: nextColorScope,
-          },
-          [CoordinationType.SPATIAL_CHANNEL_WINDOW]: {
-            ...metaCoordinationScopesBy?.[channelMetaScopeBy]?.[CoordinationType.IMAGE_CHANNEL]?.[CoordinationType.SPATIAL_CHANNEL_WINDOW],
-            [nextChannelScope]: nextWindowScope,
-          },
-          [CoordinationType.SPATIAL_CHANNEL_VISIBLE]: {
-            ...metaCoordinationScopesBy?.[channelMetaScopeBy]?.[CoordinationType.IMAGE_CHANNEL]?.[CoordinationType.SPATIAL_CHANNEL_VISIBLE],
-            [nextChannelScope]: nextVisibleScope,
-          },
-          [CoordinationType.SPATIAL_CHANNEL_OPACITY]: {
-            ...metaCoordinationScopesBy?.[channelMetaScopeBy]?.[CoordinationType.IMAGE_CHANNEL]?.[CoordinationType.SPATIAL_CHANNEL_OPACITY],
-            [nextChannelScope]: nextOpacityScope,
-          },
-          [CoordinationType.SPATIAL_MAX_RESOLUTION]: {
-            ...metaCoordinationScopesBy?.[channelMetaScopeBy]?.[CoordinationType.IMAGE_CHANNEL]?.[CoordinationType.SPATIAL_MAX_RESOLUTION],
-            [nextChannelScope]: nextMaxResolutionScope,
-          },
-        },
-      },
+      [channelMetaScopeBy]: withChannelScopes(withLayerChannels(
+        asCoordinationScopesBy(metaCoordinationScopesBy?.[channelMetaScopeBy]),
+        layerScope,
+        nextChannels,
+      )),
     };
   } else {
     // Fallback case.
+    const metaScopeKey = scopeKey(channelMetaScope);
     newMetaCoordinationScopes = {
       ...metaCoordinationScopes,
-      [channelMetaScope]: {
-        ...metaCoordinationScopes?.[channelMetaScope],
+      [metaScopeKey]: {
+        ...asObject(metaCoordinationScopes?.[metaScopeKey]),
         [CoordinationType.IMAGE_CHANNEL]: nextChannels,
       },
     };
     newMetaCoordinationScopesBy = {
       ...metaCoordinationScopesBy,
-      [channelMetaScope]: {
-        ...metaCoordinationScopesBy?.[channelMetaScope],
-        [CoordinationType.IMAGE_CHANNEL]: {
-          ...metaCoordinationScopesBy?.[channelMetaScope]?.[CoordinationType.IMAGE_CHANNEL],
-          [CoordinationType.SPATIAL_TARGET_C]: {
-            ...metaCoordinationScopesBy?.[channelMetaScope]?.[CoordinationType.IMAGE_CHANNEL]?.[CoordinationType.SPATIAL_TARGET_C],
-            [nextChannelScope]: nextTargetCScope,
-          },
-          [CoordinationType.SPATIAL_CHANNEL_COLOR]: {
-            ...metaCoordinationScopesBy?.[channelMetaScope]?.[CoordinationType.IMAGE_CHANNEL]?.[CoordinationType.SPATIAL_CHANNEL_COLOR],
-            [nextChannelScope]: nextColorScope,
-          },
-          [CoordinationType.SPATIAL_CHANNEL_WINDOW]: {
-            ...metaCoordinationScopesBy?.[channelMetaScope]?.[CoordinationType.IMAGE_CHANNEL]?.[CoordinationType.SPATIAL_CHANNEL_WINDOW],
-            [nextChannelScope]: nextWindowScope,
-          },
-          [CoordinationType.SPATIAL_CHANNEL_VISIBLE]: {
-            ...metaCoordinationScopesBy?.[channelMetaScope]?.[CoordinationType.IMAGE_CHANNEL]?.[CoordinationType.SPATIAL_CHANNEL_VISIBLE],
-            [nextChannelScope]: nextVisibleScope,
-          },
-          [CoordinationType.SPATIAL_CHANNEL_OPACITY]: {
-            ...metaCoordinationScopesBy?.[channelMetaScope]?.[CoordinationType.IMAGE_CHANNEL]?.[CoordinationType.SPATIAL_CHANNEL_OPACITY],
-            [nextChannelScope]: nextOpacityScope,
-          },
-          [CoordinationType.SPATIAL_MAX_RESOLUTION]: {
-            ...metaCoordinationScopesBy?.[channelMetaScope]?.[CoordinationType.IMAGE_CHANNEL]?.[CoordinationType.SPATIAL_MAX_RESOLUTION],
-            [nextChannelScope]: nextMaxResolutionScope,
-          },
-        },
-      },
+      [metaScopeKey]: withChannelScopes(
+        asCoordinationScopesBy(metaCoordinationScopesBy?.[metaScopeKey]),
+      ),
     };
   }
 

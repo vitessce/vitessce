@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  makeGridLayout, getMaxRows, resolveLayout,
+  makeGridLayout, getMaxRows, resolveLayout, getChangedPositions,
 } from './layout-utils.js';
 
 describe('layout-utils.js', () => {
@@ -88,6 +88,10 @@ describe('layout-utils.js', () => {
     const expectedComponents = {
       i0: {
         uid: 'i0',
+        x: 0,
+        y: 0,
+        w: undefined,
+        h: undefined,
         component: 'NoProps',
         coordinationScopes: {},
         coordinationScopesBy: {},
@@ -95,6 +99,10 @@ describe('layout-utils.js', () => {
       },
       i1: {
         uid: 'i1',
+        x: 1,
+        y: 1,
+        w: 1,
+        h: 1,
         component: 'HasProps',
         coordinationScopes: {},
         coordinationScopesBy: {},
@@ -163,6 +171,32 @@ describe('layout-utils.js', () => {
       );
       expect(breakpoints).toEqual({ ID: 1000 });
       expect(components).toEqual(expectedComponents);
+    });
+  });
+
+  describe('getChangedPositions', () => {
+    it('returns only the views whose positions changed', () => {
+      const { components } = resolveLayout([
+        {
+          uid: 'A', component: 'NoProps', x: 0, y: 0, w: 2, h: 1,
+        },
+        {
+          uid: 'B', component: 'NoProps', x: 2, y: 0, w: 2, h: 1,
+        },
+      ]);
+      const newLayout = [
+        {
+          i: 'A', x: 0, y: 0, w: 2, h: 1,
+        },
+        {
+          i: 'B', x: 2, y: 1, w: 2, h: 1,
+        },
+      ];
+      expect(getChangedPositions(newLayout, components)).toEqual({
+        B: {
+          x: 2, y: 1, w: 2, h: 1,
+        },
+      });
     });
   });
 });

@@ -7,8 +7,16 @@ import {
   AUTO_INDEPENDENT_COORDINATION_TYPES,
   META_VERSION,
 } from '@vitessce/constants-internal';
+import type {
+  FileDef,
+  PluginCoordinationType,
+  PluginJointFileType,
+  PluginViewType,
+} from '@vitessce/plugins';
+import { toScopeArray } from './state/coordination-utils.js';
+import type { ViewConfig } from './view-config-types.js';
 
-export function logConfig(config, name) {
+export function logConfig(config: unknown, name: string) {
   if (atLeastLogLevel(LogLevel.INFO)) {
     console.groupCollapsed(`🚄 VitS (${META_VERSION.version}) ${name}`);
     console.info(`data:,${JSON.stringify(config)}`);
@@ -26,9 +34,12 @@ export function logConfig(config, name) {
  * for example 'spatialZoom' or 'dataset'.
  * @returns Array of existing coordination scope names.
  */
-export function getExistingScopesForCoordinationType(config: Record<string, unknown>, coordinationType: string): string[] {
+export function getExistingScopesForCoordinationType(
+  config: ViewConfig, coordinationType: string,
+): string[] {
   const spaceScopes = Object.keys(config?.coordinationSpace?.[coordinationType] || {});
-  const componentScopes = config.layout.map(c => c.coordinationScopes?.[coordinationType]);
+  const componentScopes = config.layout
+    .flatMap(c => toScopeArray(c.coordinationScopes?.[coordinationType]));
   return Array.from(new Set([...spaceScopes, ...componentScopes]));
 }
 
@@ -41,7 +52,9 @@ export function getExistingScopesForCoordinationType(config: Record<string, unkn
  * to set in the coordination space.
  * @returns The new view config.
  */
-function coordinateComponentsTogether(config: Record<string, unknown>, coordinationType: string, scopeValue: unknown, viewTypes): Record<string, unknown> {
+function coordinateComponentsTogether(
+  config: ViewConfig, coordinationType: string, scopeValue: unknown, viewTypes: PluginViewType[],
+): ViewConfig {
   const componentCoordinationTypes = Object.fromEntries(
     viewTypes.map(vt => ([vt.name, vt.coordinationTypes])),
   );
@@ -85,7 +98,9 @@ function coordinateComponentsTogether(config: Record<string, unknown>, coordinat
  * to set in the coordination space.
  * @returns The new view config.
  */
-function coordinateComponentsIndependent(config: Record<string, unknown>, coordinationType: string, scopeValue: unknown, viewTypes): Record<string, unknown> {
+function coordinateComponentsIndependent(
+  config: ViewConfig, coordinationType: string, scopeValue: unknown, viewTypes: PluginViewType[],
+): ViewConfig {
   const componentCoordinationTypes = Object.fromEntries(
     viewTypes.map(vt => ([vt.name, vt.coordinationTypes])),
   );
@@ -93,7 +108,7 @@ function coordinateComponentsIndependent(config: Record<string, unknown>, coordi
     ...config,
     layout: [...config.layout],
   };
-  const newScopes = {};
+  const newScopes: Record<string, unknown> = {};
   newConfig.layout.forEach((component, i) => {
     // Only set the coordination scope if this component uses this coordination type,
     // and the component is missing a coordination scope for this coordination type.
@@ -117,7 +132,7 @@ function coordinateComponentsIndependent(config: Record<string, unknown>, coordi
   newConfig.coordinationSpace = {
     ...newConfig.coordinationSpace,
     [coordinationType]: {
-      ...newConfig.coordinationSpace[coordinationType],
+      ...newConfig.coordinationSpace?.[coordinationType],
       // Add the new scope name and value to the coordination space.
       ...newScopes,
     },
@@ -130,7 +145,11 @@ function coordinateComponentsIndependent(config: Record<string, unknown>, coordi
  * @param config The view config.
  * @returns The config.
  */
-function initializeAuto(config: Record<string, unknown>, coordinationTypeObjs: PluginCoordinationType[], viewTypeObjs: PluginViewType[]): Record<string, unknown> {
+function initializeAuto(
+  config: ViewConfig,
+  coordinationTypeObjs: PluginCoordinationType[],
+  viewTypeObjs: PluginViewType[],
+): ViewConfig {
   let newConfig = config;
   const { layout, datasets } = newConfig;
 
@@ -188,9 +207,9 @@ function initializeAuto(config: Record<string, unknown>, coordinationTypeObjs: P
  * @param config The view config
  * @returns The updated view config.
  */
-function assignViewUids(config: Record<string, unknown>) {
+function assignViewUids(config: ViewConfig): ViewConfig {
   const { uid, layout } = config;
-  const usedIds = layout.map(view => view.uid);
+  const usedIds = layout.flatMap(view => (view.uid ? [view.uid] : []));
   layout.forEach((view, i) => {
     // Assign uids for views where they are not present.
     if (!view.uid) {
@@ -215,7 +234,9 @@ function assignViewUids(config: Record<string, unknown>) {
  * convenience file types.
  * @returns The view config containing expanded minimal file types.
  */
-function expandConvenienceFileDefs(config: Record<string, unknown>, jointFileTypes) {
+function expandConvenienceFileDefs(
+  config: ViewConfig, jointFileTypes: PluginJointFileType[],
+): ViewConfig {
   const convenienceFileTypes = Object.fromEntries(
     jointFileTypes.map(ft => ([ft.name, ft.expandFunction])),
   );
@@ -223,7 +244,7 @@ function expandConvenienceFileDefs(config: Record<string, unknown>, jointFileTyp
   const datasets = cloneDeep(currDatasets);
   currDatasets.forEach((dataset, i) => {
     const { files = [] } = dataset;
-    let newFiles = [];
+    let newFiles: FileDef[] = [];
     files.forEach((fileDef) => {
       const { fileType } = fileDef;
       const expansionFunc = convenienceFileTypes[fileType];
@@ -257,12 +278,17 @@ function expandConvenienceFileDefs(config: Record<string, unknown>, jointFileTyp
  * @param config The view config prop.
  * @returns The initialized view config.
  */
-export function initialize(config: Record<string, unknown>, jointFileTypes: PluginJointFileType[], coordinationTypes: PluginCoordinationType[], viewTypes: PluginViewType[]) {
+export function initialize(
+  config: ViewConfig,
+  jointFileTypes: PluginJointFileType[],
+  coordinationTypes: PluginCoordinationType[],
+  viewTypes: PluginViewType[],
+) {
   let newConfig = cloneDeep(config);
   if (newConfig.initStrategy === 'auto') {
     // TODO: pass coordination types with defaults
     // TODO: pass view types with per-view coordination type lists
-    newConfig = initializeAuto(config, coordinationTypes, viewTypes);
+    newConfig = initializeAuto(newConfig, coordinationTypes, viewTypes);
   }
   newConfig = expandConvenienceFileDefs(newConfig, jointFileTypes);
   return assignViewUids(newConfig);

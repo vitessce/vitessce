@@ -1,4 +1,4 @@
-import { makeStyles } from '@vitessce/styles';
+import { important, makeStyles } from '@vitessce/styles';
 
 export const useTitleStyles = makeStyles()(theme => ({
   title: {
@@ -24,7 +24,7 @@ export const useTitleStyles = makeStyles()(theme => ({
     opacity: '.8',
     padding: '0',
     justifyContent: 'center',
-    textAlign: 'center !important',
+    textAlign: important('center'),
     borderTop: '0px',
     borderBottom: `1px solid ${theme.palette.cardInfoBorder}`,
     borderLeft: `1px solid ${theme.palette.cardInfoBorder}`,

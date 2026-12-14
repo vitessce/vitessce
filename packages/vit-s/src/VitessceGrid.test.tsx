@@ -1,18 +1,21 @@
 import React from 'react';
 import { describe, it, expect } from 'vitest';
 import { render, screen } from '@testing-library/react';
+import { QueryClient } from '@tanstack/react-query';
 
 import { PluginViewType } from '@vitessce/plugins';
+import type { PluginCoordinationType, PluginFileType } from '@vitessce/plugins';
 import VitessceGrid from './VitessceGrid.js';
 import {
   ViewConfigProvider, createViewConfigStore,
   AuxiliaryProvider, createAuxiliaryStore,
 } from './state/hooks.js';
+import type { ViewConfig } from './view-config-types.js';
 
 describe('VitessceGrid.js', () => {
   describe('<VitessceGrid />', () => {
     it('renders', async () => {
-      const config = {
+      const config: ViewConfig = {
         version: '1.0.0',
         description: 'fake description',
         datasets: [],
@@ -29,22 +32,23 @@ describe('VitessceGrid.js', () => {
       };
 
       function createViewConfigStoreClosure() {
-        return createViewConfigStore(null, config);
+        return createViewConfigStore({}, config);
       }
 
       function FakeComponent() {
         return <p>FakeComponent!</p>;
       }
       const viewTypes = [new PluginViewType('FakeComponent', FakeComponent, [])];
-      const fileTypes = [];
-      const coordinationTypes = [];
+      const fileTypes: PluginFileType[] = [];
+      const coordinationTypes: PluginCoordinationType[] = [];
       render(
         <ViewConfigProvider createStore={createViewConfigStoreClosure}>
           <AuxiliaryProvider createStore={createAuxiliaryStore}>
             <VitessceGrid
-              success
-              configKey={null}
+              configKey="A"
               config={config}
+              theme="light"
+              queryClient={new QueryClient()}
               viewTypes={viewTypes}
               fileTypes={fileTypes}
               coordinationTypes={coordinationTypes}

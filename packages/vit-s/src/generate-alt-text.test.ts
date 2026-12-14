@@ -5,7 +5,7 @@ import { arrayToString, ViewTypesToText, getAltText } from './generate-alt-text.
 describe('Tests for generating an alt text from the vitessce config', () => {
   describe('Tests for arrayToString', () => {
     it('should return empty string for empty array', () => {
-      const arr = [];
+      const arr: string[] = [];
       const str = arrayToString(arr);
       expect(str).toEqual('');
     });
@@ -27,18 +27,25 @@ describe('Tests for generating an alt text from the vitessce config', () => {
       const str = arrayToString(arr);
       expect(str).toEqual('one, two, three and four');
     });
+
+    it('should omit undefined elements', () => {
+      const arr = ['one', undefined, 'two', undefined];
+      const str = arrayToString(arr);
+      expect(str).toEqual('one and two');
+    });
   });
 
   describe('Tests for (const) ViewTypesToText', () => {
-    it('should have a natural language mapping for every defined viewtype', () => {
-      expect(ViewTypesToText.length).toEqual(ViewType.length);
+    it('should only have natural language mappings for defined view types', () => {
+      const viewTypes: string[] = Object.values(ViewType);
+      expect(Array.from(ViewTypesToText.keys()).every(vt => viewTypes.includes(vt))).toEqual(true);
     });
   });
 
   describe('Tests for getAltTest', () => {
     const config = {
       coordinationSpace: {},
-      datasets: {},
+      datasets: [],
       description: 'Spatial organization of the somatosensory cortex revealed by osmFISH',
       initStrategy: 'auto',
       layout: [

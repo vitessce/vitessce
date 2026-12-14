@@ -16,7 +16,7 @@ const sharedThemeOptions = {
   // Use px instead of rem, so that sizing is consistent despite the root element font-size.
   // Reference: https://github.com/mui/material-ui/blob/627c08fc/src/styles/createTypography.js
   typography: {
-    pxToRem: size => `${size}px`,
+    pxToRem: (size: number) => `${size}px`,
     display4: {
       fontSize: '112px',
     },
@@ -58,7 +58,7 @@ const sharedThemeOptions = {
 };
 
 const lightPalette = {
-  mode: 'light',
+  mode: 'light' as const,
   primary: grey,
   secondary: grey,
   primaryBackground: '#F1F1F1',
@@ -85,7 +85,7 @@ const lightPalette = {
 export const muiTheme = {
   dark: createTheme({
     palette: {
-      mode: 'dark',
+      mode: 'dark' as const,
       primary: grey,
       secondary: grey,
       primaryBackground: '#222222',

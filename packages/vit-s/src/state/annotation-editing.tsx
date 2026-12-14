@@ -5,22 +5,50 @@ import React, {
   createContext,
   useContext,
 } from 'react';
+import type { ReactNode } from 'react';
 import { create, useStore } from 'zustand';
 import { useShallow } from 'zustand/shallow';
 import { subscribeWithSelector } from 'zustand/middleware';
 import { CoordinationType } from '@vitessce/constants-internal';
+import type { CoordinationScopesBy, CoordinationSpace } from '@vitessce/types';
 import {
   getScopes,
   getScopesBy,
   hasCoordinationValue,
   COORDINATION_LEVEL_SENTINEL,
 } from './hooks.js';
+import { scopeKey } from './coordination-utils.js';
+import type { ViewConfig } from '../view-config-types.js';
 
 // The annotation editing store holds ephemeral (non-config) state related to
 // authoring annotation shapes: the active drawing tool, the shape currently
 // being drawn (and in which view), and the currently-selected shape.
 // Views may write in-progress drawn shapes here, but only the annotation controller
 // commits completed shapes to the annotation story.
+
+/** A shape that is being drawn, or that has been drawn, in a view. */
+export type AnnotationDrawing = {
+  viewUid: string;
+  type: string;
+  vertices: [number, number][];
+};
+
+/** The selected shape, and the view in which it was selected. */
+export type SelectedAnnotationShape = { viewUid: string; shapeUid: string };
+
+export type AnnotationEditingState = {
+  activeTool: string | null;
+  drawing: AnnotationDrawing | null;
+  completedDrawing: AnnotationDrawing | null;
+  selectedShape: SelectedAnnotationShape | null;
+  setActiveTool: (activeTool: string | null) => void;
+  addDrawingVertex: (params: { viewUid: string; coordinate: number[] }) => void;
+  finishDrawing: () => void;
+  cancelDrawing: () => void;
+  clearCompletedDrawing: () => void;
+  setSelectedShape: (selectedShape: SelectedAnnotationShape | null) => void;
+  resetAnnotationEditing: () => void;
+};
 
 // Shape types which are completed after two clicks.
 const TWO_POINT_SHAPE_TYPES = ['rectangle', 'line', 'ellipse'];
@@ -36,17 +64,20 @@ const TWO_POINT_SHAPE_TYPES = ['rectangle', 'line', 'ellipse'];
  * @param params.coordinate The [x, y] clicked position, in view coordinates.
  * @returns The partial state update.
  */
-export function getNextDrawingState(state: Record<string, unknown>, { viewUid, coordinate }: { viewUid: string; coordinate: number[]; }): Record<string, unknown> {
+export function getNextDrawingState(
+  state: Pick<AnnotationEditingState, 'activeTool' | 'drawing'>,
+  { viewUid, coordinate }: { viewUid: string; coordinate: number[] },
+): Partial<AnnotationEditingState> {
   const { activeTool, drawing } = state;
   if (!activeTool || !Array.isArray(coordinate)) {
     return {};
   }
-  const vertex = [coordinate[0], coordinate[1]];
+  const vertex: [number, number] = [coordinate[0], coordinate[1]];
   const isContinuing = drawing?.viewUid === viewUid && drawing?.type === activeTool;
-  const nextDrawing = {
+  const nextDrawing: AnnotationDrawing = {
     viewUid,
     type: activeTool,
-    vertices: isContinuing ? [...drawing.vertices, vertex] : [vertex],
+    vertices: isContinuing && drawing ? [...drawing.vertices, vertex] : [vertex],
   };
   if (TWO_POINT_SHAPE_TYPES.includes(activeTool) && nextDrawing.vertices.length === 2) {
     return { drawing: null, completedDrawing: nextDrawing };
@@ -54,37 +85,44 @@ export function getNextDrawingState(state: Record<string, unknown>, { viewUid, c
   return { drawing: nextDrawing };
 }
 
-export const createAnnotationEditingStore = () => create(subscribeWithSelector(set => ({
-  // The shape type of the active drawing tool, or null.
-  activeTool: null,
-  // The in-progress shape, as { viewUid, type, vertices }, or null.
-  drawing: null,
-  // A shape which the user has finished drawing, as { viewUid, type, vertices },
-  // which has not yet been committed to the story by the annotation controller.
-  completedDrawing: null,
-  // The selected shape, as { viewUid, shapeUid }, or null.
-  selectedShape: null,
-  setActiveTool: activeTool => set({ activeTool, drawing: null }),
-  addDrawingVertex: params => set(state => getNextDrawingState(state, params)),
-  finishDrawing: () => set(state => ({ drawing: null, completedDrawing: state.drawing })),
-  cancelDrawing: () => set({ drawing: null }),
-  clearCompletedDrawing: () => set({ completedDrawing: null }),
-  setSelectedShape: selectedShape => set({ selectedShape }),
-  resetAnnotationEditing: () => set({
-    activeTool: null, drawing: null, completedDrawing: null, selectedShape: null,
-  }),
-})));
+export const createAnnotationEditingStore = () => create<AnnotationEditingState>()(
+  subscribeWithSelector(set => ({
+    // The shape type of the active drawing tool, or null.
+    activeTool: null,
+    // The in-progress shape, as { viewUid, type, vertices }, or null.
+    drawing: null,
+    // A shape which the user has finished drawing, as { viewUid, type, vertices },
+    // which has not yet been committed to the story by the annotation controller.
+    completedDrawing: null,
+    // The selected shape, as { viewUid, shapeUid }, or null.
+    selectedShape: null,
+    setActiveTool: activeTool => set({ activeTool, drawing: null }),
+    addDrawingVertex: params => set(state => getNextDrawingState(state, params)),
+    finishDrawing: () => set(state => ({ drawing: null, completedDrawing: state.drawing })),
+    cancelDrawing: () => set({ drawing: null }),
+    clearCompletedDrawing: () => set({ completedDrawing: null }),
+    setSelectedShape: selectedShape => set({ selectedShape }),
+    resetAnnotationEditing: () => set({
+      activeTool: null, drawing: null, completedDrawing: null, selectedShape: null,
+    }),
+  })),
+);
 
-const AnnotationEditingStoreContext = createContext(null);
+export type AnnotationEditingStore = ReturnType<typeof createAnnotationEditingStore>;
 
-export function AnnotationEditingProvider(props) {
+const AnnotationEditingStoreContext = createContext<AnnotationEditingStore | null>(null);
+
+export function AnnotationEditingProvider(props: {
+  createStore: () => AnnotationEditingStore;
+  children?: ReactNode;
+}) {
   const {
     createStore,
     children,
   } = props;
 
   // Reference: https://github.com/pmndrs/zustand/discussions/1180
-  const storeRef = useRef();
+  const storeRef = useRef<AnnotationEditingStore | null>(null);
   if (!storeRef.current) {
     storeRef.current = createStore();
   }
@@ -104,12 +142,14 @@ export function useAnnotationEditingStoreApi() {
   return store;
 }
 
-export function useAnnotationEditingStore(selector) {
+export function useAnnotationEditingStore<T>(selector: (state: AnnotationEditingState) => T) {
   const store = useAnnotationEditingStoreApi();
   return useStore(store, selector);
 }
 
-export function useAnnotationEditingStoreShallow(selector) {
+export function useAnnotationEditingStoreShallow<T>(
+  selector: (state: AnnotationEditingState) => T,
+) {
   return useAnnotationEditingStore(useShallow(selector));
 }
 
@@ -121,7 +161,9 @@ export function useAnnotationEditingStoreShallow(selector) {
  * i.e., annotation editing is enabled and an annotation frame is active.
  * @returns The props to pass to the view's DeckGL component.
  */
-export function useAnnotationEditingForView(viewUid: string, isEditable: boolean): Record<string, unknown> {
+export function useAnnotationEditingForView(
+  viewUid: string, isEditable: boolean,
+): Record<string, unknown> {
   const {
     activeTool, drawing, selectedShape, addDrawingVertex,
   } = useAnnotationEditingStoreShallow(state => ({
@@ -131,7 +173,7 @@ export function useAnnotationEditingForView(viewUid: string, isEditable: boolean
     addDrawingVertex: state.addDrawingVertex,
   }));
   const onAnnotationVertexAdd = useCallback(
-    coordinate => addDrawingVertex({ viewUid, coordinate }),
+    (coordinate: number[]) => addDrawingVertex({ viewUid, coordinate }),
     [addDrawingVertex, viewUid],
   );
   const annotationSelectedShapeUid = selectedShape?.viewUid === viewUid
@@ -153,11 +195,6 @@ export function useAnnotationEditingForView(viewUid: string, isEditable: boolean
   };
 }
 
-function toArray(value) {
-  if (value === undefined || value === null) return [];
-  return Array.isArray(value) ? value : [value];
-}
-
 /**
  * Serialize a (multi-level) coordination level into its JSON
  * `{ "$CL": [...] }` representation, which is the inverse of the
@@ -168,7 +205,10 @@ function toArray(value) {
  * @param scopesBy The view's coordinationScopesBy, after meta-coordination.
  * @returns The `{ "$CL": [...] }` value.
  */
-function getMultiLevelValue(levelType: string, levelScopes: string[], coordinationSpace: Record<string, unknown>, scopesBy: Record<string, unknown>): Record<string, unknown> {
+function getMultiLevelValue(
+  levelType: string, levelScopes: string[],
+  coordinationSpace: CoordinationSpace, scopesBy: CoordinationScopesBy,
+): Record<string, unknown> {
   const secondaryTypes = Object.entries(scopesBy[levelType] || {});
   return {
     [COORDINATION_LEVEL_SENTINEL]: levelScopes.map(levelScope => Object.fromEntries(
@@ -202,8 +242,11 @@ function getMultiLevelValue(levelType: string, levelScopes: string[], coordinati
  * @returns Mapping from coordination type to value,
  * omitting types for which the view has no value.
  */
-export function getViewCoordinationValuesForFrame(viewConfig: Record<string, unknown>, viewUid: string, coordinationTypes: string[]): Record<string, unknown> {
-  const { coordinationSpace = {}, layout = [] } = viewConfig || {};
+export function getViewCoordinationValuesForFrame(
+  viewConfig: ViewConfig | null | undefined, viewUid: string, coordinationTypes: string[],
+): Record<string, unknown> {
+  const coordinationSpace = viewConfig?.coordinationSpace ?? {};
+  const layout = viewConfig?.layout ?? [];
   const viewObj = layout.find(l => l.uid === viewUid);
   if (!viewObj) {
     return {};
@@ -221,18 +264,18 @@ export function getViewCoordinationValuesForFrame(viewConfig: Record<string, unk
     coordinationTypes
       .map((coordinationType) => {
         if (hasCoordinationValue(viewObj.coordinationValues, coordinationType)) {
-          return [coordinationType, viewObj.coordinationValues[coordinationType]];
+          return [coordinationType, viewObj.coordinationValues?.[coordinationType]];
         }
         const scope = scopes[coordinationType];
         if (Array.isArray(scope)) {
           // Only arrays of scopes which define a level tree are multi-level values.
           return scopesBy[coordinationType]
             ? [coordinationType, getMultiLevelValue(
-              coordinationType, toArray(scope), coordinationSpace, scopesBy,
+              coordinationType, scope, coordinationSpace, scopesBy,
             )]
             : [coordinationType, undefined];
         }
-        return [coordinationType, coordinationSpace[coordinationType]?.[scope]];
+        return [coordinationType, coordinationSpace[coordinationType]?.[scopeKey(scope)]];
       })
       .filter(([, value]) => value !== undefined),
   );

@@ -54,8 +54,10 @@ export {
   resolveFeatureAggregationStrategy,
   RESERVED_FEATURE_AGGREGATION_STRATEGIES,
 } from './expr.js';
+export type { FeatureArray } from './expr.js';
 export {
   getAnnotationFrameCoordinationValues,
   isAnnotationFrameViewStateChange,
 } from './annotation.js';
+export type { AnnotationStory } from './annotation.js';
 export { UNIT_TO_METERS } from './units.js';

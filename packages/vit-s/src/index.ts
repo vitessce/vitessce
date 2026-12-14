@@ -1,6 +1,9 @@
 export { VitS } from './VitS.js';
+export type { VitSProps } from './VitS.js';
+export type { ViewConfig, ViewConfigView, ViewConfigDataset } from './view-config-types.js';
 export { VitSContainer } from './VitSContainer.js';
 export { TitleInfo } from './TitleInfo.js';
+export type { TitleInfoProps } from './TitleInfo.js';
 export { PopperMenu } from './shared-mui/components.js';
 // For plugin view types:
 export {
@@ -55,12 +58,22 @@ export {
   useAddImageChannelInMetaCoordinationScopes,
   getAnnotationFrameUpdate,
 } from './state/hooks.js';
+export type {
+  ViewConfigStoreState,
+  CoordinationValuesByScope,
+  CoordinationSettersByScope,
+} from './state/hooks.js';
 export {
   useAnnotationEditingStore,
   useAnnotationEditingStoreApi,
   useAnnotationEditingStoreShallow,
   useAnnotationEditingForView,
   getViewCoordinationValuesForFrame,
+} from './state/annotation-editing.js';
+export type {
+  AnnotationDrawing,
+  SelectedAnnotationShape,
+  AnnotationEditingState,
 } from './state/annotation-editing.js';
 export {
   useDescription,
@@ -107,8 +120,15 @@ export {
   useSegmentationMultiObsSets,
   useSegmentationMultiObsColors,
 } from './data-hooks-multilevel.js';
+export type { MultiLevelHookResult } from './data-hooks-multilevel-utils.js';
 export {
   useHasLoader,
+} from './data-hook-utils.js';
+export type {
+  DataUrl,
+  CoordinationSetters,
+  DataHookResult,
+  DataMultiHookResult,
 } from './data-hook-utils.js';
 export {
   aggregateExpressionForScope,
@@ -124,6 +144,7 @@ export {
 export { logConfig } from './view-config-utils.js';
 export { useAsyncFunction, usePageModeView } from './contexts.js';
 export { createLoaders } from './vitessce-grid-utils.js';
+export type { Loaders, DatasetLoaders } from './vitessce-grid-utils.js';
 export { createOnDrop } from './on-drop.js';
 export {
   useMemoCustomComparison,

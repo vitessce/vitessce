@@ -1,10 +1,17 @@
+import { createElement } from 'react';
+import type { ReactNode } from 'react';
 import { describe, it, expect } from 'vitest';
+import { renderHook } from '@testing-library/react';
 import {
   getParameterScope,
   getParameterScopeBy,
   getScopes,
   getScopesBy,
+  createViewConfigStore,
+  useComplexCoordinationSecondary,
+  ViewConfigProvider,
 } from './hooks.js';
+import type { ViewConfig } from '../view-config-types.js';
 
 describe('vit-s/state/hooks.js', () => {
   describe('getParameterScope', () => {
@@ -34,16 +41,6 @@ describe('vit-s/state/hooks.js', () => {
             },
           },
         },
-        {
-          spatialSegmentationLayer: {
-            glomerulus: 'glomerulus',
-            tubule: 'tubule',
-          },
-          spatialTargetC: {
-            A: 1,
-            B: 2,
-          },
-        },
       )).toEqual('A');
     });
   });
@@ -53,7 +50,7 @@ describe('vit-s/state/hooks.js', () => {
         {
           obsType: 'A',
         },
-        null,
+        undefined,
       )).toEqual({
         obsType: 'A',
       });
@@ -177,6 +174,62 @@ describe('vit-s/state/hooks.js', () => {
           },
         },
       });
+    });
+  });
+
+  describe('mergeCoordination', () => {
+    it('keeps a single meta-coordination scope of the view intact', () => {
+      // A view config may name a single meta scope as a string.
+      const config: ViewConfig = {
+        version: '1.0.16',
+        datasets: [],
+        coordinationSpace: {
+          metaCoordinationScopes: { META: { spatialZoom: 'A' } },
+          spatialZoom: { A: 1 },
+        },
+        layout: [{
+          uid: 'spatial',
+          component: 'spatialBeta',
+          coordinationScopes: { metaCoordinationScopes: 'META' },
+          x: 0,
+          y: 0,
+        }],
+      };
+      const store = createViewConfigStore({}, config);
+      store.getState().mergeCoordination({ spatialTargetX: 5 }, 'auto_', 'spatial');
+      const { coordinationScopes } = store.getState().viewConfig.layout[0];
+      const metaScopes = coordinationScopes?.metaCoordinationScopes;
+      expect(metaScopes).toContain('META');
+      expect(metaScopes).not.toContain('M');
+    });
+  });
+
+  describe('useComplexCoordinationSecondary', () => {
+    it('accepts single (string) scopes for the layers and channels', () => {
+      const config: ViewConfig = {
+        version: '1.0.16',
+        datasets: [],
+        coordinationSpace: {
+          imageLayer: { L0: '__dummy__' },
+          imageChannel: { C0: '__dummy__' },
+          spatialTargetC: { C0: 2 },
+        },
+        layout: [],
+      };
+      const wrapper = ({ children }: { children?: ReactNode }) => createElement(
+        ViewConfigProvider, { createStore: () => createViewConfigStore({}, config) }, children,
+      );
+      const { result } = renderHook(() => useComplexCoordinationSecondary(
+        ['spatialTargetC'],
+        { imageLayer: 'L0' },
+        {
+          imageLayer: { imageChannel: { L0: 'C0' } },
+          imageChannel: { spatialTargetC: { C0: 'C0' } },
+        },
+        'imageLayer',
+        'imageChannel',
+      ), { wrapper });
+      expect(result.current[0]).toEqual({ L0: { C0: { spatialTargetC: 2 } } });
     });
   });
 });

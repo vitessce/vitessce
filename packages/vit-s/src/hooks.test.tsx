@@ -42,12 +42,48 @@ describe('useExpressionValueGetter', () => {
   });
 });
 
-describe('useGridItemSize', () => {
-  let observers;
-  let rect;
-  let originalResizeObserver;
+type Size = { width: number; height: number };
 
-  function GridItem(props) {
+function toDomRect({ width, height }: Size): DOMRect {
+  const values = {
+    x: 0, y: 0, top: 0, left: 0, right: width, bottom: height, width, height,
+  };
+  return { ...values, toJSON: () => values };
+}
+
+type FakeResizeObserver = ResizeObserver & {
+  callback: ResizeObserverCallback;
+  element: Element | null;
+};
+
+/**
+ * Invoke the callback of a fake ResizeObserver,
+ * as the browser does after the observed element resizes.
+ */
+function triggerResize(observer: FakeResizeObserver) {
+  const { element } = observer;
+  if (!element) {
+    throw new Error('The ResizeObserver is not observing an element.');
+  }
+  const boxSizes: ResizeObserverSize[] = [];
+  observer.callback([{
+    target: element,
+    contentRect: element.getBoundingClientRect(),
+    borderBoxSize: boxSizes,
+    contentBoxSize: boxSizes,
+    devicePixelContentBoxSize: boxSizes,
+  }], observer);
+}
+
+describe('useGridItemSize', () => {
+  let observers: FakeResizeObserver[];
+  let rect: Size;
+  let originalResizeObserver: typeof ResizeObserver;
+
+  function GridItem(props: {
+    sizes: [number | undefined, number | undefined][];
+    withContainer?: boolean;
+  }) {
     const { sizes, withContainer = true } = props;
     const [width, height, containerRef] = useGridItemSize();
     sizes.push([width, height]);
@@ -61,21 +97,21 @@ describe('useGridItemSize', () => {
     originalResizeObserver = globalThis.ResizeObserver;
     // jsdom does not implement ResizeObserver.
     // eslint-disable-next-line no-undef
-    globalThis.ResizeObserver = class {
-      element: null;
+    globalThis.ResizeObserver = class implements FakeResizeObserver {
+      element: Element | null;
 
-      callback: any;
+      callback: ResizeObserverCallback;
 
-      constructor(callback) {
+      constructor(callback: ResizeObserverCallback) {
         this.callback = callback;
         this.element = null;
         observers.push(this);
       }
 
-      observe(element) {
+      observe(element: Element) {
         this.element = element;
         // The real ResizeObserver invokes its callback once upon observe().
-        this.callback([{ target: element }], this);
+        triggerResize(this);
       }
 
       unobserve() {
@@ -87,7 +123,7 @@ describe('useGridItemSize', () => {
       }
     };
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect')
-      .mockImplementation(() => ({ ...rect }));
+      .mockImplementation(() => toDomRect(rect));
   });
 
   afterEach(() => {
@@ -98,21 +134,21 @@ describe('useGridItemSize', () => {
 
   it('measures the container element on mount and on subsequent resizes', () => {
     rect = { width: 300, height: 200 };
-    const sizes = [];
+    const sizes: [number | undefined, number | undefined][] = [];
     render(<GridItem sizes={sizes} />);
     expect(sizes.at(-1)).toEqual([300, 200]);
 
     // A later element resize is picked up without any window or grid event.
     rect = { width: 320, height: 180 };
     act(() => {
-      observers[0].callback([{ target: observers[0].element }], observers[0]);
+      triggerResize(observers[0]);
     });
     expect(sizes.at(-1)).toEqual([320, 180]);
   });
 
   it('stops re-rendering when the observed size is unchanged', () => {
     rect = { width: 300, height: 200 };
-    const sizes = [];
+    const sizes: [number | undefined, number | undefined][] = [];
     render(<GridItem sizes={sizes} />);
     const renderCount = sizes.length;
     // Repeated callbacks reporting the same size must not keep re-rendering,
@@ -120,7 +156,7 @@ describe('useGridItemSize', () => {
     for (let i = 0; i < 5; i += 1) {
       // eslint-disable-next-line no-loop-func
       act(() => {
-        observers[0].callback([{ target: observers[0].element }], observers[0]);
+        triggerResize(observers[0]);
       });
     }
     // React may still render once before bailing out on the unchanged state.
@@ -130,7 +166,7 @@ describe('useGridItemSize', () => {
 
   it('observes a container element which only mounts after the first render', () => {
     rect = { width: 300, height: 200 };
-    const sizes = [];
+    const sizes: [number | undefined, number | undefined][] = [];
     const { rerender } = render(<GridItem sizes={sizes} withContainer={false} />);
     expect(sizes.at(-1)).toEqual([undefined, undefined]);
 
@@ -142,7 +178,7 @@ describe('useGridItemSize', () => {
     // Regression test: emitting a global grid-resize event on mount caused
     // every other view in the grid to re-render (and DeckGL views to re-measure)
     // whenever any view mounted.
-    const resizeCounts = [];
+    const resizeCounts: number[] = [];
     function Sibling() {
       resizeCounts.push(useGridResize());
       return null;
@@ -154,9 +190,9 @@ describe('useGridItemSize', () => {
 });
 
 describe('useDeckCanvasSize', () => {
-  let observers;
-  let rect;
-  let originalResizeObserver;
+  let observers: (ResizeObserver & { callback: ResizeObserverCallback; isConnected: boolean })[];
+  let rect: Size;
+  let originalResizeObserver: typeof ResizeObserver;
 
   beforeEach(() => {
     observers = [];
@@ -168,9 +204,9 @@ describe('useDeckCanvasSize', () => {
     globalThis.ResizeObserver = class {
       isConnected: boolean;
 
-      callback: any;
+      callback: ResizeObserverCallback;
 
-      constructor(callback) {
+      constructor(callback: ResizeObserverCallback) {
         this.callback = callback;
         this.isConnected = false;
         observers.push(this);
@@ -180,12 +216,16 @@ describe('useDeckCanvasSize', () => {
         this.isConnected = true;
       }
 
+      unobserve() {
+        this.isConnected = false;
+      }
+
       disconnect() {
         this.isConnected = false;
       }
     };
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect')
-      .mockImplementation(() => ({ ...rect }));
+      .mockImplementation(() => toDomRect(rect));
   });
 
   afterEach(() => {
@@ -200,7 +240,7 @@ describe('useDeckCanvasSize', () => {
     // and the canvas element passed by the React component has the default size.
     const deck = { getCanvas: () => null, props: { canvas } };
     rect = { width: 300, height: 150 };
-    const sizes = [];
+    const sizes: [number | undefined, number | undefined][] = [];
     function DeckView() {
       const [width, height, deckRef] = useDeckCanvasSize();
       deckRef.current = { deck };
@@ -212,7 +252,7 @@ describe('useDeckCanvasSize', () => {
 
     // deck.gl applies the canvas CSS size asynchronously.
     rect = { width: 800, height: 600 };
-    const observer = observers.at(-1);
+    const observer = observers[observers.length - 1];
     expect(observer.isConnected).toBe(true);
     act(() => {
       observer.callback([], observer);

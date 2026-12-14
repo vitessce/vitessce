@@ -1,3 +1,6 @@
+import type { FileDef } from '@vitessce/plugins';
+import { asObject } from './state/coordination-utils.js';
+
 export const convenienceFileDefsCollapsed = {
   version: '1.0.15',
   name: 'My config name',
@@ -29,17 +32,18 @@ export const convenienceFileDefsCollapsed = {
   layout: [],
 };
 
-export function pluginExpandAnnDataConvenience(fileDef) {
+export function pluginExpandAnnDataConvenience(fileDef: FileDef): FileDef[] {
+  const options = asObject(fileDef.options);
   return [
     {
       fileType: 'anndata-cells.zarr',
       url: fileDef.url,
-      options: fileDef.options.cells,
+      options: options.cells,
     },
     {
       fileType: 'anndata-cell-sets.zarr',
       url: fileDef.url,
-      options: fileDef.options.cellSets,
+      options: options.cellSets,
     },
   ];
 }

@@ -30,7 +30,12 @@ const useStyles = makeStyles()(() => ({
   },
 }));
 
-export function Sidebar(props) {
+export function Sidebar(props: {
+  theme: string;
+  setTheme: (theme: string) => void;
+  configEditable?: boolean;
+  themeEditable?: boolean;
+}) {
   const {
     theme,
     setTheme,
@@ -49,7 +54,6 @@ export function Sidebar(props) {
         {themeEditable ? (
           <li className={classes.sidebarLi}>
             <IconButton
-              alt="Change theme"
               onClick={onToggleTheme}
               aria-label="Change theme"
               className={classes.sidebarIconButton}
@@ -63,8 +67,7 @@ export function Sidebar(props) {
         {configEditable ? (
           <li className={classes.sidebarLi}>
             <IconButton
-              alt="Edit configuration"
-              onClick={() => {}}
+              onClick={() => undefined}
               aria-label="Edit configuration"
               className={classes.sidebarIconButton}
             >

@@ -1,4 +1,6 @@
 import React, { useState, useMemo } from 'react';
+import type { ComponentType, ReactNode } from 'react';
+import type { PluginHelpViewType } from '@vitessce/plugins';
 import clsx from 'clsx';
 import {
   makeStyles,
@@ -21,6 +23,7 @@ import { TOOLTIP_ANCESTOR } from './classNames.js';
 import LoadingIndicator from './LoadingIndicator.js';
 import { PopperMenu } from './shared-mui/components.js';
 import { useTitleStyles } from './title-styles.js';
+import type { DataUrl } from './data-hook-utils.js';
 
 const useStyles = makeStyles()(theme => ({
   iconButton: {
@@ -76,7 +79,7 @@ const useStyles = makeStyles()(theme => ({
   },
 }));
 
-function SettingsIconWithArrow({ open }) {
+function SettingsIconWithArrow({ open }: { open: boolean }) {
   return (
     <>
       <SettingsIcon />
@@ -85,7 +88,7 @@ function SettingsIconWithArrow({ open }) {
   );
 }
 
-function PlotOptions(props) {
+function PlotOptions(props: { options?: ReactNode }) {
   const { options } = props;
   const [open, setOpen] = useState(false);
   const { classes } = useStyles();
@@ -106,7 +109,7 @@ function PlotOptions(props) {
   ) : null);
 }
 
-function CloudDownloadIconWithArrow({ open }) {
+function CloudDownloadIconWithArrow({ open }: { open: boolean }) {
   return (
     <>
       <CloudDownloadIcon />
@@ -115,7 +118,7 @@ function CloudDownloadIconWithArrow({ open }) {
   );
 }
 
-function DownloadOptions(props) {
+function DownloadOptions(props: { urls?: DataUrl[] }) {
   const { urls } = props;
   const [open, setOpen] = useState(false);
   const { classes } = useStyles();
@@ -141,7 +144,11 @@ function DownloadOptions(props) {
   ) : null);
 }
 
-function HelpButton(props) {
+function HelpButton(props: {
+  helpText?: ReactNode;
+  guideUrl?: string;
+  helpComponent?: ComponentType | null;
+}) {
   const { helpText, guideUrl, helpComponent: HelpComponent } = props;
   const [open, setOpen] = useState(false);
   const { classes } = useStyles();
@@ -177,7 +184,7 @@ function HelpButton(props) {
   );
 }
 
-function ErrorInfo(props) {
+function ErrorInfo(props: { errors: Error[] }) {
   const { errors } = props;
   const [open, setOpen] = useState(false);
   const { classes } = useStyles();
@@ -209,7 +216,7 @@ function ErrorInfo(props) {
   );
 }
 
-function ClosePaneButton(props) {
+function ClosePaneButton(props: { removeGridComponent: () => void }) {
   const { removeGridComponent } = props;
   const { classes } = useStyles();
   return (
@@ -225,7 +232,28 @@ function ClosePaneButton(props) {
   );
 }
 
-export function TitleInfo(props) {
+export type TitleInfoProps = {
+  title?: ReactNode;
+  info?: string;
+  children?: ReactNode;
+  isScroll?: boolean;
+  isSpatial?: boolean;
+  removeGridComponent?: (() => void) | null;
+  urls?: DataUrl[];
+  isReady?: boolean;
+  options?: ReactNode;
+  closeButtonVisible?: boolean;
+  downloadButtonVisible?: boolean;
+  helpText?: ReactNode;
+  withPadding?: boolean;
+  errors?: (Error | null | undefined)[];
+  guideUrl?: string;
+  spatialBackgroundTheme?: 'dark' | 'light';
+  helpViewTypes?: PluginHelpViewType[];
+  viewType?: string;
+};
+
+export function TitleInfo(props: TitleInfoProps) {
   const {
     title, info, children, isScroll, isSpatial, removeGridComponent, urls,
     isReady, options, closeButtonVisible = true, downloadButtonVisible = true,
@@ -236,7 +264,7 @@ export function TitleInfo(props) {
     viewType,
   } = props;
 
-  const errors = errorsProp?.filter(Boolean);
+  const errors = errorsProp?.filter((error): error is Error => Boolean(error));
   // Look up plugin help component for this view type
   const helpComponent = useMemo(() => {
     if (!helpViewTypes || !viewType) return null;
@@ -250,7 +278,7 @@ export function TitleInfo(props) {
     // d-flex without wrapping div is not always full height; I don't understand the root cause.
     <>
       <div className={classes.title} role="banner">
-        <div className={classes.titleLeft} role="heading" aria-level="1">
+        <div className={classes.titleLeft} role="heading" aria-level={1}>
           {title}
         </div>
         <div className={classes.titleButtons} role="toolbar" aria-label="Plot options and controls">

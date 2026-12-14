@@ -1,6 +1,7 @@
 /* eslint-disable react-refresh/only-export-components */
 import React from 'react';
-import { makeStyles, ScopedGlobalStyles } from '@vitessce/styles';
+import type { ComponentProps } from 'react';
+import { important, makeStyles, ScopedGlobalStyles } from '@vitessce/styles';
 
 export const useVitessceContainerStyles = makeStyles()(theme => ({
   vitessceContainer: {
@@ -25,7 +26,7 @@ export const useVitessceContainerStyles = makeStyles()(theme => ({
   },
 }));
 
-const gridLayoutStyles = {
+const gridLayoutStyles: ComponentProps<typeof ScopedGlobalStyles>['styles'] = {
   // Manually converted styles from 'react-grid-layout/css/styles.css',
   // using https://cssinjs.org/jss-plugin-global/?v=v10.9.2
   // so that no CSS or SCSS import is required.
@@ -40,7 +41,7 @@ const gridLayoutStyles = {
     transition: 'all 200ms ease',
     transitionProperty: 'left, top',
     // Custom
-    flexDirection: 'column!important',
+    flexDirection: important('column'),
     display: 'flex!important',
     /* So the resize handle position looks correct: */
     paddingRight: '10px',
@@ -212,11 +213,11 @@ const gridLayoutStyles = {
       The react-draggable-transparent-selection class is added to the body
       element during resizing and removed after resizing has finished.
       Not part of mixin because acts outside of .vitessce-container. */
-    userSelect: 'none !important',
+    userSelect: important('none'),
   },
 };
 
-export function GridLayoutGlobalStyles(props) {
+export function GridLayoutGlobalStyles(props: { classes: { vitessceContainer: string } }) {
   const { classes } = props;
 
   return (

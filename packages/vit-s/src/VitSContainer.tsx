@@ -2,6 +2,7 @@ import React from 'react';
 import { ErrorBoundary } from 'react-error-boundary';
 import { FallbackForVitS } from './FallbackForVitS.js';
 import { VitS } from './VitS.js';
+import type { VitSProps } from './VitS.js';
 
 /**
  * This serves as a way to wrap VitS in a React ErrorBoundary.
@@ -10,7 +11,7 @@ import { VitS } from './VitS.js';
  * of the VitS component.
  * @param props All props will be passed down to VitS.
  */
-export function VitSContainer(props: unknown) {
+export function VitSContainer(props: VitSProps) {
   return (
     <ErrorBoundary FallbackComponent={FallbackForVitS}>
       <VitS {...props} />

@@ -3,17 +3,19 @@ import { describe, it, expect } from 'vitest';
 import React from 'react';
 import { z } from '@vitessce/schemas';
 import { PluginViewType, PluginCoordinationType } from '@vitessce/plugins';
+import type { PluginJointFileType } from '@vitessce/plugins';
 import {
   getExistingScopesForCoordinationType,
   initialize,
 } from './view-config-utils.js';
+import type { ViewConfig } from './view-config-types.js';
 
-function FakeComponent(props) {
+function FakeComponent(props: { text?: string }) {
   const { text } = props;
   return <span>{text}</span>;
 }
 
-const jointFileTypes = [];
+const jointFileTypes: PluginJointFileType[] = [];
 const coordinationTypes = [
   new PluginCoordinationType('dataset', null, z.string().nullable()),
   new PluginCoordinationType('embeddingTargetX', 0, z.number()),
@@ -29,7 +31,9 @@ const viewTypes = [
 describe('src/app/view-config-utils.js', () => {
   describe('getExistingScopesForCoordinationType', () => {
     it('gets all scope names for a particular coordination type', () => {
-      const config = {
+      const config: ViewConfig = {
+        version: '1.0.16',
+        datasets: [],
         coordinationSpace: {
           dataset: {
             A: 'my-dataset-1',
@@ -38,14 +42,20 @@ describe('src/app/view-config-utils.js', () => {
         },
         layout: [
           {
+            component: 'description',
             coordinationScopes: {
               dataset: 'A',
             },
+            x: 0,
+            y: 0,
           },
           {
+            component: 'description',
             coordinationScopes: {
               dataset: 'C',
             },
+            x: 0,
+            y: 0,
           },
         ],
       };
@@ -55,7 +65,7 @@ describe('src/app/view-config-utils.js', () => {
 
   describe('initialize', () => {
     it('initializes coordination space and component coordination scopes when initStrategy is auto', () => {
-      const preInitializationConfig = {
+      const preInitializationConfig: ViewConfig = {
         version: '1.0.16',
         name: 'My config name',
         description: 'My config description',
@@ -167,7 +177,7 @@ describe('src/app/view-config-utils.js', () => {
     });
 
     it('does not initialize when initStrategy is none', () => {
-      const preInitializationConfig = {
+      const preInitializationConfig: ViewConfig = {
         version: '1.0.16',
         name: 'My config name',
         description: 'My config description',
@@ -218,6 +228,18 @@ describe('src/app/view-config-utils.js', () => {
           preInitializationConfig, jointFileTypes, coordinationTypes, viewTypes,
         ).coordinationSpace,
       ).toEqual(preInitializationConfig.coordinationSpace);
+    });
+
+    it('does not mutate the view config when initStrategy is auto', () => {
+      const preInitializationConfig: ViewConfig = {
+        version: '1.0.16',
+        initStrategy: 'auto',
+        datasets: [],
+        layout: [{ component: 'description', x: 0, y: 0 }],
+      };
+      const initializedConfig = initialize(preInitializationConfig, jointFileTypes, [], viewTypes);
+      expect(initializedConfig.layout[0].uid).toEqual('A');
+      expect(preInitializationConfig.layout[0].uid).toBeUndefined();
     });
   });
 });

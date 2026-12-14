@@ -8,6 +8,9 @@ export { makeStyles, useStyles as useTheme } from 'tss-react/mui';
 // TODO: to customize the theme argument passed in makeStyles, use createMakeAndWithStyles
 // Reference: https://mui.com/material-ui/integrations/interoperability/#jss-tss
 
+// The custom palette colors of the Vitessce themes.
+export type {} from './theme-augmentation.js';
+
 // Utils
 export {
   createTheme,
@@ -19,6 +22,9 @@ export { grey } from '@mui/material/colors';
 // Unlike React's useEffectEvent, the returned function may be passed to
 // child components and called from any event handler.
 export { useEventCallback } from '@mui/material/utils';
+
+// Mark a style object value as !important.
+export { important } from './utils.js';
 
 // Components
 export { default as Accordion } from '@mui/material/Accordion';

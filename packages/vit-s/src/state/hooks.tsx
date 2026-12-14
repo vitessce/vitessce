@@ -8,17 +8,81 @@ import React, {
   createContext,
   useContext,
 } from 'react';
+import type { ReactNode } from 'react';
 import { create, useStore } from 'zustand';
 import { useShallow } from 'zustand/shallow';
 import { subscribeWithSelector } from 'zustand/middleware';
 import { isMatch, cloneDeep } from 'lodash-es';
 import { CoordinationType } from '@vitessce/constants-internal';
 import { capitalize, getAnnotationFrameCoordinationValues } from '@vitessce/utils';
+import type { AnnotationStory } from '@vitessce/utils';
 import { getCoordinationSpaceAndScopes, CoordinationLevel as CL } from '@vitessce/config';
+import type { CoordinationScopes, CoordinationScopesBy, CoordinationSpace } from '@vitessce/types';
 import {
   removeImageChannelInMetaCoordinationScopesHelper,
   addImageChannelInMetaCoordinationScopesHelper,
 } from './spatial-reducers.js';
+import {
+  asCoordinationScopes,
+  asCoordinationScopesBy,
+  asObject,
+  isPlainObject,
+  scopeKey,
+  toScopeArray,
+} from './coordination-utils.js';
+import type { ViewConfig, ViewConfigView } from '../view-config-types.js';
+import type { Loaders } from '../vitessce-grid-utils.js';
+
+export type SetCoordinationValueParams = {
+  parameter: string;
+  value: unknown;
+  coordinationScopes: CoordinationScopes;
+  /** For {byType}-specific coordination scopes. */
+  byType?: string;
+  typeScope?: string;
+  coordinationScopesBy?: CoordinationScopesBy;
+  /** Only required to write back to view-level coordinationValues. */
+  viewUid?: string;
+};
+
+export type ViewConfigStoreState = {
+  viewConfig: ViewConfig;
+  initialViewConfig: ViewConfig;
+  loaders: Loaders;
+  mostRecentConfigSource?: 'internal' | 'external';
+  setViewConfig: (viewConfig: ViewConfig) => void;
+  setLoaders: (loaders: Loaders) => void;
+  setCoordinationValue: (params: SetCoordinationValueParams) => void;
+  mergeCoordination: (
+    newCoordinationValues: Record<string, unknown>, scopePrefix: string, viewUid?: string,
+  ) => void;
+  applyAnnotationFrameCoordination: (params: {
+    viewUid: string;
+    frameCoordinationValues: Record<string, unknown>;
+    scopePrefix: string;
+  }) => void;
+  removeImageChannelInMetaCoordinationScopes: (
+    coordinationScopesRaw: CoordinationScopes, layerScope: string, channelScope: string,
+  ) => void;
+  addImageChannelInMetaCoordinationScopes: (
+    coordinationScopesRaw: CoordinationScopes, layerScope: string,
+  ) => void;
+  removeComponent: (uid: string) => void;
+  changeLayout: (newComponentProps: Record<string, Partial<ViewConfigView>>) => void;
+};
+
+export type AuxiliaryStoreState = {
+  auxiliaryStore: Record<string, Record<string, unknown>> | null;
+  setCoordinationValue: (params: { parameter: string; scope: string; value: unknown }) => void;
+};
+
+export type ViewConfigStore = ReturnType<typeof createViewConfigStore>;
+
+/** Coordination values by coordination scope name, then by coordination type. */
+export type CoordinationValuesByScope = Record<string, Record<string, unknown>>;
+/** Coordination setter functions by coordination scope name, then by setter name. */
+export type CoordinationSettersByScope = Record<string, Record<string, (value: unknown) => void>>;
+export type AuxiliaryStore = ReturnType<typeof createAuxiliaryStore>;
 
 // References for Zustand v3:
 // - https://github.com/pmndrs/zustand#react-context
@@ -26,17 +90,17 @@ import {
 // References for Zustand v4:
 // - https://github.com/pmndrs/zustand/discussions/1180#discussioncomment-3354713
 // - https://zustand.docs.pmnd.rs/previous-versions/zustand-v3-create-context#migration
-const ViewConfigStoreContext = createContext(null);
-const AuxiliaryStoreContext = createContext(null);
+const ViewConfigStoreContext = createContext<ViewConfigStore | null>(null);
+const AuxiliaryStoreContext = createContext<AuxiliaryStore | null>(null);
 
-export function ViewConfigProvider(props) {
+export function ViewConfigProvider(props: { createStore: () => ViewConfigStore; children?: ReactNode }) {
   const {
     createStore,
     children,
   } = props;
 
   // Reference: https://github.com/pmndrs/zustand/discussions/1180
-  const storeRef = useRef();
+  const storeRef = useRef<ViewConfigStore | null>(null);
   if (!storeRef.current) {
     storeRef.current = createStore();
   }
@@ -55,7 +119,7 @@ export function useViewConfigStoreApi() {
   }
   return store;
 }
-export function useViewConfigStore(selector) {
+export function useViewConfigStore<T>(selector: (state: ViewConfigStoreState) => T): T {
   const store = useViewConfigStoreApi();
   if (!store) {
     throw new Error('Missing StoreProvider');
@@ -64,19 +128,19 @@ export function useViewConfigStore(selector) {
   return slice;
 }
 
-export function useViewConfigStoreShallow(selector) {
+export function useViewConfigStoreShallow<T>(selector: (state: ViewConfigStoreState) => T): T {
   return useViewConfigStore(useShallow(selector));
 }
 
 /* Begin auxiliary store things */
-export function AuxiliaryProvider(props) {
+export function AuxiliaryProvider(props: { createStore: () => AuxiliaryStore; children?: ReactNode }) {
   const {
     createStore,
     children,
   } = props;
 
   // Reference: https://github.com/pmndrs/zustand/discussions/1180
-  const storeRef = useRef();
+  const storeRef = useRef<AuxiliaryStore | null>(null);
   if (!storeRef.current) {
     storeRef.current = createStore();
   }
@@ -95,7 +159,7 @@ export function useAuxiliaryStoreApi() {
   }
   return store;
 }
-export function useAuxiliaryStore(selector) {
+export function useAuxiliaryStore<T>(selector: (state: AuxiliaryStoreState) => T): T {
   const store = useAuxiliaryStoreApi();
   if (!store) {
     throw new Error('Missing StoreProvider');
@@ -104,7 +168,7 @@ export function useAuxiliaryStore(selector) {
   return slice;
 }
 
-export function useAuxiliaryStoreShallow(selector) {
+export function useAuxiliaryStoreShallow<T>(selector: (state: AuxiliaryStoreState) => T): T {
   return useAuxiliaryStore(useShallow(selector));
 }
 /* end auxiliary store things */
@@ -116,7 +180,9 @@ export function useAuxiliaryStoreShallow(selector) {
  * @param coordinationSpace The coordinationSpace for a config.
  * @returns The coordinationScopesBy after meta-coordination.
  */
-export function getScopes(coordinationScopes: unknown, metaSpace): string | undefined {
+export function getScopes(
+  coordinationScopes: CoordinationScopes, metaSpace: Record<string, unknown> | undefined,
+): CoordinationScopes {
   let result = { ...coordinationScopes };
   // Check if there is a matching meta-scope.
   if (metaSpace) {
@@ -130,7 +196,7 @@ export function getScopes(coordinationScopes: unknown, metaSpace): string | unde
         // Merge the original coordinationScopes with the matching meta-coordinationScopes
         // from the coordinationSpace.
         let o1 = result;
-        const o2 = metaSpace[metaScope] || {};
+        const o2 = asCoordinationScopes(metaSpace[metaScope]);
         Object.entries(o2).forEach(([cType, cScope]) => {
           o1 = {
             ...o1,
@@ -152,7 +218,11 @@ export function getScopes(coordinationScopes: unknown, metaSpace): string | unde
  * @param coordinationSpace The coordinationSpace for a config.
  * @returns The coordinationScopesBy after meta-coordination.
  */
-export function getScopesBy(coordinationScopes: unknown, coordinationScopesBy: unknown, metaSpaceBy): string | undefined {
+export function getScopesBy(
+  coordinationScopes: CoordinationScopes,
+  coordinationScopesBy: CoordinationScopesBy,
+  metaSpaceBy: Record<string, unknown> | undefined,
+): CoordinationScopesBy {
   let result = { ...coordinationScopesBy };
   // Check if there is a matching meta-scope.
   if (metaSpaceBy) {
@@ -166,7 +236,7 @@ export function getScopesBy(coordinationScopes: unknown, coordinationScopesBy: u
         // Merge the original coordinationScopesBy with the matching meta-coordinationScopesBy
         // from the coordinationSpace.
         let o1 = result;
-        const o2 = metaSpaceBy[metaScope] || {};
+        const o2 = asCoordinationScopesBy(metaSpaceBy[metaScope]);
         // Cannot simply use lodash merge(o1, o2)
         // because we do not want to merge (objects/arrays) at the leaf
         // (i.e., secondaryScopeVal) level.
@@ -200,7 +270,9 @@ export function getScopesBy(coordinationScopes: unknown, coordinationScopesBy: u
  * @param coordinationScopes The coordinationScopes for a view.
  * @returns The coordination scope that matches.
  */
-export function getParameterScope(parameter: string, coordinationScopes: unknown): string | undefined {
+export function getParameterScope(
+  parameter: string, coordinationScopes: CoordinationScopes,
+): string | string[] | undefined {
   return coordinationScopes[parameter];
 }
 
@@ -212,8 +284,12 @@ export function getParameterScope(parameter: string, coordinationScopes: unknown
  * @returns The coordination scope that matches.
  */
 export function getParameterScopeBy(
-  parameter: string, byType, typeScope, coordinationScopes: unknown, coordinationScopesBy: unknown,
-): string | undefined {
+  parameter: string,
+  byType: string,
+  typeScope: string,
+  coordinationScopes: CoordinationScopes,
+  coordinationScopesBy: CoordinationScopesBy | undefined,
+): string | string[] | undefined {
   const parameterScopeGlobal = coordinationScopes[parameter];
   // Set parameterScope to the non-meta-value first.
   const parameterScopeByType = coordinationScopesBy?.[byType]?.[parameter];
@@ -243,17 +319,8 @@ export function hasCoordinationValue(coordinationValues: Record<string, unknown>
 // Reference: https://github.com/keller-mark/use-coordination/pull/115
 export const COORDINATION_LEVEL_SENTINEL = '$CL';
 
-function isPlainObject(value) {
-  return value !== null && typeof value === 'object' && !Array.isArray(value);
-}
-
-function isMultiLevelValue(value) {
+function isMultiLevelValue(value: unknown): value is Record<string, unknown> {
   return isPlainObject(value) && Object.hasOwn(value, COORDINATION_LEVEL_SENTINEL);
-}
-
-function toArray(value) {
-  if (value === undefined || value === null) return [];
-  return Array.isArray(value) ? value : [value];
 }
 
 /**
@@ -267,7 +334,11 @@ export function reviveCoordinationLevels(value: unknown): unknown {
     return value.map(reviveCoordinationLevels);
   }
   if (isMultiLevelValue(value)) {
-    return CL(reviveCoordinationLevels(value[COORDINATION_LEVEL_SENTINEL]));
+    const levels = reviveCoordinationLevels(value[COORDINATION_LEVEL_SENTINEL]);
+    if (Array.isArray(levels) && levels.every(isPlainObject)) {
+      return CL(levels);
+    }
+    return CL(asObject(levels));
   }
   if (isPlainObject(value)) {
     return Object.fromEntries(
@@ -295,8 +366,11 @@ export function reviveCoordinationLevels(value: unknown): unknown {
  * @returns The new view config.
  */
 export function applyAnnotationFrameToViewConfig(
-  viewConfig: Record<string, unknown>, viewUid: string, frameCoordinationValues: Record<string, unknown>, scopePrefix: string,
-): Record<string, unknown> {
+  viewConfig: ViewConfig,
+  viewUid: string,
+  frameCoordinationValues: Record<string, unknown> | null | undefined,
+  scopePrefix: string,
+): ViewConfig {
   const { coordinationSpace = {}, layout } = viewConfig;
   const viewObj = layout.find(l => l.uid === viewUid);
   if (!viewObj || !frameCoordinationValues) {
@@ -305,9 +379,9 @@ export function applyAnnotationFrameToViewConfig(
   const META = CoordinationType.META_COORDINATION_SCOPES;
   const META_BY = CoordinationType.META_COORDINATION_SCOPES_BY;
 
-  const newSpace = { ...coordinationSpace };
-  const newViewObj = { ...viewObj };
-  const setViewValue = (coordinationType, value) => {
+  const newSpace: CoordinationSpace = { ...coordinationSpace };
+  const newViewObj: ViewConfigView = { ...viewObj };
+  const setViewValue = (coordinationType: string, value: unknown) => {
     newViewObj.coordinationValues = {
       ...newViewObj.coordinationValues,
       [coordinationType]: value,
@@ -321,7 +395,7 @@ export function applyAnnotationFrameToViewConfig(
   // Single-level values.
   const resolvedScopes = getScopes(viewObj.coordinationScopes || {}, coordinationSpace[META]);
   singleLevelEntries.forEach(([coordinationType, value]) => {
-    const scopes = toArray(resolvedScopes[coordinationType]);
+    const scopes = toScopeArray(resolvedScopes[coordinationType]);
     if (hasCoordinationValue(viewObj.coordinationValues, coordinationType) || scopes.length === 0) {
       // The view defines the value directly, or is not mapped to any scope for this type.
       setViewValue(coordinationType, value);
@@ -352,19 +426,23 @@ export function applyAnnotationFrameToViewConfig(
         ...scopeValues,
       };
     });
-    const newTypeScopes = generatedSpace[META]?.[generatedScopes[META]?.[0]] || {};
-    const newTypeScopesBy = generatedSpace[META_BY]?.[generatedScopes[META_BY]?.[0]] || {};
+    const newTypeScopes = asCoordinationScopes(
+      generatedSpace[META]?.[toScopeArray(generatedScopes[META])[0]],
+    );
+    const newTypeScopesBy = asCoordinationScopesBy(
+      generatedSpace[META_BY]?.[toScopeArray(generatedScopes[META_BY])[0]],
+    );
 
     // Re-point the view's mapping, in the last meta-coordination scope which
     // defines it (since later meta-scopes take precedence), otherwise on the view.
-    const viewMetaScopes = toArray(viewObj.coordinationScopes?.[META]);
+    const viewMetaScopes = toScopeArray(viewObj.coordinationScopes?.[META]);
     Object.entries(newTypeScopes).forEach(([coordinationType, scopes]) => {
       const owner = [...viewMetaScopes].reverse()
-        .find(m => Object.hasOwn(newSpace[META]?.[m] || {}, coordinationType));
+        .find(m => Object.hasOwn(asObject(newSpace[META]?.[m]), coordinationType));
       if (owner) {
         newSpace[META] = {
           ...newSpace[META],
-          [owner]: { ...newSpace[META][owner], [coordinationType]: scopes },
+          [owner]: { ...asObject(newSpace[META]?.[owner]), [coordinationType]: scopes },
         };
       } else {
         newViewObj.coordinationScopes = {
@@ -373,17 +451,17 @@ export function applyAnnotationFrameToViewConfig(
         };
       }
     });
-    const viewMetaScopesBy = toArray(viewObj.coordinationScopes?.[META_BY]);
+    const viewMetaScopesBy = toScopeArray(viewObj.coordinationScopes?.[META_BY]);
     Object.entries(newTypeScopesBy).forEach(([primaryType, primaryObj]) => {
       // If no meta-scope defines this (e.g., newly-nested) primary type yet,
       // fall back to the last meta-scope, so that linked views also receive it.
       const owner = [...viewMetaScopesBy].reverse()
-        .find(m => Object.hasOwn(newSpace[META_BY]?.[m] || {}, primaryType))
+        .find(m => Object.hasOwn(asObject(newSpace[META_BY]?.[m]), primaryType))
         ?? viewMetaScopesBy.at(-1);
       if (owner) {
         newSpace[META_BY] = {
           ...newSpace[META_BY],
-          [owner]: { ...newSpace[META_BY][owner], [primaryType]: primaryObj },
+          [owner]: { ...asObject(newSpace[META_BY]?.[owner]), [primaryType]: primaryObj },
         };
       } else {
         newViewObj.coordinationScopesBy = {
@@ -411,7 +489,9 @@ export function applyAnnotationFrameToViewConfig(
  * - https://github.com/pmndrs/zustand#using-subscribe-with-selector
  * @returns The useStore hook.
  */
-export const createViewConfigStore = (initialLoaders, initialConfig): ((...args: unknown[]) => unknown) => create()(subscribeWithSelector(set => ({
+export const createViewConfigStore = (
+  initialLoaders: Loaders, initialConfig: ViewConfig,
+) => create<ViewConfigStoreState>()(subscribeWithSelector(set => ({
   // State:
   // The viewConfig is an object which must conform to the schema
   // found in src/schemas/config.schema.json.
@@ -439,7 +519,7 @@ export const createViewConfigStore = (initialLoaders, initialConfig): ((...args:
     // The viewUid is only required to write back to view-level coordinationValues.
     viewUid,
   }) => set((state) => {
-    const { coordinationSpace, layout } = state.viewConfig;
+    const { coordinationSpace = {}, layout } = state.viewConfig;
     // If the view defines the value directly, then update it in-place,
     // as long as there is no more fine-grained ({byType}-specific)
     // coordination scope which would take precedence.
@@ -447,7 +527,7 @@ export const createViewConfigStore = (initialLoaders, initialConfig): ((...args:
       ? undefined
       : layout.find(l => l.uid === viewUid);
     const coordinationValues = viewObj?.coordinationValues;
-    const byTypeScope = byType
+    const byTypeScope = byType && typeScope !== undefined
       ? coordinationScopesBy?.[byType]?.[parameter]?.[typeScope]
       : undefined;
     if (viewUid !== undefined && hasCoordinationValue(coordinationValues, parameter) && !byTypeScope) {
@@ -467,8 +547,8 @@ export const createViewConfigStore = (initialLoaders, initialConfig): ((...args:
         mostRecentConfigSource: 'internal',
       };
     }
-    let scope;
-    if (!byType) {
+    let scope: string | string[] | undefined;
+    if (!byType || typeScope === undefined) {
       scope = getParameterScope(parameter, coordinationScopes);
     } else {
       scope = getParameterScopeBy(
@@ -486,7 +566,7 @@ export const createViewConfigStore = (initialLoaders, initialConfig): ((...args:
           ...coordinationSpace,
           [parameter]: {
             ...coordinationSpace[parameter],
-            [scope]: value,
+            [scopeKey(scope)]: value,
           },
         },
       },
@@ -494,7 +574,7 @@ export const createViewConfigStore = (initialLoaders, initialConfig): ((...args:
     };
   }),
   mergeCoordination: (newCoordinationValues, scopePrefix, viewUid) => set((state) => {
-    const { coordinationSpace, layout } = state.viewConfig;
+    const { coordinationSpace = {}, layout } = state.viewConfig;
     const {
       coordinationSpace: newCoordinationSpace,
       coordinationScopes,
@@ -507,25 +587,27 @@ export const createViewConfigStore = (initialLoaders, initialConfig): ((...args:
           coordinationSpace[coordinationType] = {
             ...coordinationSpace[coordinationType],
             [coordinationScope]: {
-              ...coordinationValue,
-              ...(coordinationSpace[coordinationType]?.[coordinationScope] || {}),
+              ...asObject(coordinationValue),
+              ...asObject(coordinationSpace[coordinationType]?.[coordinationScope]),
             },
           };
         });
       } else if (coordinationType === CoordinationType.META_COORDINATION_SCOPES_BY) {
         // Perform two extra levels of merging for meta-coordination scopesBy.
         Object.entries(coordinationObj).forEach(([coordinationScope, coordinationValue]) => {
-          Object.entries(coordinationValue).forEach(([primaryType, primaryObj]) => {
-            Object.entries(primaryObj).forEach(([secondaryType, secondaryObj]) => {
+          Object.entries(asObject(coordinationValue)).forEach(([primaryType, primaryObj]) => {
+            Object.entries(asObject(primaryObj)).forEach(([secondaryType, secondaryObj]) => {
+              const existingScopeObj = asObject(coordinationSpace[coordinationType]?.[coordinationScope]);
+              const existingPrimaryObj = asObject(existingScopeObj[primaryType]);
               coordinationSpace[coordinationType] = {
                 ...coordinationSpace[coordinationType],
                 [coordinationScope]: {
-                  ...(coordinationSpace[coordinationType]?.[coordinationScope] || {}),
+                  ...existingScopeObj,
                   [primaryType]: {
-                    ...(coordinationSpace[coordinationType]?.[coordinationScope]?.[primaryType] || {}),
+                    ...existingPrimaryObj,
                     [secondaryType]: {
-                      ...secondaryObj,
-                      ...(coordinationSpace[coordinationType]?.[coordinationScope]?.[primaryType]?.[secondaryType] || {}),
+                      ...asObject(secondaryObj),
+                      ...asObject(existingPrimaryObj[secondaryType]),
                     },
                   },
                 },
@@ -555,13 +637,15 @@ export const createViewConfigStore = (initialLoaders, initialConfig): ((...args:
             ...viewObj,
             coordinationScopes: {
               ...viewObj.coordinationScopes,
+              // A view may map a meta-coordination type to a single scope name,
+              // which must not be spread into its characters.
               [CoordinationType.META_COORDINATION_SCOPES]: [
-                ...(coordinationScopes[CoordinationType.META_COORDINATION_SCOPES] || []),
-                ...(viewObj.coordinationScopes[CoordinationType.META_COORDINATION_SCOPES] || []),
+                ...toScopeArray(coordinationScopes[CoordinationType.META_COORDINATION_SCOPES]),
+                ...toScopeArray(viewObj.coordinationScopes?.[CoordinationType.META_COORDINATION_SCOPES]),
               ],
               [CoordinationType.META_COORDINATION_SCOPES_BY]: [
-                ...(coordinationScopes[CoordinationType.META_COORDINATION_SCOPES_BY] || []),
-                ...(viewObj.coordinationScopes[CoordinationType.META_COORDINATION_SCOPES_BY] || []),
+                ...toScopeArray(coordinationScopes[CoordinationType.META_COORDINATION_SCOPES_BY]),
+                ...toScopeArray(viewObj.coordinationScopes?.[CoordinationType.META_COORDINATION_SCOPES_BY]),
               ],
             },
           };
@@ -583,7 +667,7 @@ export const createViewConfigStore = (initialLoaders, initialConfig): ((...args:
     mostRecentConfigSource: 'internal',
   })),
   removeImageChannelInMetaCoordinationScopes: (coordinationScopesRaw, layerScope, channelScope) => set((state) => {
-    const { coordinationSpace } = state.viewConfig;
+    const { coordinationSpace = {} } = state.viewConfig;
     return {
       viewConfig: {
         ...state.viewConfig,
@@ -598,7 +682,7 @@ export const createViewConfigStore = (initialLoaders, initialConfig): ((...args:
     };
   }),
   addImageChannelInMetaCoordinationScopes: (coordinationScopesRaw, layerScope) => set((state) => {
-    const { coordinationSpace } = state.viewConfig;
+    const { coordinationSpace = {} } = state.viewConfig;
     return {
       viewConfig: {
         ...state.viewConfig,
@@ -626,7 +710,7 @@ export const createViewConfigStore = (initialLoaders, initialConfig): ((...args:
       .slice()
       .map(componentProps => ({
         ...componentProps,
-        ...newComponentProps[componentProps.uid],
+        ...(componentProps.uid !== undefined ? newComponentProps[componentProps.uid] : undefined),
       }));
     return {
       viewConfig: {
@@ -643,9 +727,11 @@ export const createViewConfigStore = (initialLoaders, initialConfig): ((...args:
  * matching all coordination scopes.
  * @returns The components' layout.
  */
-export const useComponentLayout = (component, scopes, coordinationScopes): Record<string, unknown> => useViewConfigStoreShallow(
+export const useComponentLayout = (
+  component: string, scopes: string[], coordinationScopes: CoordinationScopes,
+): ViewConfigView[] => useViewConfigStoreShallow(
   state => state.viewConfig.layout.filter(l => l.component === component).filter(
-    l => scopes.every(scope => l.coordinationScopes[scope]
+    l => scopes.every(scope => l.coordinationScopes?.[scope]
           === coordinationScopes[scope]),
   ),
 );
@@ -662,7 +748,7 @@ export const useComponentLayout = (component, scopes, coordinationScopes): Recor
  * though so they live here.
  * @returns The useStore hook.
  */
-export const createAuxiliaryStore = (): ((...args: unknown[]) => unknown) => create(set => ({
+export const createAuxiliaryStore = () => create<AuxiliaryStoreState>()(set => ({
   auxiliaryStore: null,
   setCoordinationValue: ({ parameter, scope, value }) => set(state => ({
     auxiliaryStore: {
@@ -680,7 +766,12 @@ export const createAuxiliaryStore = (): ((...args: unknown[]) => unknown) => cre
  * which is required for tooltip / crossover elements.
  * @returns The useStore hook.
  */
-const useHoverStore = create(set => ({
+type HoverStoreState = {
+  componentHover: string | null | undefined;
+  setComponentHover: (componentHover?: string | null) => void;
+};
+
+const useHoverStore = create<HoverStoreState>()(set => ({
   // Components may need to know if they are the "hover source"
   // for tooltip interactions. This value should be a unique
   // component ID, such as its index in the view config layout.
@@ -693,7 +784,12 @@ const useHoverStore = create(set => ({
  * related to app warning messages.
  * @returns The useStore hook.
  */
-const useWarnStore = create(set => ({
+type WarnStoreState = {
+  warning: string | null;
+  setWarning: (warning: string | null) => void;
+};
+
+const useWarnStore = create<WarnStoreState>()(set => ({
   // Want a global state to collect warning messages
   // that occur anywhere in the app.
   warning: null,
@@ -706,7 +802,13 @@ const useWarnStore = create(set => ({
  * which are required for tooltip / crossover elements.
  * @returns The useStore hook.
  */
-const useViewInfoStore = create(set => ({
+type ViewInfoStoreState = {
+  // Each view type defines the shape of its own view info object.
+  viewInfo: Record<string, unknown>;
+  setComponentViewInfo: (uuid: string, viewInfo: unknown) => void;
+};
+
+const useViewInfoStore = create<ViewInfoStoreState>()(set => ({
   // The viewInfo object is a mapping from
   // component IDs to component view info objects.
   // Each view info object must have a project() function.
@@ -725,8 +827,13 @@ const useViewInfoStore = create(set => ({
  * resize event.
  * @returns The useStore hook.
  */
-const useGridSizeStore = create(set => ({
-  resizeCount: {},
+type GridSizeStoreState = {
+  resizeCount: number;
+  incrementResizeCount: () => void;
+};
+
+const useGridSizeStore = create<GridSizeStoreState>()(set => ({
+  resizeCount: 0,
   incrementResizeCount: () => set(state => ({
     resizeCount: state.resizeCount + 1,
   })),
@@ -744,7 +851,11 @@ const useGridSizeStore = create(set => ({
  * values which the view defines directly. Optional.
  * @returns Object containing all coordination values.
  */
-export function useInitialCoordination(parameters: string[], coordinationScopes: Record<string, unknown>, coordinationValues: Record<string, unknown>): Record<string, unknown> {
+export function useInitialCoordination(
+  parameters: string[],
+  coordinationScopes: CoordinationScopes,
+  coordinationValues?: Record<string, unknown>,
+): Record<string, unknown> {
   const values = useViewConfigStoreShallow((state) => {
     const { coordinationSpace } = state.initialViewConfig;
     return Object.fromEntries(parameters.map((parameter) => {
@@ -753,7 +864,7 @@ export function useInitialCoordination(parameters: string[], coordinationScopes:
         return [parameter, coordinationValues[parameter]];
       }
       if (coordinationSpace && coordinationSpace[parameter]) {
-        const value = coordinationSpace[parameter][coordinationScopes[parameter]];
+        const value = coordinationSpace[parameter][scopeKey(coordinationScopes[parameter])];
         return [parameter, value];
       }
       return [parameter, undefined];
@@ -782,7 +893,12 @@ export function useInitialCoordination(parameters: string[], coordinationScopes:
  * functions for the values in `values`, named with a "set"
  * prefix.
  */
-export function useCoordination(parameters: string[], coordinationScopes: Record<string, unknown>, coordinationValues: Record<string, unknown>, viewUid: string): [Record<string, unknown>, Record<string, (value: unknown) => void>] {
+export function useCoordination(
+  parameters: string[],
+  coordinationScopes: CoordinationScopes,
+  coordinationValues?: Record<string, unknown>,
+  viewUid?: string,
+): [Record<string, unknown>, Record<string, (value: unknown) => void>] {
   const setCoordinationValue = useViewConfigStore(state => state.setCoordinationValue);
 
   const values = useViewConfigStoreShallow((state) => {
@@ -795,7 +911,7 @@ export function useCoordination(parameters: string[], coordinationScopes: Record
       if (coordinationSpace) {
         const parameterScope = getParameterScope(parameter, coordinationScopes);
         if (coordinationSpace && coordinationSpace[parameter]) {
-          const value = coordinationSpace[parameter][parameterScope];
+          const value = coordinationSpace[parameter][scopeKey(parameterScope)];
           return [parameter, value];
         }
       }
@@ -805,7 +921,7 @@ export function useCoordination(parameters: string[], coordinationScopes: Record
 
   const setters = useMemo(() => Object.fromEntries(parameters.map((parameter) => {
     const setterName = `set${capitalize(parameter)}`;
-    const setterFunc = value => setCoordinationValue({
+    const setterFunc = (value: unknown) => setCoordinationValue({
       parameter,
       coordinationScopes,
       viewUid,
@@ -818,14 +934,16 @@ export function useCoordination(parameters: string[], coordinationScopes: Record
   return [values, setters];
 }
 
-export function useMultiCoordinationScopes(parameter, coordinationScopes) {
+export function useMultiCoordinationScopes(parameter: string, coordinationScopes: CoordinationScopes) {
   return useMemo(() => {
     const scopes = coordinationScopes[parameter];
     return Array.isArray(scopes) ? scopes : [scopes];
   }, [parameter, coordinationScopes]);
 }
 
-export function useMultiCoordinationScopesNonNull(parameter, coordinationScopes) {
+export function useMultiCoordinationScopesNonNull(
+  parameter: string, coordinationScopes: CoordinationScopes,
+) {
   const scopes = getParameterScope(parameter, coordinationScopes);
 
   // Return array of coordination scopes,
@@ -839,7 +957,7 @@ export function useMultiCoordinationScopesNonNull(parameter, coordinationScopes)
     const scopesArr = Array.isArray(scopes) ? scopes : [scopes];
     return scopesArr.filter((scope) => {
       if (parameterSpace) {
-        const value = parameterSpace[scope];
+        const value = parameterSpace[scopeKey(scope)];
         return value !== null;
       }
       return false;
@@ -849,8 +967,11 @@ export function useMultiCoordinationScopesNonNull(parameter, coordinationScopes)
 }
 
 export function useMultiCoordinationScopesSecondary(
-  parameter, byType, coordinationScopes, coordinationScopesBy,
-) {
+  parameter: string,
+  byType: string,
+  coordinationScopes: CoordinationScopes,
+  coordinationScopesBy: CoordinationScopesBy | undefined,
+): [string[], Record<string, (string | undefined)[]>] {
   return useMemo(() => {
     const scopes = getParameterScope(byType, coordinationScopes);
     if (scopes && coordinationScopesBy?.[byType]?.[parameter]) {
@@ -879,8 +1000,11 @@ export function useMultiCoordinationScopesSecondary(
 }
 
 export function useMultiCoordinationScopesSecondaryNonNull(
-  parameter, byType, coordinationScopes, coordinationScopesBy,
-) {
+  parameter: string,
+  byType: string,
+  coordinationScopes: CoordinationScopes,
+  coordinationScopesBy: CoordinationScopesBy | undefined,
+): [string[], Record<string, (string | undefined)[]>] {
   const scopes = getParameterScope(byType, coordinationScopes);
 
   const parameterSpace = useViewConfigStoreShallow((state) => {
@@ -897,7 +1021,7 @@ export function useMultiCoordinationScopesSecondaryNonNull(
       const scopesArr = Array.isArray(scopes) ? scopes : [scopes];
       const scopesNonNull = scopesArr.filter((scope) => {
         if (byTypeSpace) {
-          const value = byTypeSpace[scope];
+          const value = byTypeSpace[scopeKey(scope)];
           return value !== null;
         }
         return false;
@@ -909,7 +1033,7 @@ export function useMultiCoordinationScopesSecondaryNonNull(
           : [secondaryScopes];
         const secondaryScopesNonNull = secondaryScopesArr.filter((innerScope) => {
           if (parameterSpace) {
-            const value = parameterSpace[innerScope];
+            const value = parameterSpace[scopeKey(innerScope)];
             return value !== null;
           }
           return false;
@@ -922,7 +1046,7 @@ export function useMultiCoordinationScopesSecondaryNonNull(
       const scopesArr = Array.isArray(scopes) ? scopes : [scopes];
       const scopesNonNull = scopesArr.filter((scope) => {
         if (byTypeSpace) {
-          const value = byTypeSpace[scope];
+          const value = byTypeSpace[scopeKey(scope)];
           return value !== null;
         }
         return false;
@@ -934,7 +1058,7 @@ export function useMultiCoordinationScopesSecondaryNonNull(
           : [secondaryScopes];
         const secondaryScopesNonNull = secondaryScopesArr.filter((innerScope) => {
           if (parameterSpace) {
-            const value = parameterSpace[innerScope];
+            const value = parameterSpace[scopeKey(innerScope)];
             return value !== null;
           }
           return false;
@@ -946,7 +1070,7 @@ export function useMultiCoordinationScopesSecondaryNonNull(
   }, [parameter, byType, scopes, coordinationScopes, coordinationScopesBy, parameterSpace, byTypeSpace]);
 }
 
-export function useMultiCoordinationValues(parameter, coordinationScopes) {
+export function useMultiCoordinationValues(parameter: string, coordinationScopes: CoordinationScopes) {
   const scopes = getParameterScope(parameter, coordinationScopes);
 
   // Mapping from dataset coordination scope name to dataset uid
@@ -956,12 +1080,11 @@ export function useMultiCoordinationValues(parameter, coordinationScopes) {
     const scopesArr = Array.isArray(scopes) ? scopes : [scopes];
     return Object.fromEntries(scopesArr.map((scope) => {
       if (coordinationSpace && coordinationSpace[parameter]) {
-        const value = coordinationSpace[parameter][scope];
+        const value = coordinationSpace[parameter][scopeKey(scope)];
         return [scope, value];
       }
       return [scope, undefined];
-      // eslint-disable-next-line no-unused-vars
-    }).filter(([k, v]) => v !== undefined));
+    }).filter(([, v]) => v !== undefined));
   });
 
   return vals;
@@ -972,7 +1095,7 @@ export function useMultiCoordinationValues(parameter, coordinationScopes) {
  * @param coordinationScopes The coordination scope mapping object for a view.
  * @returns Mapping from dataset coordination scope names to dataset UIDs.
  */
-export function useDatasetUids(coordinationScopes: Record<string, unknown>): Record<string, unknown> {
+export function useDatasetUids(coordinationScopes: CoordinationScopes): Record<string, unknown> {
   return useMultiCoordinationValues(CoordinationType.DATASET, coordinationScopes);
 }
 
@@ -995,13 +1118,18 @@ export function useDatasetUids(coordinationScopes: Record<string, unknown>): Rec
  * setter functions.
  */
 export function useComplexCoordination(
-  parameters: string[], coordinationScopes: Record<string, unknown>, coordinationScopesBy: Record<string, unknown>, byType: string, coordinationValues: Record<string, unknown>, viewUid: string,
-): unknown[] {
+  parameters: string[],
+  coordinationScopes: CoordinationScopes,
+  coordinationScopesBy: CoordinationScopesBy | undefined,
+  byType: string,
+  coordinationValues?: Record<string, unknown>,
+  viewUid?: string,
+): [CoordinationValuesByScope, CoordinationSettersByScope] {
   const setCoordinationValue = useViewConfigStore(state => state.setCoordinationValue);
 
   const parameterSpaces = useViewConfigStoreShallow((state) => {
     const { coordinationSpace } = state.viewConfig;
-    return parameters.map(parameter => coordinationSpace[parameter]);
+    return parameters.map(parameter => coordinationSpace?.[parameter]);
   });
 
   const values = useMemo(() => {
@@ -1031,12 +1159,12 @@ export function useComplexCoordination(
               coordinationScopesBy,
             );
             if (parameterScope) {
-              const value = parameterSpace[parameterScope];
+              const value = parameterSpace[scopeKey(parameterScope)];
               return [parameter, value];
             }
             // Fall back to global scope for this parameter.
             const globalParameterScope = getParameterScope(parameter, coordinationScopes);
-            const globalValue = parameterSpace[globalParameterScope];
+            const globalValue = parameterSpace[scopeKey(globalParameterScope)];
             return [parameter, globalValue];
           }
           return [parameter, undefined];
@@ -1055,7 +1183,7 @@ export function useComplexCoordination(
       return Object.fromEntries(typeScopesArr.map((datasetScope) => {
         const datasetSetters = Object.fromEntries(parameters.map((parameter) => {
           const setterName = `set${capitalize(parameter)}`;
-          const setterFunc = value => setCoordinationValue({
+          const setterFunc = (value: unknown) => setCoordinationValue({
             parameter,
             byType,
             typeScope: datasetScope,
@@ -1083,7 +1211,7 @@ export function useComplexCoordination(
  * @param coordinationScopes The original coordinationScopes passed to the view.
  * @returns The coordinationScopes after filling in with meta-coordinationScopes.
  */
-export function useCoordinationScopes(coordinationScopes: Record<string, unknown>): Record<string, unknown> {
+export function useCoordinationScopes(coordinationScopes: CoordinationScopes): CoordinationScopes {
   const metaSpace = useViewConfigStoreShallow((state) => {
     const { coordinationSpace } = state.viewConfig;
     return coordinationSpace?.[CoordinationType.META_COORDINATION_SCOPES];
@@ -1107,7 +1235,9 @@ export function useCoordinationScopes(coordinationScopes: Record<string, unknown
  * @param coordinationScopesBy The original coordinationScopesBy passed to the view.
  * @returns The coordinationScopesBy after filling in with meta-coordinationScopesBy.
  */
-export function useCoordinationScopesBy(coordinationScopes: Record<string, unknown>, coordinationScopesBy: Record<string, unknown>): Record<string, unknown> {
+export function useCoordinationScopesBy(
+  coordinationScopes: CoordinationScopes, coordinationScopesBy: CoordinationScopesBy,
+): CoordinationScopesBy {
   const metaSpaceBy = useViewConfigStoreShallow((state) => {
     const { coordinationSpace } = state.viewConfig;
     return coordinationSpace?.[CoordinationType.META_COORDINATION_SCOPES_BY];
@@ -1128,7 +1258,9 @@ export function useCoordinationScopesBy(coordinationScopes: Record<string, unkno
  * corresponding layout entry (i.e., prior to accounting for meta-coordination).
  * @param viewUid The view of interest.
  */
-export function useRawViewMapping(viewUid: string): [coordinationScopes, coordinationScopesBy, coordinationValues] {
+export function useRawViewMapping(viewUid: string): [
+  CoordinationScopes | undefined, CoordinationScopesBy | undefined, Record<string, unknown> | undefined,
+] {
   const viewObj = useViewConfigStoreShallow((state) => {
     const { layout } = state.viewConfig;
     return layout.find(l => l.uid === viewUid);
@@ -1138,7 +1270,7 @@ export function useRawViewMapping(viewUid: string): [coordinationScopes, coordin
     viewObj?.coordinationScopes,
     viewObj?.coordinationScopesBy,
     viewObj?.coordinationValues,
-  ]), [viewObj]);
+  ] as const), [viewObj]);
 }
 
 /**
@@ -1148,7 +1280,9 @@ export function useRawViewMapping(viewUid: string): [coordinationScopes, coordin
  * so they are not affected by meta-coordination.
  * @param viewUid The view of interest.
  */
-export function useViewMapping(viewUid: string): [coordinationScopes, coordinationScopesBy, coordinationValues] {
+export function useViewMapping(viewUid: string): [
+  CoordinationScopes, CoordinationScopesBy, Record<string, unknown> | undefined,
+] {
   const [
     coordinationScopesRaw, coordinationScopesByRaw, coordinationValues,
   ] = useRawViewMapping(viewUid);
@@ -1178,10 +1312,15 @@ export function useViewMapping(viewUid: string): [coordinationScopes, coordinati
  * @returns The results of useComplexCoordination.
  */
 export function useComplexCoordinationSecondary(
-  parameters: string[], coordinationScopes, coordinationScopesBy: Record<string, unknown>, primaryType: string, secondaryType: string,
-  coordinationValues: Record<string, unknown>, viewUid: string,
-) {
-  const coordinationScopesFake = useMemo(() => {
+  parameters: string[],
+  coordinationScopes: CoordinationScopes,
+  coordinationScopesBy: CoordinationScopesBy | undefined,
+  primaryType: string,
+  secondaryType: string,
+  coordinationValues?: Record<string, unknown>,
+  viewUid?: string,
+): [Record<string, CoordinationValuesByScope>, Record<string, CoordinationSettersByScope>] {
+  const coordinationScopesFake = useMemo((): CoordinationScopes => {
     if (coordinationScopesBy?.[primaryType]?.[secondaryType]) {
       return {
         ...coordinationScopes, // TODO: this is needed for falling back to view-level coordination scopes, but does it affect performance?
@@ -1205,18 +1344,19 @@ export function useComplexCoordinationSecondary(
   );
   const nestedValues = useMemo(() => {
     // Re-nest
-    const result = {};
+    const result: Record<string, CoordinationValuesByScope> = {};
     if (coordinationScopesBy?.[primaryType]?.[secondaryType]) {
       Object.entries(coordinationScopesBy[primaryType][secondaryType])
         .forEach(([layerScope, channelScopes]) => {
-          result[layerScope] = {};
-          channelScopes.forEach((channelScope) => {
-            result[layerScope][channelScope] = flatValues[channelScope];
+          const layerResult: CoordinationValuesByScope = {};
+          toScopeArray(channelScopes).forEach((channelScope) => {
+            layerResult[channelScope] = flatValues[channelScope];
           });
+          result[layerScope] = layerResult;
         });
     } else if (coordinationScopes?.[secondaryType] && Array.isArray(coordinationScopes[secondaryType])) {
       // Re-nesting for fallback case.
-      const layerScopes = coordinationScopes[primaryType];
+      const layerScopes = toScopeArray(coordinationScopes[primaryType]);
       layerScopes.forEach((layerScope) => {
         // eslint-disable-next-line prefer-destructuring
         result[layerScope] = flatValues;
@@ -1226,18 +1366,19 @@ export function useComplexCoordinationSecondary(
   }, [flatValues]);
   const nestedSetters = useMemo(() => {
     // Re-nest
-    const result = {};
+    const result: Record<string, CoordinationSettersByScope> = {};
     if (coordinationScopesBy?.[primaryType]?.[secondaryType]) {
       Object.entries(coordinationScopesBy[primaryType][secondaryType])
         .forEach(([layerScope, channelScopes]) => {
-          result[layerScope] = {};
-          channelScopes.forEach((channelScope) => {
-            result[layerScope][channelScope] = flatSetters[channelScope];
+          const layerResult: CoordinationSettersByScope = {};
+          toScopeArray(channelScopes).forEach((channelScope) => {
+            layerResult[channelScope] = flatSetters[channelScope];
           });
+          result[layerScope] = layerResult;
         });
     } else if (coordinationScopes?.[secondaryType] && Array.isArray(coordinationScopes[secondaryType])) {
       // Re-nesting for fallback case.
-      const layerScopes = coordinationScopes[primaryType];
+      const layerScopes = toScopeArray(coordinationScopes[primaryType]);
       layerScopes.forEach((layerScope) => {
         // eslint-disable-next-line prefer-destructuring
         result[layerScope] = flatSetters;
@@ -1261,14 +1402,16 @@ export function useComplexCoordinationSecondary(
  * and cSetters is a mapping from coordination scope name to { setCoordinationType }
  * setter functions.
  */
-export function useMultiDatasetCoordination(parameters: string[], coordinationScopes: Record<string, unknown>, coordinationScopesBy: Record<string, unknown>): unknown[] {
+export function useMultiDatasetCoordination(
+  parameters: string[], coordinationScopes: CoordinationScopes, coordinationScopesBy?: CoordinationScopesBy,
+) {
   return useComplexCoordination(
     parameters, coordinationScopes, coordinationScopesBy,
     CoordinationType.DATASET,
   );
 }
 
-const AUXILIARY_COORDINATION_TYPES_MAP = {
+const AUXILIARY_COORDINATION_TYPES_MAP: Record<string, string[]> = {
   spatialImageLayer: ['imageLayerCallbacks', 'areLoadingImageChannels'],
   spatialSegmentationLayer: ['segmentationLayerCallbacks', 'areLoadingSegmentationChannels'],
   spatialAcceleratedVolumeLoadingProgress: ['volumeLoadingProgress'],
@@ -1283,8 +1426,8 @@ const AUXILIARY_COORDINATION_TYPES_MAP = {
  * @returns Mapping of coordination types
  * to new scope names for the auxiliary store.
  */
-const mapCoordinationScopes = (coordinationScopes: Record<string, unknown>): Record<string, unknown> => {
-  const newCoordinationScopes = {};
+const mapCoordinationScopes = (coordinationScopes: CoordinationScopes): CoordinationScopes => {
+  const newCoordinationScopes: CoordinationScopes = {};
   Object.keys(coordinationScopes).forEach((key) => {
     const newCoordinationTypes = AUXILIARY_COORDINATION_TYPES_MAP[key] || [];
     newCoordinationTypes.forEach((coordinationType) => {
@@ -1294,7 +1437,7 @@ const mapCoordinationScopes = (coordinationScopes: Record<string, unknown>): Rec
   return newCoordinationScopes;
 };
 
-const mapParameters = parameters => parameters
+const mapParameters = (parameters: string[]) => parameters
   .map(parameter => AUXILIARY_COORDINATION_TYPES_MAP[parameter]).filter(Boolean).flat();
 
 /**
@@ -1313,7 +1456,9 @@ const mapParameters = parameters => parameters
  * functions for the values in `values`, named with a "set"
  * prefix.
  */
-export function useAuxiliaryCoordination(parameters: string[], coordinationScopes: Record<string, unknown>): unknown[] {
+export function useAuxiliaryCoordination(
+  parameters: string[], coordinationScopes: CoordinationScopes,
+): [Record<string, unknown>, Record<string, (value: unknown) => void>] {
   const setCoordinationValue = useAuxiliaryStore(state => state.setCoordinationValue);
   const mappedCoordinationScopes = mapCoordinationScopes(coordinationScopes);
   const mappedParameters = mapParameters(parameters);
@@ -1321,7 +1466,7 @@ export function useAuxiliaryCoordination(parameters: string[], coordinationScope
     const { auxiliaryStore } = state;
     return Object.fromEntries(mappedParameters.map((parameter) => {
       if (auxiliaryStore && auxiliaryStore[parameter]) {
-        const value = auxiliaryStore[parameter][mappedCoordinationScopes[parameter]];
+        const value = auxiliaryStore[parameter][scopeKey(mappedCoordinationScopes[parameter])];
         return [parameter, value];
       }
       return [parameter, undefined];
@@ -1329,9 +1474,9 @@ export function useAuxiliaryCoordination(parameters: string[], coordinationScope
   });
   const setters = useMemo(() => Object.fromEntries(mappedParameters.map((parameter) => {
     const setterName = `set${capitalize(parameter)}`;
-    const setterFunc = value => setCoordinationValue({
+    const setterFunc = (value: unknown) => setCoordinationValue({
       parameter,
-      scope: mappedCoordinationScopes[parameter],
+      scope: scopeKey(mappedCoordinationScopes[parameter]),
       value,
     });
     return [setterName, setterFunc];
@@ -1347,7 +1492,7 @@ export function useAuxiliaryCoordination(parameters: string[], coordinationScope
  * @returns The loaders object
  * in the `useViewConfigStore` store.
  */
-export function useLoaders(): Record<string, unknown> {
+export function useLoaders(): Loaders {
   return useViewConfigStore(state => state.loaders);
 }
 
@@ -1364,7 +1509,9 @@ export function useLoaders(): Record<string, unknown> {
  * values.
  * @returns The matching loader instance or `null`.
  */
-export function getMatchingLoader(loaders: Record<string, unknown>, dataset: string, dataType: string, viewCoordinationValues: Record<string, unknown>) {
+export function getMatchingLoader(
+  loaders: Loaders, dataset: string, dataType: string, viewCoordinationValues: Record<string, unknown>,
+) {
   if (!loaders[dataset]) {
     return null;
   }
@@ -1394,7 +1541,9 @@ export function getMatchingLoader(loaders: Record<string, unknown>, dataset: str
  * values.
  * @returns The matching loader instance or `null`.
  */
-export function useMatchingLoader(loaders: Record<string, unknown>, dataset: string, dataType: string, viewCoordinationValues: Record<string, unknown>) {
+export function useMatchingLoader(
+  loaders: Loaders, dataset: string, dataType: string, viewCoordinationValues: Record<string, unknown>,
+) {
   return useMemo(() => getMatchingLoader(
     loaders, dataset, dataType, viewCoordinationValues,
   ), [loaders, dataset, dataType, viewCoordinationValues]);
@@ -1406,7 +1555,7 @@ export function useMatchingLoader(loaders: Record<string, unknown>, dataset: str
  * @returns The layout array
  * in the `useViewConfigStore` store.
  */
-export function useLayout(): Record<string, unknown>[] {
+export function useLayout(): ViewConfigView[] {
   return useViewConfigStore(state => state.viewConfig?.layout);
 }
 
@@ -1416,7 +1565,7 @@ export function useLayout(): Record<string, unknown>[] {
  * @returns The remove component function
  * in the `useViewInfoStore` store.
  */
-export function useRemoveComponent(): ((...args: unknown[]) => unknown) {
+export function useRemoveComponent() {
   return useViewConfigStore(state => state.removeComponent);
 }
 
@@ -1426,7 +1575,7 @@ export function useRemoveComponent(): ((...args: unknown[]) => unknown) {
  * @returns The remove component function
  * in the `useViewInfoStore` store.
  */
-export function useRemoveImageChannelInMetaCoordinationScopes(): ((...args: unknown[]) => unknown) {
+export function useRemoveImageChannelInMetaCoordinationScopes() {
   return useViewConfigStore(state => state.removeImageChannelInMetaCoordinationScopes);
 }
 
@@ -1436,7 +1585,7 @@ export function useRemoveImageChannelInMetaCoordinationScopes(): ((...args: unkn
  * @returns The remove component function
  * in the `useViewInfoStore` store.
  */
-export function useAddImageChannelInMetaCoordinationScopes(): ((...args: unknown[]) => unknown) {
+export function useAddImageChannelInMetaCoordinationScopes() {
   return useViewConfigStore(state => state.addImageChannelInMetaCoordinationScopes);
 }
 
@@ -1446,7 +1595,7 @@ export function useAddImageChannelInMetaCoordinationScopes(): ((...args: unknown
  * @returns The set component props function
  * in the `useViewInfoStore` store.
  */
-export function useChangeLayout(): ((...args: unknown[]) => unknown) {
+export function useChangeLayout() {
   return useViewConfigStore(state => state.changeLayout);
 }
 
@@ -1456,7 +1605,7 @@ export function useChangeLayout(): ((...args: unknown[]) => unknown) {
  * @returns The loaders setter function
  * in the `useViewConfigStore` store.
  */
-export function useSetLoaders(): ((...args: unknown[]) => unknown) {
+export function useSetLoaders() {
   return useViewConfigStore(state => state.setLoaders);
 }
 
@@ -1466,8 +1615,15 @@ export function useSetLoaders(): ((...args: unknown[]) => unknown) {
  * @returns The loaders setter function
  * in the `useViewConfigStore` store.
  */
-export function useMergeCoordination(): ((...args: unknown[]) => unknown) {
+export function useMergeCoordination() {
   return useViewConfigStore(state => state.mergeCoordination);
+}
+
+/** The annotation story and frame which were last applied to a view. */
+type AppliedAnnotationFrame = { storyUid?: string; frameUid?: string };
+
+function isAnnotationStory(value: unknown): value is AnnotationStory {
+  return isPlainObject(value) && (value.frames === undefined || Array.isArray(value.frames));
 }
 
 const ANNOTATION_FRAME_COORDINATION_TYPES = [
@@ -1498,8 +1654,12 @@ const ANNOTATION_FRAME_COORDINATION_TYPES = [
  * @returns The { frameCoordinationValues, scopePrefix } to apply, or null.
  */
 export function getAnnotationFrameUpdate(
-  annotationStory: Record<string, unknown> | null, prevFrameIndex: number | null | undefined, annotationFrameIndex: number | null, viewUid: string, prevAppliedFrame: Record<string, unknown> | null | undefined,
-): Record<string, unknown> | null {
+  annotationStory: AnnotationStory | null | undefined,
+  prevFrameIndex: number | null | undefined,
+  annotationFrameIndex: number | null | undefined,
+  viewUid: string,
+  prevAppliedFrame?: AppliedAnnotationFrame | null,
+): { frameCoordinationValues: Record<string, unknown>; scopePrefix: string } | null {
   if (typeof annotationFrameIndex !== 'number') {
     if (typeof prevFrameIndex === 'number') {
       return {
@@ -1517,7 +1677,7 @@ export function getAnnotationFrameUpdate(
   const frameCoordinationValues = getAnnotationFrameCoordinationValues(
     annotationStory, annotationFrameIndex, viewUid,
   );
-  const isSameFrame = prevAppliedFrame?.storyUid === annotationStory.uid
+  const isSameFrame = prevAppliedFrame?.storyUid === annotationStory?.uid
     && prevAppliedFrame?.frameUid === frame.uid;
   if (isSameFrame) {
     return {
@@ -1533,7 +1693,7 @@ export function getAnnotationFrameUpdate(
       [CoordinationType.ANNOTATION_SHAPES]: null,
       ...frameCoordinationValues,
     },
-    scopePrefix: `annotation_${annotationStory.uid}_${frame.uid}_${viewUid}_`,
+    scopePrefix: `annotation_${annotationStory?.uid}_${frame.uid}_${viewUid}_`,
   };
 }
 
@@ -1551,20 +1711,26 @@ export function getAnnotationFrameUpdate(
  * after accounting for meta-coordination.
  * @param coordinationValues Values which the view defines directly. Optional.
  */
-export function useAnnotationFrameCoordination(viewUid: string, coordinationScopes: Record<string, unknown>, coordinationValues: Record<string, unknown>) {
+export function useAnnotationFrameCoordination(
+  viewUid: string, coordinationScopes: CoordinationScopes, coordinationValues?: Record<string, unknown>,
+) {
   const [{
-    annotationStory,
-    annotationFrameIndex,
+    annotationStory: annotationStoryValue,
+    annotationFrameIndex: annotationFrameIndexValue,
   }] = useCoordination(
     ANNOTATION_FRAME_COORDINATION_TYPES, coordinationScopes, coordinationValues,
   );
+  const annotationStory = isAnnotationStory(annotationStoryValue) ? annotationStoryValue : null;
+  const annotationFrameIndex = typeof annotationFrameIndexValue === 'number'
+    ? annotationFrameIndexValue
+    : null;
   const applyAnnotationFrameCoordination = useViewConfigStore(
     state => state.applyAnnotationFrameCoordination,
   );
   // Track the previously-applied frame index, to detect when the frame index becomes null.
-  const prevFrameIndexRef = useRef(undefined);
+  const prevFrameIndexRef = useRef<number | null | undefined>(undefined);
   // Track the previously-applied frame, to detect in-place edits of the story.
-  const prevAppliedFrameRef = useRef(null);
+  const prevAppliedFrameRef = useRef<AppliedAnnotationFrame | null>(null);
 
   useEffect(() => {
     const update = getAnnotationFrameUpdate(
@@ -1576,7 +1742,7 @@ export function useAnnotationFrameCoordination(viewUid: string, coordinationScop
       ? annotationStory?.frames?.[annotationFrameIndex]
       : null;
     prevAppliedFrameRef.current = frame
-      ? { storyUid: annotationStory.uid, frameUid: frame.uid }
+      ? { storyUid: annotationStory?.uid, frameUid: frame.uid }
       : null;
     if (update) {
       applyAnnotationFrameCoordination({ viewUid, ...update });
@@ -1594,7 +1760,7 @@ export function useAnnotationFrameCoordination(viewUid: string, coordinationScop
  * @returns The view config object
  * in the `useViewConfigStore` store.
  */
-export function useViewConfig(): Record<string, unknown> {
+export function useViewConfig(): ViewConfig {
   return useViewConfigStore(state => state.viewConfig);
 }
 
@@ -1604,7 +1770,7 @@ export function useViewConfig(): Record<string, unknown> {
  * @returns The view config setter function
  * in the `useViewConfigStore` store.
  */
-export function useSetViewConfig(viewConfigStoreApi): ((...args: unknown[]) => unknown) {
+export function useSetViewConfig(viewConfigStoreApi: ViewConfigStore) {
   const setViewConfigRef = useRef(viewConfigStoreApi.getState().setViewConfig);
   const setViewConfig = setViewConfigRef.current;
   return setViewConfig;
@@ -1616,7 +1782,7 @@ export function useSetViewConfig(viewConfigStoreApi): ((...args: unknown[]) => u
  * @returns The hovered component ID
  * in the `useHoverStore` store.
  */
-export function useComponentHover(): number {
+export function useComponentHover() {
   return useHoverStore(state => state.componentHover);
 }
 
@@ -1626,7 +1792,7 @@ export function useComponentHover(): number {
  * @returns The component hover setter function
  * in the `useHoverStore` store.
  */
-export function useSetComponentHover(): ((...args: unknown[]) => unknown) {
+export function useSetComponentHover() {
   return useHoverStore(state => state.setComponentHover);
 }
 
@@ -1636,7 +1802,7 @@ export function useSetComponentHover(): ((...args: unknown[]) => unknown) {
  * @returns The warning message
  * in the `useWarnStore` store.
  */
-export function useWarning(): string {
+export function useWarning() {
   return useWarnStore(state => state.warning);
 }
 
@@ -1646,7 +1812,7 @@ export function useWarning(): string {
  * @returns The warning setter function
  * in the `useWarnStore` store.
  */
-export function useSetWarning(): ((...args: unknown[]) => unknown) {
+export function useSetWarning() {
   return useWarnStore(state => state.setWarning);
 }
 
@@ -1656,7 +1822,7 @@ export function useSetWarning(): ((...args: unknown[]) => unknown) {
  * @returns The view info object for the component
  * in the `useViewInfoStore` store.
  */
-export function useComponentViewInfo(uuid): Record<string, unknown> {
+export function useComponentViewInfo(uuid: string) {
   return useViewInfoStore(useCallback(state => state.viewInfo[uuid], [uuid]));
 }
 
@@ -1666,10 +1832,10 @@ export function useComponentViewInfo(uuid): Record<string, unknown> {
  * @returns The component view info setter function
  * in the `useViewInfoStore` store.
  */
-export function useSetComponentViewInfo(uuid): ((...args: unknown[]) => unknown) {
+export function useSetComponentViewInfo(uuid: string) {
   const setViewInfoRef = useRef(useViewInfoStore.getState().setComponentViewInfo);
   const setComponentViewInfo = useCallback(
-    viewInfo => setViewInfoRef.current(uuid, viewInfo),
+    (viewInfo: unknown) => setViewInfoRef.current(uuid, viewInfo),
     [uuid],
   );
   return setComponentViewInfo;
@@ -1690,6 +1856,6 @@ export function useGridResize(): number {
  * @returns The grid resize count increment
  * function.
  */
-export function useEmitGridResize(): ((...args: unknown[]) => unknown) {
+export function useEmitGridResize() {
   return useGridSizeStore(state => state.incrementResizeCount);
 }

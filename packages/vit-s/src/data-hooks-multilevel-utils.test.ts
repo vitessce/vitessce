@@ -6,6 +6,7 @@ import {
   nestQueryResults,
   getQueryKeyScopeTuples,
 } from './data-hooks-multilevel-utils.js';
+import type { FeatureScopeInfo, ScopeInfo } from './data-hooks-multilevel-utils.js';
 
 describe('recursive data hook utilities for nesting and un-nesting multi-level queries', () => {
   describe('initializeNestedObject', () => {
@@ -38,7 +39,7 @@ describe('recursive data hook utilities for nesting and un-nesting multi-level q
   });
   describe('nestFeatureSelectionQueryResults', () => {
     it('should nest flat query results', () => {
-      const queryKeyScopeTuples = [
+      const queryKeyScopeTuples: [string[], FeatureScopeInfo][] = [
         [['someQueryKey', 'abc'], { levelScopes: ['a', 'b', 'c'], featureIndex: 0, numFeatures: 3 }],
         [['someQueryKey', 'abc'], { levelScopes: ['a', 'b', 'c'], featureIndex: 1, numFeatures: 3 }],
         [['someQueryKey', 'abd'], { levelScopes: ['a', 'b', 'd'], featureIndex: 0, numFeatures: 2 }],
@@ -80,7 +81,7 @@ describe('recursive data hook utilities for nesting and un-nesting multi-level q
   });
   describe('nestQueryResults', () => {
     it('should nest flat query results', () => {
-      const queryKeyScopeTuples = [
+      const queryKeyScopeTuples: [string[], ScopeInfo][] = [
         [['someQueryKey', 'abc'], { levelScopes: ['a', 'b', 'c'] }],
         [['someQueryKey', 'abd'], { levelScopes: ['a', 'b', 'd'] }],
       ];

@@ -1,4 +1,5 @@
 import { ViewType } from '@vitessce/constants-internal';
+import type { ViewConfig } from './view-config-types.js';
 
 /**
    * Method for converting an array with strings to a natural sentence,
@@ -6,7 +7,7 @@ import { ViewType } from '@vitessce/constants-internal';
    * @param arr Array with text items.
    * @returns Natural language sentence in the form of 'a, b and c', where a/b/c are items.
    */
-export function arrayToString(arr: unknown[]): string {
+export function arrayToString(arr: (string | undefined)[]): string {
   const arrF = arr.filter(item => item !== undefined);
   if (arrF.length === 0) {
     return '';
@@ -14,7 +15,7 @@ export function arrayToString(arr: unknown[]): string {
   if (arrF.length === 1) {
     return arrF[0];
   }
-  return `${arr.slice(0, -1).join(', ')} and ${arr.slice(-1)}`;
+  return `${arrF.slice(0, -1).join(', ')} and ${arrF.slice(-1)}`;
 }
 
 /**
@@ -44,7 +45,7 @@ export const ViewTypesToText = new Map([
    * @param config Vitessce config.
    * @returns Natural language sentence describing config (alt-text).
    */
-export function getAltText(config: Record<string, unknown>): string {
+export function getAltText(config: Pick<ViewConfig, 'layout'>): string {
   const componentList = config.layout.map(c => c.component);
   const altText = `Vitessce grid with ${componentList.length} views, including ${arrayToString(componentList.map(c => ViewTypesToText.get(c) || 'plugin view'))}.`;
   return altText;
