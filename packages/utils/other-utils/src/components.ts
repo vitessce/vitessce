@@ -5,14 +5,16 @@ export const DEFAULT_DARK_COLOR = [50, 50, 50];
 export const DEFAULT_LIGHT_COLOR = [200, 200, 200];
 export const DEFAULT_LIGHT2_COLOR = [235, 235, 235];
 
-export function getDefaultColor(theme: 'dark' | 'light' | 'light2') {
+export type Theme = 'dark' | 'light' | 'light2';
+
+export function getDefaultColor(theme: Theme) {
   // eslint-disable-next-line no-nested-ternary
   return theme === 'dark'
     ? DEFAULT_DARK_COLOR
     : (theme === 'light' ? DEFAULT_LIGHT_COLOR : DEFAULT_LIGHT2_COLOR);
 }
 
-export function getDefaultForegroundColor(theme: 'dark' | 'light' | 'light2') {
+export function getDefaultForegroundColor(theme: Theme) {
   return theme === 'dark'
     ? DEFAULT_LIGHT2_COLOR
     : DEFAULT_DARK_COLOR;

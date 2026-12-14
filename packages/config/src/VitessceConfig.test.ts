@@ -898,6 +898,23 @@ describe('src/api/VitessceConfig.js', () => {
       });
     });
 
+    it('can attach plain coordination scopes to a new meta coordination scope', () => {
+      const config = new VitessceConfig({
+        schemaVersion: '1.0.16',
+        name: 'My config',
+      });
+      const [zoomScope] = config.addCoordination(CoordinationType.EMBEDDING_ZOOM);
+      zoomScope.setValue(2);
+      const metaScope = config.addMetaCoordination();
+      metaScope.useCoordination(zoomScope);
+
+      const configJSON = config.toJSON();
+      expect(configJSON.coordinationSpace.metaCoordinationScopes).toEqual({
+        A: { embeddingZoom: 'A' },
+      });
+      expect(configJSON.coordinationSpace.embeddingZoom).toEqual({ A: 2 });
+    });
+
     it('can add a coordination scope using the link views convenience function', () => {
       const config = new VitessceConfig({
         schemaVersion: '1.0.4',

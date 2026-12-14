@@ -1,11 +1,56 @@
 import { isEqual } from 'lodash-es';
 import { Matrix4 } from 'math.gl';
 import { divide, compare, unit } from 'mathjs';
-import { VIEWER_PALETTE } from '@vitessce/utils';
+import type { Unit } from 'mathjs';
+import { VIEWER_PALETTE, getAllocationBudgetBytes } from '@vitessce/utils';
 import { GLOBAL_LABELS, DEFAULT_RASTER_LAYER_PROPS } from '@vitessce/constants-internal';
 import { log } from '@vitessce/globals';
+import type { CoordinateTransformation, NgffAxis, NgffDataset } from '@vitessce/types';
 import { getMultiSelectionStats } from './layer-controller.js';
+import type { RasterSource } from './layer-controller.js';
 import { DAG } from './dag.js';
+
+export type ImageSource = RasterSource & { dtype: string };
+export type ImageLoader = { data: ImageSource | ImageSource[] };
+
+// For images/labels, multiscales[0] from .zattrs.
+// For shapes/points, { axes, coordinateTransformations } from .zattrs.
+export type SpatialDataNgffMetadata = {
+  axes?: (string | NgffAxis)[];
+  coordinateTransformations?: CoordinateTransformation[];
+  datasets?: NgffDataset[];
+  name?: string;
+  version?: string;
+};
+
+export type RasterLayerMeta = {
+  name: string;
+  channels?: Record<string, unknown>[];
+  metadata?: {
+    isBitmask?: boolean;
+    transform?: { matrix?: number[]; scale?: unknown; translate?: unknown };
+  };
+  loaderCreator: () => Promise<ImageLoader>;
+};
+
+type LayerChannel = {
+  selection: Record<string, number>;
+  color: number[];
+  visible: boolean;
+  slider: number[];
+};
+
+function getPhysicalSizes(source: ImageSource): Unit[] {
+  const { x, y, z } = source.meta?.physicalSizes ?? {};
+  const sizes = [
+    unit(`${x?.size} ${x?.unit}`.replace('µ', 'u')),
+    unit(`${y?.size} ${y?.unit}`.replace('µ', 'u')),
+  ];
+  if (z?.size) {
+    sizes.push(unit(`${z.size} ${z.unit}`.replace('µ', 'u')));
+  }
+  return sizes;
+}
 
 /**
  * Get a representative PixelSource from a loader object returned from
@@ -14,13 +59,13 @@ import { DAG } from './dag.js';
  * @param level Level of the multiscale loader from which to get a PixelSource
  * @returns PixelSource object
  */
-export function getSourceFromLoader(loader: Record<string, unknown>, level: number | undefined): Record<string, unknown> {
+export function getSourceFromLoader(loader: ImageLoader, level?: number): ImageSource {
   const { data } = loader;
   const source = Array.isArray(data) ? data[(level || data.length - 1)] : data;
   return source;
 }
 
-export const getStatsForResolution = (loader, resolution) => {
+export const getStatsForResolution = (loader: RasterSource[], resolution: number) => {
   const { shape, labels } = loader[resolution];
   const height = shape[labels.indexOf('y')];
   const width = shape[labels.indexOf('x')];
@@ -39,16 +84,14 @@ export const getStatsForResolution = (loader, resolution) => {
   };
 };
 
-export const canLoadResolution = (loader, resolution) => {
+export const canLoadResolution = (loader: RasterSource[], resolution: number) => {
   const {
     totalBytes, height, width, depthDownsampled,
   } = getStatsForResolution(
     loader,
     resolution,
   );
-  const maxHeapSize = window.performance?.memory
-    && window.performance?.memory?.jsHeapSizeLimit / 2;
-  const maxSize = maxHeapSize || (2 ** 31) - 1;
+  const maxSize = getAllocationBudgetBytes();
   // 2048 is a normal texture size limit although some browsers go larger.
   return (
     totalBytes < maxSize
@@ -61,7 +104,7 @@ export const canLoadResolution = (loader, resolution) => {
 /**
  * Helper method to determine whether pixel data is interleaved and rgb or not.
  */
-export function isRgb(loader: Record<string, unknown>, channels: unknown[] | null) {
+export function isRgb(loader: ImageLoader, channels: { color?: number[] }[] | null) {
   const source = getSourceFromLoader(loader);
   const { shape, dtype, labels } = source;
   const channelSize = shape[(labels.includes('channel') ? labels.indexOf('channel') : labels.indexOf('c'))];
@@ -80,7 +123,14 @@ export function isRgb(loader: Record<string, unknown>, channels: unknown[] | nul
 
 // From spatial/utils.js
 
-export function physicalSizeToMatrix(xSize, ySize, zSize, xUnit, yUnit, zUnit) {
+export function physicalSizeToMatrix(
+  xSize: number | undefined,
+  ySize: number | undefined,
+  zSize: number | undefined,
+  xUnit: string | undefined,
+  yUnit: string | undefined,
+  zUnit: string | undefined,
+) {
   const hasZPhyscialSize = Boolean(zSize) && Boolean(zUnit);
   const hasYPhyscialSize = Boolean(ySize) && Boolean(yUnit);
   const hasXPhyscialSize = Boolean(xSize) && Boolean(xUnit);
@@ -95,7 +145,8 @@ export function physicalSizeToMatrix(xSize, ySize, zSize, xUnit, yUnit, zUnit) {
     sizes.push(unit(`${zSize} ${zUnit}`.replace('µ', 'u')));
   }
   // Find the ratio of the sizes to get the scaling factor.
-  const scale = sizes.map(i => divide(i, unit('1 um')));
+  // Dividing two lengths gives a number.
+  const scale = sizes.map(i => divide(i, unit('1 um')) as number);
 
   // TODO: is this still needed
   // sizes are special objects with own equals method - see `unit` in declaration
@@ -117,7 +168,10 @@ export function physicalSizeToMatrix(xSize, ySize, zSize, xUnit, yUnit, zUnit) {
   return new Matrix4().scale([...scale]);
 }
 
-function getMetaWithTransformMatrices(imageMeta, imageLoaders) {
+function getMetaWithTransformMatrices(
+  imageMeta: RasterLayerMeta[],
+  imageLoaders: ImageLoader[],
+): RasterLayerMeta[] {
   // Do not fill in transformation matrices if any of the layers specify one.
   const sources = imageLoaders.map(loader => getSourceFromLoader(loader));
   if (
@@ -130,37 +184,25 @@ function getMetaWithTransformMatrices(imageMeta, imageLoaders) {
   ) {
     return imageMeta;
   }
-  // Get the minimum physical among all the current images.
-  const minPhysicalSize = sources.reduce((acc, source) => {
-    const hasZPhyscialSize = source.meta?.physicalSizes?.z?.size;
-    const sizes = [
-      unit(`${source.meta?.physicalSizes.x.size} ${source.meta?.physicalSizes.x.unit}`.replace('µ', 'u')),
-      unit(`${source.meta?.physicalSizes.y.size} ${source.meta?.physicalSizes.y.unit}`.replace('µ', 'u')),
-    ];
-    if (hasZPhyscialSize) {
-      sizes.push(unit(`${source.meta?.physicalSizes.z.size} ${source.meta?.physicalSizes.z.unit}`.replace('µ', 'u')));
-    }
-    acc[0] = (acc[0] === undefined || compare(sizes[0], acc[0]) === -1) ? sizes[0] : acc[0];
-    acc[1] = (acc[1] === undefined || compare(sizes[1], acc[1]) === -1) ? sizes[1] : acc[1];
-    acc[2] = (acc[2] === undefined || compare(sizes[2], acc[2]) === -1) ? sizes[2] : acc[2];
-    return acc;
-  }, []);
+  const sourceSizes = sources.map(getPhysicalSizes);
+  // Get the minimum physical size of each axis among all the current images.
+  const minPhysicalSize = [0, 1, 2].map(axis => sourceSizes.reduce<Unit | undefined>(
+    (min, sizes) => {
+      const size = sizes[axis];
+      return (min === undefined || (size !== undefined && compare(size, min) === -1))
+        ? size : min;
+    },
+    undefined,
+  ));
   const imageMetaWithTransform = imageMeta.map((meta, j) => {
-    const source = sources[j];
-    const hasZPhyscialSize = source.meta?.physicalSizes?.z?.size;
-    const sizes = [
-      unit(`${source.meta?.physicalSizes.x.size} ${source.meta?.physicalSizes.x.unit}`.replace('µ', 'u')),
-      unit(`${source.meta?.physicalSizes.y.size} ${source.meta?.physicalSizes.y.unit}`.replace('µ', 'u')),
-    ];
-    if (hasZPhyscialSize) {
-      sizes.push(unit(`${source.meta?.physicalSizes.z.size} ${source.meta?.physicalSizes.z.unit}`.replace('µ', 'u')));
-    }
+    const sizes = sourceSizes[j];
     // Find the ratio of the sizes to get the scaling factor.
-    const scale = sizes.map((i, k) => divide(i, minPhysicalSize[k]));
+    // Dividing two lengths gives a number.
+    const scale = sizes.map((size, k) => divide(size, minPhysicalSize[k] ?? size) as number);
     // sizes are special objects with own equals method - see `unit` in declaration
     if (!sizes[0].equals(sizes[1])) {
       // Handle scaling in the Y direction for non-square pixels
-      scale[1] = divide(sizes[1], sizes[0]);
+      scale[1] = divide(sizes[1], sizes[0]) as number;
     }
     // Add in z dimension needed for Matrix4 scale API.
     if (!scale[2]) {
@@ -176,7 +218,7 @@ function getMetaWithTransformMatrices(imageMeta, imageLoaders) {
     newMeta.metadata = {
       ...newMeta.metadata,
       // We don't want to store matrix objects in the view config.
-      transform: { matrix: matrix.toArray() },
+      transform: { matrix: Array.from(matrix) },
     };
     return newMeta;
   });
@@ -188,10 +230,10 @@ function getMetaWithTransformMatrices(imageMeta, imageLoaders) {
  * @param source PixelSource object from Viv
  * @returns The selection.
  */
-function getDefaultGlobalSelection(source: Record<string, unknown>): Record<string, unknown> {
+function getDefaultGlobalSelection(source: RasterSource): Record<string, number> {
   const globalIndices = source.labels
     .filter(dim => GLOBAL_LABELS.includes(dim));
-  const selection = {};
+  const selection: Record<string, number> = {};
   globalIndices.forEach((dim) => {
     selection[dim] = Math.floor(
       (source.shape[source.labels.indexOf(dim)] || 0) / 2,
@@ -206,7 +248,7 @@ function getDefaultGlobalSelection(source: Record<string, unknown>): Record<stri
  * @param source PixelSource object from Viv
  * @returns The selection.
  */
-function buildDefaultSelection(source: Record<string, unknown>): Record<string, unknown> {
+function buildDefaultSelection(source: RasterSource): Record<string, number>[] {
   const selection = [];
   const globalSelection = getDefaultGlobalSelection(source);
   // First non-global dimension with some sort of selectable values
@@ -242,8 +284,10 @@ export function isInterleaved(shape: Array<number>) {
  * @returns An array of selected channels with default
  * domain/slider settings.
  */
-export async function initializeLayerChannels(loader: Record<string, unknown>, use3d): Record<string, unknown>[] {
-  const result = [];
+export async function initializeLayerChannels(
+  loader: ImageLoader, use3d = false,
+): Promise<LayerChannel[]> {
+  const result: LayerChannel[] = [];
   const source = getSourceFromLoader(loader);
   // Add channel automatically as the first avaialable value for each dimension.
   let defaultSelection = buildDefaultSelection(source);
@@ -291,13 +335,13 @@ export async function initializeLayerChannels(loader: Record<string, unknown>, u
  * @param rasterRenderLayers A list of default raster layers. Optional.
  */
 export async function initializeRasterLayersAndChannels(
-  rasterLayers: Record<string, unknown>[],
+  rasterLayers: RasterLayerMeta[],
   rasterRenderLayers: (string[] | null),
-  usePhysicalSizeScaling,
+  usePhysicalSizeScaling: boolean,
 ) {
-  const nextImageLoaders = [];
-  let nextImageMetaAndLayers = [];
-  const autoImageLayerDefPromises = [];
+  const nextImageLoaders: ImageLoader[] = [];
+  let nextImageMetaAndLayers: RasterLayerMeta[] = [];
+  const autoImageLayerDefPromises: Promise<Record<string, unknown>>[] = [];
 
   // Start all loader creators immediately.
   // Reference: https://eslint.org/docs/rules/no-await-in-loop
@@ -325,7 +369,7 @@ export async function initializeRasterLayersAndChannels(
         channels: channels.map((channel, j) => ({
           ...channel,
           ...(nextImageMetaAndLayers[layerIndex].channels
-            ? nextImageMetaAndLayers[layerIndex].channels[j] : []),
+            ? nextImageMetaAndLayers[layerIndex].channels[j] : {}),
         })),
         modelMatrix: nextImageMetaAndLayers[layerIndex]?.metadata?.transform?.matrix,
         transparentColor: layerIndex > 0 ? [0, 0, 0] : null,
@@ -347,7 +391,7 @@ export async function initializeRasterLayersAndChannels(
           channels: channels.map((channel, j) => ({
             ...channel,
             ...(nextImageMetaAndLayers[layerIndex].channels
-              ? nextImageMetaAndLayers[layerIndex].channels[j] : []),
+              ? nextImageMetaAndLayers[layerIndex].channels[j] : {}),
           })),
           domainType: 'Min/Max',
           modelMatrix: nextImageMetaAndLayers[layerIndex]?.metadata?.transform?.matrix,
@@ -358,17 +402,19 @@ export async function initializeRasterLayersAndChannels(
   }
 
   const autoImageLayerDefs = await Promise.all(autoImageLayerDefPromises);
-  return [autoImageLayerDefs, nextImageLoaders, nextImageMetaAndLayers];
+  return [autoImageLayerDefs, nextImageLoaders, nextImageMetaAndLayers] as const;
 }
 
-function getDefaultAxisType(name) {
+function getDefaultAxisType(name: string) {
   if (name === 't') return 'time';
   if (name === 'c') return 'channel';
   return 'space';
 }
 
 // Reference: https://github.com/hms-dbmi/vizarr/blob/ade9d5d71bbedc8c20357c5310557ff9a0c59ac5/src/utils.ts#LL114-L142C2
-export function getNgffAxes(firstMultiscalesAxes) {
+export function getNgffAxes(
+  firstMultiscalesAxes?: (string | NgffAxis)[] | null,
+): { name: string; type: string }[] {
   // Returns axes in the latest v0.4+ format.
   // defaults for v0.1 & v0.2
   const defaultAxes = [
@@ -393,7 +439,7 @@ export function getNgffAxes(firstMultiscalesAxes) {
   return axes;
 }
 
-export function getNgffAxesForTiff(dimOrder) {
+export function getNgffAxesForTiff(dimOrder: string) {
   return dimOrder
     .toLowerCase()
     .split('')
@@ -408,7 +454,7 @@ export function getNgffAxesForTiff(dimOrder) {
  * TODO: add unit tests.
  * @return 4x4 matrix that swaps axes.
  */
-export function getSwapAxesMatrix(inputAxes: ('x' | 'y' | 'z')[], outputAxes: ('x' | 'y' | 'z')[]): number[][] {
+export function getSwapAxesMatrix(inputAxes: string[], outputAxes: string[]): number[][] {
   const size = inputAxes.length;
   if (!(size === 2 || size === 3)) {
     throw new Error(`Expected input and output axes to have 2 or 3 elements, got ${size}.`);
@@ -446,7 +492,10 @@ export function getSwapAxesMatrix(inputAxes: ('x' | 'y' | 'z')[], outputAxes: ('
  * with { type, name }.
  * @returns Array of 16 numbers representing the Matrix4.
  */
-export function coordinateTransformationsToMatrix(coordinateTransformations: Record<string, unknown>[] | undefined, axes: Record<string, unknown>[] | undefined): Matrix4 {
+export function coordinateTransformationsToMatrix(
+  coordinateTransformations: CoordinateTransformation[] | null | undefined,
+  axes: NgffAxis[] | undefined,
+): Matrix4 {
   let mat = (new Matrix4()).identity();
   if (coordinateTransformations && axes) {
     // Get the indices of the objects corresponding to  X, Y, and Z from `axes`.
@@ -459,11 +508,7 @@ export function coordinateTransformationsToMatrix(coordinateTransformations: Rec
 
         // This is needed since axes can include "c" for example.
         const excludeEntries = input.axes
-          .map((axis, i) => ([axis, i]))
-          // eslint-disable-next-line no-unused-vars
-          .filter(([axis, i]) => axis.type !== 'space')
-          // eslint-disable-next-line no-unused-vars
-          .map(([axis, i]) => i);
+          .flatMap((axis, i) => (axis.type !== 'space' ? [i] : []));
 
         // We only want to keep the affine transformation entries for the spatial axes.
         const filteredAffine = affine
@@ -559,8 +604,11 @@ export function coordinateTransformationsToMatrix(coordinateTransformations: Rec
   return mat;
 }
 
-export function hexToRgb(hex) {
+export function hexToRgb(hex: string): [number, number, number] {
   const result = /^#?([A-F\d]{2})([A-F\d]{2})([A-F\d]{2})$/i.exec(hex);
+  if (!result) {
+    throw new Error(`Expected a hex color like #FF0000, got "${hex}".`);
+  }
   return [
     parseInt(result[1].toLowerCase(), 16),
     parseInt(result[2].toLowerCase(), 16),
@@ -571,7 +619,7 @@ export function hexToRgb(hex) {
 // TODO: is this needed?
 // In the spatialdata metadata the axis name/type/unit info are also listed in
 // coordinateTransformations[].input|output.axes[] entries.
-export function normalizeAxes(axes) {
+export function normalizeAxes(axes: (string | NgffAxis)[]): NgffAxis[] {
   // Normalize axes to OME-NGFF v0.4 format.
   return axes.map((axisInfo) => {
     if (typeof axisInfo === 'string') {
@@ -582,7 +630,7 @@ export function normalizeAxes(axes) {
   });
 }
 
-export function getIntrinsicCoordinateSystem(normAxes) {
+export function getIntrinsicCoordinateSystem(normAxes: NgffAxis[]) {
   // Get the intrinsic coordinate system from the axes.
   // TODO: is this correct?
   // See https://github.com/scverse/spatialdata/pull/963
@@ -599,13 +647,16 @@ export function getIntrinsicCoordinateSystem(normAxes) {
  * @param datasets Value of multiscales[0].datasets in OME-NGFF v0.4 format.
  * @returns Array of coordinateTransformations in OME-NGFF v0.4 format.
  */
-export function normalizeCoordinateTransformations(coordinateTransformations: Record<string, unknown>[] | undefined, datasets: Record<string, unknown>[]): Record<string, unknown>[] {
+export function normalizeCoordinateTransformations(
+  coordinateTransformations: CoordinateTransformation[] | undefined,
+  datasets: NgffDataset[] | null | undefined,
+): CoordinateTransformation[] {
   // "The transformations in the list are applied sequentially and in order."
   // Reference: https://ngff.openmicroscopy.org/0.4/index.html#trafo-md
-  let result = [];
+  let result: CoordinateTransformation[] = [];
 
   if (Array.isArray(coordinateTransformations)) {
-    result = coordinateTransformations.flatMap((transform) => {
+    result = coordinateTransformations.flatMap((transform): CoordinateTransformation[] => {
       if (transform.input && transform.output) {
         // This is a new-style coordinate transformation.
         // (As proposed in https://github.com/ome/ngff/pull/138)
@@ -617,13 +668,13 @@ export function normalizeCoordinateTransformations(coordinateTransformations: Re
           // TODO: normalize the transform.input/transform.output if they are missing?
           // Old transformations did not specify them for translation/scale/identity.
           // But we are currently only using them for affine.
-          return transform;
+          return [transform];
         }
         // If the type is not recognized, log an error.
         log.error(`Coordinate transformation type "${type}" is not supported.`);
       }
       // Assume it was already an old-style (NGFF v0.4) coordinate transformation.
-      return transform;
+      return [transform];
     });
   }
 
@@ -652,10 +703,11 @@ export function normalizeCoordinateTransformations(coordinateTransformations: Re
  * @returns One factor per axis, in the order of the
  * multiscales axes, or undefined when the dataset has no scale.
  */
-export function getDatasetScale(dataset: Record<string, unknown>): number[] | undefined {
+export function getDatasetScale(dataset: NgffDataset | undefined): number[] | undefined {
   const scales = normalizeCoordinateTransformations(dataset?.coordinateTransformations, null)
-    .filter(transform => transform?.type === 'scale' && Array.isArray(transform.scale))
-    .map(transform => transform.scale);
+    .flatMap(transform => (
+      transform?.type === 'scale' && Array.isArray(transform.scale) ? [transform.scale] : []
+    ));
   if (scales.length === 0) {
     return undefined;
   }
@@ -674,17 +726,16 @@ export function getDatasetScale(dataset: Record<string, unknown>): number[] | un
  * This can later be multiplied with other matrices if needed.
  */
 export function coordinateTransformationsToMatrixForSpatialData(
-  ngffMetadata: {
-    axe?: (string[] | { name: string; type?: string; unit?: string; }[]);
-    coordinateTransformations?: Record<string, unknown>[];
-    datasets?: Record<string, unknown>[];
-  }, targetCoordinateSystem: string,
+  ngffMetadata: SpatialDataNgffMetadata, targetCoordinateSystem: string,
 ): Matrix4 {
   const {
     datasets,
-    coordinateTransformations,
+    coordinateTransformations = [],
     axes,
   } = ngffMetadata; // In the image/labels case, this is multiscales[0].
+  if (!axes) {
+    throw new Error('The SpatialData element metadata does not define axes.');
+  }
 
   // In case axes is an array of strings like ['x', 'y', 'z'],
   // we convert them to a consistent object format.
@@ -692,20 +743,20 @@ export function coordinateTransformationsToMatrixForSpatialData(
   // We know the target coordinate system, but not yet the starting (intrinsic) one.
   const intrinsicCoordinateSystem = getIntrinsicCoordinateSystem(normAxes);
   // Create a DAG of coordinate transformations.
-  const edges = coordinateTransformations.map(ct => ({
-    from: ct.input.name,
-    to: ct.output.name,
-    attributes: ct,
-  }));
+  // Only transformations with inline input and output coordinate systems
+  // (rather than references by name) can be followed.
+  const edges = coordinateTransformations.flatMap(ct => (
+    typeof ct.input === 'object' && typeof ct.output === 'object'
+      ? [{ from: ct.input.name, to: ct.output.name, attributes: ct }]
+      : []
+  ));
   const dag = new DAG(edges);
   const ctPath = dag.findPath(intrinsicCoordinateSystem, targetCoordinateSystem);
   if (!ctPath) {
     // For example, this can be the case if the targetCoordinateSystem
     // is "global" but the set of coordinate transformations does not
     // include one with output.name "global".
-    if (!coordinateTransformations.find(
-      ct => ct.output.name === targetCoordinateSystem,
-    )) {
+    if (!edges.some(edge => edge.to === targetCoordinateSystem)) {
       throw new Error(`No coordinate transformation found with output.name "${targetCoordinateSystem}".`);
     }
     throw new Error(`No path found from "${intrinsicCoordinateSystem}" to "${targetCoordinateSystem}".`);

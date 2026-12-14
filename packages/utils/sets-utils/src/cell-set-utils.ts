@@ -5,6 +5,10 @@ import { featureCollection as turfFeatureCollection, point as turfPoint } from '
 import { centroid } from '@turf/centroid';
 import concaveman from 'concaveman';
 import { getDefaultColor, PALETTE, MISSING_VALUE_PLACEHOLDER } from '@vitessce/utils';
+import type { Theme } from '@vitessce/utils';
+import type {
+  SetColor, SetsTree, SetsTreeNode, SetsTreeNodeLeaf, SetsTreeNodeNonLeaf,
+} from '@vitessce/types';
 import {
   HIERARCHICAL_SCHEMAS,
 } from './constants.js';
@@ -24,7 +28,7 @@ function generateKey(): string {
  * @param currNode A node object.
  * @returns The array representing the set associated with the node.
  */
-export function nodeToSet(currNode: Record<string, unknown>): unknown[] {
+export function nodeToSet(currNode: SetsTreeNode | null): SetsTreeNodeLeaf['set'] {
   if (!currNode) {
     return [];
   }
@@ -41,7 +45,7 @@ export function nodeToSet(currNode: Record<string, unknown>): unknown[] {
  * @returns The height. If the node has a .children property,
  * then the minimum value returned is 1.
  */
-export function nodeToHeight(currNode: Record<string, unknown>, level = 0): number {
+export function nodeToHeight(currNode: SetsTreeNode, level = 0): number {
   if (!currNode.children) {
     return level;
   }
@@ -56,7 +60,7 @@ export function nodeToHeight(currNode: Record<string, unknown>, level = 0): numb
  * @param currNode A node object.
  * @returns The length of all the node's children
  */
-export function getNodeLength(currNode: Record<string, unknown>): number {
+export function getNodeLength(currNode: SetsTreeNode | null): number {
   if (!currNode) {
     return 0;
   }
@@ -73,7 +77,9 @@ export function getNodeLength(currNode: Record<string, unknown>): number {
  * @param currLevelIndex The index of the current hierarchy level.
  * @returns A matching node object, or null if none is found.
  */
-function nodeFindNodeByNamePath(node: Record<string, unknown>, path: string[], currLevelIndex: number): Record<string, unknown> | null {
+function nodeFindNodeByNamePath(
+  node: SetsTreeNode, path: string[], currLevelIndex: number,
+): SetsTreeNode | null {
   const currNodeName = path[currLevelIndex];
   if (node.name === currNodeName) {
     if (currLevelIndex === path.length - 1) {
@@ -82,7 +88,7 @@ function nodeFindNodeByNamePath(node: Record<string, unknown>, path: string[], c
     if (node.children) {
       const foundNodes = node.children
         .map(child => nodeFindNodeByNamePath(child, path, currLevelIndex + 1))
-        .filter(Boolean);
+        .filter(child => child !== null);
       if (foundNodes.length === 1) {
         return foundNodes[0];
       }
@@ -97,10 +103,12 @@ function nodeFindNodeByNamePath(node: Record<string, unknown>, path: string[], c
  * @param targetNamePath The name path for the node of interest.
  * @returns A matching node object, or null if none is found.
  */
-export function treeFindNodeByNamePath(currTree: Record<string, unknown>, targetNamePath: string[]): Record<string, unknown> | null {
+export function treeFindNodeByNamePath(
+  currTree: SetsTree, targetNamePath: string[],
+): SetsTreeNode | null {
   const foundNodes = currTree.tree
     .map(levelZeroNode => nodeFindNodeByNamePath(levelZeroNode, targetNamePath, 0))
-    .filter(Boolean);
+    .filter(node => node !== null);
   if (foundNodes.length === 1) {
     return foundNodes[0];
   }
@@ -115,12 +123,18 @@ export function treeFindNodeByNamePath(currTree: Record<string, unknown>, target
  * a transformed version of the node.
  * @param transformedPaths This array parameter is mutated. The path of
  * each transformed node is appended to this array.
- * @param The current path of the node being updated, used internally
+ * @param currPath The current path of the node being updated, used internally
  * during recursion.
  * @returns The updated node.
  */
-export function nodeTransform(node: Record<string, unknown>, predicate: ((...args: unknown[]) => unknown), transform: ((...args: unknown[]) => unknown), transformedPaths: unknown[], currPath): Record<string, unknown> {
-  let newPath;
+export function nodeTransform(
+  node: SetsTreeNode,
+  predicate: (node: SetsTreeNode, path: string[]) => boolean,
+  transform: (node: SetsTreeNode, path: string[]) => SetsTreeNode,
+  transformedPaths: string[][],
+  currPath?: string[],
+): SetsTreeNode {
+  let newPath: string[];
   if (!currPath) {
     newPath = [node.name];
   } else {
@@ -151,12 +165,18 @@ export function nodeTransform(node: Record<string, unknown>, predicate: ((...arg
  * a transformed version of the node.
  * @param transformedPaths This array parameter is mutated. The path of
  * each transformed node is appended to this array.
- * @param The current path of the node being updated, used internally
+ * @param currPath The current path of the node being updated, used internally
  * during recursion.
  * @returns The updated node.
  */
-export function nodeTransformAll(node: Record<string, unknown>, predicate: ((...args: unknown[]) => unknown), transform: ((...args: unknown[]) => unknown), transformedPaths: unknown[], currPath): Record<string, unknown> {
-  let newPath;
+export function nodeTransformAll(
+  node: SetsTreeNode,
+  predicate: (node: SetsTreeNode, path: string[]) => boolean,
+  transform: (node: SetsTreeNode, path: string[]) => SetsTreeNode,
+  transformedPaths: string[][],
+  currPath?: string[],
+): SetsTreeNode {
+  let newPath: string[];
   if (!currPath) {
     newPath = [node.name];
   } else {
@@ -167,7 +187,7 @@ export function nodeTransformAll(node: Record<string, unknown>, predicate: ((...
     transformedPaths.push(newPath);
     newNode = transform(node, newPath);
   }
-  if (node.children) {
+  if (node.children && newNode.children) {
     return {
       ...newNode,
       children: newNode.children.map(
@@ -186,7 +206,9 @@ export function nodeTransformAll(node: Record<string, unknown>, predicate: ((...
  * @param newChild The child node object.
  * @returns The updated node.
  */
-export function nodeAppendChild(currNode: Record<string, unknown>, newChild: Record<string, unknown>): Record<string, unknown> {
+export function nodeAppendChild(
+  currNode: SetsTreeNodeNonLeaf, newChild: SetsTreeNode,
+): SetsTreeNodeNonLeaf {
   return {
     ...currNode,
     children: [...currNode.children, newChild],
@@ -199,7 +221,9 @@ export function nodeAppendChild(currNode: Record<string, unknown>, newChild: Rec
  * @param newChild The child node object.
  * @returns The updated node.
  */
-export function nodePrependChild(currNode: Record<string, unknown>, newChild: Record<string, unknown>): Record<string, unknown> {
+export function nodePrependChild(
+  currNode: SetsTreeNodeNonLeaf, newChild: SetsTreeNode,
+): SetsTreeNodeNonLeaf {
   return {
     ...currNode,
     children: [newChild, ...currNode.children],
@@ -213,7 +237,9 @@ export function nodePrependChild(currNode: Record<string, unknown>, newChild: Re
  * @param insertIndex The index at which to insert the child.
  * @returns The updated node.
  */
-export function nodeInsertChild(currNode: Record<string, unknown>, newChild: unknown, insertIndex: unknown): Record<string, unknown> {
+export function nodeInsertChild(
+  currNode: SetsTreeNodeNonLeaf, newChild: SetsTreeNode, insertIndex: number,
+): SetsTreeNodeNonLeaf {
   const newChildren = Array.from(currNode.children);
   newChildren.splice(insertIndex, 0, newChild);
   return {
@@ -227,7 +253,7 @@ export function nodeInsertChild(currNode: Record<string, unknown>, newChild: unk
  * @param currTree A tree object.
  * @returns An array representing the union of the sets of checked nodes.
  */
-export function treeToUnion(currTree: Record<string, unknown>, checkedPaths): unknown[] {
+export function treeToUnion(currTree: SetsTree, checkedPaths: string[][]): string[] {
   const nodes = checkedPaths.map(path => treeFindNodeByNamePath(currTree, path));
   const nodeSets = nodes.map(node => nodeToSet(node).map(([cellId]) => cellId));
   return nodeSets
@@ -239,7 +265,7 @@ export function treeToUnion(currTree: Record<string, unknown>, checkedPaths): un
  * @param currTree A tree object.
  * @returns An array representing the intersection of the sets of checked nodes.
  */
-export function treeToIntersection(currTree: Record<string, unknown>, checkedPaths): unknown[] {
+export function treeToIntersection(currTree: SetsTree, checkedPaths: string[][]): string[] {
   const nodes = checkedPaths.map(path => treeFindNodeByNamePath(currTree, path));
   const nodeSets = nodes.map(node => nodeToSet(node).map(([cellId]) => cellId));
   return nodeSets
@@ -251,7 +277,9 @@ export function treeToIntersection(currTree: Record<string, unknown>, checkedPat
  * @returns An array representing the complement of the
  * union of the sets of checked nodes.
  */
-export function treeToComplement(currTree: Record<string, unknown>, checkedPaths, items): unknown[] {
+export function treeToComplement(
+  currTree: SetsTree, checkedPaths: string[][], items: string[],
+): string[] {
   const primaryUnion = treeToUnion(currTree, checkedPaths);
   return items.filter(el => !primaryUnion.includes(el));
 }
@@ -262,11 +290,15 @@ export function treeToComplement(currTree: Record<string, unknown>, checkedPaths
  * @param node A node object.
  * @param level The relative level of interest.
  * 0 for this node's children, 1 for grandchildren, etc.
+ * @param prevPath The path of the node's parent.
  * @param stopEarly Should a node be returned early if no children exist?
- * @returns An array of descendants at the specified level,
- * where the level is relative to the node.
+ * @returns An array of descendant paths at the specified level,
+ * where the level is relative to the node, or null if the node is a leaf
+ * and stopEarly is false.
  */
-export function nodeToLevelDescendantNamePaths(node: Record<string, unknown>, level: number, prevPath, stopEarly = false): Record<string, unknown>[] {
+export function nodeToLevelDescendantNamePaths(
+  node: SetsTreeNode, level: number, prevPath: string[], stopEarly = false,
+): string[][] | null {
   if (!node.children) {
     if (!stopEarly) {
       return null;
@@ -278,7 +310,7 @@ export function nodeToLevelDescendantNamePaths(node: Record<string, unknown>, le
   }
   return node.children
     .flatMap(c => nodeToLevelDescendantNamePaths(c, level - 1, [...prevPath, node.name], stopEarly))
-    .filter(Boolean);
+    .filter(path => path !== null);
 }
 
 /**
@@ -286,7 +318,7 @@ export function nodeToLevelDescendantNamePaths(node: Record<string, unknown>, le
  * @param currTree A tree object.
  * @returns Tree object with tree and node state removed.
  */
-export function treeExport(currTree: Record<string, unknown>, datatype): Record<string, unknown> {
+export function treeExport(currTree: SetsTree, datatype: string): SetsTree {
   return {
     version: HIERARCHICAL_SCHEMAS.latestVersion,
     datatype,
@@ -299,15 +331,21 @@ export function treeExport(currTree: Record<string, unknown>, datatype): Record<
  * and filter so that only the level zero node of interest is included.
  * @param currTree A tree object.
  * @param nodePath The path of the node of interest.
- * @param dataType Datatype (i.e cell sets)
+ * @param datatype Datatype (i.e cell sets)
  * @param cellSetColors Array of objects of cell set colors and paths
  * @param theme "light" or "dark" for the vitessce theme
- * @returns { treeToExport, nodeName }
+ * @returns The tree to export and the name of its node.
  * Tree with one level zero node, and with state removed.
  */
-export function treeExportLevelZeroNode(currTree: Record<string, unknown>, nodePath: string, datatype, cellSetColors: unknown[], theme: string): Record<string, unknown> {
+export function treeExportLevelZeroNode(
+  currTree: SetsTree,
+  nodePath: string[],
+  datatype: string,
+  cellSetColors: SetColor[] | null,
+  theme: Theme,
+): { treeToExport: SetsTree; nodeName: string } {
   const node = treeFindNodeByNamePath(currTree, nodePath);
-  const nodeWithColors = nodeTransformAll(node, () => true, (n, nPath) => {
+  const nodeWithColors = node && nodeTransformAll(node, () => true, (n, nPath) => {
     const nodeColor = cellSetColors?.find(c => isEqual(c.path, nPath))?.color
       ?? getDefaultColor(theme);
     return {
@@ -315,24 +353,32 @@ export function treeExportLevelZeroNode(currTree: Record<string, unknown>, nodeP
       color: nodeColor.slice(0, 3),
     };
   }, []);
+  if (!nodeWithColors?.children) {
+    throw new Error(`No level zero set found at path ${JSON.stringify(nodePath)}.`);
+  }
   const treeWithOneLevelZeroNode = {
     ...currTree,
     tree: [nodeWithColors],
   };
   return {
     treeToExport: treeExport(treeWithOneLevelZeroNode, datatype),
-    nodeName: node.name,
+    nodeName: nodeWithColors.name,
   };
 }
 
 /**
  * Prepare the set of a node of interest for export.
  * @param currTree A tree object.
- * @param nodeKey The key of the node of interest.
- * @returns { setToExport, nodeName } The set as an array.
+ * @param nodePath The path of the node of interest.
+ * @returns The set to export, as an array, and the name of its node.
  */
-export function treeExportSet(currTree: Record<string, unknown>, nodePath): Record<string, unknown> {
+export function treeExportSet(
+  currTree: SetsTree, nodePath: string[],
+): { setToExport: SetsTreeNodeLeaf['set']; nodeName: string } {
   const node = treeFindNodeByNamePath(currTree, nodePath);
+  if (!node) {
+    throw new Error(`No set found at path ${JSON.stringify(nodePath)}.`);
+  }
   return { setToExport: nodeToSet(node), nodeName: node.name };
 }
 
@@ -341,7 +387,7 @@ export function treeExportSet(currTree: Record<string, unknown>, nodePath): Reco
  * @param datatype The type of sets that this tree contains.
  * @returns Empty tree.
  */
-export function treeInitialize(datatype: string): Record<string, unknown> {
+export function treeInitialize(datatype: string): SetsTree {
   return {
     version: HIERARCHICAL_SCHEMAS.latestVersion,
     datatype,
@@ -353,10 +399,15 @@ export function treeInitialize(datatype: string): Record<string, unknown> {
  * For convenience, get an object with information required
  * to render a node as a component.
  * @param node A node to be rendered.
+ * @param path The path of the node.
+ * @param cellSetColor Array of objects with the
+ * properties `path` and `color`.
  * @returns An object containing properties required
  * by the TreeNode render functions.
  */
-export function nodeToRenderProps(node: Record<string, unknown>, path, cellSetColor): Record<string, unknown> {
+export function nodeToRenderProps(
+  node: SetsTreeNode, path: string[], cellSetColor: SetColor[] | null,
+) {
   const level = path.length - 1;
   return {
     title: node.name ?? MISSING_VALUE_PLACEHOLDER,
@@ -380,7 +431,9 @@ export function nodeToRenderProps(node: Record<string, unknown>, path, cellSetCo
  * @param mixingColor The color with which to mix. By default, [128, 128, 128] gray.
  * @returns Returns the color after mixing.
  */
-function colorMixWithUncertainty(originalColor: number[], p: number, mixingColor: number[] = [128, 128, 128]): number[] {
+function colorMixWithUncertainty(
+  originalColor: number[], p: number, mixingColor: number[] = [128, 128, 128],
+): number[] {
   return [
     ((originalColor[0] - mixingColor[0]) * p) + mixingColor[0],
     ((originalColor[1] - mixingColor[1]) * p) + mixingColor[1],
@@ -401,11 +454,13 @@ function colorMixWithUncertainty(originalColor: number[], p: number, mixingColor
  * where cellIds is an array of strings,
  * and cellColors is an object mapping cellIds to color [r,g,b] arrays.
  */
-export function treeToCellColorsBySetNames(currTree: Record<string, unknown>, selectedNamePaths: unknown[], cellSetColor: Record<string, unknown>[], theme: string): unknown[] {
+export function treeToCellColorsBySetNames(
+  currTree: SetsTree, selectedNamePaths: string[][], cellSetColor: SetColor[] | null, theme: Theme,
+): Map<string, number[]> {
   // Insert into the Map directly rather than accumulating an intermediate array of
   // [cellId, color] tuples. Spreading the accumulator once per selected set is
   // O(numObservations * numSelectedSets); this is O(numObservations).
-  const cellColors = new Map();
+  const cellColors = new Map<string, number[]>();
   selectedNamePaths.forEach((setNamePath) => {
     const node = treeFindNodeByNamePath(currTree, setNamePath);
     if (node) {
@@ -429,17 +484,14 @@ export function treeToCellColorsBySetNames(currTree: Record<string, unknown>, se
  * Given a tree with state, get the cellIds and cellColors,
  * based on the nodes currently marked as "visible".
  * @param currTree A tree object.
- *  @param selectedNamePaths Array of arrays of strings,
+ * @param selectedNamePaths Array of arrays of strings,
  * representing set "paths".
- * @param cellSetColor Array of objects with the
- * properties `path` and `color`.
- * @param theme "light" or "dark" for the vitessce theme
- * @returns Tuple of [cellIds, cellColors]
- * where cellIds is an array of strings,
- * and cellColors is an object mapping cellIds to color [r,g,b] arrays.
+ * @returns Mapping from cell ID to the path of the selected set containing it.
  */
-export function treeToSelectedSetMap(currTree: Record<string, unknown>, selectedNamePaths: unknown[]): unknown[] {
-  const result = new Map();
+export function treeToSelectedSetMap(
+  currTree: SetsTree, selectedNamePaths: string[][],
+): Map<string, string[]> {
+  const result = new Map<string, string[]>();
   selectedNamePaths.forEach((setNamePath) => {
     const node = treeFindNodeByNamePath(currTree, setNamePath);
     if (node) {
@@ -467,12 +519,13 @@ export function treeToSelectedSetMap(currTree: Record<string, unknown>, selected
  * representing set "paths".
  * @param cellSetColor Array of objects with the
  * properties `path` and `color`.
- * @returns Tuple of [cellIds, cellColors]
- * where cellIds is an array of strings,
- * and cellColors is an object mapping cellIds to color [r,g,b] arrays.
+ * @returns Mapping from cell ID to the index in cellSetColor of the
+ * color of the selected set containing it.
  */
-export function treeToCellSetColorIndicesBySetNames(currTree: Record<string, unknown>, selectedNamePaths: unknown[], cellSetColor: Record<string, unknown>[]): unknown[] {
-  const cellColorIndices = new Map();
+export function treeToCellSetColorIndicesBySetNames(
+  currTree: SetsTree, selectedNamePaths: string[][] | null, cellSetColor: SetColor[] | null,
+): Map<string, number | undefined> {
+  const cellColorIndices = new Map<string, number | undefined>();
   selectedNamePaths?.forEach((setNamePath) => {
     const node = treeFindNodeByNamePath(currTree, setNamePath);
     if (node) {
@@ -489,7 +542,7 @@ export function treeToCellSetColorIndicesBySetNames(currTree: Record<string, unk
 // Cache of observation-ID-to-position lookups, keyed weakly by the obsIndex array
 // itself. Loaders memoize obsIndex per store path, so views that share an
 // observation axis share the one Map rather than each building their own.
-const obsIndexMapCache = new WeakMap();
+const obsIndexMapCache = new WeakMap<string[], Map<string, number>>();
 
 /**
  * Get a mapping from observation ID to its position in obsIndex, memoized on the
@@ -509,56 +562,18 @@ export function getObsIndexMap(obsIndex: string[]): Map<string, number> {
   return obsIndexMap;
 }
 
-/**
- * Build a positionally-indexed color encoding for a set selection.
- *
- * Unlike treeToCellColorsBySetNames, the result is aligned to obsIndex by position
- * rather than keyed by observation ID, so consumers index into it with the same
- * integer they already use to read coordinates. That avoids both a per-observation
- * string hash lookup on every render and the per-observation color array that
- * uncertainty mixing would otherwise allocate.
- *
- * @param currTree A tree object.
- * @param selectedNamePaths Array of arrays of strings, representing set "paths".
- * @param cellSetColor Array of objects with the properties `path` and `color`.
- * @param obsIndex The observation index to align the result to.
- * @param theme "light" or "dark" for the vitessce theme.
- * @returns An object `{ colorIndices, colorProbs, colors }` where
- * `colorIndices` is a typed array parallel to obsIndex, holding 0 for observations
- * in no selected set and `i + 1` for those in `selectedNamePaths[i]`;
- * `colors` holds the [r, g, b] color per selected set;
- * and `colorProbs` is a Float32Array of per-observation confidence scores, or null
- * when no selected set carries them.
- */
-/**
- * Build the positional color encoding directly from raw categorical codes,
- * skipping the tree walk that treeToColorIndicesArray performs. Applicable when
- * every selected path resolves to a (hierarchy, category) pair in the provided
- * columns, where the category MISSING_VALUE_PLACEHOLDER resolves to the
- * observations with a negative (missing) code. Selections that do not resolve —
- * user-defined selections from additionalObsSets, or paths deeper than two
- * levels — return null so the caller can fall back to the tree route.
- *
- * The output is identical to treeToColorIndicesArray for the tree built from the
- * same columns: index 0 means "in no selected set", and where an observation is
- * in multiple selected sets (across hierarchies), the later path wins.
- *
- * @param params.columns Raw codes per hierarchy; path is the
- * hierarchy's path in the tree, e.g. ['Cell Type Annotations'].
- * @param params.obsIndex The observation index the columns align to.
- * @param params.selectedNamePaths Array of selected set "paths".
- * @param params.cellSetColor Array of objects with `path` and `color`.
- * @param params.theme "light" or "dark" for the vitessce theme.
- * @returns `{ colorIndices, colorProbs, colors }` as in
- * treeToColorIndicesArray (colorProbs always null: the codes route carries no
- * per-observation scores), or null when a selected path does not resolve.
- */
+type ColorIndices = {
+  colorIndices: Uint8Array | Uint16Array | Uint32Array;
+  colorProbs: Float32Array | null;
+  colors: number[][];
+};
+
 /**
  * The smallest unsigned typed array able to index `count` selected sets, with 0
  * reserved for "in no selected set".
  * @param count Number of selected sets.
  */
-function getIndicesArrayType(count: number): Uint8ArrayConstructor | Uint16ArrayConstructor | Uint32ArrayConstructor {
+function getIndicesArrayType(count: number) {
   if (count + 1 <= 256) {
     return Uint8Array;
   }
@@ -576,20 +591,20 @@ function getIndicesArrayType(count: number): Uint8ArrayConstructor | Uint16Array
  * @param obsIndex The observation index to align to.
  * @returns One entry per observation.
  */
-export function treeToSetIndicesArray(currTree: Record<string, unknown>, selectedNamePaths: unknown[], obsIndex: string[]): Uint8Array | Uint16Array | Uint32Array {
+export function treeToSetIndicesArray(
+  currTree: SetsTree | null, selectedNamePaths: string[][] | null, obsIndex: string[] | null,
+): Uint8Array | Uint16Array | Uint32Array {
   const numObs = obsIndex?.length || 0;
   const paths = selectedNamePaths || [];
   const IndicesArrayType = getIndicesArrayType(paths.length);
   const indices = new IndicesArrayType(numObs);
-  let obsIndexMap = null;
   paths.forEach((setNamePath, i) => {
     const node = numObs > 0 && currTree
       ? treeFindNodeByNamePath(currTree, setNamePath)
       : null;
-    if (node) {
-      if (obsIndexMap === null) {
-        obsIndexMap = getObsIndexMap(obsIndex);
-      }
+    if (node && obsIndex) {
+      // Memoized, so this is only built once, and only once a path resolves.
+      const obsIndexMap = getObsIndexMap(obsIndex);
       nodeToSet(node).forEach(([cellId]) => {
         const obsI = obsIndexMap.get(cellId);
         if (obsI !== undefined) {
@@ -614,11 +629,10 @@ export function treeToSetIndicesArray(currTree: Record<string, unknown>, selecte
  * deeper than two levels, or an unknown category) so the caller can use the tree.
  */
 export function setIndicesFromCodes({ columns, obsIndex, selectedNamePaths }: {
-    columns: {
-      path: string[]; codes: ArrayLike<number>;
-      categories: string[];
-    }[]; obsIndex: string[]; selectedNamePaths: unknown[];
-  }): Uint8Array | Uint16Array | Uint32Array | null {
+  columns: { path: string[]; codes: ArrayLike<number>; categories: string[] }[];
+  obsIndex: string[] | null;
+  selectedNamePaths: string[][] | null;
+}): Uint8Array | Uint16Array | Uint32Array | null {
   const numObs = obsIndex?.length || 0;
   const paths = selectedNamePaths || [];
   // Per column, a map from category code to (selected path index + 1). Later
@@ -670,9 +684,35 @@ export function setIndicesFromCodes({ columns, obsIndex, selectedNamePaths }: {
   return indices;
 }
 
+/**
+ * Build the positional color encoding directly from raw categorical codes,
+ * skipping the tree walk that treeToColorIndicesArray performs. Applicable when
+ * every selected path resolves to a (hierarchy, category) pair in the provided
+ * columns, where the category MISSING_VALUE_PLACEHOLDER resolves to the
+ * observations with a negative (missing) code. Selections that do not resolve —
+ * user-defined selections from additionalObsSets, or paths deeper than two
+ * levels — return null so the caller can fall back to the tree route.
+ *
+ * The output is identical to treeToColorIndicesArray for the tree built from the
+ * same columns: index 0 means "in no selected set", and where an observation is
+ * in multiple selected sets (across hierarchies), the later path wins.
+ *
+ * @param params.columns Raw codes per hierarchy; path is the
+ * hierarchy's path in the tree, e.g. ['Cell Type Annotations'].
+ * @param params.obsIndex The observation index the columns align to.
+ * @param params.selectedNamePaths Array of selected set "paths".
+ * @param params.cellSetColor Array of objects with `path` and `color`.
+ * @param params.theme "light" or "dark" for the vitessce theme.
+ * @returns `{ colorIndices, colorProbs, colors }` as in
+ * treeToColorIndicesArray (colorProbs always null: the codes route carries no
+ * per-observation scores), or null when a selected path does not resolve.
+ */
 export function colorIndicesFromCodes({
   columns, obsIndex, selectedNamePaths, cellSetColor, theme,
-}) {
+}: Parameters<typeof setIndicesFromCodes>[0] & {
+  cellSetColor: SetColor[] | null;
+  theme: Theme;
+}): ColorIndices | null {
   const colorIndices = setIndicesFromCodes({ columns, obsIndex, selectedNamePaths });
   if (colorIndices === null) {
     return null;
@@ -684,24 +724,48 @@ export function colorIndicesFromCodes({
   return { colorIndices, colorProbs: null, colors };
 }
 
+/**
+ * Build a positionally-indexed color encoding for a set selection.
+ *
+ * Unlike treeToCellColorsBySetNames, the result is aligned to obsIndex by position
+ * rather than keyed by observation ID, so consumers index into it with the same
+ * integer they already use to read coordinates. That avoids both a per-observation
+ * string hash lookup on every render and the per-observation color array that
+ * uncertainty mixing would otherwise allocate.
+ *
+ * @param currTree A tree object.
+ * @param selectedNamePaths Array of arrays of strings, representing set "paths".
+ * @param cellSetColor Array of objects with the properties `path` and `color`.
+ * @param obsIndex The observation index to align the result to.
+ * @param theme "light" or "dark" for the vitessce theme.
+ * @returns An object `{ colorIndices, colorProbs, colors }` where
+ * `colorIndices` is a typed array parallel to obsIndex, holding 0 for observations
+ * in no selected set and `i + 1` for those in `selectedNamePaths[i]`;
+ * `colors` holds the [r, g, b] color per selected set;
+ * and `colorProbs` is a Float32Array of per-observation confidence scores, or null
+ * when no selected set carries them.
+ */
 export function treeToColorIndicesArray(
-  currTree, selectedNamePaths, cellSetColor, obsIndex, theme,
-) {
+  currTree: SetsTree | null,
+  selectedNamePaths: string[][] | null,
+  cellSetColor: SetColor[] | null,
+  obsIndex: string[] | null,
+  theme: Theme,
+): ColorIndices {
   const numObs = obsIndex?.length || 0;
   const paths = selectedNamePaths || [];
   // Reserve 0 for "in no selected set", so the palette needs paths.length + 1 values.
   const IndicesArrayType = getIndicesArrayType(paths.length);
   const colorIndices = new IndicesArrayType(numObs);
-  const colors = [];
+  const colors: number[][] = [];
   // Allocated lazily: most set hierarchies carry no confidence scores, and skipping
   // the array entirely lets consumers take a cheaper code path.
-  let colorProbs = null;
+  let colorProbs: Float32Array | null = null;
 
   // Built for every selected path, including paths absent from the tree, so that
   // colors[colorIndices[i] - 1] stays aligned with selectedNamePaths. The
   // observation index map is only built once a selected path resolves to a node,
   // so an empty selection costs nothing beyond the (zeroed) indices array.
-  let obsIndexMap = null;
   paths.forEach((setNamePath, i) => {
     colors.push(
       cellSetColor?.find(d => isEqual(d.path, setNamePath))?.color
@@ -710,10 +774,8 @@ export function treeToColorIndicesArray(
     const node = numObs > 0 && currTree
       ? treeFindNodeByNamePath(currTree, setNamePath)
       : null;
-    if (node) {
-      if (obsIndexMap === null) {
-        obsIndexMap = getObsIndexMap(obsIndex);
-      }
+    if (node && obsIndex) {
+      const obsIndexMap = getObsIndexMap(obsIndex);
       const nodeSet = nodeToSet(node);
       nodeSet.forEach(([cellId, prob]) => {
         const obsI = obsIndexMap.get(cellId);
@@ -748,8 +810,10 @@ export function treeToColorIndicesArray(
  * @returns Array of objects with properties
  * `obsId`, `name`, and `color`.
  */
-export function treeToObjectsBySetNames(currTree: Record<string, unknown>, selectedNamePaths: unknown[], setColor: Record<string, unknown>[], theme: string): Record<string, unknown>[] {
-  const cellsArray = [];
+export function treeToObjectsBySetNames(
+  currTree: SetsTree, selectedNamePaths: string[][], setColor: SetColor[] | null, theme: Theme,
+): { obsId: string; name: string; color: number[] }[] {
+  const cellsArray: { obsId: string; name: string; color: number[] }[] = [];
   for (let i = 0; i < selectedNamePaths.length; i += 1) {
     const setNamePath = selectedNamePaths[i];
     const node = treeFindNodeByNamePath(currTree, setNamePath);
@@ -771,11 +835,24 @@ export function treeToObjectsBySetNames(currTree: Record<string, unknown>, selec
   return cellsArray;
 }
 
+type CellSetPolygon = {
+  path: string[];
+  name: string;
+  hull: number[][];
+  color: number[];
+  centroid: number[];
+};
+
 export function treeToCellPolygonsBySetNames(
-  currTree, obsIndex, obsEmbedding, selectedNamePaths, cellSetColor, theme,
-) {
+  currTree: SetsTree,
+  obsIndex: string[],
+  obsEmbedding: { data: ArrayLike<number>[] },
+  selectedNamePaths: string[][],
+  cellSetColor: SetColor[] | null,
+  theme: Theme,
+): CellSetPolygon[] {
   const obsIndexMap = getObsIndexMap(obsIndex);
-  const cellSetPolygons = [];
+  const cellSetPolygons: CellSetPolygon[] = [];
   selectedNamePaths.forEach((setNamePath) => {
     const node = treeFindNodeByNamePath(currTree, setNamePath);
     if (node) {
@@ -785,18 +862,17 @@ export function treeToCellPolygonsBySetNames(
         || getDefaultColor(theme)
       );
       const cellPositions = nodeSet
-        .map(([cellId]) => {
-          const cellIdx = obsIndexMap.get(cellId);
-          return [
-            obsEmbedding.data[0][cellIdx],
-            -obsEmbedding.data[1][cellIdx],
-          ];
-        })
+        .map(([cellId]) => obsIndexMap.get(cellId))
+        .filter(cellIdx => cellIdx !== undefined)
+        .map(cellIdx => [
+          obsEmbedding.data[0][cellIdx],
+          -obsEmbedding.data[1][cellIdx],
+        ])
         .filter(cell => cell.every(i => typeof i === 'number'));
 
       if (cellPositions.length > 2) {
         const points = turfFeatureCollection(
-          cellPositions.map(turfPoint),
+          cellPositions.map(position => turfPoint(position)),
         );
         const concavity = Infinity;
         const hullCoords = concaveman(cellPositions, concavity);
@@ -830,17 +906,30 @@ export function treeToCellPolygonsBySetNames(
  * with the properties `name`, `size`, `key`,
  * and `color`.
  */
+type SetSize = {
+  key: string;
+  name: string;
+  size: number;
+  color: number[];
+  setNamePath: string[];
+  isGrayedOut: boolean;
+};
+
 export function treeToSetSizesBySetNames(
-  currTree: Record<string, unknown>, allNamePaths: unknown[], selectedNamePaths: unknown[], setColor: Record<string, unknown>[], theme: string,
-): Record<string, unknown>[] {
-  const sizes = [];
+  currTree: SetsTree,
+  allNamePaths: string[][],
+  selectedNamePaths: string[][],
+  setColor: SetColor[] | null,
+  theme: Theme,
+): SetSize[] {
+  const sizes: SetSize[] = [];
 
   /**
    * Checks if a path is contained in an array of paths.
    * @param path Array of strings, which compose the path.
    * @param paths Array of arrays of strings, which compose paths.
   * */
-  const contains = (path: unknown[], paths: unknown[]) => paths.some(p => isEqual(p, path));
+  const contains = (path: string[], paths: string[][]) => paths.some(p => isEqual(p, path));
 
   allNamePaths.forEach((clusterPath) => {
     const node = treeFindNodeByNamePath(currTree, clusterPath);
@@ -874,11 +963,13 @@ export function treeToSetSizesBySetNames(
  * @param selectedNamePaths Array of arrays of strings,
  * representing set "paths".
  * @returns Array of objects
- * with the properties `name`, `size`, `key`,
- * and `color`.
+ * with the properties `key`, `name`, `path`, `size`,
+ * and `ids`.
  */
-export function treeToObsIdsBySetNames(currTree: Record<string, unknown>, selectedNamePaths: unknown[]): Record<string, unknown>[] {
-  const indices = [];
+export function treeToObsIdsBySetNames(
+  currTree: SetsTree, selectedNamePaths: string[][],
+): { key: string; name: string; path: string[]; size: number; ids: string[] }[] {
+  const indices: { key: string; name: string; path: string[]; size: number; ids: string[] }[] = [];
   selectedNamePaths.forEach((setNamePath) => {
     const node = treeFindNodeByNamePath(currTree, setNamePath);
     if (node) {
@@ -903,13 +994,17 @@ export function treeToObsIdsBySetNames(currTree: Record<string, unknown>, select
  * @param currTree A tree object.
  * @param selectedNamePaths Array of arrays of strings,
  * representing set "paths".
- * @param obsIndex The observation index.
+ * @param obsIndexMap Mapping from observation ID to its index.
  * @returns Array of objects
- * with the properties `name`, `size`, `key`,
- * and `color`.
+ * with the properties `key`, `name`, `path`, `size`,
+ * and `indices`.
  */
-export function treeToObsIndicesBySetNames(currTree: Record<string, unknown>, selectedNamePaths: unknown[], obsIndexMap): Record<string, unknown>[] {
-  const indices = [];
+export function treeToObsIndicesBySetNames(
+  currTree: SetsTree, selectedNamePaths: string[][], obsIndexMap: Record<string, number>,
+): { key: string; name: string; path: string[]; size: number; indices: number[] }[] {
+  const indices: {
+    key: string; name: string; path: string[]; size: number; indices: number[];
+  }[] = [];
   selectedNamePaths.forEach((setNamePath) => {
     const node = treeFindNodeByNamePath(currTree, setNamePath);
     if (node) {
@@ -935,7 +1030,9 @@ export function treeToObsIndicesBySetNames(currTree: Record<string, unknown>, se
  * @param filterPath The path sought.
  * @returns A new node without a node at filterPath.
  */
-export function filterNode(node: Record<string, unknown>, prevPath: unknown[], filterPath: unknown[]): Record<string, unknown> {
+export function filterNode(
+  node: SetsTreeNode, prevPath: string[], filterPath: string[],
+): SetsTreeNode | null {
   if (isEqual([...prevPath, node.name], filterPath)) {
     return null;
   }
@@ -946,12 +1043,14 @@ export function filterNode(node: Record<string, unknown>, prevPath: unknown[], f
     ...node,
     children: node.children.map(
       c => filterNode(c, [...prevPath, node.name], filterPath),
-    ).filter(Boolean),
+    ).filter(c => c !== null),
   };
 }
 
-export function treeToExpectedCheckedLevel(currTree, checkedPaths) {
-  let result = null;
+export function treeToExpectedCheckedLevel(
+  currTree: SetsTree | null, checkedPaths: string[][] | null,
+): { levelZeroPath: string[]; levelIndex: number } | null {
+  let result: { levelZeroPath: string[]; levelIndex: number } | null = null;
   if (currTree) {
     currTree.tree.forEach((lzn) => {
       const levelZeroPath = [lzn.name];
@@ -968,12 +1067,12 @@ export function treeToExpectedCheckedLevel(currTree, checkedPaths) {
   return result;
 }
 
-export function treesConflict(cellSets, testCellSets) {
-  const paths = [];
-  const testPaths = [];
+export function treesConflict(cellSets: SetsTree, testCellSets: SetsTree): boolean {
+  const paths: string[][] = [];
+  const testPaths: string[][] = [];
   let hasConflict = false;
 
-  function getPaths(node, prevPath) {
+  function getPaths(node: SetsTreeNode, prevPath: string[]) {
     paths.push([...prevPath, node.name]);
     if (node.children) {
       node.children.forEach(c => getPaths(c, [...prevPath, node.name]));
@@ -981,10 +1080,10 @@ export function treesConflict(cellSets, testCellSets) {
   }
   cellSets.tree.forEach(lzn => getPaths(lzn, []));
 
-  function getTestPaths(node, prevPath) {
+  function getTestPaths(node: SetsTreeNode, prevPath: string[]) {
     testPaths.push([...prevPath, node.name]);
     if (node.children) {
-      node.children.forEach(c => getPaths(c, [...prevPath, node.name]));
+      node.children.forEach(c => getTestPaths(c, [...prevPath, node.name]));
     }
   }
   testCellSets.tree.forEach(lzn => getTestPaths(lzn, []));
@@ -997,14 +1096,18 @@ export function treesConflict(cellSets, testCellSets) {
   return hasConflict;
 }
 
-export function initializeCellSetColor(cellSets, cellSetColor) {
+export function initializeCellSetColor(
+  cellSets: SetsTree, cellSetColor: SetColor[] | null,
+): SetColor[] {
   const nextCellSetColor = [...(cellSetColor || [])];
   const nodeCountPerTreePerLevel = cellSets.tree.map(tree => Array
     .from({
       length: nodeToHeight(tree) + 1, // Need to add one because its an array.
-    }).fill(0));
+    }, () => 0));
 
-  function processNode(node, prevPath, hierarchyLevel, treeIndex) {
+  function processNode(
+    node: SetsTreeNode, prevPath: string[], hierarchyLevel: number, treeIndex: number,
+  ) {
     const index = nodeCountPerTreePerLevel[treeIndex][hierarchyLevel];
     const nodePath = [...prevPath, node.name];
 
@@ -1028,7 +1131,14 @@ export function initializeCellSetColor(cellSets, cellSetColor) {
   return nextCellSetColor;
 }
 
-export function getCellSetPolygons(params) {
+export function getCellSetPolygons(params: {
+  obsIndex: string[] | null;
+  obsEmbedding: { data: ArrayLike<number>[] } | null;
+  cellSets: SetsTree | null;
+  cellSetSelection: string[][] | null;
+  cellSetColor: SetColor[] | null;
+  theme: Theme;
+}): CellSetPolygon[] {
   const {
     obsIndex,
     obsEmbedding,
@@ -1055,9 +1165,11 @@ export function getCellSetPolygons(params) {
  * @param currTree A tree object.
  * @returns The leaf sets, in tree order.
  */
-export function treeToLeafSets(currTree: Record<string, unknown>): { path: string[]; set: unknown[][]; }[] {
-  const leafSets = [];
-  function visitNode(node, prevPath) {
+export function treeToLeafSets(
+  currTree: SetsTree | null,
+): { path: string[]; set: SetsTreeNodeLeaf['set'] }[] {
+  const leafSets: { path: string[]; set: SetsTreeNodeLeaf['set'] }[] = [];
+  function visitNode(node: SetsTreeNode, prevPath: string[]) {
     const nodePath = [...prevPath, node.name];
     if (node.children) {
       node.children.forEach(child => visitNode(child, nodePath));
@@ -1076,12 +1188,13 @@ export function treeToLeafSets(currTree: Record<string, unknown>): { path: strin
  * @param currTree A tree object.
  * @returns Mapping from observation ID to set paths.
  */
-export function treeToMembershipMap(currTree: Record<string, unknown>): Map<string, string[][]> {
-  const result = new Map();
+export function treeToMembershipMap(currTree: SetsTree | null): Map<string, string[][]> {
+  const result = new Map<string, string[][]>();
   treeToLeafSets(currTree).forEach(({ path, set }) => {
     set.forEach(([obsId]) => {
-      if (result.has(obsId)) {
-        result.get(obsId).push(path);
+      const obsPaths = result.get(obsId);
+      if (obsPaths) {
+        obsPaths.push(path);
       } else {
         result.set(obsId, [path]);
       }

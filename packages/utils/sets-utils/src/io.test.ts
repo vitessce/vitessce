@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import type { SetsTree } from '@vitessce/types';
 import {
   handleImportJSON, handleExportJSON, handleImportTabular, handleExportTabular,
 } from './io.js';
@@ -18,7 +19,7 @@ const treeV012 = {
     },
   ],
 };
-const treeV013 = {
+const treeV013: SetsTree = {
   version: '0.1.3',
   tree: [
     {
@@ -39,7 +40,7 @@ const treeV013 = {
   ],
 };
 
-const treeV013WithPredictionScores = {
+const treeV013WithPredictionScores: SetsTree = {
   version: '0.1.3',
   tree: [
     {
@@ -89,32 +90,32 @@ const expectedExportedTabularWithPredictionScores = `data:text/csv;charset=utf-8
 describe('io.js', () => {
   describe('importing sets', () => {
     it('can import cell sets from a JSON file v0.1.2', () => {
-      const importedTree = handleImportJSON(treeV012AsJson, 'cell');
+      const importedTree = handleImportJSON(treeV012AsJson, 'cell', 'light');
       expect(importedTree).toEqual(treeV013);
     });
 
     it('can import cell sets from a JSON file v0.1.3', () => {
-      const importedTree = handleImportJSON(treeV013AsJson, 'cell');
+      const importedTree = handleImportJSON(treeV013AsJson, 'cell', 'light');
       expect(importedTree).toEqual(treeV013);
     });
 
     it('can import cell sets from a JSON file v0.1.3 with prediction scores', () => {
-      const importedTree = handleImportJSON(treeV013WithPredictionScoresAsJson, 'cell');
+      const importedTree = handleImportJSON(treeV013WithPredictionScoresAsJson, 'cell', 'light');
       expect(importedTree).toEqual(treeV013WithPredictionScores);
     });
 
     it('can import cell sets from a CSV file v0.1.2', () => {
-      const importedTree = handleImportTabular(treeV012AsCsv, 'cell');
+      const importedTree = handleImportTabular(treeV012AsCsv, 'cell', 'light');
       expect(importedTree).toEqual(treeV013);
     });
 
     it('can import cell sets from a CSV file v0.1.3', () => {
-      const importedTree = handleImportTabular(treeV013AsCsv, 'cell');
+      const importedTree = handleImportTabular(treeV013AsCsv, 'cell', 'light');
       expect(importedTree).toEqual(treeV013);
     });
 
     it('can import cell sets from a CSV file v0.1.3 with prediction scores', () => {
-      const importedTree = handleImportTabular(treeV013WithPredictionScoresAsCsv, 'cell');
+      const importedTree = handleImportTabular(treeV013WithPredictionScoresAsCsv, 'cell', 'light');
       expect(importedTree).toEqual(treeV013WithPredictionScores);
     });
   });
@@ -138,6 +139,19 @@ describe('io.js', () => {
     it('can export sets to a CSV file v0.1.3 with prediction scores', () => {
       const dataString = handleExportTabular(treeV013WithPredictionScores);
       expect(dataString).toEqual(expectedExportedTabularWithPredictionScores);
+    });
+
+    it('can export sets without colors to a CSV file', () => {
+      const treeWithoutColors: SetsTree = {
+        version: '0.1.3',
+        tree: [{
+          name: 'Clustering Algorithm',
+          children: [{ name: 'Cluster A', set: [['cell_243', null]] }],
+        }],
+      };
+      const dataString = handleExportTabular(treeWithoutColors);
+      expect(decodeURIComponent(dataString)).toEqual(`data:text/csv;charset=utf-8,"groupName","setName","setColor","obsId","predictionScore"
+"Clustering Algorithm","Cluster A",,"cell_243","NA"`);
     });
   });
 });

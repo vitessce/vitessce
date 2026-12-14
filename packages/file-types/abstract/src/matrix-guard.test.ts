@@ -3,7 +3,7 @@ import { log } from '@vitessce/globals';
 import { MatrixTooLargeError } from '@vitessce/error';
 import { allocateDenseMatrix } from './matrix-guard.js';
 
-function setHeapLimit(value) {
+function setHeapLimit(value: number) {
   // eslint-disable-next-line no-undef
   Object.defineProperty(globalThis.performance, 'memory', {
     value: { jsHeapSizeLimit: value },
@@ -15,11 +15,11 @@ describe('allocateDenseMatrix', () => {
   afterEach(() => {
     vi.restoreAllMocks();
     // eslint-disable-next-line no-undef
-    delete globalThis.performance.memory;
+    delete (globalThis.performance as Performance & { memory?: unknown }).memory;
   });
 
   it('returns the allocation without warning when within budget', () => {
-    const warn = vi.spyOn(log, 'warn').mockImplementation(() => {});
+    const warn = vi.spyOn(log, 'warn').mockReturnValue(undefined);
     const out = allocateDenseMatrix({
       source: '"my.zarr"',
       shape: [3, 5],
@@ -30,7 +30,7 @@ describe('allocateDenseMatrix', () => {
   });
 
   it('warns but still attempts an over-budget allocation', () => {
-    const warn = vi.spyOn(log, 'warn').mockImplementation(() => {});
+    const warn = vi.spyOn(log, 'warn').mockReturnValue(undefined);
     setHeapLimit(64);
     const out = allocateDenseMatrix({
       source: '"my.zarr"',
@@ -44,7 +44,7 @@ describe('allocateDenseMatrix', () => {
   });
 
   it('converts an allocation failure into a MatrixTooLargeError', () => {
-    vi.spyOn(log, 'warn').mockImplementation(() => {});
+    vi.spyOn(log, 'warn').mockReturnValue(undefined);
     expect(() => allocateDenseMatrix({
       source: '"my.zarr"',
       shape: [2 ** 20, 2 ** 20],
@@ -61,7 +61,7 @@ describe('allocateDenseMatrix', () => {
   });
 
   it('converts asynchronous allocation failures and passes other errors through', async () => {
-    vi.spyOn(log, 'warn').mockImplementation(() => {});
+    vi.spyOn(log, 'warn').mockReturnValue(undefined);
     await expect(allocateDenseMatrix({
       source: '"my.zarr"',
       shape: [1, 1],

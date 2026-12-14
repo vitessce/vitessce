@@ -1,9 +1,30 @@
 import { viv } from '@vitessce/gl';
 import { Matrix4 } from 'math.gl';
 
+type TypedArray = Parameters<typeof viv.getChannelStats>[0];
+type Selection = Record<string, number>;
+
+// The parts of a Viv PixelSource used here.
+export type RasterSource = {
+  labels: string[];
+  shape: number[];
+  getRaster(params: { selection: Selection }): Promise<{ data: TypedArray }>;
+  meta?: { physicalSizes?: Partial<Record<string, { size: number; unit: string }>> };
+};
+type Loader = RasterSource | RasterSource[];
+
+type SelectionStats = {
+  domain: [number, number];
+  slider: [number, number];
+  q1: number;
+  q3: number;
+};
+
 // Returns an rgb string for display, and changes the color (arr)
 // to use a grey for light theme + white color or if the colormap is on.
-export const toRgbUIString = (on, arr, theme) => {
+export const toRgbUIString = (
+  on: boolean, arr: number[] | null | undefined, theme: string,
+) => {
   const color = on || (theme !== 'dark' && arr?.every(i => i === 255))
     ? [220, 220, 220]
     : arr;
@@ -17,7 +38,7 @@ export const toRgbUIString = (on, arr, theme) => {
  * @param selection Mapping from dimension label to slice index.
  * @returns The filtered selection.
  */
-export function filterSelection(loader: unknown, selection: Record<string, unknown>): Record<string, unknown> {
+export function filterSelection(loader: Loader, selection: Selection): Selection {
   if (!selection) {
     return selection;
   }
@@ -28,21 +49,29 @@ export function filterSelection(loader: unknown, selection: Record<string, unkno
 
 // Viv computes NaN or wrong quartiles when the data contains NaN values,
 // such as the background of float images, so those values are dropped.
-function getChannelStats(data) {
+function getChannelStats(data: TypedArray) {
   return viv.getChannelStats(data.filter(Number.isFinite));
 }
 
-async function getSingleSelectionStats2D({ loader, selection }) {
+async function getSingleSelectionStats2D(
+  { loader, selection }: { loader: Loader; selection: Selection },
+): Promise<SelectionStats> {
   const data = Array.isArray(loader) ? loader[loader.length - 1] : loader;
   const filteredSelection = filterSelection(loader, selection);
   const raster = await data.getRaster({ selection: filteredSelection });
   const selectionStats = getChannelStats(raster.data);
-  const { domain, contrastLimits: slider, q1, q3 } = selectionStats;
-  return { domain, slider, q1, q3 };
+  const {
+    domain: [min, max], contrastLimits: [start, end], q1, q3,
+  } = selectionStats;
+  return {
+    domain: [min, max], slider: [start, end], q1, q3,
+  };
 }
 
-async function getSingleSelectionStats3D({ loader, selection }) {
-  const lowResSource = loader[loader.length - 1];
+async function getSingleSelectionStats3D(
+  { loader, selection }: { loader: Loader; selection: Selection },
+): Promise<SelectionStats> {
+  const lowResSource = Array.isArray(loader) ? loader[loader.length - 1] : loader;
   const filteredSelection = filterSelection(lowResSource, selection);
   const { shape, labels } = lowResSource;
   const sizeZ = shape[labels.indexOf('z')];
@@ -85,16 +114,20 @@ async function getSingleSelectionStats3D({ loader, selection }) {
  * @param loader PixelSource|PixelSource[]
  * @param selection Selection for stats.
  * @param use3d Whether or not to get 3d stats.
- * @returns { domains, sliders }
+ * @returns The domains, sliders and quartiles of each selection.
  */
-export const getSingleSelectionStats = async ({ loader, selection, use3d }: Record<string, unknown>): Record<string, unknown> => {
+export const getSingleSelectionStats = async (
+  { loader, selection, use3d }: { loader: Loader; selection: Selection; use3d: boolean },
+): Promise<SelectionStats> => {
   const getStats = use3d
     ? getSingleSelectionStats3D
     : getSingleSelectionStats2D;
   return getStats({ loader, selection });
 };
 
-export const getMultiSelectionStats = async ({ loader, selections, use3d }) => {
+export const getMultiSelectionStats = async (
+  { loader, selections, use3d }: { loader: Loader; selections: Selection[]; use3d: boolean },
+) => {
   const stats = await Promise.all(
     selections.map(selection => getSingleSelectionStats({ loader, selection, use3d })),
   );
@@ -110,7 +143,7 @@ export const getMultiSelectionStats = async ({ loader, selections, use3d }) => {
  * @param loader PixelSource
  * @returns matrix
  */
-export function getPhysicalSizeScalingMatrix(loader: Record<string, unknown>): Record<string, unknown> {
+export function getPhysicalSizeScalingMatrix(loader: RasterSource): Matrix4 {
   const { x, y, z } = loader?.meta?.physicalSizes ?? {};
   if (x?.size && y?.size && z?.size) {
     const min = Math.min(z.size, x.size, y.size);
@@ -125,20 +158,20 @@ export function getPhysicalSizeScalingMatrix(loader: Record<string, unknown>): R
  * @param loader PixelSource|PixelSource[]
  * @returns [0, width], [0, height], [0, depth]]
  */
-export function getBoundingCube(loader: Record<string, unknown>): unknown[] {
+export function getBoundingCube(loader: Loader): [number, number][] {
   const source = Array.isArray(loader) ? loader[0] : loader;
   const { shape, labels } = source;
   const physicalSizeScalingMatrix = getPhysicalSizeScalingMatrix(source);
-  const xSlice = [0, physicalSizeScalingMatrix[0] * shape[labels.indexOf('x')]];
-  const ySlice = [0, physicalSizeScalingMatrix[5] * shape[labels.indexOf('y')]];
-  const zSlice = [
+  const xSlice: [number, number] = [0, physicalSizeScalingMatrix[0] * shape[labels.indexOf('x')]];
+  const ySlice: [number, number] = [0, physicalSizeScalingMatrix[5] * shape[labels.indexOf('y')]];
+  const zSlice: [number, number] = [
     0,
     physicalSizeScalingMatrix[10] * shape[labels.indexOf('z')],
   ];
   return [xSlice, ySlice, zSlice];
 }
 
-export function abbreviateNumber(value) {
+export function abbreviateNumber(value: number): string {
   // Return an abbreviated representation of value, in 5 characters or less.
 
   const maxLength = 5;

@@ -1,25 +1,35 @@
-/* eslint-disable no-unused-vars */
-export class AbstractAutoConfig {
-  zmetadata: any;
+import type { VitessceConfig, VitessceConfigDataset } from './VitessceConfig.js';
 
-  fileType: any;
+/** An entry of the (possibly consolidated) metadata of a Zarr store. */
+export type ZmetadataEntry = {
+  path: string;
+  kind: string;
+  attrs: Record<string, unknown>;
+};
 
-  url: any;
+export type ParsedStore = {
+  url: string;
+  fileType: string;
+  zmetadata: ZmetadataEntry[] | null;
+};
 
-  constructor(parsedStore) {
+export abstract class AbstractAutoConfig {
+  zmetadata: ZmetadataEntry[] | null;
+
+  fileType: string;
+
+  url: string;
+
+  constructor(parsedStore: ParsedStore) {
     const { url, fileType, zmetadata } = parsedStore;
     this.url = url;
     this.fileType = fileType;
     this.zmetadata = zmetadata;
   }
 
-  // eslint-disable-next-line class-methods-use-this
-  addFiles(vc, dataset) {
-    throw new Error('The addFiles() method has not been implemented.');
-  }
+  abstract addFiles(vc: VitessceConfig, dataset: VitessceConfigDataset): void;
 
-  // eslint-disable-next-line class-methods-use-this
-  addViews(vc, dataset, layoutOption) {
-    throw new Error('The addViews() method has not been implemented.');
-  }
+  abstract addViews(
+    vc: VitessceConfig, dataset: VitessceConfigDataset, layoutOption: string | null,
+  ): void;
 }

@@ -1,15 +1,20 @@
-/* eslint-disable no-unused-vars */
 import { AbstractAutoConfig } from './generate-config-helpers.js';
+import type { VitessceConfig, VitessceConfigDataset } from './VitessceConfig.js';
 
 export class AnnDataAutoConfig extends AbstractAutoConfig {
   getOptions() {
     const { zmetadata } = this;
-    const options = {
+    const options: {
+      obsEmbedding: { path: string; embeddingType: string }[];
+      obsSets: { path: string; name: string | undefined }[];
+      obsFeatureMatrix?: { path: string };
+      obsLocations?: { path: string };
+    } = {
       obsEmbedding: [],
       obsSets: [],
     };
 
-    zmetadata.forEach(({ path, attrs }) => {
+    zmetadata?.forEach(({ path }) => {
       const lowerPath = path.toLowerCase();
       const relPath = path.substring(1);
       // Gene expression matrix.
@@ -58,7 +63,7 @@ export class AnnDataAutoConfig extends AbstractAutoConfig {
     return options;
   }
 
-  addFiles(vc, dataset) {
+  addFiles(vc: VitessceConfig, dataset: VitessceConfigDataset) {
     const { url, fileType } = this;
     dataset.addFile({
       url,
@@ -69,7 +74,7 @@ export class AnnDataAutoConfig extends AbstractAutoConfig {
   }
 
   // eslint-disable-next-line class-methods-use-this
-  addViews(vc, dataset, layoutOption) {
+  addViews(vc: VitessceConfig, dataset: VitessceConfigDataset) {
     const geneList = vc.addView(dataset, 'featureList');
 
     // Layout.

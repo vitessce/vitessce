@@ -12,7 +12,7 @@ export const NA_VALUE_TABULAR = 'NA';
 
 export const SETS_DATATYPE_OBS = 'obs';
 export const HIERARCHICAL_SCHEMAS = {
-  latestVersion: '0.1.3',
+  latestVersion: '0.1.3' as const,
   schema: obsSetsSchema,
 };
 

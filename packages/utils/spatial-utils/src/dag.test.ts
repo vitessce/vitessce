@@ -13,7 +13,7 @@ describe('DAG', () => {
         { from: 'E', to: 'C', attributes: { some_key: 'e_to_c' } },
       ];
 
-      const dag = new DAG(edges);
+      const dag = new DAG<{ some_key: string; hello?: string }>(edges);
       const path = dag.findPath('A', 'C');
       expect(path).toEqual([
         { from: 'A', to: 'B', attributes: { some_key: 'a_to_b' } },

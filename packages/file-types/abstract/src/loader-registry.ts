@@ -1,10 +1,20 @@
+// The parts of a PluginFileType (from @vitessce/plugins) used here.
+type FileTypeEntry<DataSourceClass, DataLoaderClass> = {
+  name: string;
+  dataType: string;
+  getSourceAndLoader(): [DataSourceClass, DataLoaderClass];
+};
+
 /**
  * Get the data source and data loader class.
  * @param type The fileType name.
  * @param fileTypes The array of file types.
  * @returns [dataSourceClass, dataLoaderClass].
  */
-export function getSourceAndLoaderFromFileType(type: string, fileTypes: PluginFileType[]): unknown[] {
+export function getSourceAndLoaderFromFileType<DataSourceClass, DataLoaderClass>(
+  type: string,
+  fileTypes: FileTypeEntry<DataSourceClass, DataLoaderClass>[],
+): [DataSourceClass, DataLoaderClass] | [null, null] {
   if (Array.isArray(fileTypes)) {
     const matchingFileType = fileTypes.find(ft => ft.name === type);
     if (matchingFileType) {
@@ -17,7 +27,10 @@ export function getSourceAndLoaderFromFileType(type: string, fileTypes: PluginFi
   return [null, null];
 }
 
-export function getDataTypeFromFileType(type, fileTypes) {
+export function getDataTypeFromFileType(
+  type: string,
+  fileTypes: FileTypeEntry<unknown, unknown>[],
+): string | null {
   if (Array.isArray(fileTypes)) {
     const matchingFileType = fileTypes.find(ft => ft.name === type);
     if (matchingFileType) {

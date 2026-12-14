@@ -29,7 +29,7 @@ describe('getMultiSelectionStats()', () => {
     const source = {
       labels: ['c', 'z', 'y', 'x'],
       shape: [1, 3, 10, 10],
-      async getRaster({ selection }) {
+      async getRaster({ selection }: { selection: Record<string, number> }) {
         return { data: Float32Array.from({ length: 100 }, (_, i) => selection.z * 100 + i) };
       },
     };

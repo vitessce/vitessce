@@ -1,5 +1,7 @@
 /* eslint-disable no-underscore-dangle */
-import { describe, it, expect } from 'vitest';
+import {
+  describe, it, expect, assert,
+} from 'vitest';
 import { cloneDeep } from 'lodash-es';
 import { MISSING_VALUE_PLACEHOLDER } from '@vitessce/utils';
 
@@ -14,6 +16,8 @@ import {
   treeToComplement,
   nodeToLevelDescendantNamePaths,
   treeExport,
+  treeExportLevelZeroNode,
+  treeExportSet,
   filterNode,
   treeToSetSizesBySetNames,
   treeToCellColorsBySetNames,
@@ -78,7 +82,7 @@ describe('Hierarchical sets cell-set-utils', () => {
 
     it('Get Node by Path', () => {
       const node = treeFindNodeByNamePath(tree, ['Cell Type Annotations', 'Vasculature', 'Pericytes']);
-      expect(node.name).toEqual('Pericytes');
+      expect(node?.name).toEqual('Pericytes');
 
       const noNode = treeFindNodeByNamePath(tree, ['Cell Type Annotations', 'Foo', 'Bar']);
       expect(noNode).toEqual(null);
@@ -88,11 +92,12 @@ describe('Hierarchical sets cell-set-utils', () => {
       const node = tree.tree[0];
       const newNodeFiltered = filterNode(node, [], ['Cell Type Annotations', 'Vasculature', 'Pericytes']);
       // eslint-disable-next-line no-return-assign
-      expect(newNodeFiltered.children[0].children.findIndex(i => i.name === 'Pericytes')).toEqual(-1);
+      expect(newNodeFiltered?.children?.[0].children?.findIndex(i => i.name === 'Pericytes')).toEqual(-1);
 
       const vasculatureNode = tree.tree[0].children.find(i => i.name === 'Vasculature');
+      assert(vasculatureNode);
       const newNodeFilteredFromLevel1 = filterNode(vasculatureNode, ['Cell Type Annotations'], ['Cell Type Annotations', 'Vasculature', 'Pericytes']);
-      expect(newNodeFilteredFromLevel1.children.findIndex(i => i.name === 'Pericytes')).toEqual(-1);
+      expect(newNodeFilteredFromLevel1?.children?.findIndex(i => i.name === 'Pericytes')).toEqual(-1);
     });
   });
 
@@ -109,7 +114,7 @@ describe('Hierarchical sets cell-set-utils', () => {
       // Node matching predicate is transformed but none others
       expect(nodeTransformedWithPredicate.name).toEqual('Cell Type Annotations');
       expect(
-        nodeTransformedWithPredicate.children[0].children[0].name,
+        nodeTransformedWithPredicate.children?.[0].children?.[0].name,
       ).toEqual('New name');
 
       // eslint-disable-next-line no-param-reassign
@@ -125,7 +130,7 @@ describe('Hierarchical sets cell-set-utils', () => {
       // No nodes transformed for fals-y predicate.
       expect(nodeTransformedWithoutPredicate.name).toEqual('Cell Type Annotations');
       expect(
-        nodeTransformedWithoutPredicate.children[0].children[0].name,
+        nodeTransformedWithoutPredicate.children?.[0].children?.[0].name,
       ).toEqual('Pericytes');
     });
   });
@@ -280,12 +285,19 @@ describe('Hierarchical sets cell-set-utils', () => {
     it('Tree export', () => {
       const exportedTree = treeExport(tree, 'cell');
       // Clears state going deeply
-      expect(exportedTree.tree[0].children[0]._state).toEqual(undefined);
-      expect(exportedTree.tree[0].children[0].children[0]._state).toEqual(undefined);
+      expect(exportedTree.tree[0].children[0]).not.toHaveProperty('_state');
+      expect(exportedTree.tree[0].children[0].children?.[0]).not.toHaveProperty('_state');
       // Tree still has same names for nodes
       expect(exportedTree.tree[0].children[0].name).toEqual(tree.tree[0].children[0].name);
-      expect(exportedTree.tree[0].children[0].children[0].name)
-        .toEqual(tree.tree[0].children[0].children[0].name);
+      expect(exportedTree.tree[0].children[0].children?.[0].name)
+        .toEqual(tree.tree[0].children[0].children?.[0].name);
+    });
+
+    it('throws a descriptive error when exporting a node that does not exist', () => {
+      expect(() => treeExportLevelZeroNode(tree, ['Missing'], 'cell', null, 'light'))
+        .toThrow('No level zero set found at path ["Missing"].');
+      expect(() => treeExportSet(tree, ['Cell Type Annotations', 'Missing']))
+        .toThrow('No set found at path ["Cell Type Annotations","Missing"].');
     });
   });
 
@@ -424,7 +436,7 @@ describe('Hierarchical sets cell-set-utils', () => {
       );
       expect(Array.from(colorIndices)).toEqual([1, 1, 1, 0]);
       // Observations outside any scored set default to full confidence.
-      expect(Array.from(colorProbs)).toEqual([1, 0.5, 0, 1]);
+      expect(Array.from(colorProbs ?? [])).toEqual([1, 0.5, 0, 1]);
     });
 
     it('treeToColorIndicesArray keeps colors aligned when a path is absent', () => {
@@ -480,14 +492,14 @@ describe('Hierarchical sets cell-set-utils', () => {
 
     // The two routes must be interchangeable, so compare against the tree route
     // on the tree built from the same columns.
-    function expectSameAsTreeRoute(selection) {
+    function expectSameAsTreeRoute(selection: string[][]) {
       const expected = treeToColorIndicesArray(
         codesTree, selection, setColor, obsIndex, 'light',
       );
       const actual = colorIndicesFromCodes({
         columns, obsIndex, selectedNamePaths: selection, cellSetColor: setColor, theme: 'light',
       });
-      expect(actual).not.toEqual(null);
+      assert(actual);
       expect(Array.from(actual.colorIndices)).toEqual(Array.from(expected.colorIndices));
       expect(actual.colors).toEqual(expected.colors);
       expect(actual.colorProbs).toEqual(expected.colorProbs);
@@ -536,6 +548,7 @@ describe('Hierarchical sets cell-set-utils', () => {
         cellSetColor: setColor,
         theme: 'light',
       });
+      assert(missing);
       expect(Array.from(missing.colorIndices)).toEqual([0, 0, 1, 0, 0]);
       expectSameAsTreeRoute([['Cell Type', MISSING_VALUE_PLACEHOLDER]]);
       expectSameAsTreeRoute([['Leiden', MISSING_VALUE_PLACEHOLDER], ['Cell Type', 'T cell']]);
@@ -593,11 +606,13 @@ describe('Missing set names', () => {
   });
 
   it('titles the missing set with the shared placeholder in the sets manager', () => {
+    assert(missingNode);
     const renderProps = nodeToRenderProps(missingNode, missingPath, []);
     expect(renderProps.title).toEqual(MISSING_VALUE_PLACEHOLDER);
     expect(renderProps.size).toEqual(2);
     // Named sets are untouched.
     const namedNode = missingTree.tree[0].children.find(c => c.name === 'A');
+    assert(namedNode);
     expect(nodeToRenderProps(namedNode, ['Label', 'A'], []).title).toEqual('A');
   });
 
@@ -648,12 +663,15 @@ describe('Positional set indices', () => {
   });
 
   it('setIndicesFromCodes matches the tree and resolves the missing-value set', () => {
-    expect(Array.from(setIndicesFromCodes({ columns, obsIndex, selectedNamePaths: selection })))
+    const fromCodes = (selectedNamePaths: string[][]) => Array.from(
+      setIndicesFromCodes({ columns, obsIndex, selectedNamePaths }) ?? [],
+    );
+    expect(fromCodes(selection))
       .toEqual(Array.from(treeToSetIndicesArray(codesTree, selection, obsIndex)));
     const withMissing = [...selection, ['Cell Type', MISSING_VALUE_PLACEHOLDER]];
-    expect(Array.from(setIndicesFromCodes({ columns, obsIndex, selectedNamePaths: withMissing })))
+    expect(fromCodes(withMissing))
       .toEqual(Array.from(treeToSetIndicesArray(codesTree, withMissing, obsIndex)));
-    expect(Array.from(setIndicesFromCodes({ columns, obsIndex, selectedNamePaths: withMissing })))
+    expect(fromCodes(withMissing))
       .toEqual([2, 1, 3, 2, 1]);
   });
 

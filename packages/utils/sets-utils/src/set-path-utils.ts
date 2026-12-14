@@ -1,4 +1,5 @@
 import { isEqual } from 'lodash-es';
+import type { SetsTree, SetsTreeNode } from '@vitessce/types';
 
 /**
  * Depth-first search of cell set tree, starting from node.
@@ -7,7 +8,9 @@ import { isEqual } from 'lodash-es';
  * @param paths Accumulated paths so far.
  * @returns all paths from node to leaves.
  */
-function getPaths(node: unknown, currentPath: unknown = [], paths: unknown = []) {
+function getPaths(
+  node: { children?: SetsTreeNode[] }, currentPath: string[] = [], paths: string[][] = [],
+): string[][] {
   if (node.children) {
     node.children.forEach((child) => {
       const newPath = [...currentPath, child.name];
@@ -27,9 +30,11 @@ function getPaths(node: unknown, currentPath: unknown = [], paths: unknown = [])
  * looking for the longest subset (true) or the longest superset (false).
  * @returns The longest subset or superset of path in arrOfPaths.
 */
-function findLongestPath(arrOfPaths: unknown[], path: unknown[], isSubset: boolean): unknown[] {
+function findLongestPath(
+  arrOfPaths: string[][] | null, path: string[], isSubset: boolean,
+): string[] {
   if (Array.isArray(arrOfPaths)) {
-    let longest = null;
+    let longest: string[] = [];
     let longestLength = 0;
     arrOfPaths.forEach((subArray) => {
       const matchCount = subArray.filter((v, i) => v === path[i]).length;
@@ -56,9 +61,11 @@ function findLongestPath(arrOfPaths: unknown[], path: unknown[], isSubset: boole
  * @param arrOfPaths contains all paths we are interested in
  * @param cellSetSelection contains the paths of the selected cell sets
  */
-export function findLongestCommonPath(arrOfPaths, cellSetSelection) {
+export function findLongestCommonPath(
+  arrOfPaths: string[][], cellSetSelection: string[][],
+): string[] {
   let maxCount = 0;
-  let commonPath = [];
+  let commonPath: string[] = [];
 
   cellSetSelection.forEach((currentCellSet) => {
     // Find the longest common path
@@ -76,7 +83,7 @@ export function findLongestCommonPath(arrOfPaths, cellSetSelection) {
 /**
  * Generates paths by doing DFS of tree and filters out the ones that are irrelevant.
  * Filtering is based on the hierarchy, currently expanded and currently selected cell sets.
- * @param tree The current tree.
+ * @param mergedCellSets The current tree.
  * @param hierarchy Array of level-zero set names, like
  * `['Louvain Clustering']`.
  * @param cellSetExpansion An array of cell set paths that are expanded.
@@ -84,15 +91,17 @@ export function findLongestCommonPath(arrOfPaths, cellSetSelection) {
  * @returns An array of paths that should be displayed.
  */
 export function filterPathsByExpansionAndSelection(
-  mergedCellSets,
+  mergedCellSets: SetsTree,
   hierarchy: string[],
-  cellSetExpansion: unknown[],
-  cellSetSelection: unknown[],
-) {
+  cellSetExpansion: string[][] | null,
+  cellSetSelection: string[][] | null,
+): string[][] {
   const paths = getPaths({ children: mergedCellSets.tree });
 
   // returns true if path is contained in allPaths, false otherwise
-  const contains = (allPaths, path) => allPaths?.some(p => isEqual(p, path));
+  const contains = (allPaths: string[][] | null, path: string[]) => allPaths?.some(
+    p => isEqual(p, path),
+  );
 
   return paths.filter((clusterPath) => {
     // clusterPath is a parent of some selected cell set and is expanded. We should discard it.
@@ -124,12 +133,14 @@ export function filterPathsByExpansionAndSelection(
 
 /**
  * Finds the hierarchy, where cell sets were most recently selected/deselected.
- * @param lastSelection All selected cell sets prior to the modification.
- * @param currentSelection All cell sets that are currently selected.
- * @returns The name of the hierarchy, within which the most recent change occured.
- * If nothing changed, returns 0.
+ * @param prevSelectedPaths All selected cell sets prior to the modification.
+ * @param currSelectedPaths All cell sets that are currently selected.
+ * @returns The path of the hierarchy, within which the most recent change occured.
+ * If nothing changed, returns null.
  */
-export function findChangedHierarchy(prevSelectedPaths, currSelectedPaths) {
+export function findChangedHierarchy(
+  prevSelectedPaths: string[][], currSelectedPaths: string[][],
+): string[] | null {
   const unselectedPaths = prevSelectedPaths.filter(
     prevPath => !currSelectedPaths.find(currPath => isEqual(currPath, prevPath)),
   );
@@ -162,7 +173,9 @@ export function findChangedHierarchy(prevSelectedPaths, currSelectedPaths) {
  * @returns The set paths to display.
  */
 export function filterObsMembershipForTooltip(
-  obsMembership: string[][], obsSetSelection: string[][] | null, tooltipObsSetsMode: 'all' | 'selected',
+  obsMembership: string[][],
+  obsSetSelection: string[][] | null,
+  tooltipObsSetsMode?: 'all' | 'selected',
 ): string[][] {
   if (tooltipObsSetsMode !== 'selected') {
     return obsMembership;

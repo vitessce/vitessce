@@ -1,12 +1,18 @@
-/* eslint-disable no-unused-vars */
 import { flattenOmeAttrs } from '@vitessce/zarr-utils';
 import { hconcat, vconcat } from './VitessceConfig.js';
 import { AbstractAutoConfig } from './generate-config-helpers.js';
+import type { VitessceConfig, VitessceConfigDataset } from './VitessceConfig.js';
 
 export class SpatialDataAutoConfig extends AbstractAutoConfig {
   getOptions() {
-    const { zmetadata } = this;
-    const options = {};
+    const zmetadata = this.zmetadata ?? [];
+    type ElementOptions = { path: string; coordinateSystem: unknown };
+    const options: {
+      image?: ElementOptions;
+      obsSegmentations?: ElementOptions;
+      obsFeatureMatrix?: { path: string };
+      obsSets?: Record<string, unknown>;
+    } = {};
 
     const availableElements = zmetadata.filter(({ path }) => {
       const relPath = path.substring(1);
@@ -16,7 +22,10 @@ export class SpatialDataAutoConfig extends AbstractAutoConfig {
     availableElements.forEach(({ path, attrs }) => {
       const relPath = path.substring(1);
 
-      const omeAttrs = flattenOmeAttrs(attrs);
+      // The parts of the OME-NGFF metadata that are read here, all of which may be absent.
+      const omeAttrs = flattenOmeAttrs(attrs) as {
+        multiscales?: { coordinateTransformations?: { output?: { name?: string } }[] }[];
+      };
       const firstCoordinateSystem = omeAttrs
         ?.multiscales?.[0]
         ?.coordinateTransformations?.[0]
@@ -104,7 +113,7 @@ export class SpatialDataAutoConfig extends AbstractAutoConfig {
     return options;
   }
 
-  addFiles(vc, dataset) {
+  addFiles(vc: VitessceConfig, dataset: VitessceConfigDataset) {
     const { url, fileType } = this;
     dataset.addFile({
       url,
@@ -115,7 +124,7 @@ export class SpatialDataAutoConfig extends AbstractAutoConfig {
   }
 
   // eslint-disable-next-line class-methods-use-this
-  addViews(vc, dataset, layoutOption) {
+  addViews(vc: VitessceConfig, dataset: VitessceConfigDataset) {
     const options = this.getOptions();
 
     // Add spatialBeta/layerControllerBeta views.

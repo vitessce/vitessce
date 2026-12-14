@@ -2,6 +2,8 @@ import { isNil } from 'lodash-es';
 import { dsvFormat } from 'd3-dsv';
 import { Parser } from '@json2csv/plainjs';
 import { getDefaultColor } from '@vitessce/utils';
+import type { Theme } from '@vitessce/utils';
+import type { SetsTree, SetsTreeNodeNonLeaf } from '@vitessce/types';
 import { colorArrayToString, colorStringToArray } from './utils.js';
 import {
   HIERARCHICAL_SCHEMAS, TABULAR_SCHEMAS,
@@ -18,8 +20,10 @@ import {
  * @returns The upgraded tree object and a boolean indicating
  * whether the tree was upgraded.
  */
-// eslint-disable-next-line no-unused-vars
-export function tryUpgradeTreeToLatestSchema(currTree: Record<string, unknown>, datatype: string): [Record<string, unknown>, boolean] {
+export function tryUpgradeTreeToLatestSchema(
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  currTree: { version?: string }, datatype: string,
+): [SetsTree, boolean] {
   const zodSchema = HIERARCHICAL_SCHEMAS.schema;
   const latestSchemaVersion = HIERARCHICAL_SCHEMAS.latestVersion;
   const parseResult = zodSchema.safeParse(currTree);
@@ -42,11 +46,10 @@ export function tryUpgradeTreeToLatestSchema(currTree: Record<string, unknown>, 
  * @returns The imported tree object.
  * @throws {Error} Throws error if validation fails or if the datatype does not match.
  */
-// eslint-disable-next-line no-unused-vars
-export function handleImportJSON(result: string, datatype: string, theme: string): Record<string, unknown> {
-  let importData = JSON.parse(result);
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+export function handleImportJSON(result: string, datatype: string, theme: Theme): SetsTree {
   // Validate the imported file.
-  [importData] = tryUpgradeTreeToLatestSchema(importData, datatype);
+  const [importData] = tryUpgradeTreeToLatestSchema(JSON.parse(result), datatype);
   return importData;
 }
 
@@ -58,7 +61,7 @@ export function handleImportJSON(result: string, datatype: string, theme: string
  * @returns The imported tree object.
  * @throws {Error} Throws error if validation fails or if the datatype does not match.
  */
-export function handleImportTabular(result: string, datatype: string, theme: string): Record<string, unknown> {
+export function handleImportTabular(result: string, datatype: string, theme: Theme): SetsTree {
   const dsvParser = dsvFormat(SEPARATOR_TABULAR);
   const importData = dsvParser.parse(result, row => ({
     groupName: row.groupName,
@@ -84,13 +87,13 @@ export function handleImportTabular(result: string, datatype: string, theme: str
   } else {
     const parsedData = parseResult.data;
     // Convert the validated array to a tree representation.
-    const treeToImport = {
+    const treeToImport: SetsTree = {
       version: HIERARCHICAL_SCHEMAS.latestVersion,
       tree: [],
     };
     const uniqueGroupNames = Array.from(new Set(parsedData.map(d => d.groupName)));
     uniqueGroupNames.forEach((groupName) => {
-      const levelZeroNode = {
+      const levelZeroNode: SetsTreeNodeNonLeaf = {
         name: groupName,
         children: [],
       };
@@ -102,7 +105,7 @@ export function handleImportTabular(result: string, datatype: string, theme: str
         const levelOneNode = {
           name: setName,
           color: setColor,
-          set: setRows.map(d => ([d.obsId, d.predictionScore])),
+          set: setRows.map((d): [string, number | null] => [d.obsId, d.predictionScore ?? null]),
         };
         levelZeroNode.children.push(levelOneNode);
       });
@@ -117,7 +120,7 @@ export function handleImportTabular(result: string, datatype: string, theme: str
  * @param result The object to export.
  * @returns The data in a string representation.
  */
-export function handleExportJSON(result: Record<string, unknown>): string {
+export function handleExportJSON(result: SetsTree): string {
   const jsonString = JSON.stringify(result);
   const dataString = `data:${MIME_TYPE_JSON};charset=utf-8,${encodeURIComponent(jsonString)}`;
   return dataString;
@@ -128,9 +131,15 @@ export function handleExportJSON(result: Record<string, unknown>): string {
  * @param result The object to export.
  * @returns The data in a string representation.
  */
-export function handleExportTabular(result: Record<string, unknown>): string {
+export function handleExportTabular(result: SetsTree): string {
   // Convert a tree object to an array of JSON objects.
-  const exportData = [];
+  const exportData: {
+    groupName: string;
+    setName: string;
+    setColor: string | undefined;
+    obsId: string;
+    predictionScore: number | string;
+  }[] = [];
   result.tree.forEach((levelZeroNode) => {
     levelZeroNode.children.forEach((levelOneNode) => {
       if (levelOneNode.set) {
@@ -138,7 +147,7 @@ export function handleExportTabular(result: Record<string, unknown>): string {
           exportData.push({
             groupName: levelZeroNode.name,
             setName: levelOneNode.name,
-            setColor: colorArrayToString(levelOneNode.color),
+            setColor: levelOneNode.color && colorArrayToString(levelOneNode.color),
             obsId,
             predictionScore: isNil(prob) ? NA_VALUE_TABULAR : prob,
           });

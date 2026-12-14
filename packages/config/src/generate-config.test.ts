@@ -1,4 +1,6 @@
-import { describe, it, expect } from 'vitest';
+import {
+  describe, it, expect, assert,
+} from 'vitest';
 import { createStoreFromMapContents } from '@vitessce/zarr-utils';
 import { withConsolidatedMetadata, extendStore } from 'zarrita';
 import { parseUrlsFromString, parsedUrlToZmetadata, generateConfig } from './generate-config.js';
@@ -6,6 +8,11 @@ import spatialdataMouseLiverFixture from './json-fixtures/mouse_liver.spatialdat
 import anndataMouseLiverFixture from './json-fixtures/mouse_liver.anndata.json';
 import imageOmeZarrMouseLiverFixture from './json-fixtures/mouse_liver.ome.json';
 import obsSegmentationsOmeZarrMouseLiverFixture from './json-fixtures/mouse_liver.labels.ome.json';
+
+// The JSON fixtures are arrays of [key, base64-encoded value] pairs.
+const storeFromFixture = (fixture: string[][]) => createStoreFromMapContents(
+  fixture.map(([key, value]): [string, string] => [key, value]),
+);
 
 describe('generateConfig', () => {
   it('parses URLs', () => {
@@ -42,17 +49,17 @@ describe('generateConfig', () => {
     const parsedUrl = {
       url: './mouse_liver.anndata.json',
       fileType: 'anndata.zarr',
-      store: createStoreFromMapContents(anndataMouseLiverFixture),
+      store: storeFromFixture(anndataMouseLiverFixture),
     };
     const zmetadata = await parsedUrlToZmetadata(parsedUrl);
 
-    expect(zmetadata.length).toEqual(7);
-    expect(zmetadata.map(d => d.path)).toEqual(['/', '/X', '/layers', '/obs', '/var', '/obsm', '/obsm/spatial']);
-    expect(zmetadata.every(d => Boolean(d.attrs))).toBeTruthy();
+    expect(zmetadata?.length).toEqual(7);
+    expect(zmetadata?.map(d => d.path)).toEqual(['/', '/X', '/layers', '/obs', '/var', '/obsm', '/obsm/spatial']);
+    expect(zmetadata?.every(d => Boolean(d.attrs))).toBeTruthy();
   });
 
   it('store for SpatialData object supports withConsolidated', async () => {
-    const initialStore = createStoreFromMapContents(spatialdataMouseLiverFixture);
+    const initialStore = storeFromFixture(spatialdataMouseLiverFixture);
     const store = await extendStore(initialStore, s => withConsolidatedMetadata(s, { metadataKey: 'zmetadata' }));
 
     expect(store.contents().length).toEqual(41);
@@ -62,12 +69,12 @@ describe('generateConfig', () => {
     const parsedUrl = {
       url: './mouse_liver.spatialdata.json',
       fileType: 'spatialdata.zarr',
-      store: createStoreFromMapContents(spatialdataMouseLiverFixture),
+      store: storeFromFixture(spatialdataMouseLiverFixture),
     };
     const zmetadata = await parsedUrlToZmetadata(parsedUrl);
 
-    expect(zmetadata.length).toEqual(41);
-    expect(zmetadata.map(d => d.path)).toEqual([
+    expect(zmetadata?.length).toEqual(41);
+    expect(zmetadata?.map(d => d.path)).toEqual([
       '/',
       '/images',
       '/images/raw_image',
@@ -110,20 +117,20 @@ describe('generateConfig', () => {
       '/tables/table/varm',
       '/tables/table/varp',
     ]);
-    expect(zmetadata.every(d => Boolean(d.attrs))).toBeTruthy();
+    expect(zmetadata?.every(d => Boolean(d.attrs))).toBeTruthy();
   });
 
   it('parsed url to zmetadata for an OME-NGFF image', async () => {
     const parsedUrl = {
       url: './mouse_liver.ome.json',
       fileType: 'image.ome-zarr',
-      store: createStoreFromMapContents(imageOmeZarrMouseLiverFixture),
+      store: storeFromFixture(imageOmeZarrMouseLiverFixture),
     };
     const zmetadata = await parsedUrlToZmetadata(parsedUrl);
 
-    expect(zmetadata.length).toEqual(1);
-    expect(zmetadata.map(d => d.path)).toEqual(['/']);
-    expect(zmetadata.every(d => Boolean(d.attrs))).toBeTruthy();
+    expect(zmetadata?.length).toEqual(1);
+    expect(zmetadata?.map(d => d.path)).toEqual(['/']);
+    expect(zmetadata?.every(d => Boolean(d.attrs))).toBeTruthy();
   });
 
   it('generateConfig for AnnData object fills in datasets part of config', async () => {
@@ -131,7 +138,7 @@ describe('generateConfig', () => {
       {
         url: './mouse_liver.anndata.json',
         fileType: 'anndata.zarr',
-        store: createStoreFromMapContents(anndataMouseLiverFixture),
+        store: storeFromFixture(anndataMouseLiverFixture),
       },
     ];
     const { config, stores } = await generateConfig(parsedUrls);
@@ -159,16 +166,18 @@ describe('generateConfig', () => {
       {
         url: './mouse_liver.spatialdata.json',
         fileType: 'spatialdata.zarr',
-        store: createStoreFromMapContents(spatialdataMouseLiverFixture),
+        store: storeFromFixture(spatialdataMouseLiverFixture),
       },
     ];
     const { config, stores } = await generateConfig(parsedUrls);
     const configJson = config.toJSON();
     // TODO: include all options in the test once implemented.
-    delete configJson.datasets[0].files[0].options.obsSegmentations;
-    delete configJson.datasets[0].files[0].options.obsSpots;
-    delete configJson.datasets[0].files[0].options.obsSets;
-    delete configJson.datasets[0].files[0].options.obsPoints;
+    const { options } = configJson.datasets[0].files[0];
+    assert(options && !Array.isArray(options));
+    delete options.obsSegmentations;
+    delete options.obsSpots;
+    delete options.obsSets;
+    delete options.obsPoints;
     // End TODO
     expect(config.toJSON().datasets[0].files).toEqual([
       {
@@ -193,7 +202,7 @@ describe('generateConfig', () => {
       {
         url: './mouse_liver.ome.json',
         fileType: 'image.ome-zarr',
-        store: createStoreFromMapContents(imageOmeZarrMouseLiverFixture),
+        store: storeFromFixture(imageOmeZarrMouseLiverFixture),
       },
     ];
     const { config, stores } = await generateConfig(parsedUrls);
@@ -204,6 +213,18 @@ describe('generateConfig', () => {
       },
     ]);
     expect(Object.keys(stores)).toEqual(['./mouse_liver.ome.json']);
+  });
+
+  it('generateConfig throws a descriptive error for a file type without auto-config support', async () => {
+    const parsedUrls = [
+      {
+        url: './mouse_liver.multivec.zarr',
+        fileType: 'genomic-profiles.zarr',
+        store: storeFromFixture(anndataMouseLiverFixture),
+      },
+    ];
+    await expect(generateConfig(parsedUrls))
+      .rejects.toThrow('Configs cannot be generated for the file type genomic-profiles.zarr.');
   });
 
   it('generateConfig for OME-TIFF image fills in datasets part of config, without a store present', async () => {
@@ -228,12 +249,12 @@ describe('generateConfig', () => {
       {
         url: './mouse_liver.ome.json',
         fileType: 'image.ome-zarr',
-        store: createStoreFromMapContents(imageOmeZarrMouseLiverFixture),
+        store: storeFromFixture(imageOmeZarrMouseLiverFixture),
       },
       {
         url: './mouse_liver.labels.ome.json',
         fileType: 'obsSegmentations.ome-zarr',
-        store: createStoreFromMapContents(obsSegmentationsOmeZarrMouseLiverFixture),
+        store: storeFromFixture(obsSegmentationsOmeZarrMouseLiverFixture),
       },
     ];
     const { config, stores } = await generateConfig(parsedUrls);
