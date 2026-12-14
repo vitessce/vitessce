@@ -26,6 +26,7 @@ import {
   useSegmentationMultiObsLocations,
   useGridItemSize,
   useMemoCustomComparison,
+  useAggregatedNormalizedExpressionDataForChannels,
 } from '@vitessce/vit-s';
 import {
   ViewHelpMapping,
@@ -387,6 +388,21 @@ export function NeuroglancerSubscriber(props) {
   const [segmentationMultiIndicesData, segmentationMultiIndicesDataStatus, segmentationMultiIndicesDataErrors] = useSegmentationMultiObsFeatureMatrixIndices(
     coordinationScopes, coordinationScopesBy, loaders, dataset,
   );
+
+  // When multiple features are selected, combine them into a single array per channel
+  // according to featureAggregationStrategy (e.g., 'first', 'last', 'sum', 'mean',
+  // 'difference', a feature index, or a feature name).
+  const [
+    segmentationMultiExpressionNormDataAggregated,
+    segmentationMultiExpressionExtentsAggregated,
+  ] = useAggregatedNormalizedExpressionDataForChannels({
+    multiExpressionData: segmentationMultiExpressionData,
+    multiExpressionNormData: segmentationMultiExpressionNormData,
+    multiExpressionExtents: segmentationMultiExpressionExtents,
+    layerScopes: segmentationLayerScopes,
+    channelScopesByLayer: segmentationChannelScopesByLayer,
+    channelCoordination: segmentationChannelCoordination,
+  });
 
   // Stabilize by value so an inline object prop doesn't rebuild the viewer state each render.
   const viewerDimensionsKey = viewerDimensions ? JSON.stringify(viewerDimensions) : null;
@@ -799,7 +815,8 @@ export function NeuroglancerSubscriber(props) {
           const restrictedObsIndex = instanceObsIndex?.filter(id => knownIdSet.has(String(id)));
           const matrixObsIndex = segmentationMultiIndicesData
             ?.[layerScope]?.[channelScope]?.obsIndex;
-          const expressionData = segmentationMultiExpressionNormData
+          // Already aggregated across the selected features (featureAggregationStrategy).
+          const expressionData = segmentationMultiExpressionNormDataAggregated
             ?.[layerScope]?.[channelScope];
           if (restrictedObsIndex && matrixObsIndex && expressionData?.[0]) {
             // matrixObsIndex uses 'MIS_X' format, instanceObsIndex uses 'X'
@@ -884,7 +901,7 @@ export function NeuroglancerSubscriber(props) {
     obsSegmentationsColorsData,
     segmentationChannelCoordination,
     theme,
-    segmentationMultiExpressionNormData,
+    segmentationMultiExpressionNormData: segmentationMultiExpressionNormDataAggregated,
     segmentationMultiIndicesData,
     csvLoaded,
     meshLayerScopesKey,
@@ -2040,6 +2057,7 @@ export function NeuroglancerSubscriber(props) {
               segmentationLayerCoordination={segmentationLayerCoordination}
               segmentationChannelScopesByLayer={segmentationChannelScopesByLayer}
               segmentationChannelCoordination={segmentationChannelCoordination}
+              segmentationMultiExpressionExtents={segmentationMultiExpressionExtentsAggregated}
 
               // Points
               pointLayerScopes={legendPointLayerScopes}
