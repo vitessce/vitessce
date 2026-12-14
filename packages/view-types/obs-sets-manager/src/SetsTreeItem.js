@@ -22,6 +22,7 @@ import { getDropPosition } from './tree-utils.js';
 import { useStyles } from './styles.js';
 
 const numberFormatter = new Intl.NumberFormat('en-US');
+const compactNumberFormatter = new Intl.NumberFormat('en-US', { notation: 'compact' });
 
 // Drop positions (from getDropPosition) to Tree View drag-and-drop overlay styles.
 const DROP_OVERLAY_ACTIONS = { '-1': 'reorder-above', 0: 'make-child', 1: 'reorder-below' };
@@ -202,6 +203,7 @@ function NodeRow(props) {
       : 1
   );
   const niceSize = numberFormatter.format(size);
+  const compactSize = compactNumberFormatter.format(size);
   let tooltipText;
   if (shouldCheckNextLevel) {
     tooltipText = getLevelTooltipText(nextLevelToCheck);
@@ -274,7 +276,15 @@ function NodeRow(props) {
         </HelpTooltip>
       ) : (
         <>
-          <span className={clsx(classes.setsManagerEnd, classes.nodeSizeLabel)}>{niceSize}</span>
+          <span className={clsx(classes.setsManagerEnd, classes.nodeSizeLabel)}>
+            {compactSize === niceSize ? niceSize : (
+              // Which one is shown depends on the view width (see styles.js).
+              <>
+                <span className={classes.fullSize}>{niceSize}</span>
+                <span className={classes.compactSize} title={niceSize}>{compactSize}</span>
+              </>
+            )}
+          </span>
           {editable ? (
             <PopoverMenu
               menuConfig={[]}

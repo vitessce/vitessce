@@ -186,14 +186,15 @@ export function ObsSetsManagerSubscriber(props) {
 
   // The user wants to expand or collapse a node in the tree.
   const onExpandNode = useCallback((expandedKeys, targetKey, expanded) => {
+    const targetPath = targetKey.split(PATH_SEP);
     const prevObsSetExpansion = obsSetExpansion || [];
     if (expanded) {
-      setObsSetExpansion([...prevObsSetExpansion, targetKey.split(PATH_SEP)]);
+      setObsSetExpansion([...prevObsSetExpansion, targetPath]);
     } else {
-      const newObsSetExpansion = prevObsSetExpansion.filter(
-        d => !isEqual(d, targetKey.split(PATH_SEP)),
-      );
-      setObsSetExpansion(newObsSetExpansion);
+      // Collapsing a node also collapses its descendants.
+      // An expanded descendant would otherwise keep it expanded,
+      // since expanded paths also expand their ancestors.
+      setObsSetExpansion(prevObsSetExpansion.filter(d => !isEqualOrPrefix(targetPath, d)));
     }
   }, [obsSetExpansion, setObsSetExpansion]);
 
@@ -655,6 +656,8 @@ export function ObsSetsManagerSubscriber(props) {
     <TitleInfo
       title={title}
       isScroll
+      // The sets manager adds its own padding, which is smaller in a narrow view.
+      withPadding={false}
       closeButtonVisible={closeButtonVisible}
       downloadButtonVisible={downloadButtonVisible}
       removeGridComponent={removeGridComponent}

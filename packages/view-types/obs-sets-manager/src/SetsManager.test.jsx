@@ -77,6 +77,16 @@ describe('SetsManager.js', () => {
     expect(row('Cell Type').closest('[role="treeitem"]').getAttribute('aria-expanded')).toEqual('true');
   });
 
+  it('also has a shortened count for narrow views, with the full count on hover', () => {
+    const bigSet = Array.from({ length: 2976 }, (_, i) => [`cell-${i}`, null]);
+    renderManager({
+      additionalSets: { tree: [{ name: 'Big', children: [{ name: 'Many', set: bigSet }] }] },
+      setExpansion: [['Big']],
+    });
+    expect(within(row('Many')).getByText('2,976')).toBeTruthy();
+    expect(within(row('Many')).getByText('3K').title).toEqual('2,976');
+  });
+
   it('calls onCheckNode with the path and the new checked state', () => {
     const { onCheckNode } = renderManager();
     fireEvent.click(screen.getByRole('checkbox', { name: 'Uncheck T cell' }));

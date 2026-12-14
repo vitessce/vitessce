@@ -4,6 +4,16 @@ import React from 'react';
 import { makeStyles, useTheme, GlobalStyles, ScopedGlobalStyles } from '@vitessce/styles';
 
 const nodeHeight = 32;
+// The space around the tree (the view has no padding of its own).
+const padding = 12;
+
+// When the view is narrower than this, less space is used for padding
+// and spacing, and set sizes are shortened (e.g. 2,976 to 3K),
+// so that set names have more room before they are cut off.
+// ponytail: threshold is a visual calibration knob, tune against the panel.
+const NARROW_WIDTH = 320; // px
+const narrowPadding = 4;
+const narrowQuery = `@container (max-width: ${NARROW_WIDTH}px)`;
 
 export const useStyles = makeStyles()(theme => ({
   setsManager: {
@@ -11,6 +21,8 @@ export const useStyles = makeStyles()(theme => ({
     width: '100%',
     display: 'block',
     height: 'auto',
+    // Lets the styles below depend on the width of the view.
+    containerType: 'inline-size',
   },
   setOperationButtons: {
     backgroundColor: theme.palette.grayLight,
@@ -19,8 +31,12 @@ export const useStyles = makeStyles()(theme => ({
     display: 'flex',
     flexDirection: 'row',
     position: 'absolute',
-    bottom: '28px',
-    right: '4px',
+    bottom: `${28 + padding}px`,
+    right: `${4 + padding}px`,
+    [narrowQuery]: {
+      bottom: `${28 + narrowPadding}px`,
+      right: `${4 + narrowPadding}px`,
+    },
     boxShadow: '-2px -2px 5px rgba(0, 0, 0, 0.06)',
     '& button': {
       cursor: 'pointer',
@@ -53,6 +69,19 @@ export const useStyles = makeStyles()(theme => ({
     height: 'auto',
     display: 'block',
     color: theme.palette.primaryForegroundL5,
+    boxSizing: 'border-box',
+    padding: `${padding}px`,
+    [narrowQuery]: {
+      padding: `${narrowPadding}px`,
+      // Less indentation and spacing in the Tree View rows
+      // (MUI uses 8px plus the indentation per level on the left, 8px on the right,
+      // and an 8px gap after the expand icon).
+      '& .MuiTreeItem-content': {
+        paddingLeft: 'calc(2px + 8px * var(--TreeView-itemDepth))',
+        paddingRight: '2px',
+        gap: '2px',
+      },
+    },
   },
   plusButton: {
     border: '0',
@@ -70,6 +99,9 @@ export const useStyles = makeStyles()(theme => ({
     alignItems: 'center',
     gap: '4px',
     minHeight: `${nodeHeight - 8}px`,
+    [narrowQuery]: {
+      gap: '2px',
+    },
   },
   setsManagerCheckbox: {
     padding: '2px',
@@ -97,6 +129,9 @@ export const useStyles = makeStyles()(theme => ({
     padding: 0,
     border: 0,
     borderRadius: '3px',
+    [narrowQuery]: {
+      margin: '0 2px',
+    },
     'button&': {
       cursor: 'pointer',
     },
@@ -110,6 +145,18 @@ export const useStyles = makeStyles()(theme => ({
     fontSize: '12px',
     fontVariantNumeric: 'tabular-nums',
     color: theme.palette.primaryForegroundD15,
+  },
+  // A set size is shown in full (2,976), or shortened (3K) in a narrow view.
+  fullSize: {
+    [narrowQuery]: {
+      display: 'none',
+    },
+  },
+  compactSize: {
+    display: 'none',
+    [narrowQuery]: {
+      display: 'inline',
+    },
   },
   titleButton: {
     padding: 0,

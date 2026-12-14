@@ -128,14 +128,16 @@ describe('tree callbacks of the sets manager', () => {
     expect(state.values.obsSetSelection).toEqual([['G', 'D']]);
   });
 
-  it('adds or removes the path of the toggled item id from the expansion', () => {
+  it('adds the path of an expanded item, and removes a collapsed item with its descendants', () => {
     resetWithHierarchy();
+    managerProps().onExpandNode([], 'G', true);
     managerProps().onExpandNode([], 'H', true);
-    expect(state.values.obsSetExpansion).toEqual([['H']]);
+    expect(state.values.obsSetExpansion).toEqual([['G'], ['H']]);
     managerProps().onExpandNode([], 'H___A', true);
-    expect(state.values.obsSetExpansion).toEqual([['H'], ['H', 'A']]);
+    expect(state.values.obsSetExpansion).toEqual([['G'], ['H'], ['H', 'A']]);
+    // The expanded descendant (H, A) would otherwise keep H expanded.
     managerProps().onExpandNode([], 'H', false);
-    expect(state.values.obsSetExpansion).toEqual([['H', 'A']]);
+    expect(state.values.obsSetExpansion).toEqual([['G']]);
   });
 
   it('reorders sets within the same parent', () => {
