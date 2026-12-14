@@ -22,6 +22,8 @@ const MAX_BROWSER_URL_LENGTHS = {
 };
 
 export default class CompressedConfLengthError {
+  message: any;
+
   constructor(message) {
     this.message = message;
   }
@@ -29,18 +31,17 @@ export default class CompressedConfLengthError {
 
 /**
  * Encode a configuration as url params with a version and an lz-compressed conf.
- * @param {Object} params
- * @param {Object} params.conf Previous scope names.
- * @param {function} params.onOverMaximumUrlLength Callback for when new url
+ * @param params.conf Previous scope names.
+ * @param params.onOverMaximumUrlLength Callback for when new url
  * is over max length for your browser - takes two arguments: { message, willWorkOn }
  * for the error message and the browsers for which the url will work (optional).
- * @returns {string} The new params like
+ * @returns The new params like
  * vitessce_conf_length=10&vitessce_conf_version=0.0.1&vitessce_conf=fksdfasdfjkl
  */
 export function encodeConfInUrl({
   conf,
   onOverMaximumUrlLength = () => { },
-}) {
+}: { conf: Record<string, unknown>; onOverMaximumUrlLength: ((...args: unknown[]) => unknown); }): string {
   const compressedConf = compressToEncodedURIComponent(JSON.stringify(conf));
   const newParams = `${LENGTH_QUERY_STRING}=${compressedConf.length}&${VERSION_QUERY_STRING}=${CURRENT_VERSION}&${VITESSCE_CONF_QUERY_STRING}=${compressedConf}`;
   const browser = sniffBrowser();
@@ -60,11 +61,11 @@ export function encodeConfInUrl({
  * Decode URL params to a Vitessce configuration.
  * The URL params must have version and vitessce_conf params,
  * like vitessce_conf_length=10&vitessce_conf_version=0.0.1&vitessce_conf=fksdfasdfjkl.
- * @param {Object} queryString The URL params,
+ * @param queryString The URL params,
  * like vitessce_conf_length=10&vitessce_conf_version=0.0.1&vitessce_conf=fksdfasdfjkl.
- * @returns {string} A vitessce configuration.
+ * @returns A vitessce configuration.
  */
-export function decodeURLParamsToConf(queryString) {
+export function decodeURLParamsToConf(queryString: Record<string, unknown>): string {
   const params = new URLSearchParams(queryString.replace('#', '&'));
   const compressedConfString = params.get(VITESSCE_CONF_QUERY_STRING);
   const expectedConfLength = Number(params.get(LENGTH_QUERY_STRING));

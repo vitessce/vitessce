@@ -1,4 +1,3 @@
-// @ts-check
 /**
  * Old constant values with deprecation log messages.
  * Values should be tuples like [oldValue, deprecationMessage].
@@ -52,12 +51,7 @@ export const DataType = {
 
 export const FileType = {};
 
-/**
- * @param {string} newTypeName
- * @param {string} newVersion
- * @returns {[string, string, string]}
- */
-function makeChangeMessage(newTypeName, newVersion) {
+function makeChangeMessage(newTypeName: string, newVersion: string): [string, string, string] {
   return [
     `This coordination type was changed to ${newTypeName} in view config schema version ${newVersion}`,
     newVersion,

@@ -1,4 +1,3 @@
-// @ts-check
 /**
  * The exports from this file are not intended to be used for internal development.
  * They are only meant to be exported from the package's main index.js to enable
@@ -21,14 +20,11 @@ import {
 
 /**
  * Creates a constant with a deprecation message.
- * @template {ViewTypeCurr | DataTypeCurr | FileTypeCurr | CoordinationTypeCurr} T
- * @param {T} currObj
- * @param {ViewTypeOld | DataTypeOld | FileTypeOld | CoordinationTypeOld} oldObj
- * @returns {T} A proxy object with deprecation warnings.
+ * @returns A proxy object with deprecation warnings.
  */
-function makeConstantWithDeprecationMessage(currObj, oldObj) {
-  /** @type {ProxyHandler<any & string>} */
-  const handler = {
+function makeConstantWithDeprecationMessage<T extends ViewTypeCurr | DataTypeCurr | FileTypeCurr | CoordinationTypeCurr>(currObj: T, oldObj: ViewTypeOld | DataTypeOld | FileTypeOld | CoordinationTypeOld): T {
+  /** @type */
+  const handler: ProxyHandler<unknown & string> = {
     get(obj, prop) {
       const oldKeys = Object.keys(oldObj);
       const propKey = String(prop);

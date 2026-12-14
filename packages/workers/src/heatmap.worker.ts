@@ -4,20 +4,19 @@ import { getGeneByCellTile, getCellByGeneTile } from './heatmap.js';
 /**
  * Map a gene expression matrix onto multiple square array tiles,
  * taking into account the ordering/selection of cells.
- * @param {object} params
- * @param {string} params.curr The current task uuid.
- * @param {number} params.xTiles How many tiles required in the x direction?
- * @param {number} params.yTiles How many tiles required in the y direction?
- * @param {number} params.tileSize How many entries along each tile axis?
- * @param {string[]} params.cellOrdering The current ordering of cells.
- * @param {string[]} params.cols The name of each column (gene ID).
+ * @param params.curr The current task uuid.
+ * @param params.xTiles How many tiles required in the x direction?
+ * @param params.yTiles How many tiles required in the y direction?
+ * @param params.tileSize How many entries along each tile axis?
+ * @param params.cellOrdering The current ordering of cells.
+ * @param params.cols The name of each column (gene ID).
  * Does not take transpose into account (always genes).
- * @param {ArrayBuffer} params.data The array buffer.
+ * @param params.data The array buffer.
  * Need to transfer back to main thread when done.
- * @param {boolean} params.transpose Is the heatmap transposed?
- * @param {boolean} params.expressionRowLookUp A lookup table for the array index of a given cell.
+ * @param params.transpose Is the heatmap transposed?
+ * @param params.expressionRowLookUp A lookup table for the array index of a given cell.
  * This is needed for performance reasons instead of calling `indexOf` repeatedly.
- * @returns {array} [message, transfers]
+ * @returns [message, transfers]
  */
 function getTile({
   curr,
@@ -29,7 +28,7 @@ function getTile({
   data,
   transpose,
   expressionRowLookUp,
-}) {
+}: { curr: string; xTiles: number; yTiles: number; tileSize: number; cellOrdering: string[]; cols: string[]; data: ArrayBuffer; transpose: boolean; expressionRowLookUp: boolean; }): unknown[] {
   const view = new Uint8Array(data);
 
   const numGenes = cols.length;
