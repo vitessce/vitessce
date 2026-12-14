@@ -75,6 +75,7 @@ import {
   getAnnotationPropertyIndices,
   parseAnnotationById,
   ngMetersPerUnit,
+  getVisibleAnnotationChunks,
 } from './utils.js';
 import NeuroglancerOptions from './NeuroglancerOptions.js';
 
@@ -978,7 +979,8 @@ export function NeuroglancerSubscriber(props) {
    ** Following are the steps/Pseudocode that provide the on-demand-mesh-loading
       Zoom in past threshold
       updateVisibleSegments() fires (throttled 500ms)
-      Fetch all chunks across all spatial levels (cached after first fetch)
+      Use the spatial index to pick, at every spatial level, only the chunks whose
+      bounding box projects into the (margin-extended) viewport; fetch those (cached)
       Parse binary to array of { id, x, y, z, ... } per point
       Deduplicate by id across LOD levels
       Project each centroid through NG's view-projection matrix to screen pixels
@@ -1035,6 +1037,13 @@ export function NeuroglancerSubscriber(props) {
     }
     const { width, height } = viewportSizeRef.current;
     if (!width || !height) return;
+    // Current view-projection matrix from the NG panel; null loads everything.
+    const mat = getViewProjectionMatRef.current?.();
+    if (!mat) {
+      console.warn('No viewProjectionMatrix, loading all');
+    }
+    // Extend the viewport by 50% on each side (to allow mesh-loading when panning around)
+    const margin = Math.max(width, height) * 0.5;
 
     const fetchChunkWithPositions = async (cellsInfoUrl, serializer, layout, { level, cx, cy, cz }) => {
       const chunkUrl = `${cellsInfoUrl}/${level}/${cx}_${cy}_${cz}`;
@@ -1057,9 +1066,8 @@ export function NeuroglancerSubscriber(props) {
         return [];
       }
     };
-
-    // Fetch all annotation chunks across all spatial levels of one centroid layer,
-    // deduplicated by mesh ID across LOD levels.
+    // Fetch the spatial-index chunks of one centroid layer that intersect the
+    // view (at every level), deduplicated by mesh ID across LOD levels.
     const collectEntriesForScope = async (scope) => {
       const info = infoByScope[scope];
       const { serializers, serializer: defaultSerializer } = transformByScope[scope];
@@ -1077,20 +1085,11 @@ export function NeuroglancerSubscriber(props) {
         );
         return [];
       }
-      const allLevelCoords = info.spatial.flatMap((level) => {
-        const [gx, gy, gz] = level.grid_shape;
-        const coords = [];
-        for (let cx = 0; cx < gx; cx++) {
-          for (let cy = 0; cy < gy; cy++) {
-            for (let cz = 0; cz < gz; cz++) {
-              coords.push({ level: level.key, cx, cy, cz });
-            }
-          }
-        }
-        return coords;
-      });
+      const chunkCoords = getVisibleAnnotationChunks(
+        info, transformByScope[scope], mat, width, height, margin,
+      );
       const results = await Promise.all(
-        allLevelCoords.map(c => fetchChunkWithPositions(info.url, serializer, layout, c)),
+        chunkCoords.map(c => fetchChunkWithPositions(info.url, serializer, layout, c)),
       );
       const seenIds = new Set();
       return results.flat().filter(({ id }) => {
@@ -1104,14 +1103,6 @@ export function NeuroglancerSubscriber(props) {
       const entriesByScope = await Promise.all(readyScopes.map(collectEntriesForScope));
       // A newer call (e.g. zoomed out past the threshold) has started since; drop this result.
       if (reqId !== visibleSegReqIdRef.current) return;
-      // Get current view-projection matrix from NG panel
-      const mat = getViewProjectionMatRef.current?.();
-      if (!mat) {
-        // Fallback: load all if projection matrix not available
-        console.warn('No viewProjectionMatrix, loading all');
-      }
-      // Extend the viewport by 50% on each side (to allow mesh-loading when panning around)
-      const margin = Math.max(width, height) * 0.5;
 
       const nextBySegLayer = {};
       readyScopes.forEach((scope, i) => {

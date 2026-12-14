@@ -11,6 +11,7 @@ import {
   getAnnotationPropertyIndices,
   parseAnnotationChunkSegmentsWithPositions,
   parseAnnotationById,
+  getVisibleAnnotationChunks,
 } from './utils.js';
 
 //  To normalize/map the angels between [-π, π]
@@ -223,5 +224,50 @@ describe('parseAnnotationById', () => {
       getAnnotationPropertyIndices({ properties: [{ id: 'phenotype' }] }))).toBeNull();
     expect(parseAnnotationById(new ArrayBuffer(4), ser,
       getAnnotationPropertyIndices({ properties: [{ id: 'id' }] }))).toBeNull();
+  });
+});
+describe('getVisibleAnnotationChunks', () => {
+  // Identity view-projection: viewer coords == clip coords, w = 1.
+  // Clip x in [-1, 1] maps to screen [0, width].
+  const I = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+  // L1 chunk edges at -2.5, -1.5, ..., 2.5 (none on the viewport border at +-1).
+  const info = {
+    lower_bound: [-2.5, -2.5, 0],
+    spatial: [
+      { key: 'L0', grid_shape: [1, 1, 1], chunk_size: [5, 5, 1] },
+      { key: 'L1', grid_shape: [5, 5, 1], chunk_size: [1, 1, 1] },
+    ],
+  };
+  const scale = { x: 1, y: 1, z: 1 };
+
+  it('keeps only chunks overlapping the viewport, at every level', () => {
+    const coords = getVisibleAnnotationChunks(info, scale, I, 100, 100, 0);
+    // L0 covers everything; L1 keeps the 3 x 3 chunks overlapping [-1, 1] x [-1, 1].
+    expect(coords.filter(c => c.level === 'L0')).toHaveLength(1);
+    const l1 = coords.filter(c => c.level === 'L1').map(c => `${c.cx}_${c.cy}`).sort();
+    expect(l1).toEqual(['1_1', '1_2', '1_3', '2_1', '2_2', '2_3', '3_1', '3_2', '3_3']);
+  });
+
+  it('margin pulls in neighbouring chunks', () => {
+    // 50px margin == 1 clip unit, so [-2, 2] is in range: all 5 x 5 chunks.
+    const coords = getVisibleAnnotationChunks(info, scale, I, 100, 100, 50);
+    expect(coords.filter(c => c.level === 'L1')).toHaveLength(25);
+  });
+
+  it('applies the annotation -> viewer scale', () => {
+    // Annotation coords / 4: L1 spans [-0.625, 0.625], all inside [-1, 1].
+    const coords = getVisibleAnnotationChunks(info, { x: 4, y: 4, z: 1 }, I, 100, 100, 0);
+    expect(coords.filter(c => c.level === 'L1')).toHaveLength(25);
+  });
+
+  it('returns every chunk without a matrix', () => {
+    expect(getVisibleAnnotationChunks(info, scale, null, 100, 100, 0)).toHaveLength(26);
+  });
+
+  it('keeps chunks with a corner behind the camera', () => {
+    // w = -1 everywhere.
+    const behind = [...I];
+    behind[15] = -1;
+    expect(getVisibleAnnotationChunks(info, scale, behind, 100, 100, 0)).toHaveLength(26);
   });
 });

@@ -411,3 +411,85 @@ export function projectToScreen(mat, [x, y, z], width, height) {
   if (!(cw > 0)) return null; // behind the camera
   return [((cx / cw) + 1) * 0.5 * width, (1 - (cy / cw)) * 0.5 * height];
 }
+
+/**
+ * Spatial-index chunks (precomputed annotation `info.spatial`) whose bounding
+ * box can be on screen. Each chunk's 8 corners are projected with NG's
+ * view-projection matrix (same convention as projectToScreen); a chunk is kept
+ * when the screen bounds of its corners overlap the viewport extended by `margin`.
+ * Conservative: a chunk with any corner behind the camera (w <= 0) is kept.
+ * All levels are visited, since in the precomputed format each annotation is
+ * stored at exactly one level.
+ * Chunk (cx, cy, cz) of a level spans
+ *   [lower_bound + c * chunk_size, lower_bound + (c + 1) * chunk_size)
+ * in annotation coordinates; dividing by `scale` gives viewer coordinates
+ * (same per-layer transform as the centroid culling).
+ * @param {object} info Annotation info JSON (lower_bound, spatial[]).
+ * @param {{ x: number, y: number, z: number }} scale Annotation -> viewer divisors.
+ * @param {Float32Array|number[]|null} mat Column-major view-projection matrix.
+ * @param {number} width Viewport width in pixels.
+ * @param {number} height Viewport height in pixels.
+ * @param {number} [margin=0] Extra pixels on each side of the viewport.
+ * @returns {Array<{ level: string, cx: number, cy: number, cz: number }>}
+ *   Every chunk of every level when `mat` is missing.
+ */
+export function getVisibleAnnotationChunks(info, scale, mat, width, height, margin = 0) {
+  const levels = Array.isArray(info?.spatial) ? info.spatial : [];
+  const lower = info?.lower_bound ?? [0, 0, 0];
+  const sx = scale?.x || 1;
+  const sy = scale?.y || 1;
+  const sz = scale?.z || 1;
+  const minX = -margin;
+  const maxX = width + margin;
+  const minY = -margin;
+  const maxY = height + margin;
+
+  const isChunkVisible = (x0, y0, z0, x1, y1, z1) => {
+    let sxMin = Infinity;
+    let sxMax = -Infinity;
+    let syMin = Infinity;
+    let syMax = -Infinity;
+    for (let i = 0; i < 8; i++) {
+      const vx = (i & 1) ? x1 : x0;
+      const vy = (i & 2) ? y1 : y0;
+      const vz = (i & 4) ? z1 : z0;
+      const cw = mat[3] * vx + mat[7] * vy + mat[11] * vz + mat[15];
+      // Corner behind the camera: the box may still cross the view, keep it.
+      if (!(cw > 0)) return true;
+      const cx = mat[0] * vx + mat[4] * vy + mat[8] * vz + mat[12];
+      const cy = mat[1] * vx + mat[5] * vy + mat[9] * vz + mat[13];
+      const px = ((cx / cw) + 1) * 0.5 * width;
+      const py = (1 - (cy / cw)) * 0.5 * height;
+      if (px < sxMin) sxMin = px;
+      if (px > sxMax) sxMax = px;
+      if (py < syMin) syMin = py;
+      if (py > syMax) syMax = py;
+    }
+    return sxMax >= minX && sxMin <= maxX && syMax >= minY && syMin <= maxY;
+  };
+
+  const coords = [];
+  levels.forEach((level) => {
+    const [gx = 1, gy = 1, gz = 1] = level?.grid_shape ?? [];
+    const [csx, csy, csz = 1] = level?.chunk_size ?? [];
+    // Without a chunk size the chunk extents are unknown: keep every chunk.
+    const canCull = mat && Number.isFinite(csx) && Number.isFinite(csy);
+    for (let cx = 0; cx < gx; cx++) {
+      for (let cy = 0; cy < gy; cy++) {
+        for (let cz = 0; cz < gz; cz++) {
+          if (!canCull || isChunkVisible(
+            (lower[0] + cx * csx) / sx,
+            (lower[1] + cy * csy) / sy,
+            ((lower[2] ?? 0) + cz * csz) / sz,
+            (lower[0] + (cx + 1) * csx) / sx,
+            (lower[1] + (cy + 1) * csy) / sy,
+            ((lower[2] ?? 0) + (cz + 1) * csz) / sz,
+          )) {
+            coords.push({ level: level.key, cx, cy, cz });
+          }
+        }
+      }
+    }
+  });
+  return coords;
+}

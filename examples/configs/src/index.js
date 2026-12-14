@@ -116,7 +116,7 @@ import { linkControllerDemo } from './view-configs/3d-maps/link-controller.js';
 import { linkControllerMinimal } from './view-configs/3d-maps/link-controller-minimal.js';
 // 3DTM with Neuroglancer
 // import { kidneyDetailed3dtm} from './view-configs/3d-maps/3dtm-kidney-detailed.js';
-import { sorgerMis3dtm } from './view-configs/3d-maps/3dtm-sorger-mis.js';
+import { sorgerMis3dtm } from './view-configs/3d-maps/3dtm-cycif.js';
 import { invasive3dtm } from './view-configs/3d-maps/3dtm-invasive.js';
 import { misCellOnly3dtm } from './view-configs/3d-maps/3dtm-mis-cell-only.js';
 import { misInterscellar3dtm } from './view-configs/3d-maps/3dtm-mis-interscellar.js';
@@ -273,7 +273,7 @@ export const configs = {
   '3dtm-cube': cube3dtm,
   '3dtm-merfish': merfish3dtm,
   '3dtm-melanoma-segments': melanomaSegments3dtm,
-  '3dtm-sorger-mis': sorgerMis3dtm,
+  '3dtm-cycif': sorgerMis3dtm,
   '3dtm-skin': skin3dtm,
   '3dtm-macosko': macosko3dtm,
   '3dtm-h&e': hne3dtm,
