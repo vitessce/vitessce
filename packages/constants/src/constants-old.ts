@@ -3,6 +3,11 @@
  * Values should be tuples like [oldValue, deprecationMessage].
  */
 
+type DeprecatedConstant = [oldValue: string, message: string];
+type DeprecatedCoordinationType = [
+  oldValue: string, message: string, deprecatedInVersion: string, newValue: string,
+];
+
 export const ViewType = {
   GENES: [
     'genes',
@@ -24,7 +29,7 @@ export const ViewType = {
     'expressionHistogram',
     'This view type was renamed to featureValueHistogram in schema version 1.0.15.',
   ],
-};
+} satisfies Record<string, DeprecatedConstant>;
 
 export const DataType = {
   CELLS: [
@@ -47,9 +52,9 @@ export const DataType = {
     'raster',
     'This data type was removed. Associated file types were re-implemented as joint file types. See image and obsSegmentations instead.',
   ],
-};
+} satisfies Record<string, DeprecatedConstant>;
 
-export const FileType = {};
+export const FileType = {} satisfies Record<string, DeprecatedConstant>;
 
 function makeChangeMessage(newTypeName: string, newVersion: string): [string, string, string] {
   return [
@@ -165,4 +170,4 @@ export const CoordinationType = {
     'geneExpressionColormapRange',
     ...makeChangeMessage('featureValueColormapRange', '1.0.11'),
   ],
-};
+} satisfies Record<string, DeprecatedCoordinationType>;

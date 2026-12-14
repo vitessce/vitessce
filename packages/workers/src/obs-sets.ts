@@ -42,9 +42,13 @@ export function unpackStrings(buffer: ArrayBuffer | Uint8Array): string[] {
  * `setIds[offsets[i]]` through `setIds[offsets[i + 1] - 1]`, where each set ID
  * indexes into the caller's leaf set list.
  */
-export function buildMembershipCsr(obsIndex: string[], setObsIds: string[], setSizes: Uint32Array | number[]): { offsets: Uint32Array; setIds: Uint32Array; } {
+export function buildMembershipCsr(
+  obsIndex: string[],
+  setObsIds: string[],
+  setSizes: Uint32Array | number[],
+): { offsets: Uint32Array; setIds: Uint32Array } {
   const numObs = obsIndex.length;
-  const obsIndexMap = new Map();
+  const obsIndexMap = new Map<string, number>();
   for (let i = 0; i < numObs; i += 1) {
     obsIndexMap.set(obsIndex[i], i);
   }
@@ -84,7 +88,11 @@ export function buildMembershipCsr(obsIndex: string[], setObsIds: string[], setS
  * @param params.setSizes Size of each leaf set.
  * @returns The membership encoding.
  */
-export function buildMembershipFromBuffers({ obsIndexBuffer, setObsIdsBuffer, setSizes }: { obsIndexBuffer: ArrayBuffer; setObsIdsBuffer: ArrayBuffer; setSizes: Uint32Array; }): { offsets: Uint32Array; setIds: Uint32Array; } {
+export function buildMembershipFromBuffers({ obsIndexBuffer, setObsIdsBuffer, setSizes }: {
+  obsIndexBuffer: ArrayBuffer | Uint8Array;
+  setObsIdsBuffer: ArrayBuffer | Uint8Array;
+  setSizes: Uint32Array;
+}): { offsets: Uint32Array; setIds: Uint32Array } {
   const obsIndex = unpackStrings(obsIndexBuffer);
   const setObsIds = unpackStrings(setObsIdsBuffer);
   let expectedMembers = 0;

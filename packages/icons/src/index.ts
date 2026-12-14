@@ -1,10 +1,23 @@
-export { ReactComponent as SetUnionSVG } from './assets/sets/union.svg';
-export { ReactComponent as SetIntersectionSVG } from './assets/sets/intersection.svg';
-export { ReactComponent as SetComplementSVG } from './assets/sets/complement.svg';
-export { ReactComponent as MenuSVG } from './assets/menu.svg';
-export { ReactComponent as PointerIconSVG } from './assets/tools/near_me.svg';
-export { ReactComponent as SelectLassoIconSVG } from './assets/tools/selection_lasso.svg';
-export { ReactComponent as DimensionsSVG } from './assets/dimensions.svg';
-export { ReactComponent as VectorIconSVG } from './assets/vector.svg';
-export { ReactComponent as SpotsIconSVG } from './assets/spots.svg';
-export { ReactComponent as PointsIconSVG } from './assets/points.svg';
+import { ReactComponent as SetUnion } from './assets/sets/union.svg';
+import { ReactComponent as SetIntersection } from './assets/sets/intersection.svg';
+import { ReactComponent as SetComplement } from './assets/sets/complement.svg';
+import { ReactComponent as Menu } from './assets/menu.svg';
+import { ReactComponent as PointerIcon } from './assets/tools/near_me.svg';
+import { ReactComponent as SelectLassoIcon } from './assets/tools/selection_lasso.svg';
+import { ReactComponent as Dimensions } from './assets/dimensions.svg';
+import { ReactComponent as VectorIcon } from './assets/vector.svg';
+import { ReactComponent as SpotsIcon } from './assets/spots.svg';
+import { ReactComponent as PointsIcon } from './assets/points.svg';
+
+// Re-exported as constants, so that the emitted declarations do not depend on
+// the SVG module declarations.
+export const SetUnionSVG = SetUnion;
+export const SetIntersectionSVG = SetIntersection;
+export const SetComplementSVG = SetComplement;
+export const MenuSVG = Menu;
+export const PointerIconSVG = PointerIcon;
+export const SelectLassoIconSVG = SelectLassoIcon;
+export const DimensionsSVG = Dimensions;
+export const VectorIconSVG = VectorIcon;
+export const SpotsIconSVG = SpotsIcon;
+export const PointsIconSVG = PointsIcon;

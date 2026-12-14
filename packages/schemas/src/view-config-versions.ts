@@ -20,18 +20,15 @@ export const VERSIONED_CONFIG_SCHEMAS: Record<string, z.ZodTypeAny> = {
 
 /**
  * Check for deprecated coordination types.
- * @param {object} config The parsed config.
+ * @param config The parsed config.
  * @param ctx The Zod refinement context.
  */
 function refineCoordinationTypes(config: AnyVersionConfig, ctx: z.RefinementCtx) {
   if ('version' in config) {
     const version = config?.version;
-    const deprecatedCoordinationTypes = Object.entries(OldCoordinationType)
-      .filter(([prevConstant, v]) => semverGte(version, v[2]))
-      .map(([prevConstant]) => prevConstant);
-    deprecatedCoordinationTypes.forEach((prevConstant) => {
-      const newTypeName = (OldCoordinationType as Record<string, string[]>)[prevConstant][3];
-      const prevName = (OldCoordinationType as Record<string, string[]>)[prevConstant][0];
+    const deprecatedCoordinationTypes = Object.values(OldCoordinationType)
+      .filter(([, , deprecatedInVersion]) => semverGte(version, deprecatedInVersion));
+    deprecatedCoordinationTypes.forEach(([prevName, , , newTypeName]) => {
       if (
         'coordinationSpace' in config
         && typeof config.coordinationSpace === 'object'

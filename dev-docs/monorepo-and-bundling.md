@@ -54,7 +54,7 @@ In practice, this is achieved by:
 
 The following sub-packages are exceptions to the above (i.e., there is not currently a hot-reload/watch option during development):
 - `@vitessce/icons` in `packages/icons` uses a custom Vite configuration with `vite-plugin-svgr` to transform SVGs into React components.
-- `@vitessce/workers` in `packages/workers` uses a custom Rollup configuration with `rollup-plugin-web-worker-loader` to transform web worker code into base64-encoded URLs that can be inlined.
+- `@vitessce/workers` in `packages/workers` and `@vitessce/radiology-workers` in `packages/radiology-workers` use a Vite configuration that imports each worker with `?worker&inline`, which inlines the worker code into the bundle.
 - `@vitessce/dev` in `packages/main/dev` uses a Vite configuration so that its output is bundled during development.
 - `@vitessce/prod` in `packages/main/prod` uses a Vite configuration so that its output is bundled during development, with the addition of minification.
 

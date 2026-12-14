@@ -2,7 +2,14 @@
 // ESLint's import resolver does not support package exports, such as '.../decodewasmjs'.
 /* eslint-disable import/no-unresolved */
 
-type unknown = {};
+export type FrameShape = {
+  rows: number;
+  columns: number;
+  bitsAllocated: number;
+  samplesPerPixel?: number;
+  planarConfiguration?: number;
+  photometricInterpretation?: string;
+};
 
 const EXPLICIT_VR_BIG_ENDIAN = '1.2.840.10008.1.2.2';
 
@@ -31,11 +38,11 @@ const WASM_PATHS = {
 /**
  * The URLs of each codec .wasm file, in the order they are tried.
  */
-export const WASM_URLS: Record<keyof typeof WASM_PATHS, string[]> = /** @type */ (Object.fromEntries(
+export const WASM_URLS = Object.fromEntries(
   Object.entries(WASM_PATHS).map(
     ([name, path]) => [name, WASM_CDN_ORIGINS.map(origin => `${origin}${path}`)],
   ),
-));
+) as Record<keyof typeof WASM_PATHS, string[]>;
 
 /**
  * Fetch a .wasm file.
@@ -66,12 +73,17 @@ async function fetchFirstAvailable(urls: string[], errors: string[] = []): Promi
   }
 }
 
-const wasmModules = new Map();
+type CodecModule = Awaited<ReturnType<CodecModuleFactory>>;
+
+const wasmModules = new Map<keyof typeof WASM_URLS, Promise<CodecModule>>();
 
 /**
  * Load an Emscripten codec module, fetching its .wasm file on first use.
  */
-function loadWasmModule(name: keyof typeof WASM_URLS, importFactory: () => Promise<{ default: ((...args: unknown[]) => unknown); }>) {
+function loadWasmModule(
+  name: keyof typeof WASM_URLS,
+  importFactory: () => Promise<{ default: CodecModuleFactory }>,
+): Promise<CodecModule> {
   let wasmModule = wasmModules.get(name);
   if (!wasmModule) {
     const wasmBinary = fetchFirstAvailable(WASM_URLS[name]);
@@ -84,7 +96,13 @@ function loadWasmModule(name: keyof typeof WASM_URLS, importFactory: () => Promi
   return wasmModule;
 }
 
-async function decodeWithWasm(wasmModule, className, bytes) {
+type DecodedFrame = { buffer: ArrayBuffer; isPlanar: boolean };
+
+async function decodeWithWasm(
+  wasmModule: Promise<CodecModule>,
+  className: string,
+  bytes: Uint8Array,
+): Promise<DecodedFrame> {
   const decoder = new (await wasmModule)[className]();
   try {
     decoder.getEncodedBuffer(bytes.length).set(bytes);
@@ -143,12 +161,19 @@ export function decodeRle(bytes: Uint8Array, {
   return out.buffer;
 }
 
-const ARRAY_TYPES = { 1: Uint8Array, 2: Uint16Array, 4: Uint32Array };
+type ArrayType = Uint8ArrayConstructor | Uint16ArrayConstructor | Uint32ArrayConstructor;
+const ARRAY_TYPES: Record<number, ArrayType> = {
+  1: Uint8Array,
+  2: Uint16Array,
+  4: Uint32Array,
+};
 
 /**
  * Split interleaved samples (RGBRGB...) into a plane per sample (RR...GG...BB...).
  */
-function toPlanes(buffer: ArrayBuffer, samplesPerPixel: number, bytesPerSample: number): ArrayBuffer {
+function toPlanes(
+  buffer: ArrayBuffer, samplesPerPixel: number, bytesPerSample: number,
+): ArrayBuffer {
   const ArrayType = ARRAY_TYPES[bytesPerSample];
   const interleaved = new ArrayType(buffer);
   const planes = new ArrayType(interleaved.length);
@@ -253,10 +278,10 @@ const DECODERS = {
     return { buffer: decoded.buffer, isPlanar: false };
   },
   rle: async (bytes, shape) => ({ buffer: decodeRle(bytes, shape), isPlanar: true }),
-};
+} satisfies Record<string, (bytes: Uint8Array, shape: FrameShape) => Promise<DecodedFrame>>;
 
 // Compressed transfer syntaxes (DICOM PS3.5 Section 10) and their decoders.
-const CODECS = {
+const CODECS: Record<string, keyof typeof DECODERS | undefined> = {
   '1.2.840.10008.1.2.4.50': 'jpegBaseline', // JPEG Baseline (Process 1)
   '1.2.840.10008.1.2.4.51': 'jpegBaseline', // JPEG Extended (Process 2 & 4), 8-bit only
   '1.2.840.10008.1.2.4.57': 'jpegLossless', // JPEG Lossless, Non-Hierarchical (Process 14)
@@ -280,7 +305,9 @@ export function isSupportedTransferSyntax(transferSyntax: string): boolean {
  * Color frames are returned as RGB, with a plane per sample.
  * Codecs are loaded on first use.
  */
-export async function decodeFrame(transferSyntax: string, bytes: Uint8Array, shape: FrameShape): Promise<ArrayBuffer> {
+export async function decodeFrame(
+  transferSyntax: string, bytes: Uint8Array, shape: FrameShape,
+): Promise<ArrayBuffer> {
   const {
     rows, columns, bitsAllocated, samplesPerPixel = 1, planarConfiguration = 0,
     photometricInterpretation = '',

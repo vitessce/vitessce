@@ -3,7 +3,9 @@
   "compilerOptions": {
     "composite": true,
     "outDir": "dist-tsc",
-    "rootDir": "src"
+    "rootDir": "src",
+    // dist/index.js is built by Vite, so only the declarations are needed.
+    "emitDeclarationOnly": true
   },
   "include": ["src"]
 }
