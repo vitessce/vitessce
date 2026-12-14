@@ -62,6 +62,10 @@ describe('useGridItemSize', () => {
     // jsdom does not implement ResizeObserver.
     // eslint-disable-next-line no-undef
     globalThis.ResizeObserver = class {
+      element: null;
+
+      callback: any;
+
       constructor(callback) {
         this.callback = callback;
         this.element = null;
@@ -162,6 +166,10 @@ describe('useDeckCanvasSize', () => {
     // jsdom does not implement ResizeObserver.
     // eslint-disable-next-line no-undef
     globalThis.ResizeObserver = class {
+      isConnected: boolean;
+
+      callback: any;
+
       constructor(callback) {
         this.callback = callback;
         this.isConnected = false;

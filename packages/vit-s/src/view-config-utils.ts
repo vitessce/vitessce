@@ -21,12 +21,12 @@ export function logConfig(config, name) {
  * Get a list of all unique scope names for a
  * particular coordination type, which exist in
  * a particular view config.
- * @param {object} config A view config object.
- * @param {string} coordinationType A coordination type,
+ * @param config A view config object.
+ * @param coordinationType A coordination type,
  * for example 'spatialZoom' or 'dataset'.
- * @returns {string[]} Array of existing coordination scope names.
+ * @returns Array of existing coordination scope names.
  */
-export function getExistingScopesForCoordinationType(config, coordinationType) {
+export function getExistingScopesForCoordinationType(config: Record<string, unknown>, coordinationType: string): string[] {
   const spaceScopes = Object.keys(config?.coordinationSpace?.[coordinationType] || {});
   const componentScopes = config.layout.map(c => c.coordinationScopes?.[coordinationType]);
   return Array.from(new Set([...spaceScopes, ...componentScopes]));
@@ -34,14 +34,14 @@ export function getExistingScopesForCoordinationType(config, coordinationType) {
 
 /**
  * Give each component the same scope name for this coordination type.
- * @param {object} config A view config object.
- * @param {string} coordinationType A coordination type,
+ * @param config A view config object.
+ * @param coordinationType A coordination type,
  * for example 'spatialZoom' or 'dataset'.
- * @param {*} scopeValue The initial value for the coordination scope,
+ * @param scopeValue The initial value for the coordination scope,
  * to set in the coordination space.
- * @returns {object} The new view config.
+ * @returns The new view config.
  */
-function coordinateComponentsTogether(config, coordinationType, scopeValue, viewTypes) {
+function coordinateComponentsTogether(config: Record<string, unknown>, coordinationType: string, scopeValue: unknown, viewTypes): Record<string, unknown> {
   const componentCoordinationTypes = Object.fromEntries(
     viewTypes.map(vt => ([vt.name, vt.coordinationTypes])),
   );
@@ -78,14 +78,14 @@ function coordinateComponentsTogether(config, coordinationType, scopeValue, view
 
 /**
  * Give each component a different scope name for this coordination type.
- * @param {object} config A view config object.
- * @param {string} coordinationType A coordination type,
+ * @param config A view config object.
+ * @param coordinationType A coordination type,
  * for example 'spatialZoom' or 'dataset'.
- * @param {*} scopeValue The initial value for the coordination scope,
+ * @param scopeValue The initial value for the coordination scope,
  * to set in the coordination space.
- * @returns {object} The new view config.
+ * @returns The new view config.
  */
-function coordinateComponentsIndependent(config, coordinationType, scopeValue, viewTypes) {
+function coordinateComponentsIndependent(config: Record<string, unknown>, coordinationType: string, scopeValue: unknown, viewTypes): Record<string, unknown> {
   const componentCoordinationTypes = Object.fromEntries(
     viewTypes.map(vt => ([vt.name, vt.coordinationTypes])),
   );
@@ -127,12 +127,10 @@ function coordinateComponentsIndependent(config, coordinationType, scopeValue, v
 
 /**
  * Perform initialization using initStrategy: "auto".
- * @param {object} config The view config.
- * @param {PluginCoordinationType[]} coordinationTypeObjs
- * @param {PluginViewType[]} viewTypeObjs
- * @returns {object} The config.
+ * @param config The view config.
+ * @returns The config.
  */
-function initializeAuto(config, coordinationTypeObjs, viewTypeObjs) {
+function initializeAuto(config: Record<string, unknown>, coordinationTypeObjs: PluginCoordinationType[], viewTypeObjs: PluginViewType[]): Record<string, unknown> {
   let newConfig = config;
   const { layout, datasets } = newConfig;
 
@@ -187,10 +185,10 @@ function initializeAuto(config, coordinationTypeObjs, viewTypeObjs) {
  * Assign unique ids for view definitions where
  * they are missing a value for the uid property
  * in layout[].uid.
- * @param {object} config The view config
+ * @param config The view config
  * @returns The updated view config.
  */
-function assignViewUids(config) {
+function assignViewUids(config: Record<string, unknown>) {
   const { uid, layout } = config;
   const usedIds = layout.map(view => view.uid);
   layout.forEach((view, i) => {
@@ -213,11 +211,11 @@ function assignViewUids(config) {
  * Expand convenience file definitions. Each convenience file
  * definition expansion function takes in one file definition and
  * returns an array of file definitions. Not performed recursively.
- * @param {object} config The view config containing collapsed
+ * @param config The view config containing collapsed
  * convenience file types.
  * @returns The view config containing expanded minimal file types.
  */
-function expandConvenienceFileDefs(config, jointFileTypes) {
+function expandConvenienceFileDefs(config: Record<string, unknown>, jointFileTypes) {
   const convenienceFileTypes = Object.fromEntries(
     jointFileTypes.map(ft => ([ft.name, ft.expandFunction])),
   );
@@ -256,13 +254,10 @@ function expandConvenienceFileDefs(config, jointFileTypes) {
  * - Expand convenience file types.
  * Should be "stable": if run on the same view config twice, the return value the second
  * time should be identical to the return value the first time.
- * @param {object} config The view config prop.
- * @param {PluginJointFileType[]} jointFileTypes
- * @param {PluginCoordinationType[]} coordinationTypes
- * @param {PluginViewType[]} viewTypes
+ * @param config The view config prop.
  * @returns The initialized view config.
  */
-export function initialize(config, jointFileTypes, coordinationTypes, viewTypes) {
+export function initialize(config: Record<string, unknown>, jointFileTypes: PluginJointFileType[], coordinationTypes: PluginCoordinationType[], viewTypes: PluginViewType[]) {
   let newConfig = cloneDeep(config);
   if (newConfig.initStrategy === 'auto') {
     // TODO: pass coordination types with defaults

@@ -12,7 +12,6 @@ import {
   dataQueryFn,
 } from './data-hook-utils.js';
 
-
 function getFeatureSelectionQueryKeyScopeTuplesAux(
   allSelections, allMatchOnObj, depth, dataset, dataType, isRequired,
   prevLevelScopes, currSelection, currMatchOn,
@@ -50,16 +49,10 @@ function getFeatureSelectionQueryKeyScopeTuplesAux(
  * both nested to the specified depth. For example, if depth is 2,
  * the first level of keys might be for image layer scopes,
  * and the second level of keys might be for channel scopes.
- * @param {object} selections
- * @param {object} matchOnObj
- * @param {number} depth
- * @param {string} dataset
- * @param {string} dataType
- * @returns
  */
 export function getFeatureSelectionQueryKeyScopeTuples(
-  selections, matchOnObj, depth,
-  dataset, dataType, isRequired,
+  selections: Record<string, unknown>, matchOnObj: Record<string, unknown>, depth: number,
+  dataset: string, dataType: string, isRequired,
 ) {
   // Begin recursion.
   return getFeatureSelectionQueryKeyScopeTuplesAux(
@@ -110,15 +103,10 @@ function getMatrixIndicesQueryKeyScopeTuplesAux(
  * both nested to the specified depth. For example, if depth is 2,
  * the first level of keys might be for image layer scopes,
  * and the second level of keys might be for channel scopes.
- * @param {object} matchOnObj
- * @param {number} depth
- * @param {string} dataset
- * @param {string} dataType
- * @returns
  */
 export function getMatrixIndicesQueryKeyScopeTuples(
-  matchOnObj, depth,
-  dataset, dataType, isRequired,
+  matchOnObj: Record<string, unknown>, depth: number,
+  dataset: string, dataType: string, isRequired,
 ) {
   // Begin recursion.
   return getMatrixIndicesQueryKeyScopeTuplesAux(
@@ -168,15 +156,10 @@ function getQueryKeyScopeTuplesAux(
  * both nested to the specified depth. For example, if depth is 2,
  * the first level of keys might be for image layer scopes,
  * and the second level of keys might be for channel scopes.
- * @param {object} matchOnObj
- * @param {number} depth
- * @param {string} dataset
- * @param {string} dataType
- * @returns
  */
 export function getQueryKeyScopeTuples(
-  matchOnObj, depth,
-  dataset, dataType, isRequired,
+  matchOnObj: Record<string, unknown>, depth: number,
+  dataset: string, dataType: string, isRequired,
 ) {
   // Begin recursion.
   return getQueryKeyScopeTuplesAux(
@@ -189,7 +172,6 @@ export function getQueryKeyScopeTuples(
     matchOnObj,
   );
 }
-
 
 function initializeNestedObjectAux(levelScopes, currObj, getBaseValue, currLevel) {
   const currScope = levelScopes[currLevel];
@@ -217,24 +199,20 @@ function initializeNestedObjectAux(levelScopes, currObj, getBaseValue, currLevel
  * For the first level, the object is initialized to the return
  * value of getBaseValue. For example, this allows initializing
  * to an empty array (without reusing the same array object reference).
- * @param {string[]} levelScopes
- * @param {object} currObj
- * @param {function} getBaseValue
  * @returns The value at the end of the path specified by `levelScopes`.
  */
-export function initializeNestedObject(levelScopes, currObj, getBaseValue) {
+export function initializeNestedObject(levelScopes: string[], currObj: Record<string, unknown>, getBaseValue: ((...args: unknown[]) => unknown)) {
   // Begin recursion.
   return initializeNestedObjectAux(levelScopes, currObj, getBaseValue, 0);
 }
 
 /**
  * Nest query results.
- * @param {array} queryKeyScopeTuples
- * @param {array} flatQueryResults Return value of useQueries,
+ * @param flatQueryResults Return value of useQueries,
  * after .map() to get inner data elements.
  * @returns The nested object.
  */
-export function nestFeatureSelectionQueryResults(queryKeyScopeTuples, flatQueryResults) {
+export function nestFeatureSelectionQueryResults(queryKeyScopeTuples: unknown[], flatQueryResults: unknown[]) {
   const nestedData = {};
 
   // eslint-disable-next-line no-unused-vars
@@ -248,12 +226,11 @@ export function nestFeatureSelectionQueryResults(queryKeyScopeTuples, flatQueryR
 
 /**
  * Nest query results.
- * @param {array} queryKeyScopeTuples
- * @param {array} flatQueryResults Return value of useQueries,
+ * @param flatQueryResults Return value of useQueries,
  * after .map() to get inner data elements.
  * @returns The nested object.
  */
-export function nestQueryResults(queryKeyScopeTuples, flatQueryResults) {
+export function nestQueryResults(queryKeyScopeTuples: unknown[], flatQueryResults: unknown[]) {
   const nestedData = {};
 
   // eslint-disable-next-line no-unused-vars
@@ -330,17 +307,11 @@ async function featureSelectionQueryFn(ctx) {
 
 /**
  * Get feature values for a multi-level feature selection.
- * @param {object} loaders
- * @param {string} dataset
- * @param {boolean} isRequired
- * @param {object} matchOnObj
- * @param {array} selections
- * @param {number} depth
  * @returns [data, geneName, extents, normData, status, errors]
  */
 export function useFeatureSelectionMultiLevel(
-  loaders, dataset, isRequired, matchOnObj, selections,
-  depth,
+  loaders: Record<string, unknown>, dataset: string, isRequired: boolean, matchOnObj: Record<string, unknown>, selections: unknown[],
+  depth: number,
 ) {
   // Create a flat list of tuples (queryKey, scopeInfo).
   const queryKeyScopeTuples = useMemo(() => getFeatureSelectionQueryKeyScopeTuples(
@@ -428,16 +399,11 @@ async function matrixIndicesQueryFn(ctx) {
 
 /**
  * Get matrix indices for a multi-level coordination.
- * @param {object} loaders
- * @param {string} dataset
- * @param {boolean} isRequired
- * @param {object} matchOnObj
- * @param {number} depth
  * @returns [data, dataStatus, errors]
  */
 export function useObsFeatureMatrixIndicesMultiLevel(
-  loaders, dataset, isRequired, matchOnObj,
-  depth,
+  loaders: Record<string, unknown>, dataset: string, isRequired: boolean, matchOnObj: Record<string, unknown>,
+  depth: number,
 ) {
   // Create a flat list of tuples (queryKey, scopeInfo).
   const queryKeyScopeTuples = useMemo(() => getMatrixIndicesQueryKeyScopeTuples(
@@ -482,18 +448,12 @@ export function useObsFeatureMatrixIndicesMultiLevel(
 
 /**
  * Get data for multi-level coordination.
- * @param {object} loaders
- * @param {string} dataset
- * @param {boolean} isRequired
- * @param {object} matchOnObj
- * @param {number} depth
- * @param {string} dataType
- * @returns {array} [data, status, errors]
+ * @returns [data, status, errors]
  */
 function useDataTypeMultiLevel(
-  loaders, dataset, isRequired, matchOnObj,
-  depth, dataType,
-) {
+  loaders: Record<string, unknown>, dataset: string, isRequired: boolean, matchOnObj: Record<string, unknown>,
+  depth: number, dataType: string,
+): unknown[] {
   // Create a flat list of tuples (queryKey, scopeInfo).
   const queryKeyScopeTuples = useMemo(() => getQueryKeyScopeTuples(
     matchOnObj, depth, dataset, dataType, isRequired,
@@ -535,17 +495,12 @@ function useDataTypeMultiLevel(
 
 /**
  * Wrapper around useDataTypeMultiLevel.
- * @param {object} loaders
- * @param {string} dataset
- * @param {boolean} isRequired
- * @param {object} matchOnObj
- * @param {number} depth
- * @returns {array} [data, status, errors]
+ * @returns [data, status, errors]
  */
 export function useObsLocationsMultiLevel(
-  loaders, dataset, isRequired, matchOnObj,
-  depth,
-) {
+  loaders: Record<string, unknown>, dataset: string, isRequired: boolean, matchOnObj: Record<string, unknown>,
+  depth: number,
+): unknown[] {
   return useDataTypeMultiLevel(
     loaders, dataset, isRequired, matchOnObj,
     depth, DataType.OBS_LOCATIONS,
@@ -554,17 +509,12 @@ export function useObsLocationsMultiLevel(
 
 /**
  * Wrapper around useDataTypeMultiLevel.
- * @param {object} loaders
- * @param {string} dataset
- * @param {boolean} isRequired
- * @param {object} matchOnObj
- * @param {number} depth
- * @returns {array} [data, status, errors]
+ * @returns [data, status, errors]
  */
 export function useObsSetsMultiLevel(
-  loaders, dataset, isRequired, matchOnObj,
-  depth,
-) {
+  loaders: Record<string, unknown>, dataset: string, isRequired: boolean, matchOnObj: Record<string, unknown>,
+  depth: number,
+): unknown[] {
   return useDataTypeMultiLevel(
     loaders, dataset, isRequired, matchOnObj,
     depth, DataType.OBS_SETS,
@@ -573,17 +523,12 @@ export function useObsSetsMultiLevel(
 
 /**
  * Wrapper around useDataTypeMultiLevel.
- * @param {object} loaders
- * @param {string} dataset
- * @param {boolean} isRequired
- * @param {object} matchOnObj
- * @param {number} depth
- * @returns {array} [data, status, errors]
+ * @returns [data, status, errors]
  */
 export function useObsLabelsMultiLevel(
-  loaders, dataset, isRequired, matchOnObj,
-  depth,
-) {
+  loaders: Record<string, unknown>, dataset: string, isRequired: boolean, matchOnObj: Record<string, unknown>,
+  depth: number,
+): unknown[] {
   return useDataTypeMultiLevel(
     loaders, dataset, isRequired, matchOnObj,
     depth, DataType.OBS_LABELS,
@@ -592,17 +537,12 @@ export function useObsLabelsMultiLevel(
 
 /**
  * Wrapper around useDataTypeMultiLevel.
- * @param {object} loaders
- * @param {string} dataset
- * @param {boolean} isRequired
- * @param {object} matchOnObj
- * @param {number} depth
- * @returns {array} [data, status, errors]
+ * @returns [data, status, errors]
  */
 export function useObsColorsMultiLevel(
-  loaders, dataset, isRequired, matchOnObj,
-  depth,
-) {
+  loaders: Record<string, unknown>, dataset: string, isRequired: boolean, matchOnObj: Record<string, unknown>,
+  depth: number,
+): unknown[] {
   return useDataTypeMultiLevel(
     loaders, dataset, isRequired, matchOnObj,
     depth, DataType.OBS_COLORS,

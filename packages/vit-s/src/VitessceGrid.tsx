@@ -31,19 +31,13 @@ const margin = 5;
 
 /**
  * The wrapper for the VitessceGrid and LoadingIndicator components.
- * @param {object} props
- * @param {number} props.rowHeight The height of each grid row. Optional.
- * @param {object} props.config The view config.
- * @param {string} props.theme The theme name.
- * @param {number} props.height Total height for grid. Optional.
- * @param {function} props.onWarn A callback for warning messages. Optional.
- * @param {PluginViewType[]} props.viewTypes
- * @param {PluginFileType[]} props.fileTypes
- * @param {PluginCoordinationType[]} props.coordinationTypes
- * @param {boolean} props.pageMode
- * @param {PluginHelpViewType[]} props.helpViewTypes
+ * @param props.rowHeight The height of each grid row. Optional.
+ * @param props.config The view config.
+ * @param props.theme The theme name.
+ * @param props.height Total height for grid. Optional.
+ * @param props.onWarn A callback for warning messages. Optional.
  */
-export default function VitessceGrid(props) {
+export default function VitessceGrid(props: { rowHeight: number; config: Record<string, unknown>; theme: string; height: number; onWarn: ((...args: unknown[]) => unknown); viewTypes: PluginViewType[]; fileTypes: PluginFileType[]; coordinationTypes: PluginCoordinationType[]; pageMode: boolean; helpViewTypes: PluginHelpViewType[]; }) {
   const {
     success,
     configKey,

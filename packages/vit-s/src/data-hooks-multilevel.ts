@@ -13,18 +13,13 @@ import {
   useObsColorsMultiLevel,
 } from './data-hooks-multilevel-utils.js';
 
-
 /**
  * Wrapper around useFeatureSelectionMultiLevel.
- * @param {object} coordinationScopes
- * @param {object} coordinationScopesBy
- * @param {object} loaders
- * @param {string} dataset
- * @returns {array} [featureData, loadedSelections, extents, normData, featureStatus, errors]
+ * @returns [featureData, loadedSelections, extents, normData, featureStatus, errors]
  */
 export function useSegmentationMultiFeatureSelection(
-  coordinationScopes, coordinationScopesBy, loaders, dataset,
-) {
+  coordinationScopes: Record<string, unknown>, coordinationScopesBy: Record<string, unknown>, loaders: Record<string, unknown>, dataset: string,
+): unknown[] {
   const obsFeatureMatrixCoordination = useComplexCoordinationSecondary(
     [
       CoordinationType.OBS_TYPE,
@@ -78,15 +73,11 @@ export function useSegmentationMultiFeatureSelection(
 
 /**
  * Wrapper around useFeatureSelectionMultiLevel.
- * @param {object} coordinationScopes
- * @param {object} coordinationScopesBy
- * @param {object} loaders
- * @param {string} dataset
- * @returns {array} [featureData, loadedSelections, extents, normData, featureStatus, errors]
+ * @returns [featureData, loadedSelections, extents, normData, featureStatus, errors]
  */
 export function useSpotMultiFeatureSelection(
-  coordinationScopes, coordinationScopesBy, loaders, dataset,
-) {
+  coordinationScopes: Record<string, unknown>, coordinationScopesBy: Record<string, unknown>, loaders: Record<string, unknown>, dataset: string,
+): unknown[] {
   const obsFeatureMatrixCoordination = useComplexCoordination(
     [
       CoordinationType.OBS_TYPE,
@@ -132,15 +123,11 @@ export function useSpotMultiFeatureSelection(
 
 /**
  * Wrapper around useObsFeatureMatrixIndicesMultiLevel.
- * @param {object} coordinationScopes
- * @param {object} coordinationScopesBy
- * @param {object} loaders
- * @param {string} dataset
- * @returns {array} [indicesData, status, errors]
+ * @returns [indicesData, status, errors]
  */
 export function useSegmentationMultiObsFeatureMatrixIndices(
-  coordinationScopes, coordinationScopesBy, loaders, dataset,
-) {
+  coordinationScopes: Record<string, unknown>, coordinationScopesBy: Record<string, unknown>, loaders: Record<string, unknown>, dataset: string,
+): unknown[] {
   const obsFeatureMatrixCoordination = useComplexCoordinationSecondary(
     [
       CoordinationType.OBS_TYPE,
@@ -165,15 +152,11 @@ export function useSegmentationMultiObsFeatureMatrixIndices(
 
 /**
  * Wrapper around useObsFeatureMatrixIndicesMultiLevel.
- * @param {object} coordinationScopes
- * @param {object} coordinationScopesBy
- * @param {object} loaders
- * @param {string} dataset
- * @returns {array} [indicesData, status, errors]
+ * @returns [indicesData, status, errors]
  */
 export function useSpotMultiObsFeatureMatrixIndices(
-  coordinationScopes, coordinationScopesBy, loaders, dataset,
-) {
+  coordinationScopes: Record<string, unknown>, coordinationScopesBy: Record<string, unknown>, loaders: Record<string, unknown>, dataset: string,
+): unknown[] {
   const obsFeatureMatrixCoordination = useComplexCoordination(
     [
       CoordinationType.OBS_TYPE,
@@ -197,15 +180,11 @@ export function useSpotMultiObsFeatureMatrixIndices(
 
 /**
  * Wrapper around useObsLabelsMultiLevel.
- * @param {object} coordinationScopes
- * @param {object} coordinationScopesBy
- * @param {object} loaders
- * @param {string} dataset
- * @returns {array} [data, status, errors]
+ * @returns [data, status, errors]
  */
 export function usePointMultiObsLabels(
-  coordinationScopes, coordinationScopesBy, loaders, dataset,
-) {
+  coordinationScopes: Record<string, unknown>, coordinationScopesBy: Record<string, unknown>, loaders: Record<string, unknown>, dataset: string,
+): unknown[] {
   const obsLabelsCoordination = useComplexCoordination(
     [
       CoordinationType.OBS_TYPE,
@@ -228,15 +207,11 @@ export function usePointMultiObsLabels(
 
 /**
  * Wrapper around useObsFeatureMatrixIndicesMultiLevel.
- * @param {object} coordinationScopes
- * @param {object} coordinationScopesBy
- * @param {object} loaders
- * @param {string} dataset
- * @returns {array} [indicesData, status, errors]
+ * @returns [indicesData, status, errors]
  */
 export function usePointMultiObsFeatureMatrixIndices(
-  coordinationScopes, coordinationScopesBy, loaders, dataset,
-) {
+  coordinationScopes: Record<string, unknown>, coordinationScopesBy: Record<string, unknown>, loaders: Record<string, unknown>, dataset: string,
+): unknown[] {
   const obsFeatureMatrixCoordination = useComplexCoordination(
     [
       // We currently do not specify obsType or featureValueType here,
@@ -261,15 +236,11 @@ export function usePointMultiObsFeatureMatrixIndices(
 
 /**
  * Wrapper around useObsLocationsMultiLevel.
- * @param {object} coordinationScopes
- * @param {object} coordinationScopesBy
- * @param {object} loaders
- * @param {string} dataset
- * @returns {array} [data, status, errors]
+ * @returns [data, status, errors]
  */
 export function useSegmentationMultiObsLocations(
-  coordinationScopes, coordinationScopesBy, loaders, dataset,
-) {
+  coordinationScopes: Record<string, unknown>, coordinationScopesBy: Record<string, unknown>, loaders: Record<string, unknown>, dataset: string,
+): unknown[] {
   const obsTypeCoordination = useComplexCoordinationSecondary(
     [
       CoordinationType.OBS_TYPE,
@@ -292,15 +263,11 @@ export function useSegmentationMultiObsLocations(
 
 /**
  * Wrapper around useObsSetsMultiLevel.
- * @param {object} coordinationScopes
- * @param {object} coordinationScopesBy
- * @param {object} loaders
- * @param {string} dataset
- * @returns {array} [data, status, errors]
+ * @returns [data, status, errors]
  */
 export function useSegmentationMultiObsSets(
-  coordinationScopes, coordinationScopesBy, loaders, dataset,
-) {
+  coordinationScopes: Record<string, unknown>, coordinationScopesBy: Record<string, unknown>, loaders: Record<string, unknown>, dataset: string,
+): unknown[] {
   const obsTypeCoordination = useComplexCoordinationSecondary(
     [
       CoordinationType.OBS_TYPE,
@@ -323,15 +290,11 @@ export function useSegmentationMultiObsSets(
 
 /**
  * Wrapper around useObsColorsMultiLevel.
- * @param {object} coordinationScopes
- * @param {object} coordinationScopesBy
- * @param {object} loaders
- * @param {string} dataset
- * @returns {array} [data, status, errors]
+ * @returns [data, status, errors]
  */
 export function useSegmentationMultiObsColors(
-  coordinationScopes, coordinationScopesBy, loaders, dataset,
-) {
+  coordinationScopes: Record<string, unknown>, coordinationScopesBy: Record<string, unknown>, loaders: Record<string, unknown>, dataset: string,
+): unknown[] {
   const obsTypeCoordination = useComplexCoordinationSecondary(
     [
       CoordinationType.OBS_TYPE,

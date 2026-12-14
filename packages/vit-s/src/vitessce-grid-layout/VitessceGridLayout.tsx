@@ -9,10 +9,16 @@ import { FallbackForView } from '../FallbackForView.js';
 const ResponsiveGridLayout = WidthProvider(Responsive);
 
 class ResponsiveHeightGridLayout extends ResponsiveGridLayout {
+  props: any;
+
   componentDidUpdate(prevProps) {
     if (this.props.height !== prevProps.height) {
       this.onWindowResize();
     }
+  }
+
+  onWindowResize() {
+    throw new Error('Method not implemented.');
   }
 }
 

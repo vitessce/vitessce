@@ -11,7 +11,6 @@ import { VITESSCE_CONTAINER } from './classNames.js';
 import { useGridResize, useEmitGridResize } from './state/hooks.js';
 import { useAsyncFunction } from './contexts.js';
 
-
 function getWindowDimensions() {
   const { innerWidth: width, innerHeight: height } = window;
   return {
@@ -31,10 +30,10 @@ export function useVitessceContainer(ref) {
 
 /**
  * Custom hook, gets the full window dimensions.
- * @returns {array} `[width, height]` where width and height
+ * @returns `[width, height]` where width and height
  * are numbers.
  */
-export function useWindowDimensions() {
+export function useWindowDimensions(): unknown[] {
   const [windowDimensions, setWindowDimensions] = useState(
     getWindowDimensions(),
   );
@@ -61,10 +60,10 @@ const EMPTY_SIZE = { width: undefined, height: undefined };
  * so it stays in sync with window resizes, react-grid-layout resizes, and any
  * other layout change, without the view needing to listen for those events or
  * to broadcast anything to sibling views.
- * @returns {array} `[width, height, containerRef]` where width and height
+ * @returns `[width, height, containerRef]` where width and height
  * are numbers and containerRef is a React ref.
  */
-export function useGridItemSize() {
+export function useGridItemSize(): unknown[] {
   const containerRef = useRef();
   const observerRef = useRef(null);
   const observedRef = useRef(null);
@@ -126,11 +125,11 @@ export function useGridItemSize() {
 
 /**
  * Custom hook, subscribes to GRID_RESIZE and window resize events.
- * @returns {array} `[width, height, deckRef]` where width and height
+ * @returns `[width, height, deckRef]` where width and height
  * are numbers and deckRef is a React ref to be used with
  * a <DeckGL/> element (or a forwardRef to one).
  */
-export function useDeckCanvasSize() {
+export function useDeckCanvasSize(): unknown[] {
   const deckRef = useRef();
 
   const [height, setHeight] = useState();
@@ -183,10 +182,10 @@ export function useDeckCanvasSize() {
  * This hook handles a boolean isReady value,
  * which only returns true once every item in the
  * input list has been marked as "ready".
- * @param {string[]} statusValues The items to wait on.
- * @returns {boolean} Whether the status values are all success.
+ * @param statusValues The items to wait on.
+ * @returns Whether the status values are all success.
  */
-export function useReady(statusValues) {
+export function useReady(statusValues: string[]): boolean {
   return useMemo(() => every(
     statusValues, val => val !== STATUS.LOADING,
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -195,10 +194,10 @@ export function useReady(statusValues) {
 
 /**
  * This hook helps manage a list of URLs.
- * @param {(null|object[])[]} urls Array of (null or array of { url, name }).
- * @returns {array} An array of { url, name } objects (flattened from the input).
+ * @param urls Array of (null or array of { url, name }).
+ * @returns An array of { url, name } objects (flattened from the input).
  */
-export function useUrls(urls) {
+export function useUrls(urls: (null | Record<string, unknown>[])[]): unknown[] {
   const mergedUrls = useMemo(
     () => urls.filter(a => Array.isArray(a)).flat().filter((url, index, array) => {
       const firstIndex = array.findIndex(u => u && url && u.name === url.name);
@@ -213,11 +212,11 @@ export function useUrls(urls) {
 /**
  * Custom hook, subscribes to the width and height of the closest .vitessce-container
  * element and updates upon window resize events.
- * @param {Ref} ref A React ref object within the `.vitessce-container`.
- * @returns {array} `[width, height]` where width and height
+ * @param ref A React ref object within the `.vitessce-container`.
+ * @returns `[width, height]` where width and height
  * are numbers.
  */
-export function useClosestVitessceContainerSize(ref, sidebarWidth) {
+export function useClosestVitessceContainerSize(ref: Ref, sidebarWidth): unknown[] {
   const [height, setHeight] = useState();
   const [width, setWidth] = useState();
 
@@ -244,16 +243,15 @@ export function useClosestVitessceContainerSize(ref, sidebarWidth) {
 
 /**
  * Normalize an obsFeatureMatrix to a Uint8Array.
- * @param {object} params
- * @param {object} params.obsFeatureMatrix The obsFeatureMatrix
+ * @param params.obsFeatureMatrix The obsFeatureMatrix
  * returned by the useObsFeatureMatrix hook.
- * @returns {array} A tuple [obsFeatureMatrix, dataExtent]
+ * @returns A tuple [obsFeatureMatrix, dataExtent]
  * where obsFeatureMatrix
  * is a Uint8Array with the same shape as
  * params.obsFeatureMatrix.data, and dataExtent is the
  * [min, max] of the original data.
  */
-export function useUint8ObsFeatureMatrix({ obsFeatureMatrix }) {
+export function useUint8ObsFeatureMatrix({ obsFeatureMatrix }: { obsFeatureMatrix: Record<string, unknown>; }): unknown[] {
   return useMemo(() => {
     if (obsFeatureMatrix && obsFeatureMatrix.data) {
       const dataExtent = extent(obsFeatureMatrix.data);
@@ -271,20 +269,20 @@ export function useUint8ObsFeatureMatrix({ obsFeatureMatrix }) {
 /**
  * Normalize a feature selection (data for selected
  * columns of an obsFeatureMatrix) to a Uint8Array.
- * @param {Float32Array[] | null} expressionData The expressionData
+ * @param expressionData The expressionData
  * returned by the useFeatureSelection hook,
  * where each element corresponds to an
  * array of values for a selected feature.
- * @returns {{
- *  normData: Uint8Array[] | null,
- *  extents: [number, number][] | null,
- *  missing: number[]
- * }} An object tuple {normData, extents, missing} where
+ * @returns An object tuple {normData, extents, missing} where
  * normData is an array of Uint8Arrays (or null),
  * extents is an array of [min, max] values for each feature (or null), and
  * missing is an array of numbers (between 0 and 1) for each feature (or null).
  */
-export function useUint8FeatureSelection(expressionData) {
+export function useUint8FeatureSelection(expressionData: Float32Array[] | null): {
+  normData: Uint8Array[] | null;
+  extents: [number, number][] | null;
+  missing: number[];
+} {
   return useMemo(() => {
     if (expressionData?.[0] == null) {
       return { normData: null, extents: null, missing: null };
@@ -403,12 +401,12 @@ export function useGetObsInfo(
  * User-provided mappings should take precedence,
  * but they are not always provided in the config or contained
  * in a column of the AnnData.var dataframe, for example.
- * @param {string} featureType A feature type. Fetching is only done for 'gene'.
- * @param {Map|null} featureLabelsMap An optional user-supplied feature labels
+ * @param featureType A feature type. Fetching is only done for 'gene'.
+ * @param featureLabelsMap An optional user-supplied feature labels
  * mapping from the dataset.
- * @returns {{ stripCuriePrefixes: boolean }|null} An options object.
+ * @returns An options object.
  */
-export function useExpandedFeatureLabelsMap(featureType, featureLabelsMap, options) {
+export function useExpandedFeatureLabelsMap(featureType: string, featureLabelsMap: Map<unknown, unknown> | null, options): { stripCuriePrefixes: boolean; } | null {
   // TODO: Should this be done via a hook?
   // We could alternatively expand these types of mappings in the featureLabels data loader class.
   // TODO: Add an option to opt-out?
@@ -445,12 +443,12 @@ export function useExpandedFeatureLabelsMap(featureType, featureLabelsMap, optio
 /**
  * Using a loader object's options,
  * return a mapping from group name to column name.
- * @param {*} loader obsSets or sampleSets loader class
- * @param {[boolean]} reverse Optionally, reverse
+ * @param loader obsSets or sampleSets loader class
+ * @param reverse Optionally, reverse
  * (so, return column name to group name mapping).
- * @returns {Record<string, string>} Mapping from group name to column name.
+ * @returns Mapping from group name to column name.
  */
-export function useColumnNameMapping(loader, reverse = false) {
+export function useColumnNameMapping(loader: unknown, reverse: [boolean] = false): Record<string, string> {
   return useMemo(() => {
     const result = {};
     if (loader?.options) {

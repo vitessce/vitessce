@@ -9,10 +9,10 @@ import { log } from '@vitessce/globals';
 /**
  * Return the bottom coordinate of the layout.
  * https://github.com/STRML/react-grid-layout/blob/20dac73f91274526034c00968b5bedb9c2ed36b9/lib/utils.js#L82
- * @param  {array} layout react-grid-layout layout array.
- * @returns {number} Bottom coordinate.
+ * @param  layout react-grid-layout layout array.
+ * @returns Bottom coordinate.
  */
-function getNumRows(layout) {
+function getNumRows(layout: unknown[]): number {
   let max = 0;
   let bottomY;
   // eslint-disable-next-line no-plusplus
@@ -28,13 +28,13 @@ function getNumRows(layout) {
  * and margin/padding. Basically the reverse of the react-grid-layout's
  * `.containerHeight()` function.
  * https://github.com/STRML/react-grid-layout/blob/83251e5e682abfa3252ff89d4bacf47fdc1f4270/lib/ReactGridLayout.jsx#L223
- * @param {number} containerHeight The height of the .vitessce-container element.
- * @param {number} numRows The number of rows in the layout.
- * @param {number} margin The margin value that will be passed to VitessceGrid.
- * @param {number} padding The padding value that will be passed to VitessceGrid.
- * @returns {number} The new row height value.
+ * @param containerHeight The height of the .vitessce-container element.
+ * @param numRows The number of rows in the layout.
+ * @param margin The margin value that will be passed to VitessceGrid.
+ * @param padding The padding value that will be passed to VitessceGrid.
+ * @returns The new row height value.
  */
-function getRowHeight(containerHeight, numRows, margin, padding) {
+function getRowHeight(containerHeight: number, numRows: number, margin: number, padding: number): number {
   const effectiveContainerHeight = containerHeight - 2 * padding - (numRows - 1) * margin;
   return effectiveContainerHeight / numRows;
 }
@@ -82,7 +82,6 @@ export function useRowHeight(config, initialRowHeight, height, margin, padding) 
     };
   }, [containerRef, height]);
 
-
   return [rowHeight, containerRef];
 }
 
@@ -114,24 +113,22 @@ function withDefaults(
 
 /**
  * Create a mapping from dataset ID to loader objects by data type.
- * @param {object[]} datasets The datasets array from the view config.
- * @param {string} configDescription The top-level description in the
+ * @param datasets The datasets array from the view config.
+ * @param configDescription The top-level description in the
  * view config.
- * @param {PluginFileType[]} fileTypes
- * @param {PluginCoordinationType[]} coordinationTypes
- * @param {object} stores Optional mapping from URLs to Zarrita stores.
- * @param {QueryClient} queryClient A react-query QueryClient instance.
- * @returns {object} Mapping from dataset ID to data type to loader
+ * @param stores Optional mapping from URLs to Zarrita stores.
+ * @param queryClient A react-query QueryClient instance.
+ * @returns Mapping from dataset ID to data type to loader
  * instance.
  */
 export function createLoaders(
-  datasets,
-  configDescription,
-  fileTypes,
-  coordinationTypes,
-  stores,
-  queryClient,
-) {
+  datasets: Record<string, unknown>[],
+  configDescription: string,
+  fileTypes: PluginFileType[],
+  coordinationTypes: PluginCoordinationType[],
+  stores: Record<string, unknown>,
+  queryClient: QueryClient,
+): Record<string, unknown> {
   const result = {};
   const dataSources = new InternMap([], JSON.stringify);
   const defaultCoordinationValues = Object.fromEntries(

@@ -6,12 +6,12 @@ import { CoordinationType } from '@vitessce/constants-internal';
  * Get the name of the metaCoordinationScopes coordination scope
  * for a particular non-meta coordination scope, after accounting for
  * meta-coordination.
- * @param {*} coordinationScopes The coordinationScopes for a view.
- * @param {*} coordinationSpace The coordinationSpace for a config.
- * @param {string} parameter The parameter for which to get the metaScope.
- * @returns {string|undefined} The metaCoordinationScopes coordination scope name.
+ * @param coordinationScopes The coordinationScopes for a view.
+ * @param coordinationSpace The coordinationSpace for a config.
+ * @param parameter The parameter for which to get the metaScope.
+ * @returns The metaCoordinationScopes coordination scope name.
  */
-export function getMetaScope(coordinationScopes, coordinationSpace, parameter) {
+export function getMetaScope(coordinationScopes: unknown, coordinationSpace: unknown, parameter: string): string | undefined {
   let latestMetaScope;
   // Check if there is a matching meta-scope.
   if (coordinationSpace) {
@@ -38,14 +38,14 @@ export function getMetaScope(coordinationScopes, coordinationSpace, parameter) {
  * Get the name of the metaCoordinationScopesBy coordination scope
  * for a particular non-meta coordination scope, after accounting for
  * meta-coordination.
- * @param {*} coordinationScopes The coordinationScopes for a view.
- * @param {*} coordinationSpace The coordinationSpace for a config.
- * @param {string} byParameter The byParameter for which to get the metaScope.
- * @param {string} parameter The parameter for which to get the metaScope.
- * @param {string} byScope The byScope for the byParameter in which to look for the metaScope.
- * @returns {string|undefined} The metaCoordinationScopesBy coordination scope name.
+ * @param coordinationScopes The coordinationScopes for a view.
+ * @param coordinationSpace The coordinationSpace for a config.
+ * @param byParameter The byParameter for which to get the metaScope.
+ * @param parameter The parameter for which to get the metaScope.
+ * @param byScope The byScope for the byParameter in which to look for the metaScope.
+ * @returns The metaCoordinationScopesBy coordination scope name.
  */
-export function getMetaScopeBy(coordinationScopes, coordinationSpace, byParameter, parameter, byScope) {
+export function getMetaScopeBy(coordinationScopes: unknown, coordinationSpace: unknown, byParameter: string, parameter: string, byScope: string): string | undefined {
   let latestMetaScope;
   // Check if there is a matching meta-scope.
   if (coordinationSpace) {
@@ -67,7 +67,6 @@ export function getMetaScopeBy(coordinationScopes, coordinationSpace, byParamete
   }
   return latestMetaScope;
 }
-
 
 export function removeImageChannelInMetaCoordinationScopesHelper(coordinationScopesRaw, layerScope, channelScope, coordinationSpace) {
   const metaCoordinationScopes = coordinationSpace[CoordinationType.META_COORDINATION_SCOPES];

@@ -1,10 +1,11 @@
 import { getFilesFromDataTransferItems } from '@placemarkio/flat-drop-files';
 import { generateConfigAlt as generateConfig, parseUrlsFromString } from '@vitessce/config';
 
-
 // Stores
 // This "flat" store can be slow to initialize when the Zarr store contains many files.
 class FlatFileSystemStore {
+  files: any;
+
   constructor(files) {
     this.files = files;
   }
@@ -79,20 +80,19 @@ class HierarchicalFileSystemStore {
 }
 */
 
-
 /**
  * Create an event handler for either dropzone or input type="file" elements.
- * @param {object} setters - The parameters for the drop event handler.
- * @param {function} setters.setViewConfig - A function to set the view config.
- * @param {function} setters.setStores - A function to set the stores.
- * @param {boolean} isFileInput - Whether the drop zone is for file input.
+ * @param setters - The parameters for the drop event handler.
+ * @param setters.setViewConfig - A function to set the view config.
+ * @param setters.setStores - A function to set the stores.
+ * @param isFileInput - Whether the drop zone is for file input.
  * By default, false.
- * @param {boolean} isConfigInput - Whether the drop zone is for config input.
+ * @param isConfigInput - Whether the drop zone is for config input.
  * By default, false.
  * @returns A drop event handler async function.
  */
 export function createOnDrop(
-  setters,
+  setters: { setViewConfig: ((...args: unknown[]) => unknown); setStores: ((...args: unknown[]) => unknown); },
   isFileInput = false,
   isConfigInput = false,
 ) {
