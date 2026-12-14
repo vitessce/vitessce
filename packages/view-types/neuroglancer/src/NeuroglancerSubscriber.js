@@ -82,7 +82,9 @@ import NeuroglancerOptions from './NeuroglancerOptions.js';
 const ROTATION_EPS = 1e-3;
 const TARGET_EPS = 0.5;
 const MESH_LOAD_THRESHOLD = 100;
-const MESH_LOADING_OVERLAY_TIMEOUT = 1500;
+// Wait up to MAX_MAT_RETRIES * MAT_RETRY_DELAY_MS (5 s) for NG's view-projection matrix.
+const MAX_MAT_RETRIES = 20;
+const MAT_RETRY_DELAY_MS = 250;
 
 const GUIDE_URL = 'https://vitessce.io/docs/ng-guide/';
 const DEFAULT_UNSELECTED_OPACITY = 0.25;
@@ -139,6 +141,8 @@ export function NeuroglancerSubscriber(props) {
 
   const initialRotationPushedRef = useRef(false);
   const getViewProjectionMatRef = useRef(null);
+  // Retries while NG's perspective panel has no view-projection matrix yet.
+  const matRetryCountRef = useRef(0);
   // meshId -> [x, y, z] in viewer coordinates, filled from decoded centroid chunks.
   const centroidPosByMeshIdRef = useRef(new Map());
   // const obsIdToMeshIdRef = useRef({});
@@ -1037,11 +1041,20 @@ export function NeuroglancerSubscriber(props) {
     }
     const { width, height } = viewportSizeRef.current;
     if (!width || !height) return;
-    // Current view-projection matrix from the NG panel; null loads everything.
+    // Current view-projection matrix from the NG panel. It is missing until the
+    // perspective panel has rendered once; culling without it would load every
+    // mesh, so retry shortly instead.
     const mat = getViewProjectionMatRef.current?.();
     if (!mat) {
-      console.warn('No viewProjectionMatrix, loading all');
+      if (matRetryCountRef.current < MAX_MAT_RETRIES) {
+        matRetryCountRef.current += 1;
+        setTimeout(() => updateVisibleSegmentsThrottledRef.current?.(), MAT_RETRY_DELAY_MS);
+      } else {
+        console.warn('[updateVisibleSegments] No viewProjectionMatrix from Neuroglancer; meshes not loaded.');
+      }
+      return;
     }
+    matRetryCountRef.current = 0;
     // Extend the viewport by 50% on each side (to allow mesh-loading when panning around)
     const margin = Math.max(width, height) * 0.5;
 
@@ -1124,7 +1137,7 @@ export function NeuroglancerSubscriber(props) {
 
         // Screen-space culling: project each centroid from annotation space
         // to screen pixels and keep only those within the viewport bounds.
-        const visibleEntries = !mat ? allEntries : allEntries.filter(({ x, y, z }) => {
+        const visibleEntries = allEntries.filter(({ x, y, z }) => {
           // Annotation to viewer coordinates (per-layer transform)
           const vx = x / transform.x;
           const vy = y / transform.y;
@@ -1147,6 +1160,15 @@ export function NeuroglancerSubscriber(props) {
           visibleEntries.forEach(({ id }) => merged.add(id));
           nextBySegLayer[segLayer] = Array.from(merged);
         });
+      });
+      console.debug('[cull]', {
+        projectionScale,
+        viewport: [width, height],
+        margin,
+        entries: entriesByScope.map(e => e.length),
+        visible: Object.fromEntries(
+          Object.entries(nextBySegLayer).map(([k, v]) => [k, v.length]),
+        ),
       });
       // obsIdToMeshIdRef.current = obsIdToMeshIdByScope;
       // The "Loading meshes..." chip follows NG's chunk statistics (onMeshLoadingChange).

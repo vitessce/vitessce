@@ -449,10 +449,12 @@ export function getVisibleAnnotationChunks(info, scale, mat, width, height, marg
     let sxMax = -Infinity;
     let syMin = Infinity;
     let syMax = -Infinity;
-    for (let i = 0; i < 8; i++) {
-      const vx = (i & 1) ? x1 : x0;
-      const vy = (i & 2) ? y1 : y0;
-      const vz = (i & 4) ? z1 : z0;
+    const corners = [
+      [x0, y0, z0], [x1, y0, z0], [x0, y1, z0], [x1, y1, z0],
+      [x0, y0, z1], [x1, y0, z1], [x0, y1, z1], [x1, y1, z1],
+    ];
+    for (let i = 0; i < corners.length; i++) {
+      const [vx, vy, vz] = corners[i];
       const cw = mat[3] * vx + mat[7] * vy + mat[11] * vz + mat[15];
       // Corner behind the camera: the box may still cross the view, keep it.
       if (!(cw > 0)) return true;
