@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   multiSetsToTextureData,
+  isEqualShallow,
 } from './bitmask-utils.js';
 
 describe('bitmask utils', () => {
@@ -92,6 +93,37 @@ describe('bitmask utils', () => {
         // Extra values for padding.
         0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
       ]));
+    });
+  });
+
+  describe('multiSetsToTextureData with an empty obsIndex', () => {
+    it('uses the minimum texture height instead of NaN', () => {
+      const [totalData, valueTexHeight] = multiSetsToTextureData(
+        [[]], [[]], [null], [false], 4,
+      );
+      expect(valueTexHeight).toEqual(2);
+      expect(totalData).toHaveLength(8);
+    });
+  });
+
+  describe('isEqualShallow', () => {
+    it('compares the per-channel values by identity', () => {
+      const values = new Float32Array([1, 2]);
+      expect(isEqualShallow([values, null], [values, null])).toBe(true);
+      expect(isEqualShallow([values], [new Float32Array([1, 2])])).toBe(false);
+      expect(isEqualShallow([values], [values, values])).toBe(false);
+    });
+
+    it('treats re-created empty arrays as equal', () => {
+      expect(isEqualShallow([[], ['1']], [[], ['1']])).toBe(false);
+      const obsIndex = ['1'];
+      expect(isEqualShallow([[], obsIndex], [[], obsIndex])).toBe(true);
+    });
+
+    it('detects a channel value changing between null and an array', () => {
+      expect(isEqualShallow([null], [['1', '2']])).toBe(false);
+      expect(isEqualShallow([['1', '2']], [null])).toBe(false);
+      expect(isEqualShallow([[]], [null])).toBe(false);
     });
   });
 });

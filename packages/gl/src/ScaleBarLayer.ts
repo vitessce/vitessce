@@ -1,6 +1,9 @@
 /* eslint-disable import/no-extraneous-dependencies */
 import { Matrix4 } from '@math.gl/core';
 import { ScaleBarLayer as VivScaleBarLayer } from '@hms-dbmi/viv';
+import type { Layer } from '@deck.gl/core';
+
+type ViewState = { target: number[]; zoom: number };
 
 /**
  * Get the matrix that maps screen pixels to world coordinates
@@ -10,7 +13,9 @@ import { ScaleBarLayer as VivScaleBarLayer } from '@hms-dbmi/viv';
  * @param height The view height in pixels.
  * @returns The model matrix.
  */
-export function getScreenToWorldMatrix({ target, zoom }: Record<string, unknown>, width: number, height: number): Matrix4 {
+export function getScreenToWorldMatrix(
+  { target, zoom }: ViewState, width: number, height: number,
+): Matrix4 {
   const scale = 2 ** zoom;
   return new Matrix4()
     .translate([target[0] - width / 2 / scale, target[1] - height / 2 / scale, 0])
@@ -25,12 +30,15 @@ export function getScreenToWorldMatrix({ target, zoom }: Record<string, unknown>
  * (e.g., for empty picks and editable layers such as the lasso).
  */
 export default class ScaleBarLayer extends VivScaleBarLayer {
-  static layerName: string;
+  static layerName = 'VitessceScaleBarLayer';
+
+  // Viv types its layers' props and instances as any.
+  declare props: { imageViewState: ViewState; width: number; height: number };
 
   renderLayers() {
     const { imageViewState, width, height } = this.props;
     const modelMatrix = getScreenToWorldMatrix(imageViewState, width, height);
-    return super.renderLayers().map(layer => layer.clone({ modelMatrix }));
+    const layers: Layer[] = super.renderLayers();
+    return layers.map(layer => layer.clone({ modelMatrix }));
   }
 }
-ScaleBarLayer.layerName = 'VitessceScaleBarLayer';

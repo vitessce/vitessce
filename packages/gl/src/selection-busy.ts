@@ -9,7 +9,10 @@
  * null/undefined to run the work inline.
  * @param work The blocking work.
  */
-export function runSelectionWithBusySignal(onBusy: null | ((isBusy: boolean) => void), work: () => void) {
+export function runSelectionWithBusySignal(
+  onBusy: ((isBusy: boolean) => void) | null | undefined,
+  work: () => void,
+) {
   if (typeof onBusy !== 'function' || typeof requestAnimationFrame !== 'function') {
     work();
     return;

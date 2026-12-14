@@ -17,15 +17,15 @@ describe('runSelectionWithBusySignal', () => {
 
   it('signals busy, lets a frame paint, then runs the work and clears', () => {
     vi.useFakeTimers();
-    const rafCallbacks = [];
-    vi.stubGlobal('requestAnimationFrame', cb => rafCallbacks.push(cb));
-    const calls = [];
-    const onBusy = isBusy => calls.push(['busy', isBusy]);
+    const rafCallbacks: FrameRequestCallback[] = [];
+    vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => rafCallbacks.push(cb));
+    const calls: unknown[][] = [];
+    const onBusy = (isBusy: boolean) => calls.push(['busy', isBusy]);
     const work = () => calls.push(['work']);
     runSelectionWithBusySignal(onBusy, work);
     // The work is deferred until after the frame that paints the indicator.
     expect(calls).toEqual([['busy', true]]);
-    rafCallbacks.forEach(cb => cb());
+    rafCallbacks.forEach(cb => cb(0));
     expect(calls).toEqual([['busy', true]]);
     vi.runAllTimers();
     expect(calls).toEqual([['busy', true], ['work'], ['busy', false]]);
@@ -33,7 +33,7 @@ describe('runSelectionWithBusySignal', () => {
 
   it('clears the busy signal when the work throws', () => {
     vi.useFakeTimers();
-    vi.stubGlobal('requestAnimationFrame', cb => cb());
+    vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => cb(0));
     const onBusy = vi.fn();
     expect(() => {
       runSelectionWithBusySignal(onBusy, () => { throw new Error('boom'); });

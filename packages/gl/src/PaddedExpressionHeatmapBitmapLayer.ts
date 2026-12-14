@@ -9,7 +9,17 @@ import { vertexShader, fragmentShader, paddedHeatmapModule } from './padded-expr
  * A HeatmapBitmapLayer whose image is the full (padded) expression matrix,
  * shared by every tile, rather than a per-tile image.
  */
-export default class PaddedExpressionHeatmapBitmapLayer extends HeatmapBitmapLayer {
+type PaddedExpressionHeatmapBitmapLayerProps = {
+  // The [width, height] of the expression matrix before padding.
+  origDataSize: [number, number];
+  tileI: number;
+  tileJ: number;
+};
+
+export default class PaddedExpressionHeatmapBitmapLayer
+  extends HeatmapBitmapLayer<PaddedExpressionHeatmapBitmapLayerProps> {
+  static layerName = 'PaddedExpressionHeatmapBitmapLayer';
+
   getShaders() {
     return Layer.prototype.getShaders.call(this, {
       vs: vertexShader,
@@ -53,4 +63,3 @@ export default class PaddedExpressionHeatmapBitmapLayer extends HeatmapBitmapLay
     return DATA_TEXTURE_SIZE;
   }
 }
-PaddedExpressionHeatmapBitmapLayer.layerName = 'PaddedExpressionHeatmapBitmapLayer';

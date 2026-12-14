@@ -1,5 +1,11 @@
+/* eslint-disable import/no-extraneous-dependencies */
 import { ContourLayer } from '@deck.gl/aggregation-layers';
+import type { ContourLayerProps } from '@deck.gl/aggregation-layers';
+import type {
+  Color, DefaultProps, Layer, LayersList,
+} from '@deck.gl/core';
 import { LineLayer, TextLayer } from '@deck.gl/layers';
+import type { Feature, MultiPolygon, Polygon } from 'geojson';
 import { point as turfPoint, polygons } from '@turf/helpers';
 import { getGeom } from '@turf/invariant';
 import { flattenReduce } from '@turf/meta';
@@ -11,18 +17,40 @@ import { AXIS_FONT_FAMILY } from './heatmap-constants.js';
 
 const DEFAULT_THRESHOLD = 1;
 
-const defaultProps = {
+// The contours of the scatterplot also have their index in the list of thresholds.
+type LeveledContour = NonNullable<ContourLayerProps['contours']>[number] & { i?: number };
+type ContourPolygon = { vertices: number[][]; contour: LeveledContour };
+
+type CircleInfo = {
+  center: number[];
+  // The number of vertices of the circle polygon.
+  steps: number;
+  polygon: Feature<Polygon>;
+};
+
+type _ContourLayerWithTextProps = {
+  obsSetPath?: string[] | null;
+  sampleSetPath?: string[] | null;
+  circleInfo?: CircleInfo | null;
+  // The indices of the circle vertices that the labels of other layers use.
+  circlePointSet?: Set<number> | null;
+  obsSetLabelsVisible?: boolean;
+  obsSetLabelSize?: number;
+};
+export type ContourLayerWithTextProps<DataT = unknown> = ContourLayerProps<DataT>
+  & _ContourLayerWithTextProps;
+
+const defaultProps: DefaultProps<ContourLayerWithTextProps> = {
   // for text
-  obsSetPath: { type: 'object' },
-  sampleSetPath: { type: 'object' },
-  circleInfo: { type: 'object' },
-  circlePointSet: { type: 'object' },
-  obsSetLabelsVisible: { type: 'boolean' },
+  obsSetPath: { type: 'object', value: null },
+  sampleSetPath: { type: 'object', value: null },
+  circleInfo: { type: 'object', value: null },
+  circlePointSet: { type: 'object', value: null },
+  obsSetLabelsVisible: false,
   obsSetLabelSize: { type: 'number', min: 1, max: 100, value: 12 },
 
   // grid aggregation
   cellSize: { type: 'number', min: 1, max: 1000, value: 1000 },
-  getPosition: { type: 'accessor', value: x => x.position },
   getWeight: { type: 'accessor', value: 1 },
   // See the comment where Scatterplot.js sets gpuAggregation.
   gpuAggregation: false,
@@ -39,6 +67,13 @@ const defaultProps = {
   zOffset: 0.005,
 };
 
+// The default color of deck.gl contours.
+const DEFAULT_CONTOUR_COLOR: Color = [255, 255, 255, 255];
+
+// Positions of GeoJSON coordinates.
+type LineDatum = { from: number[]; to: number[]; color: Color };
+type TextDatum = { label: string; to: number[]; color: Color };
+
 const MIN_AREA_THRESHOLD = 10;
 const MAX_NUM_VERTICES = 36;
 
@@ -50,7 +85,7 @@ const MAX_NUM_VERTICES = 36;
  * @returns A tuple of
  * [area value, Turf polygon object].
  */
-function getMaxAreaPolygon(levelToUse: { contour; vertices; }[]): [number, Record<string, unknown>] {
+function getMaxAreaPolygon(levelToUse: ContourPolygon[]): [number, Polygon | null] {
   if (levelToUse.length === 0) {
     return [0, null];
   }
@@ -65,13 +100,17 @@ function getMaxAreaPolygon(levelToUse: { contour; vertices; }[]): [number, Recor
     ]
   ));
   const levelPolygonsUnion = union(polygons(levelPolygons));
-  const [maxAreaValue, maxAreaPolygon] = flattenReduce(
+  if (!levelPolygonsUnion) {
+    return [0, null];
+  }
+  return flattenReduce<[number, Polygon | null], Polygon | MultiPolygon>(
     levelPolygonsUnion,
     (previousValue, currentFeature) => {
-      if (getGeom(currentFeature).type === 'Polygon') {
-        const currArea = area(currentFeature);
+      const geometry = getGeom(currentFeature);
+      if (geometry.type === 'Polygon') {
+        const currArea = area(geometry);
         if (currArea >= previousValue[0]) {
-          return [currArea, currentFeature];
+          return [currArea, geometry];
         }
       }
       return previousValue;
@@ -79,7 +118,6 @@ function getMaxAreaPolygon(levelToUse: { contour; vertices; }[]): [number, Recor
     // Initial value
     [0, null],
   );
-  return [maxAreaValue, maxAreaPolygon];
 }
 
 /**
@@ -91,7 +129,9 @@ function getMaxAreaPolygon(levelToUse: { contour; vertices; }[]): [number, Recor
  * @returns A tuple of
  * [area value, Turf polygon object, level index].
  */
-function getMaxAreaPolygonAndLevel(contourPolygons: { contour; vertices; }[]): [number, Record<string, unknown>, number] {
+function getMaxAreaPolygonAndLevel(
+  contourPolygons: ContourPolygon[] | null,
+): [number, Polygon | null, number] {
   const l2 = contourPolygons?.filter(d => d.contour.i === 2) ?? [];
   const [l2area, l2polygon] = getMaxAreaPolygon(l2);
   if (Math.log10(l2area) >= MIN_AREA_THRESHOLD) {
@@ -112,7 +152,11 @@ function getMaxAreaPolygonAndLevel(contourPolygons: { contour; vertices; }[]): [
  * (in which deck.gl ContourLayer stores them) to world coordinates.
  * Assumes a non-geospatial view, where common space equals world space.
  */
-function getWorldContourPolygons(gridPolygons: { contour; vertices; }[], cellOriginCommon: [number, number], cellSizeCommon: [number, number]): { contour; vertices; }[] {
+function getWorldContourPolygons(
+  gridPolygons: ContourPolygon[],
+  cellOriginCommon: [number, number],
+  cellSizeCommon: [number, number],
+): ContourPolygon[] {
   const [ox, oy] = cellOriginCommon;
   const [sx, sy] = cellSizeCommon;
   return gridPolygons.map(d => ({
@@ -122,13 +166,18 @@ function getWorldContourPolygons(gridPolygons: { contour; vertices; }[], cellOri
 }
 
 // Reference: https://github.com/visgl/deck.gl/blob/v9.4.2/modules/aggregation-layers/src/contour-layer/contour-layer.ts
-export default class ContourLayerWithText extends ContourLayer {
+export default class ContourLayerWithText<DataT = unknown>
+  extends ContourLayer<DataT, Required<_ContourLayerWithTextProps>> {
+  static layerName = 'ContourLayerWithText';
+
+  static defaultProps = defaultProps;
+
   /**
    * Construct line and text layers to render.
    * @returns Array of DeckGL layers.
    */
-  getLineAndTextLayers(): Record<string, unknown>[] {
-    const lineAndTextLayers = [];
+  getLineAndTextLayers(): Layer[] {
+    const lineAndTextLayers: Layer[] = [];
 
     const { contourData, cellOriginCommon, cellSizeCommon } = this.state;
     const contourPolygons = contourData?.polygons
@@ -136,7 +185,7 @@ export default class ContourLayerWithText extends ContourLayer {
       : null;
     const { obsSetPath, contours, circleInfo, circlePointSet, obsSetLabelSize } = this.props;
 
-    if (!circleInfo) {
+    if (!circleInfo || !circlePointSet) {
       return lineAndTextLayers;
     }
 
@@ -148,21 +197,18 @@ export default class ContourLayerWithText extends ContourLayer {
 
     if (maxAreaValue > 0 && maxAreaPolygon) {
       let minDist = Infinity;
-      let minCirclePoint;
-      let minCirclePointI;
-      let minPolygonPoint;
+      let minCirclePointI = 0;
 
-      const numVertices = maxAreaPolygon.geometry.coordinates[0].length;
+      const numVertices = maxAreaPolygon.coordinates[0].length;
 
       // Only consider a maximum of 36 vertices from the polygon,
       // since it may be complex with many vertices.
       const polygonVertices = numVertices > MAX_NUM_VERTICES
         ? range(MAX_NUM_VERTICES).map(
-          i => maxAreaPolygon
-            .geometry
-            .coordinates[0][Math.floor(i * numVertices / MAX_NUM_VERTICES)],
+          i => maxAreaPolygon.coordinates[0][Math.floor(i * numVertices / MAX_NUM_VERTICES)],
         )
-        : [...maxAreaPolygon.geometry.coordinates[0]];
+        : [...maxAreaPolygon.coordinates[0]];
+      let minPolygonPoint = polygonVertices[0];
 
       // Find the pair (vertex on circle, vertex on contourPolygon) which
       // have the shortest distance.
@@ -173,7 +219,6 @@ export default class ContourLayerWithText extends ContourLayer {
           const dist = distance(circlePoint, polyPoint);
           if (dist < minDist) {
             minDist = dist;
-            minCirclePoint = circleCoord;
             minCirclePointI = circlePointI;
             minPolygonPoint = polyCoord;
           }
@@ -189,7 +234,8 @@ export default class ContourLayerWithText extends ContourLayer {
         minCirclePointI = nextCirclePointI;
       }
       circlePointSet.add(minCirclePointI);
-      minCirclePoint = circlePolygon.geometry.coordinates[0][minCirclePointI];
+      const minCirclePoint = circlePolygon.geometry.coordinates[0][minCirclePointI];
+      const color: Color = contours[levelI].color ?? DEFAULT_CONTOUR_COLOR;
 
       // Compute the angle formed by the line
       // (from the circle's center point).
@@ -200,23 +246,23 @@ export default class ContourLayerWithText extends ContourLayer {
       let angleDegrees = angleRadians * 180 / Math.PI;
 
       // Create the line and text layers.
-      lineAndTextLayers.push(new LineLayer({
+      lineAndTextLayers.push(new LineLayer<LineDatum>({
         id: `line-${obsSetName}`,
         data: [
           {
             from: minPolygonPoint,
             to: minCirclePoint,
-            color: contours[levelI].color,
+            color,
           },
         ],
         getColor: d => d.color,
-        getSourcePosition: d => d.from,
-        getTargetPosition: d => d.to,
+        getSourcePosition: d => [d.from[0], d.from[1]],
+        getTargetPosition: d => [d.to[0], d.to[1]],
         getWidth: levelI + 0.5,
       }));
 
       // Determine textAnchor based on angle formed on circle.
-      let textAnchor = 'start';
+      let textAnchor: 'start' | 'end' = 'start';
       if (angleDegrees < 0) {
         angleDegrees += 360;
       }
@@ -224,16 +270,16 @@ export default class ContourLayerWithText extends ContourLayer {
         angleDegrees -= 180;
         textAnchor = 'end';
       }
-      lineAndTextLayers.push(new TextLayer({
+      lineAndTextLayers.push(new TextLayer<TextDatum>({
         id: `text-${obsSetName}`,
         data: [
           {
-            label: obsSetName,
+            label: obsSetName ?? '',
             to: minCirclePoint,
-            color: contours[levelI].color,
+            color,
           },
         ],
-        getPosition: d => d.to,
+        getPosition: d => [d.to[0], d.to[1]],
         getText: d => d.label,
         getColor: d => d.color,
         getSize: obsSetLabelSize,
@@ -255,7 +301,7 @@ export default class ContourLayerWithText extends ContourLayer {
    * appended to the contour line/polygon layers.
    * @returns Array of DeckGL layers.
    */
-  renderLayers(): Record<string, unknown>[] {
+  renderLayers(): LayersList {
     const { obsSetLabelsVisible } = this.props;
     const contourLayers = super.renderLayers() || [];
     const lineAndTextLayers = obsSetLabelsVisible
@@ -267,5 +313,3 @@ export default class ContourLayerWithText extends ContourLayer {
     ];
   }
 }
-ContourLayerWithText.layerName = 'ContourLayerWithText';
-ContourLayerWithText.defaultProps = defaultProps;

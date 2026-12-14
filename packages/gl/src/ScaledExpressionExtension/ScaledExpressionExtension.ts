@@ -1,29 +1,41 @@
 /* eslint-disable import/no-extraneous-dependencies */
 import { LayerExtension } from '@deck.gl/core';
+import type { Accessor, DefaultProps, Layer } from '@deck.gl/core';
 import { GLSL_COLORMAPS, GLSL_COLORMAP_DEFAULT } from '../constants.js';
 import module from './shader-module.js';
 
-const defaultProps = {
-  colormap: { type: 'string', value: GLSL_COLORMAP_DEFAULT, compare: true },
-  colorScaleLo: { type: 'number', value: 0.0, compare: true },
-  colorScaleHi: { type: 'number', value: 1.0, compare: true },
+export type ScaledExpressionExtensionProps<DataT = unknown> = {
+  colormap?: string;
+  colorScaleLo?: number;
+  colorScaleHi?: number;
+  isExpressionMode?: boolean;
+  getExpressionValue?: Accessor<DataT, number>;
+  getSelectionState?: Accessor<DataT, number>;
+};
+
+const defaultProps: DefaultProps<ScaledExpressionExtensionProps> = {
+  colormap: GLSL_COLORMAP_DEFAULT,
+  colorScaleLo: { type: 'number', value: 0.0 },
+  colorScaleHi: { type: 'number', value: 1.0 },
   isExpressionMode: false,
   getExpressionValue: { type: 'accessor', value: 0 },
   getSelectionState: { type: 'accessor', value: 0.0 },
 };
 
 export default class ScaledExpressionExtension extends LayerExtension {
-  props: { colormap: any; colorScaleLo: any; colorScaleHi: any; isExpressionMode: any; };
+  static extensionName = 'ScaledExpressionExtension';
+
+  static defaultProps = defaultProps;
 
   // eslint-disable-next-line class-methods-use-this
   getShaders() {
     return { modules: [module] };
   }
 
-  initializeState() {
+  initializeState(this: Layer) {
     const layer = this.getCurrentLayer();
     // No need to run this on layers that don't have a `draw` call.
-    if (layer.isComposite) {
+    if (layer?.isComposite) {
       return;
     }
     const attributeManager = this.getAttributeManager();
@@ -44,15 +56,7 @@ export default class ScaledExpressionExtension extends LayerExtension {
     }
   }
 
-  getAttributeManager() {
-    throw new Error('Method not implemented.');
-  }
-
-  getCurrentLayer() {
-    throw new Error('Method not implemented.');
-  }
-
-  draw() {
+  draw(this: Layer<Required<ScaledExpressionExtensionProps>>) {
     const {
       colormap,
       colorScaleLo,
@@ -67,11 +71,4 @@ export default class ScaledExpressionExtension extends LayerExtension {
       },
     });
   }
-
-  setShaderModuleProps(arg0: { scaledExpression: { colorScaleRange: any[]; isExpressionMode: number; colormapIndex: number; }; }) {
-    throw new Error('Method not implemented.');
-  }
 }
-
-ScaledExpressionExtension.extensionName = 'ScaledExpressionExtension';
-ScaledExpressionExtension.defaultProps = defaultProps;

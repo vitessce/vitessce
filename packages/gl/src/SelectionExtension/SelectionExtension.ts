@@ -1,8 +1,11 @@
 /* eslint-disable import/no-extraneous-dependencies */
 import { LayerExtension } from '@deck.gl/core';
+import type { Layer } from '@deck.gl/core';
 import module from './shader-module.js';
 
 export default class SelectionExtension extends LayerExtension {
+  static extensionName = 'SelectionExtension';
+
   // eslint-disable-next-line class-methods-use-this
   getShaders() {
     return {
@@ -10,7 +13,7 @@ export default class SelectionExtension extends LayerExtension {
     };
   }
 
-  initializeState() {
+  initializeState(this: Layer) {
     const attributeManager = this.getAttributeManager();
     if (attributeManager) {
       attributeManager.add({
@@ -25,10 +28,4 @@ export default class SelectionExtension extends LayerExtension {
       });
     }
   }
-
-  getAttributeManager() {
-    throw new Error('Method not implemented.');
-  }
 }
-
-SelectionExtension.extensionName = 'SelectionExtension';

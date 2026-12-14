@@ -1,20 +1,38 @@
 import { CompositeLayer } from '@deck.gl/core';
+import type {
+  Color, DefaultProps, Layer, UpdateParameters,
+} from '@deck.gl/core';
 import { ViewType } from '@vitessce/constants-internal';
 import { createAnnotationLayers, createPreviewLayer } from './annotation-layer-utils.js';
+import type {
+  InProgressShape, PhysicalPixelSize, RenderedShape,
+} from './annotation-layer-utils.js';
 
-const defaultProps = {
+export type AnnotationLayerProps = {
+  data?: RenderedShape[] | null;
+  selectedShapeUid?: string | null;
+  physicalPixelSize?: PhysicalPixelSize | null;
+  authoredZoom?: number | null;
+  semanticZoom?: boolean;
+  viewType?: string;
+  inProgressShape?: InProgressShape | null;
+  hoverCoord?: [number, number] | null;
+  previewStrokeColor?: Color;
+};
+
+const defaultProps: DefaultProps<AnnotationLayerProps> = {
   // Array of annotation shape objects (see annotationShapeObj in @vitessce/schemas).
   data: { type: 'object', value: [], compare: true },
   // UID of the shape to highlight with a selection halo.
-  selectedShapeUid: { type: 'string', value: null },
+  selectedShapeUid: null,
   // { x, y, unit } used to format measurement labels in physical units.
   physicalPixelSize: { type: 'object', value: null, compare: true },
   // The zoom level at which the shapes were authored (reference for semantic zoom).
-  authoredZoom: { type: 'number', value: null },
+  authoredZoom: null,
   // Whether to apply semantic zoom (level-of-detail) based on authoredZoom.
   semanticZoom: { type: 'boolean', value: true },
   // The view type in which the layer is rendered (affects measurement label formatting).
-  viewType: { type: 'string', value: ViewType.SPATIAL },
+  viewType: ViewType.SPATIAL,
   // In-progress shape being drawn, as { type, vertices }.
   inProgressShape: { type: 'object', value: null, compare: true },
   // Current mouse position (in data coordinates) while drawing.
@@ -30,11 +48,15 @@ const defaultProps = {
  * selection halo, semantic-zoom dots/clusters,
  * and an optional preview of an in-progress shape.
  */
-export default class AnnotationLayer extends CompositeLayer {
+export default class AnnotationLayer extends CompositeLayer<Required<AnnotationLayerProps>> {
+  static layerName = 'AnnotationLayer';
+
+  static defaultProps = defaultProps;
+
   // The semantic zoom and arrowhead sizes depend on the current zoom level,
   // so the sublayers must also be re-rendered when the viewport changes.
   // eslint-disable-next-line class-methods-use-this
-  shouldUpdateState({ changeFlags }) {
+  shouldUpdateState({ changeFlags }: UpdateParameters<this>) {
     return changeFlags.propsOrDataChanged || changeFlags.viewportChanged;
   }
 
@@ -48,7 +70,7 @@ export default class AnnotationLayer extends CompositeLayer {
    * @param layer A DeckGL layer instance.
    * @returns The cloned layer instance.
    */
-  wrapSubLayer(layer: Record<string, unknown>): Record<string, unknown> {
+  wrapSubLayer(layer: Layer): Layer {
     const { id, opacity, pickable, visible } = this.props;
     return layer.clone({
       id: `${id}-${layer.id}`,
@@ -78,7 +100,7 @@ export default class AnnotationLayer extends CompositeLayer {
       authoredZoom, semanticZoom, viewType,
     );
     const previewLayer = createPreviewLayer(
-      inProgressShape, hoverCoord, previewStrokeColor.slice(0, 3),
+      inProgressShape, hoverCoord, previewStrokeColor,
     );
 
     return [
@@ -87,5 +109,3 @@ export default class AnnotationLayer extends CompositeLayer {
     ].map(layer => this.wrapSubLayer(layer));
   }
 }
-AnnotationLayer.layerName = 'AnnotationLayer';
-AnnotationLayer.defaultProps = defaultProps;

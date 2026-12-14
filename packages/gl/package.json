@@ -63,9 +63,12 @@
     "@vitessce/utils": "workspace:*",
     "@vitessce/globals": "workspace:*",
     "@vitessce/constants-internal": "workspace:*",
+    "@vitessce/schemas": "workspace:*",
     "d3-array": "catalog:",
     "glslify": "^7.0.0",
-    "lodash-es": "catalog:"
+    "lodash-es": "catalog:",
+    "@types/d3-quadtree": "catalog:",
+    "@types/geojson": "catalog:"
   },
   "devDependencies": {
     "d3-quadtree": "catalog:",
@@ -73,7 +76,6 @@
     "react": "catalog:",
     "react-dom": "catalog:",
     "@types/lodash-es": "catalog:",
-    "@types/d3-quadtree": "catalog:",
     "@types/react": "catalog:",
     "@types/d3-array": "catalog:"
   }

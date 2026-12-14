@@ -1,3 +1,4 @@
+import type { ShaderModule } from '@luma.gl/shadertools'; // eslint-disable-line import/no-extraneous-dependencies
 import { colormaps, colormapFunc } from './glsl/index.js';
 
 /**
@@ -107,7 +108,7 @@ void main(void) {
 }
 `;
 
-export const heatmapModule = {
+export const heatmapModule: ShaderModule = {
   name: 'heatmap',
   fs: `\
 layout(std140) uniform heatmapUniforms {

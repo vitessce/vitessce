@@ -1,3 +1,4 @@
+import type { ShaderModule } from '@luma.gl/shadertools'; // eslint-disable-line import/no-extraneous-dependencies
 import { colormaps, colormapFunc } from '../glsl/index.js';
 
 /**
@@ -31,7 +32,7 @@ const inject = {
   `,
 };
 
-export default {
+const module: ShaderModule = {
   name: 'scaledExpression',
   vs,
   inject,
@@ -41,3 +42,5 @@ export default {
     colormapIndex: 'i32',
   },
 };
+
+export default module;

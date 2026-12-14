@@ -2,8 +2,41 @@
  * Attribution: Originally written by @RPSeaman
  * Reference: https://github.com/vitessce/vitessce/pull/2528
  */
+import type { Color, Layer } from '@deck.gl/core';
+import type { TextLayerProps } from '@deck.gl/layers';
 import { ViewType } from '@vitessce/constants-internal';
+import type { AnnotationShape } from '@vitessce/schemas';
 import { PolygonLayer, PathLayer, TextLayer, ScatterplotLayer, COORDINATE_SYSTEM, PathStyleExtension } from './deck.js';
+
+type Point = [number, number];
+type TextAnchor = 'start' | 'middle' | 'end';
+type AlignmentBaseline = 'top' | 'center' | 'bottom';
+type TextDatum = { position: number[]; text: string };
+
+/**
+ * A shape as the annotation layer renders it. Example configs also set
+ * these display options, which the schema does not declare yet.
+ */
+export type RenderedShape = AnnotationShape & {
+  labelBackground?: boolean;
+  measureBackground?: boolean;
+  showMeasure?: boolean;
+  textPosition?: 'start' | 'middle' | 'end';
+  textBufferPx?: number;
+};
+
+export type PhysicalPixelSize = { x?: number; y?: number; unit?: string };
+
+export type InProgressShape = { type: string; vertices: Point[] };
+
+// Shape colors are [r, g, b] arrays; deck.gl wants an RGB or RGBA tuple.
+function rgb(color: ArrayLike<number>): Color {
+  return [color[0], color[1], color[2]];
+}
+
+function rgba(color: ArrayLike<number>, alpha: number): Color {
+  return [color[0], color[1], color[2], alpha];
+}
 
 // Target arrowhead size in screen pixels, converted to data-space at render time.
 const ARROW_SCREEN_PX = 14;
@@ -23,7 +56,7 @@ const RATIO_LABEL_FULL = 0.75; // labels reach full opacity (~0.42 stops out)
 
 // Pick a background color that contrasts with the stroke color.
 // Dark stroke (H&E / light images) → light bg; light stroke (fluorescence) → dark bg.
-function textBgColor(strokeColor) {
+function textBgColor(strokeColor: number[]): Color {
   const [r, g, b] = strokeColor;
   const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
   return lum > 0.45 ? [20, 20, 20, 210] : [245, 245, 245, 210];
@@ -32,14 +65,16 @@ function textBgColor(strokeColor) {
 // Parse an SVG-style dash string ("10 5", "10 20 30 10") into a [dash, gap] pair for
 // deck.gl's PathStyleExtension. Returns null for "none" or invalid input.
 // deck.gl only supports a 2-element array; we use the first two values of longer patterns.
-function parseDashArray(strokeDashArray) {
+function parseDashArray(strokeDashArray: string | undefined): [number, number] | null {
   if (!strokeDashArray || strokeDashArray === 'none') return null;
   const nums = strokeDashArray.trim().split(/\s+/).map(Number).filter(n => !Number.isNaN(n) && n >= 0);
   return nums.length >= 2 ? [nums[0], nums[1]] : null;
 }
 
-function computeEllipsePolygon(cx, cy, rx, ry, numSegments = 64) {
-  const pts = [];
+function computeEllipsePolygon(
+  cx: number, cy: number, rx: number, ry: number, numSegments = 64,
+): Point[] {
+  const pts: Point[] = [];
   for (let i = 0; i < numSegments; i++) {
     const angle = (2 * Math.PI * i) / numSegments;
     pts.push([cx + rx * Math.cos(angle), cy + ry * Math.sin(angle)]);
@@ -52,12 +87,16 @@ function computeEllipsePolygon(cx, cy, rx, ry, numSegments = 64) {
  * @param hoverCoord - current mouse position in data coords
  * @param strokeColor - [r, g, b]
  */
-export function createPreviewLayer(inProgress: { type: string; vertices: [number, number][]; }, hoverCoord: [number, number] | null, strokeColor: number[] = [255, 255, 0]) {
+export function createPreviewLayer(
+  inProgress: InProgressShape | null,
+  hoverCoord: Point | null,
+  strokeColor: ArrayLike<number> = [255, 255, 0],
+) {
   if (!inProgress || inProgress.vertices.length === 0) return null;
   const { type, vertices } = inProgress;
 
   const base = { coordinateSystem: COORDINATE_SYSTEM.CARTESIAN };
-  const previewColor = [...strokeColor, 160];
+  const previewColor = rgba(strokeColor, 160);
   const cursor = hoverCoord ?? vertices[vertices.length - 1];
 
   if (type === 'rectangle' && vertices.length === 1) {
@@ -139,7 +178,9 @@ export function createPreviewLayer(inProgress: { type: string; vertices: [number
  * dirX/dirY is the line direction (the tick is perpendicular to it).
  * Returns null if the direction vector is zero-length.
  */
-export function computeTickCap(tipX, tipY, dirX, dirY, dataSize) {
+export function computeTickCap(
+  tipX: number, tipY: number, dirX: number, dirY: number, dataSize: number,
+): Point[] | null {
   const len = Math.sqrt(dirX * dirX + dirY * dirY);
   if (len === 0) return null;
   const ux = dirX / len;
@@ -159,7 +200,9 @@ export function computeTickCap(tipX, tipY, dirX, dirY, dataSize) {
  * The tip is at (tipX, tipY). dataSize controls the triangle's height in data units.
  * Returns null if the direction vector is zero-length.
  */
-export function computeArrowhead(tipX, tipY, dirX, dirY, dataSize) {
+export function computeArrowhead(
+  tipX: number, tipY: number, dirX: number, dirY: number, dataSize: number,
+): Point[] | null {
   const len = Math.sqrt(dirX * dirX + dirY * dirY);
   if (len === 0) return null;
   const ux = dirX / len;
@@ -186,11 +229,15 @@ export function computeArrowhead(tipX, tipY, dirX, dirY, dataSize) {
  * @returns Array of deck.gl layer instances.
  */
 // Insert thousand-separator commas for large integers (no locale API needed).
-function fmtCommas(n): Record<string, unknown>[] {
+function fmtCommas(n: number): string {
   return Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 }
 
-export function getMeasurementLabel(shape, physicalPixelSize, viewType = ViewType.SPATIAL) {
+export function getMeasurementLabel(
+  shape: RenderedShape,
+  physicalPixelSize: PhysicalPixelSize | null,
+  viewType: string = ViewType.SPATIAL,
+): string | null {
   const pps = physicalPixelSize;
   const px = pps?.x ?? 1;
   const py = pps?.y ?? 1;
@@ -200,12 +247,12 @@ export function getMeasurementLabel(shape, physicalPixelSize, viewType = ViewTyp
   // continuous, arbitrary-scale coordinates, so decimals are real signal, not noise.
   const isEmbedding = viewType === ViewType.SCATTERPLOT;
 
-  const fmtDist = (d) => {
+  const fmtDist = (d: number) => {
     if (hasPhys) return `${d.toFixed(2)} ${unit}`;
     if (isEmbedding) return d.toFixed(2);
     return `${fmtCommas(d)} px`;
   };
-  const fmtArea = (a) => {
+  const fmtArea = (a: number) => {
     if (hasPhys) return `${a.toFixed(2)} ${unit}²`;
     if (isEmbedding) return a.toFixed(2);
     return `${fmtCommas(a)} px²`;
@@ -256,21 +303,21 @@ export function getMeasurementLabel(shape, physicalPixelSize, viewType = ViewTyp
 
 // Pick the perpendicular direction (unit vec) that points "below" the line
 // (more +y in image coords).
-function pickBelowPerp(ux, uy) {
-  const rp = [uy, -ux];
-  const lp = [-uy, ux];
+function pickBelowPerp(ux: number, uy: number): Point {
+  const rp: Point = [uy, -ux];
+  const lp: Point = [-uy, ux];
   return (rp[1] > lp[1] || (rp[1] === lp[1] && rp[0] > lp[0])) ? rp : lp;
 }
 
 // Normalize angle (degrees) so text reads left-to-right, not upside-down.
-function readableAngle(deg) {
+function readableAngle(deg: number) {
   let a = deg;
   if (a > 90) a -= 180;
   if (a < -90) a += 180;
   return a;
 }
 
-function getShapeCentroid(shape) {
+function getShapeCentroid(shape: RenderedShape): Point {
   if (shape.type === 'rectangle') {
     return [(shape.x ?? 0) + (shape.width ?? 0) / 2, (shape.y ?? 0) + (shape.height ?? 0) / 2];
   }
@@ -288,18 +335,23 @@ function getShapeCentroid(shape) {
   return [0, 0];
 }
 
-function computeClusters(shapeList, zoom, cellPx = 50) {
+type Cluster = { position: [number, number, number]; count: number; color: number[] };
+
+function computeClusters(
+  shapeList: { shape: RenderedShape }[], zoom: number, cellPx = 50,
+): Cluster[] {
   // Snap to integer zoom stops so cluster membership is stable during continuous
   // scrolling — groups only change at discrete zoom-level crossings, not every frame.
   const cellSize = cellPx / (2 ** Math.floor(zoom));
-  const cells = new Map();
+  const cells = new Map<string, { sumX: number; sumY: number; count: number; color: number[] }>();
   shapeList.forEach(({ shape }) => {
     const [cx, cy] = getShapeCentroid(shape);
     const key = `${Math.floor(cx / cellSize)},${Math.floor(cy / cellSize)}`;
-    if (!cells.has(key)) {
-      cells.set(key, { sumX: 0, sumY: 0, count: 0, color: shape.strokeColor ?? [255, 255, 255] });
+    let c = cells.get(key);
+    if (!c) {
+      c = { sumX: 0, sumY: 0, count: 0, color: shape.strokeColor ?? [255, 255, 255] };
+      cells.set(key, c);
     }
-    const c = cells.get(key);
     c.sumX += cx; c.sumY += cy; c.count++;
   });
   return Array.from(cells.values()).map(c => ({
@@ -310,22 +362,22 @@ function computeClusters(shapeList, zoom, cellPx = 50) {
 }
 
 export function createAnnotationLayers(
-  shapes = [], zoom = 0, selectedShapeUid = null,
-  physicalPixelSize = null, authoredZoom = null, semanticZoom = true,
-  viewType = ViewType.SPATIAL,
-) {
+  shapes: RenderedShape[] = [], zoom = 0, selectedShapeUid: string | null = null,
+  physicalPixelSize: PhysicalPixelSize | null = null, authoredZoom: number | null = null,
+  semanticZoom = true, viewType: string = ViewType.SPATIAL,
+): Layer[] {
   // Selection halo — rendered first so the original shape draws on top of it.
   // Only the extra pixels outside the original stroke are visible, creating a subtle glow ring.
-  const selectionLayers = [];
+  const selectionLayers: Layer[] = [];
   if (selectedShapeUid) {
     const sel = shapes.find(s => s.uid === selectedShapeUid);
     if (sel) {
-      const { uid: sUid, type: sType, strokeWidth: sStrokeWidth = 3 } = sel;
-      const haloColor = [255, 220, 50, 70];
+      const { uid: sUid, strokeWidth: sStrokeWidth = 3 } = sel;
+      const haloColor: Color = [255, 220, 50, 70];
       const haloWidth = Math.max(sStrokeWidth + 8, 10);
       const base = { coordinateSystem: COORDINATE_SYSTEM.CARTESIAN };
 
-      if (sType === 'rectangle') {
+      if (sel.type === 'rectangle') {
         const { x, y, width, height } = sel;
         selectionLayers.push(new PathLayer({
           ...base,
@@ -344,7 +396,7 @@ export function createAnnotationLayers(
           capRounded: true,
         }));
       }
-      if (sType === 'line') {
+      if (sel.type === 'line') {
         const { x1, y1, x2, y2 } = sel;
         selectionLayers.push(new PathLayer({
           ...base,
@@ -357,7 +409,7 @@ export function createAnnotationLayers(
           capRounded: true,
         }));
       }
-      if (sType === 'ellipse') {
+      if (sel.type === 'ellipse') {
         const polygon = computeEllipsePolygon(sel.x1, sel.y1, sel.radiusX, sel.radiusY);
         selectionLayers.push(new PathLayer({
           ...base,
@@ -370,7 +422,7 @@ export function createAnnotationLayers(
           jointRounded: true,
         }));
       }
-      if (sType === 'polygon' && sel.points?.length >= 3) {
+      if (sel.type === 'polygon' && sel.points?.length >= 3) {
         selectionLayers.push(new PathLayer({
           ...base,
           id: `annotation-select-${sUid}`,
@@ -382,7 +434,7 @@ export function createAnnotationLayers(
           jointRounded: true,
         }));
       }
-      if (sType === 'polyline' && sel.points?.length >= 2) {
+      if (sel.type === 'polyline' && sel.points?.length >= 2) {
         selectionLayers.push(new PathLayer({
           ...base,
           id: `annotation-select-${sUid}`,
@@ -398,18 +450,18 @@ export function createAnnotationLayers(
     }
   }
 
-  const layers = [];
-  const dotShapes = [];
-  const clusterDotShapes = [];
+  const layers: Layer[] = [];
+  const dotShapes: { shape: RenderedShape; alpha: number }[] = [];
+  const clusterDotShapes: { shape: RenderedShape }[] = [];
 
   shapes.forEach((shape, i) => {
     const {
       uid,
-      type,
-      strokeColor = [255, 255, 255],
+      strokeColor: strokeRgb = [255, 255, 255],
       strokeWidth = 3,
       strokeDashArray,
     } = shape;
+    const strokeColor = rgb(strokeRgb);
     // LOD: compute geometry + label opacity, demote tiny shapes to dots.
     // Selected shapes always render at full detail regardless of zoom.
     const isSelected = uid === selectedShapeUid;
@@ -455,10 +507,10 @@ export function createAnnotationLayers(
     const base = { coordinateSystem: COORDINATE_SYSTEM.CARTESIAN, opacity: shapeOpacity };
     const tipsBase = { coordinateSystem: COORDINATE_SYSTEM.CARTESIAN, opacity: tipsOpacity };
     const labelBase = { coordinateSystem: COORDINATE_SYSTEM.CARTESIAN, opacity: labelOpacity };
-    const labelBgProps = shape.labelBackground
+    const labelBgProps: Partial<TextLayerProps<TextDatum>> = shape.labelBackground
       ? {
         background: true,
-        getBackgroundColor: textBgColor(strokeColor),
+        getBackgroundColor: textBgColor(strokeRgb),
         backgroundPadding: [3, 1, 3, 2],
       }
       : {};
@@ -471,10 +523,12 @@ export function createAnnotationLayers(
     const dashExt = [new PathStyleExtension({ dash: true })];
     const getDash = dashArray ?? [0, 0];
 
-    if (type === 'rectangle') {
-      const { x, y, width, height, fillColor = strokeColor, fillOpacity = 0 } = shape;
+    if (shape.type === 'rectangle') {
+      const { x, y, width, height, fillColor = strokeRgb, fillOpacity = 0 } = shape;
       const filled = fillOpacity > 0;
-      const rectPolygon = [[x, y], [x + width, y], [x + width, y + height], [x, y + height]];
+      const rectPolygon: Point[] = [
+        [x, y], [x + width, y], [x + width, y + height], [x, y + height],
+      ];
       layers.push(new PolygonLayer({
         ...base,
         id: `annotation-rect-${uid}-${i}`,
@@ -482,7 +536,7 @@ export function createAnnotationLayers(
         getPolygon: d => d.polygon,
         filled,
         stroked: true,
-        getFillColor: filled ? [...fillColor, Math.round(fillOpacity * 255)] : [0, 0, 0, 0],
+        getFillColor: filled ? rgba(fillColor, Math.round(fillOpacity * 255)) : [0, 0, 0, 0],
         getLineColor: strokeColor,
         getLineWidth: strokeWidth,
         lineWidthUnits: 'pixels',
@@ -510,7 +564,7 @@ export function createAnnotationLayers(
       }
     }
 
-    if (type === 'line') {
+    if (shape.type === 'line') {
       const { x1, y1, x2, y2, markerStart, markerEnd } = shape;
 
       const dx = x2 - x1;
@@ -604,8 +658,8 @@ export function createAnnotationLayers(
 
       if (shape.text) {
         const pos = shape.textPosition ?? 'start';
-        let textX;
-        let textY;
+        let textX: number;
+        let textY: number;
         if (pos === 'start') {
           textX = x1; textY = y1;
         } else if (pos === 'end') {
@@ -614,9 +668,9 @@ export function createAnnotationLayers(
           textX = (x1 + x2) / 2; textY = (y1 + y2) / 2;
         }
 
-        let pixelOffset = [0, 0];
-        let textAnchor = 'middle';
-        let alignmentBaseline = 'center';
+        let pixelOffset: Point = [0, 0];
+        let textAnchor: TextAnchor = 'middle';
+        let alignmentBaseline: AlignmentBaseline = 'center';
 
         if (pos !== 'middle') {
           const dxT = x2 - x1;
@@ -678,8 +732,8 @@ export function createAnnotationLayers(
       }
     }
 
-    if (type === 'ellipse') {
-      const { x1, y1, radiusX, radiusY, fillColor = strokeColor, fillOpacity = 0 } = shape;
+    if (shape.type === 'ellipse') {
+      const { x1, y1, radiusX, radiusY, fillColor = strokeRgb, fillOpacity = 0 } = shape;
       const polygon = computeEllipsePolygon(x1, y1, radiusX, radiusY);
       const filled = fillOpacity > 0;
       layers.push(new PolygonLayer({
@@ -689,7 +743,7 @@ export function createAnnotationLayers(
         getPolygon: d => d.polygon,
         filled,
         stroked: true,
-        getFillColor: filled ? [...fillColor, Math.round(fillOpacity * 255)] : [0, 0, 0, 0],
+        getFillColor: filled ? rgba(fillColor, Math.round(fillOpacity * 255)) : [0, 0, 0, 0],
         getLineColor: strokeColor,
         getLineWidth: strokeWidth,
         lineWidthUnits: 'pixels',
@@ -716,8 +770,8 @@ export function createAnnotationLayers(
       }
     }
 
-    if (type === 'polygon') {
-      const { points, fillColor = strokeColor, fillOpacity = 0 } = shape;
+    if (shape.type === 'polygon') {
+      const { points, fillColor = strokeRgb, fillOpacity = 0 } = shape;
       if (!points || points.length < 3) return;
       const closedPath = [...points, points[0]];
 
@@ -729,7 +783,7 @@ export function createAnnotationLayers(
           getPolygon: d => d.polygon,
           stroked: false,
           filled: true,
-          getFillColor: [...fillColor, Math.round(fillOpacity * 255)],
+          getFillColor: rgba(fillColor, Math.round(fillOpacity * 255)),
         }));
       }
       layers.push(new PathLayer({
@@ -768,7 +822,7 @@ export function createAnnotationLayers(
       }
     }
 
-    if (type === 'polyline') {
+    if (shape.type === 'polyline') {
       const { points, markerStart, markerEnd } = shape;
       if (!points || points.length < 2) return;
 
@@ -792,7 +846,7 @@ export function createAnnotationLayers(
         const len = Math.sqrt(dx * dx + dy * dy);
         if (len > 0) {
           const ux = dx / len; const uy = dy / len;
-          const shortened = [last[0] - ux * arrowDataSize, last[1] - uy * arrowDataSize];
+          const shortened: Point = [last[0] - ux * arrowDataSize, last[1] - uy * arrowDataSize];
           pathPoints = [...pathPoints.slice(0, -1), shortened];
         }
       }
@@ -887,8 +941,9 @@ export function createAnnotationLayers(
         const pos = shape.textPosition ?? 'start';
         const bufferPx = shape.textBufferPx ?? 8;
 
-        let textPt; let dirX; let
-          dirY;
+        let textPt: Point;
+        let dirX: number;
+        let dirY: number;
         if (pos === 'end') {
           const last = points[points.length - 1];
           const prev = points[points.length - 2];
@@ -909,9 +964,9 @@ export function createAnnotationLayers(
 
         const [textX, textY] = textPt;
         const lenT = Math.sqrt(dirX * dirX + dirY * dirY);
-        let polylinePixelOffset = [0, 0];
-        let polylineTextAnchor = 'middle';
-        let polylineAlignmentBaseline = pos === 'middle' ? 'center' : 'bottom';
+        let polylinePixelOffset: Point = [0, 0];
+        let polylineTextAnchor: TextAnchor = 'middle';
+        let polylineAlignmentBaseline: AlignmentBaseline = pos === 'middle' ? 'center' : 'bottom';
         if (lenT > 0) {
           const uxT = dirX / lenT;
           const uyT = dirY / lenT;
@@ -952,7 +1007,7 @@ export function createAnnotationLayers(
       id: 'annotation-dots',
       data: dotShapes.map(({ shape: s, alpha }) => ({
         position: getShapeCentroid(s),
-        color: [...(s.strokeColor ?? [255, 255, 255]), alpha],
+        color: rgba(s.strokeColor ?? [255, 255, 255], alpha),
       })),
       getPosition: d => d.position,
       getFillColor: d => d.color,
@@ -970,12 +1025,12 @@ export function createAnnotationLayers(
       id: 'annotation-clusters',
       data: clusters,
       getPosition: d => d.position,
-      getFillColor: d => [...d.color, 180],
+      getFillColor: d => rgba(d.color, 180),
       getRadius: d => Math.max(6, 4 + Math.sqrt(d.count) * 2),
       radiusUnits: 'pixels',
       filled: true,
       stroked: true,
-      getLineColor: d => [...d.color, 220],
+      getLineColor: d => rgba(d.color, 220),
       lineWidthMinPixels: 1.5,
     }));
     const multiClusters = clusters.filter(c => c.count > 1);
@@ -997,13 +1052,13 @@ export function createAnnotationLayers(
   }
 
   // Measurement labels for shapes with showMeasure: true
-  const measureLayers = [];
+  const measureLayers: Layer[] = [];
   shapes.forEach((shape) => {
     if (!shape.showMeasure) return;
     const mIsSelected = shape.uid === selectedShapeUid;
     const label = getMeasurementLabel(shape, physicalPixelSize, viewType);
     if (!label) return;
-    const color = shape.strokeColor ?? [255, 255, 255];
+    const colorRgb = shape.strokeColor ?? [255, 255, 255];
     let mShapeOpacity = 1;
     let mLabelFactor = 0;
 
@@ -1023,12 +1078,12 @@ export function createAnnotationLayers(
     }
     const measureOpacity = mShapeOpacity * mLabelFactor;
     if (measureOpacity <= 0) return;
-    const base = {
+    const base: Partial<TextLayerProps<TextDatum>> = {
       coordinateSystem: COORDINATE_SYSTEM.CARTESIAN,
       opacity: measureOpacity,
       getText: d => d.text,
-      getPosition: d => d.position,
-      getColor: color,
+      getPosition: d => [d.position[0], d.position[1]],
+      getColor: rgb(colorRgb),
       getSize: 13,
       sizeUnits: 'pixels',
       fontFamily: LABEL_FONT_FAMILY,
@@ -1039,7 +1094,7 @@ export function createAnnotationLayers(
       ...(shape.measureBackground
         ? {
           background: true,
-          getBackgroundColor: textBgColor(color),
+          getBackgroundColor: textBgColor(colorRgb),
           backgroundPadding: [3, 1, 3, 2],
         }
         : {}),
