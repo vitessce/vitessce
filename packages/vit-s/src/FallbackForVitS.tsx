@@ -11,7 +11,6 @@ export function FallbackForVitS(props) {
     // resetErrorBoundary,
   } = props;
 
-
   return (
     <div>
       <p>Error:</p>

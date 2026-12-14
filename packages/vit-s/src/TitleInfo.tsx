@@ -209,7 +209,6 @@ function ErrorInfo(props) {
   );
 }
 
-
 function ClosePaneButton(props) {
   const { removeGridComponent } = props;
   const { classes } = useStyles();
@@ -225,7 +224,6 @@ function ClosePaneButton(props) {
     </IconButton>
   );
 }
-
 
 export function TitleInfo(props) {
   const {
@@ -244,7 +242,6 @@ export function TitleInfo(props) {
     if (!helpViewTypes || !viewType) return null;
     return helpViewTypes.find(h => h.viewType === viewType)?.component ?? null;
   }, [helpViewTypes, viewType]);
-
 
   const { classes } = useTitleStyles();
   const hasInfoText = Boolean(info);

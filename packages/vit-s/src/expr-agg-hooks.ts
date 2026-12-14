@@ -15,12 +15,12 @@ function isValidExpressionArray(arr) {
 /**
  * Get the index of a single feature to use, for strategies
  * that select one feature rather than combining several.
- * @param {string|number} strategy The featureAggregationStrategy value.
- * @param {number} numFeatures The number of selected features.
- * @returns {number|null} The feature index, or null if the strategy
+ * @param strategy The featureAggregationStrategy value.
+ * @param numFeatures The number of selected features.
+ * @returns The feature index, or null if the strategy
  * combines multiple features (e.g., sum, mean, difference).
  */
-function getSingleFeatureIndex(strategy, numFeatures) {
+function getSingleFeatureIndex(strategy: string | number, numFeatures: number): number | null {
   if (strategy === 'first') {
     return 0;
   }
@@ -38,20 +38,19 @@ function getSingleFeatureIndex(strategy, numFeatures) {
 /**
  * Aggregate the expression arrays for a single
  * layer or channel according to its featureAggregationStrategy.
- * @param {(null|number[]|Float32Array)[]} data Per-feature raw arrays.
+ * @param data Per-feature raw arrays.
  * Strategies that combine features (sum, mean, difference) operate on these,
  * so that the result (and its extent) is in the units of the raw values.
- * @param {(null|Uint8Array)[]} normData Per-feature normalized arrays,
+ * @param normData Per-feature normalized arrays,
  * used directly for strategies that select a single feature.
- * @param {([number, number]|null)[]} extents Per-feature extents.
- * @param {string|number|null} strategy The featureAggregationStrategy value.
- * @param {string[]|null} featureSelection The featureSelection value,
+ * @param extents Per-feature extents.
+ * @param strategy The featureAggregationStrategy value.
+ * @param featureSelection The featureSelection value,
  * used to resolve a strategy that refers to a feature by name.
- * @returns {{ normData: Uint8Array[], extents: [number, number][] }|null}
  * Single-element arrays to use in place of the per-feature arrays,
  * or null if no aggregation is necessary.
  */
-export function aggregateExpressionForScope(data, normData, extents, strategy, featureSelection) {
+export function aggregateExpressionForScope(data: (null | number[] | Float32Array)[], normData: (null | Uint8Array)[], extents: ([number, number] | null)[], strategy: string | number | null, featureSelection: string[] | null): { normData: Uint8Array[]; extents: [number, number][]; } | null {
   if (!Array.isArray(normData) || normData.length <= 1) {
     return null;
   }

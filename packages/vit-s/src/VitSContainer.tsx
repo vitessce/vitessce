@@ -8,9 +8,9 @@ import { VitS } from './VitS.js';
  * Since there is a lot of logic within the VitS component,
  * we want the ErrorBoundary to be a parent (as opposed to a child)
  * of the VitS component.
- * @param {*} props All props will be passed down to VitS.
+ * @param props All props will be passed down to VitS.
  */
-export function VitSContainer(props) {
+export function VitSContainer(props: unknown) {
   return (
     <ErrorBoundary FallbackComponent={FallbackForVitS}>
       <VitS {...props} />

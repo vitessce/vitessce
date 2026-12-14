@@ -304,7 +304,6 @@ export const upgradedLegacyViewConfig1_0_0 = {
   ],
 };
 
-
 export const missingViewUids = {
   version: '1.0.9',
   name: 'My config name',
@@ -366,7 +365,6 @@ export const missingViewUids = {
     },
   ],
 };
-
 
 export const viewConfig1_0_10 = {
   version: '1.0.10',

@@ -5,15 +5,14 @@ import { useRef } from 'react';
 /**
  * A variant of useMemo that accepts a custom equality function
  * to determine whether the dependencies have changed.
- * @template T
- * @param {() => T} factory - Function that computes the memoized value.
- * @param {any} dependencies - The useMemo dependencies.
- * @param {(prevDeps: any, nextDeps: any) => boolean} customIsEqual - Custom equality function,
+ * @param factory - Function that computes the memoized value.
+ * @param dependencies - The useMemo dependencies.
+ * @param customIsEqual - Custom equality function,
  * which receives the previous and next dependencies and returns true if they are considered equal.
- * @returns {T} The memoized value.
+ * @returns The memoized value.
  */
-export function useMemoCustomComparison(factory, dependencies, customIsEqual) {
-  const ref = useRef(/** @type {{ deps: any; value: T } | undefined} */ (undefined));
+export function useMemoCustomComparison<T>(factory: () => T, dependencies: unknown, customIsEqual: (prevDeps: unknown, nextDeps: unknown) => boolean): T {
+  const ref = useRef(/** @type */ (undefined));
 
   if (ref.current === undefined || !customIsEqual(ref.current.deps, dependencies)) {
     ref.current = { deps: dependencies, value: factory() };
@@ -21,7 +20,6 @@ export function useMemoCustomComparison(factory, dependencies, customIsEqual) {
 
   return ref.current.value;
 }
-
 
 // Comparison utilties inspired by componentDidUpdate in spatial-beta/Spatial.js:
 export const shallowDiff = (prevDeps, nextDeps, depName) => prevDeps[depName] !== nextDeps[depName];

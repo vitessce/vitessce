@@ -15,16 +15,16 @@ import {
 
 /**
  * Initialize values in the coordination space.
- * @param {object} values Object where
+ * @param values Object where
  * keys are coordination type names,
  * values are initial coordination values.
- * @param {object} setters Object where
+ * @param setters Object where
  * keys are coordination type names with the prefix 'set',
  * values are coordination setter functions.
- * @param {object} initialValues Object where
+ * @param initialValues Object where
  * keys are coordination type names and keys are values.
  */
-export function initCoordinationSpace(values, setters, initialValues) {
+export function initCoordinationSpace(values: Record<string, unknown>, setters: Record<string, unknown>, initialValues: Record<string, unknown>) {
   if (!values || !setters) {
     return;
   }
@@ -39,7 +39,6 @@ export function initCoordinationSpace(values, setters, initialValues) {
     }
   });
 }
-
 
 export async function dataQueryFn(ctx) {
   const { placeholderObject, loaders } = ctx.meta;
@@ -71,26 +70,26 @@ export async function dataQueryFn(ctx) {
  * updating "ready" and URL state appropriately.
  * Throw warnings if the data is marked as required.
  * Subscribe to loader updates.
- * @param {object} loaders The object mapping
+ * @param loaders The object mapping
  * datasets and data types to loader instances.
- * @param {string} dataset The key for a dataset,
+ * @param dataset The key for a dataset,
  * used to identify which loader to use.
- * @param {boolean} isRequired Should a warning be thrown if
+ * @param isRequired Should a warning be thrown if
  * loading is unsuccessful?
- * @param {object} coordinationSetters Object where
+ * @param coordinationSetters Object where
  * keys are coordination type names with the prefix 'set',
  * values are coordination setter functions.
- * @param {object} initialCoordinationValues Object where
+ * @param initialCoordinationValues Object where
  * keys are coordination type names with the prefix 'initialize',
  * values are initialization preferences as boolean values.
- * @returns {array} [data, status, urls, error] where
+ * @returns [data, status, urls, error] where
  * cells is an object and cellsCount is the
  * number of items in the cells object.
  */
 export function useDataType(
-  dataType, loaders, dataset, isRequired,
-  coordinationSetters, initialCoordinationValues, matchOn,
-) {
+  dataType, loaders: Record<string, unknown>, dataset: string, isRequired: boolean,
+  coordinationSetters: Record<string, unknown>, initialCoordinationValues: Record<string, unknown>, matchOn,
+): unknown[] {
   const placeholderObject = useMemo(() => ({}), []);
   const dataQuery = useQuery({
     // TODO: only enable when loaders has been initialized?
@@ -130,28 +129,28 @@ export function useDataType(
  * updating "ready" and URL state appropriately.
  * Throw warnings if the data is marked as required.
  * Subscribe to loader updates.
- * @param {object} loaders The object mapping
+ * @param loaders The object mapping
  * datasets and data types to loader instances.
- * @param {string} dataset The key for a dataset,
+ * @param dataset The key for a dataset,
  * used to identify which loader to use.
- * @param {boolean} isRequired Should a warning be thrown if
+ * @param isRequired Should a warning be thrown if
  * loading is unsuccessful?
- * @param {object} coordinationSetters Object where
+ * @param coordinationSetters Object where
  * keys are coordination type names with the prefix 'set',
  * values are coordination setter functions.
- * @param {object} initialCoordinationValues Object where
+ * @param initialCoordinationValues Object where
  * keys are coordination type names with the prefix 'initialize',
  * values are initialization preferences as boolean values.
- * @param {object} matchOnObj Coordination values used to obtain a matching loader.
- * @param {function} mergeCoordination Function to merge coordination values.
- * @param {string} viewUid The view UID to use for merging coordination values.
- * @returns {array} [data, status, urls, errors]
+ * @param matchOnObj Coordination values used to obtain a matching loader.
+ * @param mergeCoordination Function to merge coordination values.
+ * @param viewUid The view UID to use for merging coordination values.
+ * @returns [data, status, urls, errors]
  */
 export function useDataTypeMulti(
-  dataType, loaders, dataset, isRequired,
-  coordinationSetters, initialCoordinationValues, matchOnObj,
-  mergeCoordination, viewUid,
-) {
+  dataType, loaders: Record<string, unknown>, dataset: string, isRequired: boolean,
+  coordinationSetters: Record<string, unknown>, initialCoordinationValues: Record<string, unknown>, matchOnObj: Record<string, unknown>,
+  mergeCoordination: ((...args: unknown[]) => unknown), viewUid: string,
+): unknown[] {
   const placeholderObject = useMemo(() => ({}), []);
   const matchOnEntries = matchOnObj ? Object.entries(matchOnObj) : [];
   const dataQueries = useQueries({

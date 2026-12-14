@@ -31,13 +31,12 @@ const TWO_POINT_SHAPE_TYPES = ['rectangle', 'line', 'ellipse'];
  * Two-point shapes (rectangle, line, ellipse) are completed on the second click.
  * Multi-point shapes (polygon, polyline) are completed via finishDrawing.
  * Clicking in a different view than the in-progress shape restarts the drawing.
- * @param {object} state The current store state.
- * @param {object} params
- * @param {string} params.viewUid The uid of the view that was clicked.
- * @param {number[]} params.coordinate The [x, y] clicked position, in view coordinates.
- * @returns {object} The partial state update.
+ * @param state The current store state.
+ * @param params.viewUid The uid of the view that was clicked.
+ * @param params.coordinate The [x, y] clicked position, in view coordinates.
+ * @returns The partial state update.
  */
-export function getNextDrawingState(state, { viewUid, coordinate }) {
+export function getNextDrawingState(state: Record<string, unknown>, { viewUid, coordinate }: { viewUid: string; coordinate: number[]; }): Record<string, unknown> {
   const { activeTool, drawing } = state;
   if (!activeTool || !Array.isArray(coordinate)) {
     return {};
@@ -117,12 +116,12 @@ export function useAnnotationEditingStoreShallow(selector) {
 /**
  * Get the annotation editing props for a view which renders annotation shapes
  * (i.e., an AnnotationLayer) and supports drawing new shapes.
- * @param {string} viewUid The uid of the view.
- * @param {boolean} isEditable Whether shapes can currently be drawn in this view,
+ * @param viewUid The uid of the view.
+ * @param isEditable Whether shapes can currently be drawn in this view,
  * i.e., annotation editing is enabled and an annotation frame is active.
- * @returns {object} The props to pass to the view's DeckGL component.
+ * @returns The props to pass to the view's DeckGL component.
  */
-export function useAnnotationEditingForView(viewUid, isEditable) {
+export function useAnnotationEditingForView(viewUid: string, isEditable: boolean): Record<string, unknown> {
   const {
     activeTool, drawing, selectedShape, addDrawingVertex,
   } = useAnnotationEditingStoreShallow(state => ({
@@ -163,13 +162,13 @@ function toArray(value) {
  * Serialize a (multi-level) coordination level into its JSON
  * `{ "$CL": [...] }` representation, which is the inverse of the
  * expansion performed when a frame is applied.
- * @param {string} levelType The coordination type of the level (e.g., imageLayer).
- * @param {string[]} levelScopes The scopes of the level.
- * @param {object} coordinationSpace The coordination space.
- * @param {object} scopesBy The view's coordinationScopesBy, after meta-coordination.
- * @returns {object} The `{ "$CL": [...] }` value.
+ * @param levelType The coordination type of the level (e.g., imageLayer).
+ * @param levelScopes The scopes of the level.
+ * @param coordinationSpace The coordination space.
+ * @param scopesBy The view's coordinationScopesBy, after meta-coordination.
+ * @returns The `{ "$CL": [...] }` value.
  */
-function getMultiLevelValue(levelType, levelScopes, coordinationSpace, scopesBy) {
+function getMultiLevelValue(levelType: string, levelScopes: string[], coordinationSpace: Record<string, unknown>, scopesBy: Record<string, unknown>): Record<string, unknown> {
   const secondaryTypes = Object.entries(scopesBy[levelType] || {});
   return {
     [COORDINATION_LEVEL_SENTINEL]: levelScopes.map(levelScope => Object.fromEntries(
@@ -197,13 +196,13 @@ function getMultiLevelValue(levelType, levelScopes, coordinationSpace, scopesBy)
  * Multi-level values are serialized as `{ "$CL": [...] }`, including all
  * of the values in the level tree, since applying a multi-level value
  * replaces the view's mapping for that coordination type.
- * @param {object} viewConfig The current view config.
- * @param {string} viewUid The view of interest.
- * @param {string[]} coordinationTypes The coordination types of interest.
- * @returns {object} Mapping from coordination type to value,
+ * @param viewConfig The current view config.
+ * @param viewUid The view of interest.
+ * @param coordinationTypes The coordination types of interest.
+ * @returns Mapping from coordination type to value,
  * omitting types for which the view has no value.
  */
-export function getViewCoordinationValuesForFrame(viewConfig, viewUid, coordinationTypes) {
+export function getViewCoordinationValuesForFrame(viewConfig: Record<string, unknown>, viewUid: string, coordinationTypes: string[]): Record<string, unknown> {
   const { coordinationSpace = {}, layout = [] } = viewConfig || {};
   const viewObj = layout.find(l => l.uid === viewUid);
   if (!viewObj) {

@@ -16,14 +16,14 @@ import {
 
 /**
  * Get the dataset description string.
- * @param {object} loaders The object mapping
+ * @param loaders The object mapping
  * datasets and data types to loader instances.
- * @param {string} dataset The key for a dataset,
+ * @param dataset The key for a dataset,
  * used to identify which loader to use.
- * @returns {array} [description] where
+ * @returns [description] where
  * description is a string.
  */
-export function useDescription(loaders, dataset) {
+export function useDescription(loaders: Record<string, unknown>, dataset: string): unknown[] {
   const [description, setDescription] = useState();
 
   useEffect(() => {
@@ -47,24 +47,24 @@ export function useDescription(loaders, dataset) {
  * updating "ready" and URL state appropriately.
  * Throw warnings if the data is marked as required.
  * Subscribe to loader updates.
- * @param {object} loaders The object mapping
+ * @param loaders The object mapping
  * datasets and data types to loader instances.
- * @param {string} dataset The key for a dataset,
+ * @param dataset The key for a dataset,
  * used to identify which loader to use.
- * @param {boolean} isRequired Should a warning be thrown if
+ * @param isRequired Should a warning be thrown if
  * loading is unsuccessful?
- * @param {object} coordinationSetters Object where
+ * @param coordinationSetters Object where
  * keys are coordination type names with the prefix 'set',
  * values are coordination setter functions.
- * @param {object} initialCoordinationValues Object where
+ * @param initialCoordinationValues Object where
  * keys are coordination type names with the prefix 'initialize',
  * values are initialization preferences as boolean values.
- * @returns {array} [data, status, urls, error]
+ * @returns [data, status, urls, error]
  */
 export function useObsEmbeddingData(
-  loaders, dataset, isRequired,
-  coordinationSetters, initialCoordinationValues, matchOn,
-) {
+  loaders: Record<string, unknown>, dataset: string, isRequired: boolean,
+  coordinationSetters: Record<string, unknown>, initialCoordinationValues: Record<string, unknown>, matchOn,
+): unknown[] {
   return useDataType(
     DataType.OBS_EMBEDDING,
     loaders, dataset, isRequired,
@@ -74,18 +74,12 @@ export function useObsEmbeddingData(
 
 /**
  * Wrapper around useDataType.
- * @param {object} loaders
- * @param {string} dataset
- * @param {boolean} isRequired
- * @param {object} coordinationSetters
- * @param {object} initialCoordinationValues
- * @param {object} matchOn
- * @returns {array} [data, status, urls, error]
+ * @returns [data, status, urls, error]
  */
 export function useObsSpotsData(
-  loaders, dataset, isRequired,
-  coordinationSetters, initialCoordinationValues, matchOn,
-) {
+  loaders: Record<string, unknown>, dataset: string, isRequired: boolean,
+  coordinationSetters: Record<string, unknown>, initialCoordinationValues: Record<string, unknown>, matchOn: Record<string, unknown>,
+): unknown[] {
   return useDataType(
     DataType.OBS_SPOTS,
     loaders, dataset, isRequired,
@@ -95,18 +89,12 @@ export function useObsSpotsData(
 
 /**
  * Wrapper around useDataType.
- * @param {object} loaders
- * @param {string} dataset
- * @param {boolean} isRequired
- * @param {object} coordinationSetters
- * @param {object} initialCoordinationValues
- * @param {object} matchOn
- * @returns {array} [data, status, urls, error]
+ * @returns [data, status, urls, error]
  */
 export function useObsPointsData(
-  loaders, dataset, isRequired,
-  coordinationSetters, initialCoordinationValues, matchOn,
-) {
+  loaders: Record<string, unknown>, dataset: string, isRequired: boolean,
+  coordinationSetters: Record<string, unknown>, initialCoordinationValues: Record<string, unknown>, matchOn: Record<string, unknown>,
+): unknown[] {
   return useDataType(
     DataType.OBS_POINTS,
     loaders, dataset, isRequired,
@@ -116,18 +104,12 @@ export function useObsPointsData(
 
 /**
  * Wrapper around useDataType.
- * @param {object} loaders
- * @param {string} dataset
- * @param {boolean} isRequired
- * @param {object} coordinationSetters
- * @param {object} initialCoordinationValues
- * @param {object} matchOn
- * @returns {array} [data, status, urls, error]
+ * @returns [data, status, urls, error]
  */
 export function useObsLocationsData(
-  loaders, dataset, isRequired,
-  coordinationSetters, initialCoordinationValues, matchOn,
-) {
+  loaders: Record<string, unknown>, dataset: string, isRequired: boolean,
+  coordinationSetters: Record<string, unknown>, initialCoordinationValues: Record<string, unknown>, matchOn: Record<string, unknown>,
+): unknown[] {
   return useDataType(
     DataType.OBS_LOCATIONS,
     loaders, dataset, isRequired,
@@ -137,18 +119,12 @@ export function useObsLocationsData(
 
 /**
  * Wrapper around useDataType.
- * @param {object} loaders
- * @param {string} dataset
- * @param {boolean} isRequired
- * @param {object} coordinationSetters
- * @param {object} initialCoordinationValues
- * @param {object} matchOn
- * @returns {array} [data, status, urls, error]
+ * @returns [data, status, urls, error]
  */
 export function useObsLabelsData(
-  loaders, dataset, isRequired,
-  coordinationSetters, initialCoordinationValues, matchOn,
-) {
+  loaders: Record<string, unknown>, dataset: string, isRequired: boolean,
+  coordinationSetters: Record<string, unknown>, initialCoordinationValues: Record<string, unknown>, matchOn: Record<string, unknown>,
+): unknown[] {
   return useDataType(
     DataType.OBS_LABELS,
     loaders, dataset, isRequired,
@@ -158,18 +134,12 @@ export function useObsLabelsData(
 
 /**
  * Wrapper around useDataType.
- * @param {object} loaders
- * @param {string} dataset
- * @param {boolean} isRequired
- * @param {object} coordinationSetters
- * @param {object} initialCoordinationValues
- * @param {object} matchOn
- * @returns {array} [data, status, urls, error]
+ * @returns [data, status, urls, error]
  */
 export function useObsSegmentationsData(
-  loaders, dataset, isRequired,
-  coordinationSetters, initialCoordinationValues, matchOn,
-) {
+  loaders: Record<string, unknown>, dataset: string, isRequired: boolean,
+  coordinationSetters: Record<string, unknown>, initialCoordinationValues: Record<string, unknown>, matchOn: Record<string, unknown>,
+): unknown[] {
   return useDataType(
     DataType.OBS_SEGMENTATIONS,
     loaders, dataset, isRequired,
@@ -179,18 +149,12 @@ export function useObsSegmentationsData(
 
 /**
  * Wrapper around useDataType.
- * @param {object} loaders
- * @param {string} dataset
- * @param {boolean} isRequired
- * @param {object} coordinationSetters
- * @param {object} initialCoordinationValues
- * @param {object} matchOn
- * @returns {array} [data, status, urls, error]
+ * @returns [data, status, urls, error]
  */
 export function useObsSetsData(
-  loaders, dataset, isRequired,
-  coordinationSetters, initialCoordinationValues, matchOn,
-) {
+  loaders: Record<string, unknown>, dataset: string, isRequired: boolean,
+  coordinationSetters: Record<string, unknown>, initialCoordinationValues: Record<string, unknown>, matchOn: Record<string, unknown>,
+): unknown[] {
   return useDataType(
     DataType.OBS_SETS,
     loaders, dataset, isRequired,
@@ -200,18 +164,12 @@ export function useObsSetsData(
 
 /**
  * Wrapper around useDataType.
- * @param {object} loaders
- * @param {string} dataset
- * @param {boolean} isRequired
- * @param {object} coordinationSetters
- * @param {object} initialCoordinationValues
- * @param {object} matchOn
- * @returns {array} [data, status, urls, error]
+ * @returns [data, status, urls, error]
  */
 export function useSampleSetsData(
-  loaders, dataset, isRequired,
-  coordinationSetters, initialCoordinationValues, matchOn,
-) {
+  loaders: Record<string, unknown>, dataset: string, isRequired: boolean,
+  coordinationSetters: Record<string, unknown>, initialCoordinationValues: Record<string, unknown>, matchOn: Record<string, unknown>,
+): unknown[] {
   return useDataType(
     DataType.SAMPLE_SETS,
     loaders, dataset, isRequired,
@@ -221,18 +179,12 @@ export function useSampleSetsData(
 
 /**
  * Wrapper around useDataType.
- * @param {object} loaders
- * @param {string} dataset
- * @param {boolean} isRequired
- * @param {object} coordinationSetters
- * @param {object} initialCoordinationValues
- * @param {object} matchOn
- * @returns {array} [data, status, urls, error]
+ * @returns [data, status, urls, error]
  */
 export function useSampleEdgesData(
-  loaders, dataset, isRequired,
-  coordinationSetters, initialCoordinationValues, matchOn,
-) {
+  loaders: Record<string, unknown>, dataset: string, isRequired: boolean,
+  coordinationSetters: Record<string, unknown>, initialCoordinationValues: Record<string, unknown>, matchOn: Record<string, unknown>,
+): unknown[] {
   return useDataType(
     DataType.SAMPLE_EDGES,
     loaders, dataset, isRequired,
@@ -242,18 +194,12 @@ export function useSampleEdgesData(
 
 /**
  * Wrapper around useDataType.
- * @param {object} loaders
- * @param {string} dataset
- * @param {boolean} isRequired
- * @param {object} coordinationSetters
- * @param {object} initialCoordinationValues
- * @param {object} matchOn
- * @returns {array} [data, status, urls, error]
+ * @returns [data, status, urls, error]
  */
 export function useObsFeatureMatrixData(
-  loaders, dataset, isRequired,
-  coordinationSetters, initialCoordinationValues, matchOn,
-) {
+  loaders: Record<string, unknown>, dataset: string, isRequired: boolean,
+  coordinationSetters: Record<string, unknown>, initialCoordinationValues: Record<string, unknown>, matchOn: Record<string, unknown>,
+): unknown[] {
   return useDataType(
     DataType.OBS_FEATURE_MATRIX,
     loaders, dataset, isRequired,
@@ -263,18 +209,12 @@ export function useObsFeatureMatrixData(
 
 /**
  * Wrapper around useDataType.
- * @param {object} loaders
- * @param {string} dataset
- * @param {boolean} isRequired
- * @param {object} coordinationSetters
- * @param {object} initialCoordinationValues
- * @param {object} matchOn
- * @returns {array} [data, status, urls, error]
+ * @returns [data, status, urls, error]
  */
 export function useFeatureLabelsData(
-  loaders, dataset, isRequired,
-  coordinationSetters, initialCoordinationValues, matchOn,
-) {
+  loaders: Record<string, unknown>, dataset: string, isRequired: boolean,
+  coordinationSetters: Record<string, unknown>, initialCoordinationValues: Record<string, unknown>, matchOn: Record<string, unknown>,
+): unknown[] {
   return useDataType(
     DataType.FEATURE_LABELS,
     loaders, dataset, isRequired,
@@ -284,18 +224,12 @@ export function useFeatureLabelsData(
 
 /**
  * Wrapper around useDataType.
- * @param {object} loaders
- * @param {string} dataset
- * @param {boolean} isRequired
- * @param {object} coordinationSetters
- * @param {object} initialCoordinationValues
- * @param {object} matchOn
- * @returns {array} [data, status, urls, error]
+ * @returns [data, status, urls, error]
  */
 export function useImageData(
-  loaders, dataset, isRequired,
-  coordinationSetters, initialCoordinationValues, matchOn,
-) {
+  loaders: Record<string, unknown>, dataset: string, isRequired: boolean,
+  coordinationSetters: Record<string, unknown>, initialCoordinationValues: Record<string, unknown>, matchOn: Record<string, unknown>,
+): unknown[] {
   return useDataType(
     DataType.IMAGE,
     loaders, dataset, isRequired,
@@ -305,18 +239,12 @@ export function useImageData(
 
 /**
  * Wrapper around useDataType.
- * @param {object} loaders
- * @param {string} dataset
- * @param {boolean} isRequired
- * @param {object} coordinationSetters
- * @param {object} initialCoordinationValues
- * @param {object} matchOn
- * @returns {array} [data, status, urls, error]
+ * @returns [data, status, urls, error]
  */
 export function useGenomicProfilesData(
-  loaders, dataset, isRequired,
-  coordinationSetters, initialCoordinationValues, matchOn,
-) {
+  loaders: Record<string, unknown>, dataset: string, isRequired: boolean,
+  coordinationSetters: Record<string, unknown>, initialCoordinationValues: Record<string, unknown>, matchOn: Record<string, unknown>,
+): unknown[] {
   return useDataType(
     DataType.GENOMIC_PROFILES,
     loaders, dataset, isRequired,
@@ -326,18 +254,12 @@ export function useGenomicProfilesData(
 
 /**
  * Wrapper around useDataType.
- * @param {object} loaders
- * @param {string} dataset
- * @param {boolean} isRequired
- * @param {object} coordinationSetters
- * @param {object} initialCoordinationValues
- * @param {object} matchOn
- * @returns {array} [data, status, urls, error]
+ * @returns [data, status, urls, error]
  */
 export function useNeighborhoodsData(
-  loaders, dataset, isRequired,
-  coordinationSetters, initialCoordinationValues, matchOn,
-) {
+  loaders: Record<string, unknown>, dataset: string, isRequired: boolean,
+  coordinationSetters: Record<string, unknown>, initialCoordinationValues: Record<string, unknown>, matchOn: Record<string, unknown>,
+): unknown[] {
   return useDataType(
     DataType.NEIGHBORHOODS,
     loaders, dataset, isRequired,
@@ -347,18 +269,12 @@ export function useNeighborhoodsData(
 
 /**
  * Wrapper around useDataType.
- * @param {object} loaders
- * @param {string} dataset
- * @param {boolean} isRequired
- * @param {object} coordinationSetters
- * @param {object} initialCoordinationValues
- * @param {object} matchOn
- * @returns {array} [data, status, urls, error]
+ * @returns [data, status, urls, error]
  */
 export function useComparisonMetadata(
-  loaders, dataset, isRequired,
-  coordinationSetters, initialCoordinationValues, matchOn,
-) {
+  loaders: Record<string, unknown>, dataset: string, isRequired: boolean,
+  coordinationSetters: Record<string, unknown>, initialCoordinationValues: Record<string, unknown>, matchOn: Record<string, unknown>,
+): unknown[] {
   return useDataType(
     DataType.COMPARISON_METADATA,
     loaders, dataset, isRequired,
@@ -370,25 +286,25 @@ export function useComparisonMetadata(
  * Get data from the expression matrix data type loader for a given gene selection.
  * Throw warnings if the data is marked as required.
  * Subscribe to loader updates.
- * @param {object} loaders The object mapping
+ * @param loaders The object mapping
  * datasets and data types to loader instances.
- * @param {string} dataset The key for a dataset,
+ * @param dataset The key for a dataset,
  * used to identify which loader to use.
- * @param {boolean} isRequired Should a warning be thrown if
+ * @param isRequired Should a warning be thrown if
  * loading is unsuccessful?
- * @param {boolean} selection A list of gene names to get expression data for.
- * @param {object} matchOn Coordination values used to obtain a matching loader.
- * @returns {array} [geneData, geneName, status, errors]
+ * @param selection A list of gene names to get expression data for.
+ * @param matchOn Coordination values used to obtain a matching loader.
+ * @returns [geneData, geneName, status, errors]
  * where geneData is an array [Uint8Array, ..., Uint8Array]
  * for however many genes are in the selection.
  */
 export function useFeatureSelection(
-  loaders,
-  dataset,
-  isRequired,
-  selection,
-  matchOn,
-) {
+  loaders: Record<string, unknown>,
+  dataset: string,
+  isRequired: boolean,
+  selection: boolean,
+  matchOn: Record<string, unknown>,
+): unknown[] {
   const featureQueries = useQueries({
     queries: selection?.map(featureId => ({
       structuralSharing: false,
@@ -456,23 +372,23 @@ export function useFeatureSelection(
  * dataType-specific data hooks which call a loader.loadMulti
  * method to obtain multiple data frames resulting from
  * multiple comparative analyses.
- * @param {object} loaders The object mapping
+ * @param loaders The object mapping
  * datasets and data types to loader instances.
- * @param {string} dataset The key for a dataset,
+ * @param dataset The key for a dataset,
  * used to identify which loader to use.
- * @param {boolean} isRequired Should a warning be thrown if
+ * @param isRequired Should a warning be thrown if
  * loading is unsuccessful?
- * @param {object} matchOn Coordination values used to obtain a matching loader.
- * @param {object} volcanoOptions Options to pass to the loadMulti function of the loader.
- * @param {string} dataType A data type.
- * @returns {array} [{ df, metadata }, status, urls, error]
+ * @param matchOn Coordination values used to obtain a matching loader.
+ * @param volcanoOptions Options to pass to the loadMulti function of the loader.
+ * @param dataType A data type.
+ * @returns [{ df, metadata }, status, urls, error]
  * Array of dataframes and their metadata, where
  * df is an object in which each column is stored
  * as an array like { col1: arr1, col2: arr2 }.
  */
 export function useComparativeDataType(
-  loaders, dataset, isRequired, matchOn, volcanoOptions, dataType,
-) {
+  loaders: Record<string, unknown>, dataset: string, isRequired: boolean, matchOn: Record<string, unknown>, volcanoOptions: Record<string, unknown>, dataType: string,
+): unknown[] {
   const placeholderObject = useMemo(() => ({}), []);
   const statsQuery = useQuery({
     // TODO: only enable once `loaders` is available?
@@ -532,16 +448,11 @@ export function useComparativeDataType(
 
 /**
  * Wrapper around useComparativeDataType.
- * @param {object} loaders
- * @param {string} dataset
- * @param {boolean} isRequired
- * @param {object} matchOn
- * @param {object} volcanoOptions
- * @returns {array} [data, status, urls, error].
+ * @returns [data, status, urls, error].
  */
 export function useFeatureStatsData(
-  loaders, dataset, isRequired, matchOn, volcanoOptions,
-) {
+  loaders: Record<string, unknown>, dataset: string, isRequired: boolean, matchOn: Record<string, unknown>, volcanoOptions: Record<string, unknown>,
+): unknown[] {
   return useComparativeDataType(
     loaders, dataset, isRequired, matchOn, volcanoOptions,
     DataType.FEATURE_STATS,
@@ -550,16 +461,11 @@ export function useFeatureStatsData(
 
 /**
  * Wrapper around useComparativeDataType.
- * @param {object} loaders
- * @param {string} dataset
- * @param {boolean} isRequired
- * @param {object} matchOn
- * @param {object} volcanoOptions
- * @returns {array} [data, status, urls, error].
+ * @returns [data, status, urls, error].
  */
 export function useFeatureSetStatsData(
-  loaders, dataset, isRequired, matchOn, volcanoOptions,
-) {
+  loaders: Record<string, unknown>, dataset: string, isRequired: boolean, matchOn: Record<string, unknown>, volcanoOptions: Record<string, unknown>,
+): unknown[] {
   return useComparativeDataType(
     loaders, dataset, isRequired, matchOn, volcanoOptions,
     DataType.FEATURE_SET_STATS,
@@ -570,18 +476,12 @@ export function useFeatureSetStatsData(
  * Wrapper around useDataType.
  * The loaded story is used to initialize the annotationStory
  * coordination value, only if the coordination space value is null.
- * @param {object} loaders
- * @param {string} dataset
- * @param {boolean} isRequired
- * @param {object} coordinationSetters
- * @param {object} initialCoordinationValues
- * @param {object} matchOn
- * @returns {array} [data, status, urls, error]
+ * @returns [data, status, urls, error]
  */
 export function useAnnotationStoryData(
-  loaders, dataset, isRequired,
-  coordinationSetters, initialCoordinationValues, matchOn,
-) {
+  loaders: Record<string, unknown>, dataset: string, isRequired: boolean,
+  coordinationSetters: Record<string, unknown>, initialCoordinationValues: Record<string, unknown>, matchOn: Record<string, unknown>,
+): unknown[] {
   return useDataType(
     DataType.ANNOTATION_STORY,
     loaders, dataset, isRequired,
@@ -591,16 +491,11 @@ export function useAnnotationStoryData(
 
 /**
  * Wrapper around useComparativeDataType.
- * @param {object} loaders
- * @param {string} dataset
- * @param {boolean} isRequired
- * @param {object} matchOn
- * @param {object} volcanoOptions
- * @returns {array} [data, status, urls, error].
+ * @returns [data, status, urls, error].
  */
 export function useObsSetStatsData(
-  loaders, dataset, isRequired, matchOn, volcanoOptions,
-) {
+  loaders: Record<string, unknown>, dataset: string, isRequired: boolean, matchOn: Record<string, unknown>, volcanoOptions: Record<string, unknown>,
+): unknown[] {
   return useComparativeDataType(
     loaders, dataset, isRequired, matchOn, volcanoOptions,
     DataType.OBS_SET_STATS,
@@ -613,20 +508,19 @@ export function useObsSetStatsData(
  * Throw warnings if the data is marked as required.
  * Subscribe to loader updates.  Should not be used in conjunction (called in the same component)
  * with useExpressionMatrixData.
- * @param {object} loaders The object mapping
+ * @param loaders The object mapping
  * datasets and data types to loader instances.
- * @param {string} dataset The key for a dataset,
+ * @param dataset The key for a dataset,
  * used to identify which loader to use.
- * @param {boolean} isRequired Should a warning be thrown if
+ * @param isRequired Should a warning be thrown if
  * loading is unsuccessful?
- * @param {object} matchOn Coordination values used to obtain a matching loader.
- * @returns {[Record<string, any>, string, object[] | undefined, Error | null]}
+ * @param matchOn Coordination values used to obtain a matching loader.
  * [attrs, status, urls, error]
  * where attrs is { obsIndex, featureIndex } object containing cell and gene names.
  */
 export function useObsFeatureMatrixIndices(
-  loaders, dataset, isRequired, matchOn,
-) {
+  loaders: Record<string, unknown>, dataset: string, isRequired: boolean, matchOn: Record<string, unknown>,
+): [Record<string, unknown>, string, Record<string, unknown>[] | undefined, Error | null] {
   const placeholderObject = useMemo(() => ({}), []);
   const indicesQuery = useQuery({
     // TODO: only enable once `loaders` is available?
@@ -694,18 +588,12 @@ export function useObsFeatureMatrixIndices(
 
 /**
  * Wrapper around useDataTypeMulti.
- * @param {object} coordinationScopes
- * @param {object} coordinationScopesBy
- * @param {object} loaders
- * @param {string} dataset
- * @param {function} mergeCoordination
- * @param {string} viewUid
- * @returns {array} [data, status, urls, errors]
+ * @returns [data, status, urls, errors]
  */
 export function useMultiObsPoints(
-  coordinationScopes, coordinationScopesBy, loaders, dataset,
-  mergeCoordination, viewUid,
-) {
+  coordinationScopes: Record<string, unknown>, coordinationScopesBy: Record<string, unknown>, loaders: Record<string, unknown>, dataset: string,
+  mergeCoordination: ((...args: unknown[]) => unknown), viewUid: string,
+): unknown[] {
   const obsTypeCoordination = useComplexCoordination(
     [
       CoordinationType.OBS_TYPE,
@@ -729,18 +617,12 @@ export function useMultiObsPoints(
 
 /**
  * Wrapper around useDataTypeMulti.
- * @param {object} coordinationScopes
- * @param {object} coordinationScopesBy
- * @param {object} loaders
- * @param {string} dataset
- * @param {function} mergeCoordination
- * @param {string} viewUid
- * @returns {array} [data, status, urls, errors]
+ * @returns [data, status, urls, errors]
  */
 export function useMultiObsSpots(
-  coordinationScopes, coordinationScopesBy, loaders, dataset,
-  mergeCoordination, viewUid,
-) {
+  coordinationScopes: Record<string, unknown>, coordinationScopesBy: Record<string, unknown>, loaders: Record<string, unknown>, dataset: string,
+  mergeCoordination: ((...args: unknown[]) => unknown), viewUid: string,
+): unknown[] {
   const obsTypeCoordination = useComplexCoordination(
     [
       CoordinationType.OBS_TYPE,
@@ -764,17 +646,11 @@ export function useMultiObsSpots(
 
 /**
  * Wrapper around useDataTypeMulti.
- * @param {object} coordinationScopes
- * @param {object} coordinationScopesBy
- * @param {object} loaders
- * @param {string} dataset
- * @param {function} mergeCoordination
- * @param {string} viewUid
- * @returns {array} [data, status, urls, errors]
+ * @returns [data, status, urls, errors]
  */
 export function useSpotMultiObsSets(
-  coordinationScopes, coordinationScopesBy, loaders, dataset,
-) {
+  coordinationScopes: Record<string, unknown>, coordinationScopesBy: Record<string, unknown>, loaders: Record<string, unknown>, dataset: string,
+): unknown[] {
   const obsTypeCoordination = useComplexCoordination(
     [
       CoordinationType.OBS_TYPE,
@@ -798,17 +674,11 @@ export function useSpotMultiObsSets(
 
 /**
  * Wrapper around useDataTypeMulti.
- * @param {object} coordinationScopes
- * @param {object} coordinationScopesBy
- * @param {object} loaders
- * @param {string} dataset
- * @param {function} mergeCoordination
- * @param {string} viewUid
- * @returns {array} [data, status, urls, errors]
+ * @returns [data, status, urls, errors]
  */
 export function useSpotMultiFeatureLabels(
-  coordinationScopes, coordinationScopesBy, loaders, dataset,
-) {
+  coordinationScopes: Record<string, unknown>, coordinationScopesBy: Record<string, unknown>, loaders: Record<string, unknown>, dataset: string,
+): unknown[] {
   const featureTypeCoordination = useComplexCoordination(
     [
       CoordinationType.FEATURE_TYPE,
@@ -842,17 +712,11 @@ export function useSpotMultiFeatureLabels(
 
 /**
  * Wrapper around useDataTypeMulti.
- * @param {object} coordinationScopes
- * @param {object} coordinationScopesBy
- * @param {object} loaders
- * @param {string} dataset
- * @param {function} mergeCoordination
- * @param {string} viewUid
- * @returns {array} [labelsTypes, data, status, urls, errors]
+ * @returns [labelsTypes, data, status, urls, errors]
  */
 export function useMultiObsLabels(
-  coordinationScopes, obsType, loaders, dataset,
-) {
+  coordinationScopes: Record<string, unknown>, obsType, loaders: Record<string, unknown>, dataset: string,
+): unknown[] {
   const obsLabelsTypes = useMultiCoordinationValues(
     CoordinationType.OBS_LABELS_TYPE,
     coordinationScopes,
@@ -873,18 +737,12 @@ export function useMultiObsLabels(
 
 /**
  * Wrapper around useDataTypeMulti.
- * @param {object} coordinationScopes
- * @param {object} coordinationScopesBy
- * @param {object} loaders
- * @param {string} dataset
- * @param {function} mergeCoordination
- * @param {string} viewUid
- * @returns {array} [data, status, urls, errors]
+ * @returns [data, status, urls, errors]
  */
 export function useMultiObsSegmentations(
-  coordinationScopes, coordinationScopesBy, loaders, dataset,
-  mergeCoordination, viewUid,
-) {
+  coordinationScopes: Record<string, unknown>, coordinationScopesBy: Record<string, unknown>, loaders: Record<string, unknown>, dataset: string,
+  mergeCoordination: ((...args: unknown[]) => unknown), viewUid: string,
+): unknown[] {
   const imageCoordination = useComplexCoordination(
     [
       CoordinationType.FILE_UID,
@@ -918,18 +776,12 @@ export function useMultiObsSegmentations(
 
 /**
  * Wrapper around useDataTypeMulti.
- * @param {object} coordinationScopes
- * @param {object} coordinationScopesBy
- * @param {object} loaders
- * @param {string} dataset
- * @param {function} mergeCoordination
- * @param {string} viewUid
- * @returns {array} [data, status, urls, errors]
+ * @returns [data, status, urls, errors]
  */
 export function useMultiImages(
-  coordinationScopes, coordinationScopesBy, loaders, dataset,
-  mergeCoordination, viewUid,
-) {
+  coordinationScopes: Record<string, unknown>, coordinationScopesBy: Record<string, unknown>, loaders: Record<string, unknown>, dataset: string,
+  mergeCoordination: ((...args: unknown[]) => unknown), viewUid: string,
+): unknown[] {
   // TODO: delegate the generation of matchOnObj to a different hoook and pass as a parameter?
   // (in all of the useMulti data hooks)?
   const imageCoordination = useComplexCoordination(
