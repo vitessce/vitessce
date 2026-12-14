@@ -216,6 +216,7 @@ function generateNeuroglancerSorgerOnDemandLoadingConfig() {
             featureValueColormapRange: [0.0, 1.0],
             spatialSegmentationStrokeWidth: 1.0,
             spatialSegmentationFilled: false,
+            spatialLayerOpacityUnselected: 0,
           },
         ]),
       },

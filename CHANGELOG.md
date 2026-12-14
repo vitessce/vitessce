@@ -1,4 +1,21 @@
 
+## 4.3.4
+
+### Patch Changes
+
+- Renamed neuroglancer-two-layer config and added detailed NG-view. (`@vitessce/example-configs`) ([#2760](https://github.com/vitessce/vitessce/pull/2760))
+
+- Explain how to use a public Hugging Face Zarr store in Vitessce. (`docs`) ([`e699f80e4`](https://github.com/vitessce/vitessce/commit/e699f80e40c2f4f206009e8647c63aae1402d214))
+
+- Fixed urls in the neuroglancer configs. (`@vitessce/example-configs`) ([#2750](https://github.com/vitessce/vitessce/pull/2750))
+
+- Update showcase docs. (`docs`) ([#2758](https://github.com/vitessce/vitessce/pull/2758))
+
+- Run the `test-e2e-playwright` CI job on the `macos-15-intel` runner instead of `macos-latest` (arm64), which has had capacity constraints. (`vitessce`) ([#2752](https://github.com/vitessce/vitessce/pull/2752))
+
+- Hide unselected option checked in the NG-configs (`@vitessce/example-configs`) ([#2763](https://github.com/vitessce/vitessce/pull/2763))
+
+
 ## 4.3.3
 
 ### Patch Changes

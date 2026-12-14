@@ -227,7 +227,10 @@ class Scatterplot extends AbstractSpatialOrScatterplot {
             sampleSetPath: sampleSetKey,
             contours,
             aggregation,
-            gpuAggregation: true,
+            // deck.gl v9.4 GPU aggregation fails to link its shader on some
+            // WebGL implementations (e.g., Firefox with desktop OpenGL drivers),
+            // in which case no contours are rendered.
+            gpuAggregation: false,
             visible: true,
             pickable: false,
             autoHighlight: false,
@@ -319,7 +322,7 @@ class Scatterplot extends AbstractSpatialOrScatterplot {
       getLineWidth: 0,
       extensions: [
         new ScaledExpressionExtension(),
-        new SelectionExtension({ instanced: true }),
+        new SelectionExtension(),
       ],
       colorScaleLo: geneExpressionColormapRange[0],
       colorScaleHi: geneExpressionColormapRange[1],

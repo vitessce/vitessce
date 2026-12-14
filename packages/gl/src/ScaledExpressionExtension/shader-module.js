@@ -1,4 +1,4 @@
-import { colormaps } from '../glsl/index.js';
+import { colormaps, colormapFunc } from '../glsl/index.js';
 
 /**
  *
@@ -7,29 +7,37 @@ import { colormaps } from '../glsl/index.js';
  * Reference: https://github.com/flekschas/regl-scatterplot/blob/5e3b03e/src/point.vs
  */
 const vs = `
+layout(std140) uniform scaledExpressionUniforms {
+  vec2 colorScaleRange;
+  float isExpressionMode;
+  highp int colormapIndex;
+} scaledExpression;
+
 ${colormaps}
+${colormapFunc}
 
 // Custom attributes for Vitessce:
-attribute float expressionValue;
-
-// Custom uniforms for Vitessce:
-uniform vec2 uColorScaleRange;
-uniform bool uIsExpressionMode;
-
+in float expressionValue;
 `;
 
 const inject = {
   'vs:DECKGL_FILTER_COLOR': `
-    if(uIsExpressionMode) {
+    if (scaledExpression.isExpressionMode > 0.5) {
       float normalizedExpressionValue = expressionValue / 255.0;
-      float scaledExpressionValue = (normalizedExpressionValue - uColorScaleRange[0]) / max(0.005, (uColorScaleRange[1] - uColorScaleRange[0]));
-      color.rgb = COLORMAP_FUNC(clamp(scaledExpressionValue, 0.0, 1.0)).rgb;
+      vec2 range = scaledExpression.colorScaleRange;
+      float scaledExpressionValue = (normalizedExpressionValue - range[0]) / max(0.005, (range[1] - range[0]));
+      color.rgb = colormapFunc(clamp(scaledExpressionValue, 0.0, 1.0), scaledExpression.colormapIndex).rgb;
     }
   `,
 };
 
 export default {
-  name: 'scaled-expression',
+  name: 'scaledExpression',
   vs,
   inject,
+  uniformTypes: {
+    colorScaleRange: 'vec2<f32>',
+    isExpressionMode: 'f32',
+    colormapIndex: 'i32',
+  },
 };

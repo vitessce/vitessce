@@ -1,6 +1,6 @@
 {
   "name": "@vitessce/vega",
-  "version": "4.3.3",
+  "version": "4.3.4",
   "author": "HIDIVE Lab at HMS",
   "homepage": "http://vitessce.io",
   "repository": {
@@ -34,10 +34,11 @@
     "@vitessce/tooltip": "workspace:*",
     "@vitessce/legend": "workspace:*",
     "clsx": "catalog:",
-    "react-vega": "^7.4.4",
-    "vega": "^5.21.0",
-    "vega-lite": "^5.1.1",
-    "vega-tooltip": "^0.27.0"
+    "react-vega": "^8.0.0",
+    "vega": "^6.4.0",
+    "vega-embed": "^7.4.0",
+    "vega-lite": "^6.5.0",
+    "vega-tooltip": "^1.1.0"
   },
   "devDependencies": {
     "react": "catalog:",
@@ -45,6 +46,6 @@
     "vitest": "catalog:"
   },
   "peerDependencies": {
-    "react": "^16.8.0 || ^17.0.0 || ^18.0.0 || ^19.0.0"
+    "react": "^19.0.0"
   }
 }

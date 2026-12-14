@@ -3,32 +3,29 @@
 // - https://github.com/gosling-lang/gosling.js/blob/master/scripts/build-embed.js
 // - https://github.com/gosling-lang/gosling.js/blob/master/scripts/build-umd.js
 // - https://github.com/hms-dbmi/viv/blob/master/scripts/bundle.mjs
-import { defineConfig } from 'vite';
+import { defineConfig, esmExternalRequirePlugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import { resolve } from 'path';
-import { ignoreNeuroglancerCss } from '../../../vite.config.mjs';
+import { ignoreNeuroglancerCss, MAIN_BUNDLE_CODE_SPLITTING, REACT_EXTERNALS } from '../../../vite.config.mjs';
 
 const isProduction = process.env.APP_ENV === 'production';
 
 export default defineConfig({
   build: {
     emptyOutDir: false,
-    minify: isProduction ? 'esbuild' : false,
+    minify: isProduction ? 'oxc' : false,
     sourcemap: !isProduction,
     target: 'es2020', // portal-ui cannot handle the nullish coalescing output by ESNext
     lib: {
-      entry: resolve(__dirname, 'src/index.js'),
+      entry: resolve(import.meta.dirname, 'src/index.js'),
       fileName: isProduction ? 'index.min' : 'index',
       formats: ['es'],
       // name: 'vitessce', // Used for UMD builds
     },
-    rollupOptions: {
-      external: (id) => (
-        id === 'react'
-        || id === 'react-dom'
-        || id.startsWith('react/')
-        || id.startsWith('react-dom/')
-      ),
+    rolldownOptions: {
+      output: {
+        codeSplitting: MAIN_BUNDLE_CODE_SPLITTING,
+      },
       // output.globals required for UMD builds
       // (e.g., no longer used since only generating ESM build)
       /*
@@ -44,5 +41,5 @@ export default defineConfig({
   define: {
     'process.env.NODE_ENV': `"${process.env.APP_ENV}"`,
   },
-  plugins: [react(), ignoreNeuroglancerCss()],
+  plugins: [react(), ignoreNeuroglancerCss(), esmExternalRequirePlugin({ external: REACT_EXTERNALS })],
 });
