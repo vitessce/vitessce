@@ -1,4 +1,7 @@
 import React, { useRef } from 'react';
+import type {
+  ComponentProps, Dispatch, ReactNode, SetStateAction,
+} from 'react';
 import {
   makeStyles,
   Paper,
@@ -26,7 +29,19 @@ const useStyles = makeStyles()(() => ({
   },
 }));
 
-export function PopperMenu(props) {
+export function PopperMenu(props: {
+  buttonIcon: ReactNode;
+  open: boolean;
+  setOpen: Dispatch<SetStateAction<boolean>>;
+  children?: ReactNode;
+  buttonClassName?: string;
+  placement?: ComponentProps<typeof Popper>['placement'];
+  withPaper?: boolean;
+  containerClassName?: string;
+  paperClassName?: string;
+  title?: string;
+  'aria-label'?: string;
+}) {
   const {
     buttonIcon,
     open,
@@ -41,7 +56,7 @@ export function PopperMenu(props) {
   } = props;
   const { classes } = useStyles();
 
-  const anchorRef = useRef();
+  const anchorRef = useRef<HTMLDivElement>(null);
 
   const handleClick = () => {
     setOpen(prev => !prev);
@@ -72,7 +87,6 @@ export function PopperMenu(props) {
         open={open}
         anchorEl={anchorRef && anchorRef.current}
         container={getTooltipContainer}
-        onClose={handleClose}
         placement={placement}
         transition
       >

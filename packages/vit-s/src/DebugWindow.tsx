@@ -2,7 +2,7 @@ import clsx from 'clsx';
 import { useStyles } from './shared-warning-styles.js';
 import { VITESSCE_CONTAINER } from './classNames.js';
 
-export function DebugWindow({ debugErrors }) {
+export function DebugWindow({ debugErrors }: { debugErrors: (Error & Record<string, unknown>)[] }) {
   const { classes } = useStyles();
   return (
     <div className={VITESSCE_CONTAINER}>
@@ -18,7 +18,7 @@ export function DebugWindow({ debugErrors }) {
                       key => key !== 'name'
                         && key !== 'message' && (
                           <p key={key}>
-                            {key.charAt(0).toUpperCase() + key.slice(1)}: {error[key]}
+                            {key.charAt(0).toUpperCase() + key.slice(1)}: {String(error[key])}
                           </p>
                       ),
                     )}

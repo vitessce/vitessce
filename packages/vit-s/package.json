@@ -36,6 +36,7 @@
     "@vitessce/error": "workspace:*",
     "@vitessce/constants-internal": "workspace:*",
     "@vitessce/plugins": "workspace:*",
+    "@vitessce/types": "workspace:*",
     "@vitessce/schemas": "workspace:*",
     "@vitessce/utils": "workspace:*",
     "@vitessce/sets-utils": "workspace:*",
@@ -58,7 +59,6 @@
     "zarrita": "catalog:"
   },
   "devDependencies": {
-    "@vitessce/types": "workspace:*",
     "@testing-library/jest-dom": "catalog:",
     "@testing-library/react": "catalog:",
     "react": "catalog:",

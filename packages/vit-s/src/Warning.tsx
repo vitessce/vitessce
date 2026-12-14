@@ -2,7 +2,11 @@ import clsx from 'clsx';
 import { useStyles } from './shared-warning-styles.js';
 import { VITESSCE_CONTAINER } from './classNames.js';
 
-export function Warning(props) {
+export function Warning(props: {
+  title?: string;
+  preformatted?: string;
+  unformatted?: string;
+}) {
   const {
     title,
     preformatted,

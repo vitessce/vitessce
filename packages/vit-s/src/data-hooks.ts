@@ -1,6 +1,8 @@
 import { useState, useEffect, useMemo } from 'react';
 import { CoordinationType, DataType, STATUS } from '@vitessce/constants-internal';
 import { useQuery, useQueries } from '@tanstack/react-query';
+import type { DataLoader, DataLoaderResult } from '@vitessce/plugins';
+import type { CoordinationScopes, CoordinationScopesBy } from '@vitessce/types';
 import {
   LoaderNotFoundError,
 } from '@vitessce/error';
@@ -10,9 +12,24 @@ import {
   getMatchingLoader,
 } from './state/hooks.js';
 import {
+  getMatchingMatrixLoader,
+  getPayloadUrls,
   useDataType,
   useDataTypeMulti,
 } from './data-hook-utils.js';
+import type {
+  CoordinationSetters,
+  DataHookResult,
+  DataQueryResult,
+  DataMultiHookResult,
+} from './data-hook-utils.js';
+import type { ViewConfigStoreState } from './state/hooks.js';
+import type { Loaders } from './vitessce-grid-utils.js';
+
+/** A loader of comparative data, which may load the results of several comparisons. */
+type ComparativeLoader = DataLoader & {
+  loadMulti?: (options: Record<string, unknown>) => Promise<DataLoaderResult | null | undefined>;
+};
 
 /**
  * Get the dataset description string.
@@ -23,8 +40,8 @@ import {
  * @returns [description] where
  * description is a string.
  */
-export function useDescription(loaders: Record<string, unknown>, dataset: string): unknown[] {
-  const [description, setDescription] = useState();
+export function useDescription(loaders: Loaders, dataset: string): [string | null | undefined] {
+  const [description, setDescription] = useState<string | null>();
 
   useEffect(() => {
     if (!loaders[dataset]) {
@@ -62,9 +79,10 @@ export function useDescription(loaders: Record<string, unknown>, dataset: string
  * @returns [data, status, urls, error]
  */
 export function useObsEmbeddingData(
-  loaders: Record<string, unknown>, dataset: string, isRequired: boolean,
-  coordinationSetters: Record<string, unknown>, initialCoordinationValues: Record<string, unknown>, matchOn,
-): unknown[] {
+  loaders: Loaders, dataset: string, isRequired: boolean,
+  coordinationSetters: CoordinationSetters, initialCoordinationValues: Record<string, unknown>,
+  matchOn: Record<string, unknown>,
+): DataHookResult {
   return useDataType(
     DataType.OBS_EMBEDDING,
     loaders, dataset, isRequired,
@@ -77,9 +95,10 @@ export function useObsEmbeddingData(
  * @returns [data, status, urls, error]
  */
 export function useObsSpotsData(
-  loaders: Record<string, unknown>, dataset: string, isRequired: boolean,
-  coordinationSetters: Record<string, unknown>, initialCoordinationValues: Record<string, unknown>, matchOn: Record<string, unknown>,
-): unknown[] {
+  loaders: Loaders, dataset: string, isRequired: boolean,
+  coordinationSetters: CoordinationSetters, initialCoordinationValues: Record<string, unknown>,
+  matchOn: Record<string, unknown>,
+): DataHookResult {
   return useDataType(
     DataType.OBS_SPOTS,
     loaders, dataset, isRequired,
@@ -92,9 +111,10 @@ export function useObsSpotsData(
  * @returns [data, status, urls, error]
  */
 export function useObsPointsData(
-  loaders: Record<string, unknown>, dataset: string, isRequired: boolean,
-  coordinationSetters: Record<string, unknown>, initialCoordinationValues: Record<string, unknown>, matchOn: Record<string, unknown>,
-): unknown[] {
+  loaders: Loaders, dataset: string, isRequired: boolean,
+  coordinationSetters: CoordinationSetters, initialCoordinationValues: Record<string, unknown>,
+  matchOn: Record<string, unknown>,
+): DataHookResult {
   return useDataType(
     DataType.OBS_POINTS,
     loaders, dataset, isRequired,
@@ -107,9 +127,10 @@ export function useObsPointsData(
  * @returns [data, status, urls, error]
  */
 export function useObsLocationsData(
-  loaders: Record<string, unknown>, dataset: string, isRequired: boolean,
-  coordinationSetters: Record<string, unknown>, initialCoordinationValues: Record<string, unknown>, matchOn: Record<string, unknown>,
-): unknown[] {
+  loaders: Loaders, dataset: string, isRequired: boolean,
+  coordinationSetters: CoordinationSetters, initialCoordinationValues: Record<string, unknown>,
+  matchOn: Record<string, unknown>,
+): DataHookResult {
   return useDataType(
     DataType.OBS_LOCATIONS,
     loaders, dataset, isRequired,
@@ -122,9 +143,10 @@ export function useObsLocationsData(
  * @returns [data, status, urls, error]
  */
 export function useObsLabelsData(
-  loaders: Record<string, unknown>, dataset: string, isRequired: boolean,
-  coordinationSetters: Record<string, unknown>, initialCoordinationValues: Record<string, unknown>, matchOn: Record<string, unknown>,
-): unknown[] {
+  loaders: Loaders, dataset: string, isRequired: boolean,
+  coordinationSetters: CoordinationSetters, initialCoordinationValues: Record<string, unknown>,
+  matchOn: Record<string, unknown>,
+): DataHookResult {
   return useDataType(
     DataType.OBS_LABELS,
     loaders, dataset, isRequired,
@@ -137,9 +159,10 @@ export function useObsLabelsData(
  * @returns [data, status, urls, error]
  */
 export function useObsSegmentationsData(
-  loaders: Record<string, unknown>, dataset: string, isRequired: boolean,
-  coordinationSetters: Record<string, unknown>, initialCoordinationValues: Record<string, unknown>, matchOn: Record<string, unknown>,
-): unknown[] {
+  loaders: Loaders, dataset: string, isRequired: boolean,
+  coordinationSetters: CoordinationSetters, initialCoordinationValues: Record<string, unknown>,
+  matchOn: Record<string, unknown>,
+): DataHookResult {
   return useDataType(
     DataType.OBS_SEGMENTATIONS,
     loaders, dataset, isRequired,
@@ -152,9 +175,10 @@ export function useObsSegmentationsData(
  * @returns [data, status, urls, error]
  */
 export function useObsSetsData(
-  loaders: Record<string, unknown>, dataset: string, isRequired: boolean,
-  coordinationSetters: Record<string, unknown>, initialCoordinationValues: Record<string, unknown>, matchOn: Record<string, unknown>,
-): unknown[] {
+  loaders: Loaders, dataset: string, isRequired: boolean,
+  coordinationSetters: CoordinationSetters, initialCoordinationValues: Record<string, unknown>,
+  matchOn: Record<string, unknown>,
+): DataHookResult {
   return useDataType(
     DataType.OBS_SETS,
     loaders, dataset, isRequired,
@@ -167,9 +191,10 @@ export function useObsSetsData(
  * @returns [data, status, urls, error]
  */
 export function useSampleSetsData(
-  loaders: Record<string, unknown>, dataset: string, isRequired: boolean,
-  coordinationSetters: Record<string, unknown>, initialCoordinationValues: Record<string, unknown>, matchOn: Record<string, unknown>,
-): unknown[] {
+  loaders: Loaders, dataset: string, isRequired: boolean,
+  coordinationSetters: CoordinationSetters, initialCoordinationValues: Record<string, unknown>,
+  matchOn: Record<string, unknown>,
+): DataHookResult {
   return useDataType(
     DataType.SAMPLE_SETS,
     loaders, dataset, isRequired,
@@ -182,9 +207,10 @@ export function useSampleSetsData(
  * @returns [data, status, urls, error]
  */
 export function useSampleEdgesData(
-  loaders: Record<string, unknown>, dataset: string, isRequired: boolean,
-  coordinationSetters: Record<string, unknown>, initialCoordinationValues: Record<string, unknown>, matchOn: Record<string, unknown>,
-): unknown[] {
+  loaders: Loaders, dataset: string, isRequired: boolean,
+  coordinationSetters: CoordinationSetters, initialCoordinationValues: Record<string, unknown>,
+  matchOn: Record<string, unknown>,
+): DataHookResult {
   return useDataType(
     DataType.SAMPLE_EDGES,
     loaders, dataset, isRequired,
@@ -197,9 +223,10 @@ export function useSampleEdgesData(
  * @returns [data, status, urls, error]
  */
 export function useObsFeatureMatrixData(
-  loaders: Record<string, unknown>, dataset: string, isRequired: boolean,
-  coordinationSetters: Record<string, unknown>, initialCoordinationValues: Record<string, unknown>, matchOn: Record<string, unknown>,
-): unknown[] {
+  loaders: Loaders, dataset: string, isRequired: boolean,
+  coordinationSetters: CoordinationSetters, initialCoordinationValues: Record<string, unknown>,
+  matchOn: Record<string, unknown>,
+): DataHookResult {
   return useDataType(
     DataType.OBS_FEATURE_MATRIX,
     loaders, dataset, isRequired,
@@ -212,9 +239,10 @@ export function useObsFeatureMatrixData(
  * @returns [data, status, urls, error]
  */
 export function useFeatureLabelsData(
-  loaders: Record<string, unknown>, dataset: string, isRequired: boolean,
-  coordinationSetters: Record<string, unknown>, initialCoordinationValues: Record<string, unknown>, matchOn: Record<string, unknown>,
-): unknown[] {
+  loaders: Loaders, dataset: string, isRequired: boolean,
+  coordinationSetters: CoordinationSetters, initialCoordinationValues: Record<string, unknown>,
+  matchOn: Record<string, unknown>,
+): DataHookResult {
   return useDataType(
     DataType.FEATURE_LABELS,
     loaders, dataset, isRequired,
@@ -227,9 +255,10 @@ export function useFeatureLabelsData(
  * @returns [data, status, urls, error]
  */
 export function useImageData(
-  loaders: Record<string, unknown>, dataset: string, isRequired: boolean,
-  coordinationSetters: Record<string, unknown>, initialCoordinationValues: Record<string, unknown>, matchOn: Record<string, unknown>,
-): unknown[] {
+  loaders: Loaders, dataset: string, isRequired: boolean,
+  coordinationSetters: CoordinationSetters, initialCoordinationValues: Record<string, unknown>,
+  matchOn: Record<string, unknown>,
+): DataHookResult {
   return useDataType(
     DataType.IMAGE,
     loaders, dataset, isRequired,
@@ -242,9 +271,10 @@ export function useImageData(
  * @returns [data, status, urls, error]
  */
 export function useGenomicProfilesData(
-  loaders: Record<string, unknown>, dataset: string, isRequired: boolean,
-  coordinationSetters: Record<string, unknown>, initialCoordinationValues: Record<string, unknown>, matchOn: Record<string, unknown>,
-): unknown[] {
+  loaders: Loaders, dataset: string, isRequired: boolean,
+  coordinationSetters: CoordinationSetters, initialCoordinationValues: Record<string, unknown>,
+  matchOn: Record<string, unknown>,
+): DataHookResult {
   return useDataType(
     DataType.GENOMIC_PROFILES,
     loaders, dataset, isRequired,
@@ -257,9 +287,10 @@ export function useGenomicProfilesData(
  * @returns [data, status, urls, error]
  */
 export function useNeighborhoodsData(
-  loaders: Record<string, unknown>, dataset: string, isRequired: boolean,
-  coordinationSetters: Record<string, unknown>, initialCoordinationValues: Record<string, unknown>, matchOn: Record<string, unknown>,
-): unknown[] {
+  loaders: Loaders, dataset: string, isRequired: boolean,
+  coordinationSetters: CoordinationSetters, initialCoordinationValues: Record<string, unknown>,
+  matchOn: Record<string, unknown>,
+): DataHookResult {
   return useDataType(
     DataType.NEIGHBORHOODS,
     loaders, dataset, isRequired,
@@ -272,9 +303,10 @@ export function useNeighborhoodsData(
  * @returns [data, status, urls, error]
  */
 export function useComparisonMetadata(
-  loaders: Record<string, unknown>, dataset: string, isRequired: boolean,
-  coordinationSetters: Record<string, unknown>, initialCoordinationValues: Record<string, unknown>, matchOn: Record<string, unknown>,
-): unknown[] {
+  loaders: Loaders, dataset: string, isRequired: boolean,
+  coordinationSetters: CoordinationSetters, initialCoordinationValues: Record<string, unknown>,
+  matchOn: Record<string, unknown>,
+): DataHookResult {
   return useDataType(
     DataType.COMPARISON_METADATA,
     loaders, dataset, isRequired,
@@ -299,12 +331,12 @@ export function useComparisonMetadata(
  * for however many genes are in the selection.
  */
 export function useFeatureSelection(
-  loaders: Record<string, unknown>,
+  loaders: Loaders,
   dataset: string,
   isRequired: boolean,
-  selection: boolean,
+  selection: string[] | null | undefined,
   matchOn: Record<string, unknown>,
-): unknown[] {
+): [unknown[] | null, (string | null)[] | null, string, Error[]] {
   const featureQueries = useQueries({
     queries: selection?.map(featureId => ({
       structuralSharing: false,
@@ -312,13 +344,12 @@ export function useFeatureSelection(
       queryKey: [dataset, DataType.OBS_FEATURE_MATRIX, matchOn, featureId, 'useFeatureSelection'],
       // Query function should return an object
       // { data, dataKey } where dataKey is the loaded gene selection.
-      queryFn: async (ctx) => {
-        const loader = getMatchingLoader(
-          ctx.meta.loaders, ctx.queryKey[0], ctx.queryKey[1], ctx.queryKey[2],
+      queryFn: async () => {
+        const loader = getMatchingMatrixLoader(
+          loaders, dataset, DataType.OBS_FEATURE_MATRIX, matchOn,
         );
         if (loader) {
-          const implementsGeneSelection = typeof loader.loadGeneSelection === 'function';
-          if (implementsGeneSelection) {
+          if (loader.loadGeneSelection) {
             const payload = await loader.loadGeneSelection({ selection: [featureId] });
             if (!payload) return null;
             const { data } = payload;
@@ -346,12 +377,11 @@ export function useFeatureSelection(
           return { data: null, dataKey: null };
         }
       },
-      meta: { loaders },
     })) || [],
   });
   const anyLoading = featureQueries.some(q => q.isFetching);
   const anyError = featureQueries.some(q => q.isError);
-  const errors = anyError ? featureQueries.filter(q => q.isError).map(q => q.error) : [];
+  const errors = featureQueries.flatMap(q => (q.isError ? [q.error] : []));
   // eslint-disable-next-line no-nested-ternary
   const dataStatus = anyLoading
     ? STATUS.LOADING
@@ -387,9 +417,10 @@ export function useFeatureSelection(
  * as an array like { col1: arr1, col2: arr2 }.
  */
 export function useComparativeDataType(
-  loaders: Record<string, unknown>, dataset: string, isRequired: boolean, matchOn: Record<string, unknown>, volcanoOptions: Record<string, unknown>, dataType: string,
-): unknown[] {
-  const placeholderObject = useMemo(() => ({}), []);
+  loaders: Loaders, dataset: string, isRequired: boolean, matchOn: Record<string, unknown>,
+  volcanoOptions: Record<string, unknown>, dataType: string,
+): DataHookResult {
+  const placeholderObject = useMemo((): DataQueryResult => ({}), []);
   const statsQuery = useQuery({
     // TODO: only enable once `loaders` is available?
     structuralSharing: false,
@@ -398,15 +429,14 @@ export function useComparativeDataType(
     // in a different hook would cause an accidental cache hit.
     queryKey: [dataset, dataType, matchOn, volcanoOptions, 'useComparativeData'],
     // TODO: use TypeScript to type the return value?
-    queryFn: async (ctx) => {
-      const loader = getMatchingLoader(
-        ctx.meta.loaders, ctx.queryKey[0], ctx.queryKey[1], ctx.queryKey[2],
+    queryFn: async (): Promise<DataQueryResult & { dataKey?: null }> => {
+      const loader: ComparativeLoader | null | undefined = getMatchingLoader(
+        loaders, dataset, dataType, matchOn,
       );
       if (loader) {
         // FeatureStats loader has a special loadMulti function
         // that depends on coordination values such as sampleSetSelection.
-        const implementsLoadAttrs = typeof loader.loadMulti === 'function';
-        if (implementsLoadAttrs) {
+        if (loader.loadMulti) {
           // Has loadMulti function.
           const payload = await loader.loadMulti(volcanoOptions);
           if (!payload) return placeholderObject;
@@ -414,7 +444,7 @@ export function useComparativeDataType(
 
           return {
             data: payloadData,
-            urls: null,
+            urls: undefined,
           };
         }
         // No loadAttrs function.
@@ -423,7 +453,7 @@ export function useComparativeDataType(
         const { data: payloadData } = payload;
         return {
           data: payloadData,
-          urls: null,
+          urls: undefined,
         };
       }
       // No loader was found.
@@ -435,7 +465,6 @@ export function useComparativeDataType(
         return { data: placeholderObject, dataKey: null };
       }
     },
-    meta: { loaders },
   });
   const { data, status, isFetching, error } = statsQuery;
   const loadedData = data?.data || placeholderObject;
@@ -451,8 +480,9 @@ export function useComparativeDataType(
  * @returns [data, status, urls, error].
  */
 export function useFeatureStatsData(
-  loaders: Record<string, unknown>, dataset: string, isRequired: boolean, matchOn: Record<string, unknown>, volcanoOptions: Record<string, unknown>,
-): unknown[] {
+  loaders: Loaders, dataset: string, isRequired: boolean,
+  matchOn: Record<string, unknown>, volcanoOptions: Record<string, unknown>,
+): DataHookResult {
   return useComparativeDataType(
     loaders, dataset, isRequired, matchOn, volcanoOptions,
     DataType.FEATURE_STATS,
@@ -464,8 +494,9 @@ export function useFeatureStatsData(
  * @returns [data, status, urls, error].
  */
 export function useFeatureSetStatsData(
-  loaders: Record<string, unknown>, dataset: string, isRequired: boolean, matchOn: Record<string, unknown>, volcanoOptions: Record<string, unknown>,
-): unknown[] {
+  loaders: Loaders, dataset: string, isRequired: boolean,
+  matchOn: Record<string, unknown>, volcanoOptions: Record<string, unknown>,
+): DataHookResult {
   return useComparativeDataType(
     loaders, dataset, isRequired, matchOn, volcanoOptions,
     DataType.FEATURE_SET_STATS,
@@ -479,9 +510,10 @@ export function useFeatureSetStatsData(
  * @returns [data, status, urls, error]
  */
 export function useAnnotationStoryData(
-  loaders: Record<string, unknown>, dataset: string, isRequired: boolean,
-  coordinationSetters: Record<string, unknown>, initialCoordinationValues: Record<string, unknown>, matchOn: Record<string, unknown>,
-): unknown[] {
+  loaders: Loaders, dataset: string, isRequired: boolean,
+  coordinationSetters: CoordinationSetters, initialCoordinationValues: Record<string, unknown>,
+  matchOn: Record<string, unknown>,
+): DataHookResult {
   return useDataType(
     DataType.ANNOTATION_STORY,
     loaders, dataset, isRequired,
@@ -494,8 +526,9 @@ export function useAnnotationStoryData(
  * @returns [data, status, urls, error].
  */
 export function useObsSetStatsData(
-  loaders: Record<string, unknown>, dataset: string, isRequired: boolean, matchOn: Record<string, unknown>, volcanoOptions: Record<string, unknown>,
-): unknown[] {
+  loaders: Loaders, dataset: string, isRequired: boolean,
+  matchOn: Record<string, unknown>, volcanoOptions: Record<string, unknown>,
+): DataHookResult {
   return useComparativeDataType(
     loaders, dataset, isRequired, matchOn, volcanoOptions,
     DataType.OBS_SET_STATS,
@@ -519,9 +552,9 @@ export function useObsSetStatsData(
  * where attrs is { obsIndex, featureIndex } object containing cell and gene names.
  */
 export function useObsFeatureMatrixIndices(
-  loaders: Record<string, unknown>, dataset: string, isRequired: boolean, matchOn: Record<string, unknown>,
-): [Record<string, unknown>, string, Record<string, unknown>[] | undefined, Error | null] {
-  const placeholderObject = useMemo(() => ({}), []);
+  loaders: Loaders, dataset: string, isRequired: boolean, matchOn: Record<string, unknown>,
+): DataHookResult {
+  const placeholderObject = useMemo((): DataQueryResult => ({}), []);
   const indicesQuery = useQuery({
     // TODO: only enable once `loaders` is available?
     structuralSharing: false,
@@ -534,13 +567,12 @@ export function useObsFeatureMatrixIndices(
     // Query function should return an object
     // { data, dataKey } where dataKey is the loaded gene selection.
     // TODO: use TypeScript to type the return value?
-    queryFn: async (ctx) => {
-      const loader = getMatchingLoader(
-        ctx.meta.loaders, ctx.queryKey[0], ctx.queryKey[1], ctx.queryKey[2],
+    queryFn: async (): Promise<DataQueryResult & { dataKey?: null }> => {
+      const loader = getMatchingMatrixLoader(
+        loaders, dataset, DataType.OBS_FEATURE_MATRIX, matchOn,
       );
       if (loader) {
-        const implementsLoadAttrs = typeof loader.loadAttrs === 'function';
-        if (implementsLoadAttrs) {
+        if (loader.loadAttrs) {
           // Has loadAttrs function.
           const payload = await loader.loadAttrs();
           if (!payload) return placeholderObject;
@@ -551,7 +583,7 @@ export function useObsFeatureMatrixIndices(
               obsIndex: payloadData.rows,
               featureIndex: payloadData.cols,
             },
-            urls: (url ? [{ url, name: DataType.OBS_FEATURE_MATRIX }] : null),
+            urls: getPayloadUrls(url, DataType.OBS_FEATURE_MATRIX),
           };
         }
         // No loadAttrs function.
@@ -563,7 +595,7 @@ export function useObsFeatureMatrixIndices(
             obsIndex: payloadData.obsIndex,
             featureIndex: payloadData.featureIndex,
           },
-          urls: [{ url, name: DataType.OBS_FEATURE_MATRIX }],
+          urls: getPayloadUrls(url, DataType.OBS_FEATURE_MATRIX),
         };
       }
       // No loader was found.
@@ -575,7 +607,6 @@ export function useObsFeatureMatrixIndices(
         return { data: placeholderObject, dataKey: null };
       }
     },
-    meta: { loaders },
   });
   const { data, status, isFetching, error } = indicesQuery;
   const loadedData = data?.data || placeholderObject;
@@ -591,9 +622,10 @@ export function useObsFeatureMatrixIndices(
  * @returns [data, status, urls, errors]
  */
 export function useMultiObsPoints(
-  coordinationScopes: Record<string, unknown>, coordinationScopesBy: Record<string, unknown>, loaders: Record<string, unknown>, dataset: string,
-  mergeCoordination: ((...args: unknown[]) => unknown), viewUid: string,
-): unknown[] {
+  coordinationScopes: CoordinationScopes, coordinationScopesBy: CoordinationScopesBy,
+  loaders: Loaders, dataset: string,
+  mergeCoordination: ViewConfigStoreState['mergeCoordination'], viewUid: string,
+) {
   const obsTypeCoordination = useComplexCoordination(
     [
       CoordinationType.OBS_TYPE,
@@ -607,12 +639,11 @@ export function useMultiObsPoints(
     // use coordinationScopes and coordinationScopesBy which are
     // indirect dependencies here.
     [coordinationScopes, coordinationScopesBy]);
-  const [obsPointsData, obsPointsDataStatus, obsPointsUrls, obsPointsErrors] = useDataTypeMulti(
+  return useDataTypeMulti(
     DataType.OBS_POINTS, loaders, dataset,
     false, {}, {},
     matchOnObj, mergeCoordination, viewUid,
   );
-  return [obsPointsData, obsPointsDataStatus, obsPointsUrls, obsPointsErrors];
 }
 
 /**
@@ -620,9 +651,10 @@ export function useMultiObsPoints(
  * @returns [data, status, urls, errors]
  */
 export function useMultiObsSpots(
-  coordinationScopes: Record<string, unknown>, coordinationScopesBy: Record<string, unknown>, loaders: Record<string, unknown>, dataset: string,
-  mergeCoordination: ((...args: unknown[]) => unknown), viewUid: string,
-): unknown[] {
+  coordinationScopes: CoordinationScopes, coordinationScopesBy: CoordinationScopesBy,
+  loaders: Loaders, dataset: string,
+  mergeCoordination: ViewConfigStoreState['mergeCoordination'], viewUid: string,
+) {
   const obsTypeCoordination = useComplexCoordination(
     [
       CoordinationType.OBS_TYPE,
@@ -636,12 +668,11 @@ export function useMultiObsSpots(
     // use coordinationScopes and coordinationScopesBy which are
     // indirect dependencies here.
     [coordinationScopes, coordinationScopesBy]);
-  const [obsSpotsData, obsSpotsDataStatus, obsSpotsUrls, obsSpotsErrors] = useDataTypeMulti(
+  return useDataTypeMulti(
     DataType.OBS_SPOTS, loaders, dataset,
     false, {}, {},
     matchOnObj, mergeCoordination, viewUid,
   );
-  return [obsSpotsData, obsSpotsDataStatus, obsSpotsUrls, obsSpotsErrors];
 }
 
 /**
@@ -649,8 +680,9 @@ export function useMultiObsSpots(
  * @returns [data, status, urls, errors]
  */
 export function useSpotMultiObsSets(
-  coordinationScopes: Record<string, unknown>, coordinationScopesBy: Record<string, unknown>, loaders: Record<string, unknown>, dataset: string,
-): unknown[] {
+  coordinationScopes: CoordinationScopes, coordinationScopesBy: CoordinationScopesBy,
+  loaders: Loaders, dataset: string,
+) {
   const obsTypeCoordination = useComplexCoordination(
     [
       CoordinationType.OBS_TYPE,
@@ -664,12 +696,11 @@ export function useSpotMultiObsSets(
     // use coordinationScopes and coordinationScopesBy which are
     // indirect dependencies here.
     [coordinationScopes, coordinationScopesBy]);
-  const [obsSetsData, obsSetsDataStatus, obsSetsUrls, obsSetsErrors] = useDataTypeMulti(
+  return useDataTypeMulti(
     DataType.OBS_SETS, loaders, dataset,
     false, {}, {},
     matchOnObj,
   );
-  return [obsSetsData, obsSetsDataStatus, obsSetsUrls, obsSetsErrors];
 }
 
 /**
@@ -677,8 +708,9 @@ export function useSpotMultiObsSets(
  * @returns [data, status, urls, errors]
  */
 export function useSpotMultiFeatureLabels(
-  coordinationScopes: Record<string, unknown>, coordinationScopesBy: Record<string, unknown>, loaders: Record<string, unknown>, dataset: string,
-): unknown[] {
+  coordinationScopes: CoordinationScopes, coordinationScopesBy: CoordinationScopesBy,
+  loaders: Loaders, dataset: string,
+) {
   const featureTypeCoordination = useComplexCoordination(
     [
       CoordinationType.FEATURE_TYPE,
@@ -692,22 +724,11 @@ export function useSpotMultiFeatureLabels(
     // use coordinationScopes and coordinationScopesBy which are
     // indirect dependencies here.
     [coordinationScopes, coordinationScopesBy]);
-  const [
-    featureLabelsData,
-    featureLabelsStatus,
-    featureLabelsUrls,
-    featureLabelsErrors,
-  ] = useDataTypeMulti(
+  return useDataTypeMulti(
     DataType.FEATURE_LABELS, loaders, dataset,
     false, {}, {},
     matchOnObj,
   );
-  return [
-    featureLabelsData,
-    featureLabelsStatus,
-    featureLabelsUrls,
-    featureLabelsErrors,
-  ];
 }
 
 /**
@@ -715,8 +736,8 @@ export function useSpotMultiFeatureLabels(
  * @returns [labelsTypes, data, status, urls, errors]
  */
 export function useMultiObsLabels(
-  coordinationScopes: Record<string, unknown>, obsType, loaders: Record<string, unknown>, dataset: string,
-): unknown[] {
+  coordinationScopes: CoordinationScopes, obsType: unknown, loaders: Loaders, dataset: string,
+): [Record<string, unknown>, ...DataMultiHookResult] {
   const obsLabelsTypes = useMultiCoordinationValues(
     CoordinationType.OBS_LABELS_TYPE,
     coordinationScopes,
@@ -740,9 +761,10 @@ export function useMultiObsLabels(
  * @returns [data, status, urls, errors]
  */
 export function useMultiObsSegmentations(
-  coordinationScopes: Record<string, unknown>, coordinationScopesBy: Record<string, unknown>, loaders: Record<string, unknown>, dataset: string,
-  mergeCoordination: ((...args: unknown[]) => unknown), viewUid: string,
-): unknown[] {
+  coordinationScopes: CoordinationScopes, coordinationScopesBy: CoordinationScopesBy,
+  loaders: Loaders, dataset: string,
+  mergeCoordination: ViewConfigStoreState['mergeCoordination'], viewUid: string,
+) {
   const imageCoordination = useComplexCoordination(
     [
       CoordinationType.FILE_UID,
@@ -756,22 +778,11 @@ export function useMultiObsSegmentations(
     // use coordinationScopes and coordinationScopesBy which are
     // indirect dependencies here.
     [coordinationScopes, coordinationScopesBy]);
-  const [
-    obsSegmentationsData,
-    obsSegmentationsDataStatus,
-    obsSegmentationsUrls,
-    obsSegmentationsErrors,
-  ] = useDataTypeMulti(
+  return useDataTypeMulti(
     DataType.OBS_SEGMENTATIONS, loaders, dataset,
     false, {}, {},
     matchOnObj, mergeCoordination, viewUid,
   );
-  return [
-    obsSegmentationsData,
-    obsSegmentationsDataStatus,
-    obsSegmentationsUrls,
-    obsSegmentationsErrors,
-  ];
 }
 
 /**
@@ -779,9 +790,10 @@ export function useMultiObsSegmentations(
  * @returns [data, status, urls, errors]
  */
 export function useMultiImages(
-  coordinationScopes: Record<string, unknown>, coordinationScopesBy: Record<string, unknown>, loaders: Record<string, unknown>, dataset: string,
-  mergeCoordination: ((...args: unknown[]) => unknown), viewUid: string,
-): unknown[] {
+  coordinationScopes: CoordinationScopes, coordinationScopesBy: CoordinationScopesBy,
+  loaders: Loaders, dataset: string,
+  mergeCoordination: ViewConfigStoreState['mergeCoordination'], viewUid: string,
+) {
   // TODO: delegate the generation of matchOnObj to a different hoook and pass as a parameter?
   // (in all of the useMulti data hooks)?
   const imageCoordination = useComplexCoordination(
@@ -797,10 +809,9 @@ export function useMultiImages(
     // use coordinationScopes and coordinationScopesBy which are
     // indirect dependencies here.
     [coordinationScopes, coordinationScopesBy]);
-  const [imageData, imageDataStatus, imageUrls, imageErrors] = useDataTypeMulti(
+  return useDataTypeMulti(
     DataType.IMAGE, loaders, dataset,
     false, {}, {},
     matchOnObj, mergeCoordination, viewUid,
   );
-  return [imageData, imageDataStatus, imageUrls, imageErrors];
 }

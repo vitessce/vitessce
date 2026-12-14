@@ -16,8 +16,16 @@ export class PluginViewType {
   }
 }
 
+/** A loaded file, with the shape of the LoaderResult class of @vitessce/abstract. */
+export interface DataLoaderResult<T = unknown> {
+  data: T;
+  url?: string | { url: string; name: string }[] | null;
+  coordinationValues?: Record<string, unknown> | null;
+  requestInit?: RequestInit | null;
+}
+
 export interface DataLoader {
-  load: () => Promise<unknown>;
+  load: () => Promise<DataLoaderResult | null | undefined>;
 }
 
 // eslint-disable-next-line @typescript-eslint/no-empty-object-type
@@ -89,7 +97,7 @@ export type FileDef = {
 
 type ExpandFunction = (fileDef: FileDef) => FileDef[];
 
-export class PluginJointFileType<T1 extends z.ZodTypeAny> {
+export class PluginJointFileType<T1 extends z.ZodTypeAny = z.ZodTypeAny> {
   name: string;
 
   expandFunction: ExpandFunction;
@@ -103,7 +111,7 @@ export class PluginJointFileType<T1 extends z.ZodTypeAny> {
   }
 }
 
-export class PluginCoordinationType<T1 extends z.ZodTypeAny> {
+export class PluginCoordinationType<T1 extends z.ZodTypeAny = z.ZodTypeAny> {
   name: string;
 
   defaultValue: z.infer<T1>;

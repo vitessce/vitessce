@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback, useLayoutEffect } from 'react';
+import type { ReactNode } from 'react';
 import {
   ThemeProvider,
   CacheProvider,
@@ -14,6 +15,14 @@ import {
 } from '@tanstack/react-query';
 import { isEqual } from 'lodash-es';
 import { buildConfigSchema, latestConfigSchema } from '@vitessce/schemas';
+import type {
+  PluginAsyncFunction,
+  PluginCoordinationType,
+  PluginFileType,
+  PluginHelpViewType,
+  PluginJointFileType,
+  PluginViewType,
+} from '@vitessce/plugins';
 import { MatrixTooLargeError } from '@vitessce/error';
 import {
   log,
@@ -40,7 +49,41 @@ import {
   logConfig,
 } from './view-config-utils.js';
 import { createLoaders } from './vitessce-grid-utils.js';
+import type { Loaders, Stores } from './vitessce-grid-utils.js';
 import { AsyncFunctionsContext } from './contexts.js';
+import type { ViewConfig } from './view-config-types.js';
+
+/** The props of the Warning that is rendered in place of an invalid view config. */
+type ConfigWarning = { title?: string; preformatted?: string; unformatted?: string };
+
+export type VitSProps = {
+  config: Record<string, unknown>;
+  stores?: Stores | null;
+  rowHeight?: number;
+  height?: number;
+  theme: 'dark' | 'light' | 'light2';
+  onWarn?: (message: string) => void;
+  onConfigChange?: (viewConfig: ViewConfig) => void;
+  onLoaderChange?: (loaders: Loaders) => void;
+  validateConfig?: boolean;
+  validateOnConfigChange?: boolean;
+  isBounded?: boolean;
+  uid?: string | null;
+  styleContainer?: Node;
+  remountOnUidChange?: boolean;
+  viewTypes?: PluginViewType[];
+  fileTypes?: PluginFileType[];
+  jointFileTypes?: PluginJointFileType[];
+  coordinationTypes?: PluginCoordinationType[];
+  asyncFunctions?: PluginAsyncFunction[];
+  warning?: ConfigWarning | null;
+  pageMode?: boolean;
+  children?: ReactNode;
+  debugMode?: boolean;
+  logLevel?: Parameters<typeof setLogLevel>[0];
+  areAnnotationsEditable?: boolean;
+  helpViewTypes?: PluginHelpViewType[];
+};
 
 /**
  * The Vitessce component.
@@ -82,7 +125,7 @@ import { AsyncFunctionsContext } from './contexts.js';
  * @param props.areAnnotationsEditable Whether annotations can be edited.
  * By default, true.
  */
-export function VitS(props: { config: Record<string, unknown>; rowHeight: undefined | number; height: number; theme: string; onWarn: ((...args: unknown[]) => unknown); onConfigChange: ((...args: unknown[]) => unknown); onLoaderChange: ((...args: unknown[]) => unknown); validateConfig: boolean; validateOnConfigChange: boolean; uid: null | string; styleContainer: undefined | Node; remountOnUidChange: boolean; viewTypes: unknown[]; fileTypes: unknown[]; jointFileTypes: unknown[]; coordinationTypes: unknown[]; warning: null | Record<string, unknown>; pageMode: boolean; debugMode: boolean; logLevel: null | string; areAnnotationsEditable: boolean; }) {
+export function VitS(props: VitSProps) {
   const {
     config,
     stores: storesProp,
@@ -113,7 +156,7 @@ export function VitS(props: { config: Record<string, unknown>; rowHeight: undefi
   } = props;
 
   // eslint-disable-next-line no-unused-vars
-  const [debugErrors, setDebugErrors] = useState([]);
+  const [debugErrors, setDebugErrors] = useState<(Error & Record<string, unknown>)[]>([]);
 
   const viewTypes = useMemo(() => (viewTypesProp || []), [viewTypesProp]);
   const fileTypes = useMemo(() => (fileTypesProp || []), [fileTypesProp]);
@@ -140,7 +183,7 @@ export function VitS(props: { config: Record<string, unknown>; rowHeight: undefi
   // (controlled component case). If not, then use the config object itself
   // and assume the un-controlled component case.
   const configKey = useMemo(() => {
-    if (config?.uid) {
+    if (typeof config?.uid === 'string' && config.uid) {
       return config.uid;
     }
     // Stringify the config object so it can be used as a key
@@ -161,18 +204,21 @@ export function VitS(props: { config: Record<string, unknown>; rowHeight: undefi
   const mergedStores = useMemo(() => {
     // Note: this logic could alternatively be located inside createLoaders,
     // and could initialize all stores (not only zip stores).
-    const result = storesProp ?? {};
+    const result: Stores = storesProp ?? {};
 
     // Collect unique zip URLs and their requestInit from the config
     // Maps URL -> requestInit for store creation with authentication headers
-    const urlMap = new Map();
-    if (Array.isArray(config.datasets)) {
-      config.datasets.forEach((dataset) => {
+    const urlMap = new Map<string, RequestInit | undefined>();
+    // The config has not been validated yet, so its datasets are only parsed as file definitions.
+    const datasetsResult = latestConfigSchema.shape.datasets.safeParse(config.datasets);
+    if (datasetsResult.success) {
+      datasetsResult.data.forEach((dataset) => {
         dataset.files?.forEach((file) => {
           if (file.fileType?.endsWith('.zip') && file.url) {
             // Use the first requestInit encountered for each URL.
             if (!urlMap.has(file.url)) {
-              urlMap.set(file.url, file.requestInit);
+              // The view config schema only checks that the requestInit values are strings.
+              urlMap.set(file.url, file.requestInit as RequestInit | undefined);
             }
           }
         });
@@ -199,13 +245,14 @@ export function VitS(props: { config: Record<string, unknown>; rowHeight: undefi
   // - Upgrade, if legacy schema.
   // - Validate after upgrade, if legacy schema.
   // - Initialize (based on initStrategy).
-  const [configOrWarning, success] = useMemo(() => {
+  const [configOrWarning, success] = useMemo((): [ViewConfig, true] | [ConfigWarning, false] => {
     if (warning) {
       return [warning, false];
     }
     logConfig(config, 'input view config');
     if (!validateConfig) {
-      return [config, true];
+      // The parent guarantees that the config is valid when it skips validation.
+      return [config as ViewConfig, true];
     }
     const result = latestConfigSchema.safeParse(config);
     if (result.success) {
@@ -229,7 +276,7 @@ export function VitS(props: { config: Record<string, unknown>; rowHeight: undefi
           return [
             {
               title: 'Config initialization failed.',
-              unformatted: e.message,
+              unformatted: e instanceof Error ? e.message : String(e),
             },
             false,
           ];
@@ -246,7 +293,7 @@ export function VitS(props: { config: Record<string, unknown>; rowHeight: undefi
     return [{
       title: 'Config validation failed on first pass.',
       unformatted: result.error.message,
-    }, result.success];
+    }, false];
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [configKey, configVersion, pluginSpecificConfigSchema, warning]);
 
@@ -282,7 +329,7 @@ export function VitS(props: { config: Record<string, unknown>; rowHeight: undefi
       asyncFunctions: Object.fromEntries(
         // Convert the array of PluginAsyncFunction instances to a mapping
         // from function type strings to async functions.
-        asyncFunctionsProp?.map(p => ([p.functionType, p.asyncFunction]))
+        asyncFunctionsProp?.map(p => ([p.functionType, p.asyncFunction] as const))
         || [],
       ),
     }),
@@ -306,19 +353,20 @@ export function VitS(props: { config: Record<string, unknown>; rowHeight: undefi
 
   // Initialize the view config and loaders in the global state.
   const createViewConfigStoreClosure = useCallback(() => {
-    if (success) {
-      const loaders = createLoaders(
-        configOrWarning.datasets,
-        configOrWarning.description,
-        fileTypes,
-        coordinationTypes,
-        mergedStores,
-        queryClient,
-      );
-      return createViewConfigStore(loaders, configOrWarning);
+    // The ViewConfigProvider, which calls this function,
+    // is only rendered for a valid view config.
+    if (!success) {
+      throw new Error('The view config store requires a valid view config.');
     }
-    // No config found, so clear the loaders.
-    return createViewConfigStore(null, null);
+    const loaders = createLoaders(
+      configOrWarning.datasets,
+      configOrWarning.description,
+      fileTypes,
+      coordinationTypes,
+      mergedStores,
+      queryClient,
+    );
+    return createViewConfigStore(loaders, configOrWarning);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [success, configKey]);
 
@@ -347,7 +395,6 @@ export function VitS(props: { config: Record<string, unknown>; rowHeight: undefi
                 <AsyncFunctionsContext.Provider value={asyncFunctions}>
                   <VitessceGrid
                     pageMode={pageMode}
-                    success={success}
                     configKey={configKey}
                     viewTypes={viewTypes}
                     fileTypes={fileTypes}

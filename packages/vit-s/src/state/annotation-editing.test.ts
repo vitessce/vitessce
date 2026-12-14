@@ -4,7 +4,12 @@ import {
   getViewCoordinationValuesForFrame,
   createAnnotationEditingStore,
 } from './annotation-editing.js';
+import type { AnnotationEditingState } from './annotation-editing.js';
 import { applyAnnotationFrameToViewConfig } from './hooks.js';
+import type { ViewConfig } from '../view-config-types.js';
+
+type DrawingState = Pick<AnnotationEditingState, 'activeTool' | 'drawing'>
+  & Partial<AnnotationEditingState>;
 
 describe('getNextDrawingState', () => {
   it('does nothing when no tool is active', () => {
@@ -19,7 +24,7 @@ describe('getNextDrawingState', () => {
     );
     expect(first).toEqual({ drawing: { viewUid: 'v', type: 'rectangle', vertices: [[1, 2]] } });
     const second = getNextDrawingState(
-      { activeTool: 'rectangle', ...first },
+      { activeTool: 'rectangle', drawing: null, ...first },
       { viewUid: 'v', coordinate: [3, 4] },
     );
     expect(second).toEqual({
@@ -29,16 +34,16 @@ describe('getNextDrawingState', () => {
   });
 
   it('keeps adding vertices to multi-point shapes', () => {
-    let state = { activeTool: 'polygon', drawing: null };
+    let state: DrawingState = { activeTool: 'polygon', drawing: null };
     [[0, 0], [1, 0], [1, 1]].forEach((coordinate) => {
       state = { ...state, ...getNextDrawingState(state, { viewUid: 'v', coordinate }) };
     });
-    expect(state.drawing.vertices).toEqual([[0, 0], [1, 0], [1, 1]]);
+    expect(state.drawing?.vertices).toEqual([[0, 0], [1, 0], [1, 1]]);
     expect(state.completedDrawing).toBeUndefined();
   });
 
   it('restarts the drawing when a different view is clicked', () => {
-    const state = { activeTool: 'polyline', drawing: { viewUid: 'a', type: 'polyline', vertices: [[0, 0]] } };
+    const state: DrawingState = { activeTool: 'polyline', drawing: { viewUid: 'a', type: 'polyline', vertices: [[0, 0]] } };
     expect(getNextDrawingState(state, { viewUid: 'b', coordinate: [5, 5] }))
       .toEqual({ drawing: { viewUid: 'b', type: 'polyline', vertices: [[5, 5]] } });
   });
@@ -64,8 +69,10 @@ describe('createAnnotationEditingStore', () => {
   });
 });
 
-function makeConfig() {
+function makeConfig(): ViewConfig {
   return {
+    version: '1.0.16',
+    datasets: [],
     coordinationSpace: {
       spatialZoom: { A: -5 },
       spatialTargetX: { A: 100 },
@@ -96,6 +103,8 @@ function makeConfig() {
       {
         uid: 'spatial',
         component: 'spatialBeta',
+        x: 0,
+        y: 0,
         coordinationScopes: {
           spatialZoom: 'A',
           spatialTargetX: 'A',

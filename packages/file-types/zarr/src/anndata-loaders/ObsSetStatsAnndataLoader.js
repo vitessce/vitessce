@@ -202,7 +202,7 @@ export default class ObsSetStatsAnndataLoader extends AbstractTwoStepLoader {
   }
 
   // eslint-disable-next-line class-methods-use-this
-  async load() {
-    throw new Error('The load() method is not implemented for ObsSetStatsAnndataLoader.');
+  load() {
+    return Promise.reject(new Error('The load() method is not implemented for ObsSetStatsAnndataLoader.'));
   }
 }

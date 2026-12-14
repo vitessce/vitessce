@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { asCoordinationScopesBy } from './coordination-utils.js';
 import {
   getMetaScope,
   getMetaScopeBy,
@@ -1437,6 +1438,45 @@ describe('spatial-reducers.js', () => {
           A: null,
         },
       });
+    });
+
+    it('gives the new channel a max resolution value in the scope that its metaCoordinationScopesBy entry names', () => {
+      const coordinationScopesRaw = {
+        metaCoordinationScopes: ['metaA'],
+        metaCoordinationScopesBy: ['metaA'],
+      };
+      const layerScope = 'histology';
+      const coordinationSpace = {
+        metaCoordinationScopes: {
+          metaA: { imageLayer: ['histology'] },
+        },
+        metaCoordinationScopesBy: {
+          metaA: {
+            imageLayer: {
+              imageChannel: { histology: ['R'] },
+            },
+            imageChannel: {
+              spatialChannelOpacity: { R: 'opacityR' },
+            },
+          },
+        },
+        imageChannel: { R: 'R' },
+        // The opacity and max resolution scopes differ, so their next scopes differ too.
+        spatialChannelOpacity: { opacityR: 1, A: 1 },
+        spatialMaxResolution: {},
+      };
+      const newCoordinationSpace = addImageChannelInMetaCoordinationScopesHelper(
+        coordinationScopesRaw,
+        layerScope,
+        coordinationSpace,
+      );
+      const metaScopesBy = asCoordinationScopesBy(
+        newCoordinationSpace.metaCoordinationScopesBy?.metaA,
+      );
+      const channelScopesBy = metaScopesBy.imageChannel;
+      expect(channelScopesBy.spatialMaxResolution.A).toEqual('A');
+      expect(channelScopesBy.spatialChannelOpacity.A).toEqual('B');
+      expect(newCoordinationSpace.spatialMaxResolution).toEqual({ A: 1 });
     });
   });
 });

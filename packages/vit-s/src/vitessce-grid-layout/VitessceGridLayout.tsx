@@ -1,28 +1,69 @@
 import React, { useState, useMemo, useCallback } from 'react';
+import type { ComponentType, ReactNode } from 'react';
 import { Responsive, WidthProvider } from 'react-grid-layout-with-lodash';
-import { isEqual } from 'lodash-es';
+import type { Layout, Layouts, ResponsiveProps } from 'react-grid-layout-with-lodash';
 import { ErrorBoundary } from 'react-error-boundary';
-import { getMaxRows, resolveLayout } from './layout-utils.js';
+import type {
+  PluginCoordinationType,
+  PluginFileType,
+  PluginHelpViewType,
+  PluginViewType,
+} from '@vitessce/plugins';
+import type { CoordinationScopes, CoordinationScopesBy } from '@vitessce/types';
+import { getChangedPositions, getMaxRows, resolveLayout } from './layout-utils.js';
 import { PageModeViewContext } from '../contexts.js';
 import { FallbackForView } from '../FallbackForView.js';
+import type { Stores } from '../vitessce-grid-utils.js';
 
-const ResponsiveGridLayout = WidthProvider(Responsive);
+const ResponsiveGridLayout = WidthProvider<ResponsiveProps & { height?: number }>(Responsive);
 
 class ResponsiveHeightGridLayout extends ResponsiveGridLayout {
-  props: any;
-
-  componentDidUpdate(prevProps) {
+  componentDidUpdate(prevProps: ResponsiveProps & { height?: number }) {
     if (this.props.height !== prevProps.height) {
       this.onWindowResize();
     }
   }
-
-  onWindowResize() {
-    throw new Error('Method not implemented.');
-  }
 }
 
-export function VitessceGridLayout(props) {
+/** The props that the grid passes to each view component. */
+type GridViewProps = Record<string, unknown> & {
+  uuid: string | undefined;
+  coordinationScopes: CoordinationScopes;
+  coordinationScopesBy: CoordinationScopesBy;
+  theme: string | undefined;
+  removeGridComponent: (() => void) | null;
+  viewTypes: PluginViewType[] | undefined;
+  fileTypes: PluginFileType[] | undefined;
+  coordinationTypes: PluginCoordinationType[] | undefined;
+  stores: Stores | null | undefined;
+  areAnnotationsEditable: boolean | undefined;
+  helpViewTypes: PluginHelpViewType[] | undefined;
+};
+
+type VitessceGridLayoutProps = {
+  layout: Parameters<typeof resolveLayout>[0];
+  viewTypes?: PluginViewType[];
+  coordinationTypes?: PluginCoordinationType[];
+  fileTypes?: PluginFileType[];
+  stores?: Stores | null;
+  padding?: number;
+  margin?: number;
+  draggableHandle: string;
+  onResize?: () => void;
+  onResizeStop?: () => void;
+  rowHeight?: number;
+  theme?: string;
+  height?: number;
+  onRemoveComponent?: (uid: string) => void;
+  onLayoutChange?: (newComponentProps: ReturnType<typeof getChangedPositions>) => void;
+  isBounded?: boolean;
+  areAnnotationsEditable?: boolean;
+  pageMode?: boolean;
+  children?: ReactNode;
+  helpViewTypes?: PluginHelpViewType[];
+};
+
+export function VitessceGridLayout(props: VitessceGridLayoutProps) {
   const {
     layout,
     viewTypes, coordinationTypes, fileTypes, stores,
@@ -34,11 +75,12 @@ export function VitessceGridLayout(props) {
     helpViewTypes,
   } = props;
 
-  const getComponent = useCallback((viewType) => {
+  const getComponent = useCallback((viewType: string): ComponentType<GridViewProps> => {
     if (Array.isArray(viewTypes)) {
       const matchingViewType = viewTypes.find(v => v.name === viewType);
       if (matchingViewType) {
-        return matchingViewType.component;
+        // View type components receive the props of the view and the grid.
+        return matchingViewType.component as ComponentType<GridViewProps>;
       }
     }
     return () => null;
@@ -51,8 +93,8 @@ export function VitessceGridLayout(props) {
     cols: gridCols, layouts: gridLayouts, breakpoints: gridBreakpoints, components: gridComponents,
   } = useMemo(() => resolveLayout(layout), [layout]);
 
-  const containerPadding = useMemo(() => ([padding, padding]), [padding]);
-  const margin = useMemo(() => ([marginProp, marginProp]), [marginProp]);
+  const containerPadding = useMemo((): [number, number] => ([padding, padding]), [padding]);
+  const margin = useMemo((): [number, number] => ([marginProp, marginProp]), [marginProp]);
 
   const maxRows = getMaxRows(gridLayouts);
 
@@ -80,38 +122,23 @@ export function VitessceGridLayout(props) {
   // wish to do this, first you have to save the new layouts and render the grid with it, and then
   // you can revert to the original layouts. Thus, we need one state for a temporary grid layout,
   // which gets called on every onLayoutChange. If the grid height is still valid, we then call
-  // onValidLayoutChange, otherwise we call onValidLayoutChange with lastValidGridLayouts.
+  // onValidLayoutChange, otherwise we clear the temporary layouts to revert to the layouts
+  // from the parent.
   //
   // See the following GitHub issue for more information.
   // https://github.com/react-grid-layout/react-grid-layout/issues/1104#issuecomment-827785217
-  const [tempGridLayouts, setTempGridLayouts] = useState(null);
-  const [lastValidGridLayouts, setLastValidGridLayouts] = useState(gridLayouts);
+  const [tempGridLayouts, setTempGridLayouts] = useState<Layouts | null>(null);
 
-  const onValidLayoutChange = useCallback((newLayout) => {
+  const onValidLayoutChange = useCallback((newLayout: Layout[]) => {
     if (newLayout.length === Object.entries(gridComponents).length) {
-      const newComponentProps = {};
-      newLayout.forEach((nextC) => {
-        const id = nextC.i;
-        const prevC = gridComponents[id];
-        if (prevC) {
-          const nextProps = {
-            x: nextC.x, y: nextC.y, w: nextC.w, h: nextC.h,
-          };
-          const prevProps = {
-            x: prevC.x, y: prevC.y, w: prevC.w, h: prevC.h,
-          };
-          if (!isEqual(nextProps, prevProps)) {
-            newComponentProps[id] = nextProps;
-          }
-        }
-      });
+      const newComponentProps = getChangedPositions(newLayout, gridComponents);
       if (Object.keys(newComponentProps).length > 0) {
-        onLayoutChangeProp(newComponentProps);
+        onLayoutChangeProp?.(newComponentProps);
       }
     }
   }, [gridComponents, onLayoutChangeProp]);
 
-  const onLayoutChange = useCallback((newLayout, allLayouts) => {
+  const onLayoutChange = useCallback((newLayout: Layout[], allLayouts: Layouts) => {
     // We first need to set the new layout to the potentially-invalid allLayouts
     // (see comments above about react-grid-layout limitations).
     setTempGridLayouts(allLayouts);
@@ -120,18 +147,13 @@ export function VitessceGridLayout(props) {
       if (!isBounded || getMaxRows({ ID: newLayout }) <= maxRows) {
         // Good, new layout was valid with respect to isBounded, so set in parent.
         onValidLayoutChange(newLayout);
-        setLastValidGridLayouts(allLayouts);
-      } else {
-        // Bad, new layout was not valid with respect to isBounded.
-        onValidLayoutChange(lastValidGridLayouts);
       }
+      // Otherwise, the new layout was not valid with respect to isBounded,
+      // so it is not set in the parent, and resetting the temporary layouts
+      // reverts the grid to the last valid layouts.
       setTempGridLayouts(null);
     }, 50);
-  }, [isBounded, lastValidGridLayouts, maxRows, onValidLayoutChange]);
-
-  const saveCurrentLayouts = useCallback(() => {
-    setLastValidGridLayouts(gridLayouts);
-  }, [gridLayouts]);
+  }, [isBounded, maxRows, onValidLayoutChange]);
 
   const [layoutChildren, pageModeViews] = useMemo(() => {
     const gridComponentsValues = Object.values(gridComponents);
@@ -166,7 +188,9 @@ export function VitessceGridLayout(props) {
     return [gridComponentsValues.map((v) => {
       const Component = getComponent(v.component);
       const removeGridComponent = () => {
-        onRemoveComponent(v.uid);
+        if (v.uid) {
+          onRemoveComponent?.(v.uid);
+        }
       };
       return (
         <div key={v.uid}>
@@ -211,7 +235,7 @@ export function VitessceGridLayout(props) {
           rowHeight={
             rowHeight
             || (
-              (window.innerHeight - 2 * padding - (maxRows - 1) * margin)
+              (window.innerHeight - 2 * padding - (maxRows - 1) * marginProp)
               / maxRows
             )}
           containerPadding={containerPadding}
@@ -219,8 +243,6 @@ export function VitessceGridLayout(props) {
           draggableHandle={draggableHandle}
           onLayoutChange={onLayoutChange}
           isBounded={isBounded}
-          onResizeStart={saveCurrentLayouts}
-          onDragStart={saveCurrentLayouts}
           onResize={onResize}
           onResizeStop={onResizeStop}
         >

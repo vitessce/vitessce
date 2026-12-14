@@ -1,16 +1,20 @@
 import { getFilesFromDataTransferItems } from '@placemarkio/flat-drop-files';
+import type { AbsolutePath, AsyncReadable, RangeQuery } from '@zarrita/storage';
 import { generateConfigAlt as generateConfig, parseUrlsFromString } from '@vitessce/config';
+
+/** A dropped file, with its path in the dropped directory. */
+type DroppedFile = File & { path?: string; relpath?: string };
 
 // Stores
 // This "flat" store can be slow to initialize when the Zarr store contains many files.
-class FlatFileSystemStore {
-  files: any;
+class FlatFileSystemStore implements AsyncReadable {
+  files: DroppedFile[];
 
-  constructor(files) {
+  constructor(files: DroppedFile[]) {
     this.files = files;
   }
 
-  async get(key) {
+  async get(key: AbsolutePath) {
     // The list of files does not prefix its paths with slashes.
     const file = this.files.find(f => `/${f.relpath}` === key);
     if (!file) return undefined;
@@ -18,7 +22,7 @@ class FlatFileSystemStore {
     return new Uint8Array(buffer);
   }
 
-  async getRange(key, range) {
+  async getRange(key: AbsolutePath, range: RangeQuery) {
     // The list of files does not prefix its paths with slashes.
     const file = this.files.find(f => `/${f.relpath}` === key);
     if (!file) return undefined;
@@ -92,20 +96,24 @@ class HierarchicalFileSystemStore {
  * @returns A drop event handler async function.
  */
 export function createOnDrop(
-  setters: { setViewConfig: ((...args: unknown[]) => unknown); setStores: ((...args: unknown[]) => unknown); },
+  setters: {
+    setViewConfig: (config: unknown) => void;
+    setStores: (stores: Record<string, AsyncReadable | null | undefined>) => void;
+  },
   isFileInput = false,
   isConfigInput = false,
 ) {
-  return async (e) => {
+  // A drop event, or a change event of an input type="file" element.
+  return async (e: { target: EventTarget | null; dataTransfer?: DataTransfer | null }) => {
     const { setViewConfig, setStores } = setters;
-    let topLevelEntries;
-    let files;
+    let topLevelEntries: { isDirectory: boolean; name: string }[];
+    let files: DroppedFile[];
     if (isFileInput) {
       // Reference: https://developer.mozilla.org/en-US/docs/Web/API/HTML_Drag_and_Drop_API/File_drag_and_drop
 
       // Note: e.target.files is a FileList, not an array.
       // If we use the spread operator, the methods like file.arrayBuffer() get lost.
-      files = Array.from(e.target.files);
+      files = e.target instanceof HTMLInputElement ? Array.from(e.target.files ?? []) : [];
       // Here, we use files.forEach rather than files = files.map
       // so that we can modify the original array in place.
       files.forEach((f, i) => {
@@ -118,30 +126,34 @@ export function createOnDrop(
       // we get only a flat list of files.
       // In order to match e.dataTransfer.items behavior,
       // we create fake top-level entries for each unique directory/file name.
-      const dirNames = new Set();
-      topLevelEntries = [];
+      const dirNames = new Set<string>();
+      const fileEntries: { isDirectory: boolean; name: string }[] = [];
       Array.from(files).forEach((file) => {
-        const dirName = file.path.split('/')[0];
+        const dirName = file.path?.split('/')[0];
         if (dirName) {
           dirNames.add(dirName);
         }
         // If the file is at the top level (no directory),
         // we need to add a top-level entry for it.
         if (dirName === file.name) {
-          topLevelEntries.push({
+          fileEntries.push({
             isDirectory: false,
             name: file.name,
           });
         }
       });
-      topLevelEntries = topLevelEntries.concat(Array.from(dirNames).map(name => ({
+      topLevelEntries = fileEntries.concat(Array.from(dirNames).map(name => ({
         isDirectory: true,
         name,
       })));
     } else {
-      topLevelEntries = Object.values(e.dataTransfer.items)
-        .map(item => item.webkitGetAsEntry());
-      files = await getFilesFromDataTransferItems(e.dataTransfer.items);
+      const items = e.dataTransfer?.items;
+      if (!items) return;
+      topLevelEntries = Array.from(items).flatMap((item) => {
+        const entry = item.webkitGetAsEntry();
+        return entry ? [entry] : [];
+      });
+      files = await getFilesFromDataTransferItems(items);
     }
 
     if (isConfigInput) {
@@ -167,15 +179,15 @@ export function createOnDrop(
         // TODO: optimize by using a single loop for filter+map,
         // and by using .substring (rather than split+slice+join).
         const dirFiles = files
-          .filter(f => f.path.split('/')?.[0] === entry.name)
+          .filter(f => f.path?.split('/')?.[0] === entry.name)
           .map((f) => {
             // eslint-disable-next-line no-param-reassign
-            f.relpath = f.path.split('/')?.slice(1).join('/');
+            f.relpath = f.path?.split('/')?.slice(1).join('/');
             return f;
           });
         // Create a store for each top-level item of e.dataTransfer.items.
         const store = new FlatFileSystemStore(dirFiles);
-        return [entry.name, store];
+        return [entry.name, store] as const;
       }
       // This is a single file. Check extension to determine how to create a store.
       if (entry.name.endsWith('.zip')) {
@@ -195,7 +207,7 @@ export function createOnDrop(
 
         // TODO
       }
-      return [entry.name, null];
+      return [entry.name, null] as const;
     });
 
     const parsedUrls = stores.map(([name, store]) => ({

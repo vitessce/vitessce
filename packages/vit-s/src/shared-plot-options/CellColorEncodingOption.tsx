@@ -1,11 +1,16 @@
 import React from 'react';
+import type { ChangeEvent } from 'react';
 import { useId } from 'react-aria';
 import { TableCell, TableRow } from '@vitessce/styles';
 import { capitalize } from '@vitessce/utils';
 import OptionSelect from './OptionSelect.js';
 import { useStyles } from './styles.js';
 
-export default function CellColorEncodingOption(props) {
+export default function CellColorEncodingOption(props: {
+  observationsLabel: string;
+  cellColorEncoding: string;
+  setCellColorEncoding: (cellColorEncoding: string) => void;
+}) {
   const {
     observationsLabel,
     cellColorEncoding,
@@ -18,7 +23,7 @@ export default function CellColorEncodingOption(props) {
 
   const observationsLabelNice = capitalize(observationsLabel);
 
-  function handleColorEncodingChange(event) {
+  function handleColorEncodingChange(event: ChangeEvent<HTMLSelectElement>) {
     setCellColorEncoding(event.target.value);
   }
 

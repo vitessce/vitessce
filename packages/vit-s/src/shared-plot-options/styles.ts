@@ -1,4 +1,4 @@
-import { makeStyles } from '@vitessce/styles';
+import { important, makeStyles } from '@vitessce/styles';
 
 export const useStyles = makeStyles()(theme => ({
   box: {
@@ -29,7 +29,7 @@ export const useStyles = makeStyles()(theme => ({
   },
   tableContainer: {
     overflow: 'hidden',
-    overflowX: 'hidden !important',
+    overflowX: important('hidden'),
   },
   labelCell: {
     padding: '2px 8px 2px 16px',

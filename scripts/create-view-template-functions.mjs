@@ -136,7 +136,6 @@ import { ${pascalName} } from './${pascalName}.js';
 type ${pascalName}SubscriberProps = {
   coordinationScopes: Record<string, string | string[]>;
   removeGridComponent: () => void;
-  theme: string;
   title?: string;
   closeButtonVisible?: boolean;
   helpText?: string;
@@ -146,7 +145,6 @@ export function ${pascalName}Subscriber(props: ${pascalName}SubscriberProps) {
   const {
     coordinationScopes: coordinationScopesRaw,
     removeGridComponent,
-    theme,
     title = '${pascalName}',
     closeButtonVisible,
     helpText = ViewHelpMapping.${constantName},
@@ -169,8 +167,9 @@ export function ${pascalName}Subscriber(props: ${pascalName}SubscriberProps) {
   );
 
   // Get data from loaders using the data hooks.
-  const [{ featureIndex }, matrixIndicesStatus, obsFeatureMatrixUrls] = useObsFeatureMatrixIndices(
-    loaders, dataset, true,
+  // Coordination values are typed as unknown: the dataset value is a dataset uid.
+  const [, matrixIndicesStatus, obsFeatureMatrixUrls] = useObsFeatureMatrixIndices(
+    loaders, String(dataset), true,
     { obsType, featureType },
   );
 
@@ -185,8 +184,8 @@ export function ${pascalName}Subscriber(props: ${pascalName}SubscriberProps) {
       closeButtonVisible={closeButtonVisible}
       removeGridComponent={removeGridComponent}
       isScroll
-      theme={theme}
       isReady={isReady}
+      urls={obsFeatureMatrixUrls}
       helpText={helpText}
     >
       <${pascalName} />

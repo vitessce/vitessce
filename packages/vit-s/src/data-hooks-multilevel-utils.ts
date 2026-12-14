@@ -1,35 +1,51 @@
 import { useMemo } from 'react';
 import { useQueries } from '@tanstack/react-query';
-import { extent } from 'd3-array';
 import { DataType, STATUS } from '@vitessce/constants-internal';
 import {
   LoaderNotFoundError,
 } from '@vitessce/error';
 import {
-  getMatchingLoader,
-} from './state/hooks.js';
-import {
   dataQueryFn,
+  getExtentAndNormData,
+  getMatchingMatrixLoader,
 } from './data-hook-utils.js';
+import type { DataQueryKey } from './data-hook-utils.js';
+import { asObject, isPlainObject } from './state/coordination-utils.js';
+import type { Loaders } from './vitessce-grid-utils.js';
+
+/** The level scopes of a query, such as an image layer scope and a channel scope. */
+export type ScopeInfo = { levelScopes: string[] };
+
+/** The level scopes of a feature query, and the position of its feature in the selection. */
+export type FeatureScopeInfo = ScopeInfo & { featureIndex: number; numFeatures: number };
+
+/** [dataset, dataType, matchOn, featureId, isRequired, hookName] */
+export type FeatureSelectionQueryKey = [
+  string, string, Record<string, unknown>, string, boolean, string,
+];
 
 function getFeatureSelectionQueryKeyScopeTuplesAux(
-  allSelections, allMatchOnObj, depth, dataset, dataType, isRequired,
-  prevLevelScopes, currSelection, currMatchOn,
-) {
+  allSelections: unknown, allMatchOnObj: unknown, depth: number, dataset: string,
+  dataType: string, isRequired: boolean,
+  prevLevelScopes: string[], currSelection: unknown, currMatchOn: unknown,
+): [FeatureSelectionQueryKey, FeatureScopeInfo][] {
   // Base case
   if (depth === 0) {
+    if (!Array.isArray(currSelection)) {
+      return [];
+    }
     return currSelection
-      ?.map((featureId, featureIndex) => ([
+      .map((featureId: string, featureIndex): [FeatureSelectionQueryKey, FeatureScopeInfo] => ([
         // queryKey:
         // TODO: use same key suffix as useFeatureSelection for shared caching?
-        [dataset, dataType, currMatchOn, featureId, isRequired, 'useFeatureSelectionMultiLevel'],
+        [dataset, dataType, asObject(currMatchOn), featureId, isRequired, 'useFeatureSelectionMultiLevel'],
         // scope info (for rolling up later)
         { levelScopes: prevLevelScopes, featureIndex, numFeatures: currSelection.length },
-      ])) || [];
+      ]));
   }
   // Recursive case
-  return Object.entries(currSelection)
-    ?.flatMap(([levelScope, levelSelections]) => getFeatureSelectionQueryKeyScopeTuplesAux(
+  return Object.entries(asObject(currSelection))
+    .flatMap(([levelScope, levelSelections]) => getFeatureSelectionQueryKeyScopeTuplesAux(
       allSelections,
       allMatchOnObj,
       depth - 1,
@@ -38,8 +54,8 @@ function getFeatureSelectionQueryKeyScopeTuplesAux(
       isRequired,
       [...prevLevelScopes, levelScope],
       levelSelections,
-      currMatchOn?.[levelScope],
-    )) || [];
+      asObject(currMatchOn)[levelScope],
+    ));
 }
 
 /**
@@ -52,7 +68,7 @@ function getFeatureSelectionQueryKeyScopeTuplesAux(
  */
 export function getFeatureSelectionQueryKeyScopeTuples(
   selections: Record<string, unknown>, matchOnObj: Record<string, unknown>, depth: number,
-  dataset: string, dataType: string, isRequired,
+  dataset: string, dataType: string, isRequired: boolean,
 ) {
   // Begin recursion.
   return getFeatureSelectionQueryKeyScopeTuplesAux(
@@ -69,23 +85,23 @@ export function getFeatureSelectionQueryKeyScopeTuples(
 }
 
 function getMatrixIndicesQueryKeyScopeTuplesAux(
-  allMatchOnObj, depth, dataset, dataType, isRequired,
-  prevLevelScopes, currMatchOn,
-) {
+  allMatchOnObj: unknown, depth: number, dataset: string, dataType: string, isRequired: boolean,
+  prevLevelScopes: string[], currMatchOn: unknown,
+): [DataQueryKey, ScopeInfo][] {
   // Base case
   if (depth === 0) {
     return ([[
       // queryKey:
       // Note: this uses the same key structure/suffix as
       // useObsFeatureMatrixIndices for shared caching.
-      [dataset, dataType, currMatchOn, isRequired, 'useObsFeatureMatrixIndices'],
+      [dataset, dataType, asObject(currMatchOn), isRequired, 'useObsFeatureMatrixIndices'],
       // scope info (for rolling up later)
       { levelScopes: prevLevelScopes },
     ]]);
   }
   // Recursive case
-  return Object.entries(currMatchOn)
-    ?.flatMap(([levelScope, levelMatchOn]) => getMatrixIndicesQueryKeyScopeTuplesAux(
+  return Object.entries(asObject(currMatchOn))
+    .flatMap(([levelScope, levelMatchOn]) => getMatrixIndicesQueryKeyScopeTuplesAux(
       allMatchOnObj,
       depth - 1,
       dataset,
@@ -93,7 +109,7 @@ function getMatrixIndicesQueryKeyScopeTuplesAux(
       isRequired,
       [...prevLevelScopes, levelScope],
       levelMatchOn,
-    )) || [];
+    ));
 }
 
 /**
@@ -106,7 +122,7 @@ function getMatrixIndicesQueryKeyScopeTuplesAux(
  */
 export function getMatrixIndicesQueryKeyScopeTuples(
   matchOnObj: Record<string, unknown>, depth: number,
-  dataset: string, dataType: string, isRequired,
+  dataset: string, dataType: string, isRequired: boolean,
 ) {
   // Begin recursion.
   return getMatrixIndicesQueryKeyScopeTuplesAux(
@@ -121,9 +137,9 @@ export function getMatrixIndicesQueryKeyScopeTuples(
 }
 
 function getQueryKeyScopeTuplesAux(
-  allMatchOnObj, depth, dataset, dataType, isRequired,
-  prevLevelScopes, currMatchOn,
-) {
+  allMatchOnObj: unknown, depth: number, dataset: string, dataType: string, isRequired: boolean,
+  prevLevelScopes: string[], currMatchOn: unknown,
+): [DataQueryKey, ScopeInfo][] {
   // Base case
   if (depth === 0) {
     return ([[
@@ -131,14 +147,14 @@ function getQueryKeyScopeTuplesAux(
       // Note: same key structure/suffix as
       // useDataType() and useDataTypeMulti()
       // for shared caching.
-      [dataset, dataType, currMatchOn, isRequired, 'useDataType'],
+      [dataset, dataType, asObject(currMatchOn), isRequired, 'useDataType'],
       // scope info (for rolling up later)
       { levelScopes: prevLevelScopes },
     ]]);
   }
   // Recursive case
-  return Object.entries(currMatchOn)
-    ?.flatMap(([levelScope, levelMatchOn]) => getQueryKeyScopeTuplesAux(
+  return Object.entries(asObject(currMatchOn))
+    .flatMap(([levelScope, levelMatchOn]) => getQueryKeyScopeTuplesAux(
       allMatchOnObj,
       depth - 1,
       dataset,
@@ -146,7 +162,7 @@ function getQueryKeyScopeTuplesAux(
       isRequired,
       [...prevLevelScopes, levelScope],
       levelMatchOn,
-    )) || [];
+    ));
 }
 
 /**
@@ -159,7 +175,7 @@ function getQueryKeyScopeTuplesAux(
  */
 export function getQueryKeyScopeTuples(
   matchOnObj: Record<string, unknown>, depth: number,
-  dataset: string, dataType: string, isRequired,
+  dataset: string, dataType: string, isRequired: boolean,
 ) {
   // Begin recursion.
   return getQueryKeyScopeTuplesAux(
@@ -173,7 +189,10 @@ export function getQueryKeyScopeTuples(
   );
 }
 
-function initializeNestedObjectAux(levelScopes, currObj, getBaseValue, currLevel) {
+function initializeNestedObjectAux(
+  levelScopes: string[], currObj: Record<string, unknown>,
+  getBaseValue: () => unknown, currLevel: number,
+): unknown {
   const currScope = levelScopes[currLevel];
   const depthRemaining = levelScopes.length - currLevel;
   // Base case.
@@ -190,7 +209,11 @@ function initializeNestedObjectAux(levelScopes, currObj, getBaseValue, currLevel
       currObj[currScope] = {};
     }
   }
-  return initializeNestedObjectAux(levelScopes, currObj[currScope], getBaseValue, currLevel + 1);
+  const nextObj = currObj[currScope];
+  if (depthRemaining === 1 || !isPlainObject(nextObj)) {
+    return nextObj;
+  }
+  return initializeNestedObjectAux(levelScopes, nextObj, getBaseValue, currLevel + 1);
 }
 
 /**
@@ -201,7 +224,9 @@ function initializeNestedObjectAux(levelScopes, currObj, getBaseValue, currLevel
  * to an empty array (without reusing the same array object reference).
  * @returns The value at the end of the path specified by `levelScopes`.
  */
-export function initializeNestedObject(levelScopes: string[], currObj: Record<string, unknown>, getBaseValue: ((...args: unknown[]) => unknown)) {
+export function initializeNestedObject(
+  levelScopes: string[], currObj: Record<string, unknown>, getBaseValue: () => unknown,
+) {
   // Begin recursion.
   return initializeNestedObjectAux(levelScopes, currObj, getBaseValue, 0);
 }
@@ -212,14 +237,17 @@ export function initializeNestedObject(levelScopes: string[], currObj: Record<st
  * after .map() to get inner data elements.
  * @returns The nested object.
  */
-export function nestFeatureSelectionQueryResults(queryKeyScopeTuples: unknown[], flatQueryResults: unknown[]) {
-  const nestedData = {};
+export function nestFeatureSelectionQueryResults(
+  queryKeyScopeTuples: [unknown, FeatureScopeInfo][], flatQueryResults: unknown[],
+) {
+  const nestedData: Record<string, unknown> = {};
 
-  // eslint-disable-next-line no-unused-vars
-  queryKeyScopeTuples.forEach(([queryKey, { levelScopes, featureIndex, numFeatures }], i) => {
+  queryKeyScopeTuples.forEach(([, { levelScopes, featureIndex, numFeatures }], i) => {
     const getBaseValue = () => new Array(numFeatures);
     const subObj = initializeNestedObject(levelScopes, nestedData, getBaseValue);
-    subObj[featureIndex] = flatQueryResults?.[i];
+    if (Array.isArray(subObj)) {
+      subObj[featureIndex] = flatQueryResults?.[i];
+    }
   });
   return nestedData;
 }
@@ -230,39 +258,36 @@ export function nestFeatureSelectionQueryResults(queryKeyScopeTuples: unknown[],
  * after .map() to get inner data elements.
  * @returns The nested object.
  */
-export function nestQueryResults(queryKeyScopeTuples: unknown[], flatQueryResults: unknown[]) {
-  const nestedData = {};
+export function nestQueryResults(
+  queryKeyScopeTuples: [unknown, ScopeInfo][], flatQueryResults: unknown[],
+) {
+  const nestedData: Record<string, unknown> = {};
 
-  // eslint-disable-next-line no-unused-vars
-  queryKeyScopeTuples.forEach(([queryKey, { levelScopes }], i) => {
+  queryKeyScopeTuples.forEach(([, { levelScopes }], i) => {
     const getBaseValue = () => ({});
     const subObj = initializeNestedObject(levelScopes, nestedData, getBaseValue);
-    Object.entries(flatQueryResults?.[i] || {}).forEach(([key, value]) => {
-      subObj[key] = value;
-    });
+    if (isPlainObject(subObj)) {
+      Object.assign(subObj, flatQueryResults?.[i]);
+    }
   });
   return nestedData;
 }
 
-async function featureSelectionQueryFn(ctx) {
+/** [data, status, errors], where data is nested by level scopes. */
+export type MultiLevelHookResult = [Record<string, unknown>, string, Error[]];
+
+async function featureSelectionQueryFn(queryKey: FeatureSelectionQueryKey, loaders: Loaders) {
   // (copied from  useFeatureSelection queryFn)
-  const { loaders } = ctx.meta;
-  const [dataset, dataType, matchOn, featureId, isRequired] = ctx.queryKey;
-  const loader = getMatchingLoader(loaders, dataset, dataType, matchOn);
+  const [dataset, dataType, matchOn, featureId, isRequired] = queryKey;
+  const loader = getMatchingMatrixLoader(loaders, dataset, dataType, matchOn);
   if (loader) {
-    const implementsGeneSelection = typeof loader.loadGeneSelection === 'function';
-    if (implementsGeneSelection) {
+    if (loader.loadGeneSelection) {
       const payload = await loader.loadGeneSelection({ selection: [featureId] });
       if (!payload) return null;
       const { data } = payload;
       const expressionData = data[0];
       // Compute [min, max] extent of the data, and also a normalized version.
-      const dataExtent = extent(expressionData);
-      const [min, max] = dataExtent;
-      const ratio = 255 / (max - min);
-      const normData = new Uint8Array(
-        expressionData.map(j => Math.floor((j - min) * ratio)),
-      );
+      const [dataExtent, normData] = getExtentAndNormData(expressionData);
       return {
         data: expressionData,
         normData,
@@ -284,12 +309,7 @@ async function featureSelectionQueryFn(ctx) {
       expressionData[cellIndex] = obsFeatureMatrix.data[cellIndex * numGenes + geneIndex];
     }
     // Compute [min, max] extent of the data, and also a normalized version.
-    const dataExtent = extent(expressionData);
-    const [min, max] = dataExtent;
-    const ratio = 255 / (max - min);
-    const normData = new Uint8Array(
-      expressionData.map(j => Math.floor((j - min) * ratio)),
-    );
+    const [dataExtent, normData] = getExtentAndNormData(expressionData);
     return {
       data: expressionData,
       normData,
@@ -310,9 +330,13 @@ async function featureSelectionQueryFn(ctx) {
  * @returns [data, geneName, extents, normData, status, errors]
  */
 export function useFeatureSelectionMultiLevel(
-  loaders: Record<string, unknown>, dataset: string, isRequired: boolean, matchOnObj: Record<string, unknown>, selections: unknown[],
-  depth: number,
-) {
+  loaders: Loaders, dataset: string, isRequired: boolean, matchOnObj: Record<string, unknown>,
+  selections: Record<string, unknown>, depth: number,
+): [
+  Record<string, unknown>, Record<string, unknown>,
+  Record<string, unknown>, Record<string, unknown>,
+  string, Error[],
+] {
   // Create a flat list of tuples (queryKey, scopeInfo).
   const queryKeyScopeTuples = useMemo(() => getFeatureSelectionQueryKeyScopeTuples(
     selections, matchOnObj, depth, dataset, DataType.OBS_FEATURE_MATRIX, isRequired,
@@ -323,14 +347,13 @@ export function useFeatureSelectionMultiLevel(
       structuralSharing: false,
       placeholderData: null,
       queryKey,
-      queryFn: featureSelectionQueryFn,
-      meta: { loaders },
+      queryFn: () => featureSelectionQueryFn(queryKey, loaders),
     })),
   });
 
   const anyLoading = featureQueries.some(q => q.isFetching);
   const anyError = featureQueries.some(q => q.isError);
-  const errors = anyError ? featureQueries.filter(q => q.isError).map(q => q.error) : [];
+  const errors = featureQueries.flatMap(q => (q.isError ? [q.error] : []));
   // eslint-disable-next-line no-nested-ternary
   const dataStatus = anyLoading ? STATUS.LOADING : (anyError ? STATUS.ERROR : STATUS.SUCCESS);
   const flatGeneData = featureQueries.map(q => q.data?.data || null);
@@ -360,14 +383,12 @@ export function useFeatureSelectionMultiLevel(
   return [geneData, loadedGeneName, extents, normData, dataStatus, errors];
 }
 
-async function matrixIndicesQueryFn(ctx) {
+async function matrixIndicesQueryFn(queryKey: DataQueryKey, loaders: Loaders) {
   // (copied from  useFeatureSelection queryFn)
-  const { loaders } = ctx.meta;
-  const [dataset, dataType, matchOn, isRequired] = ctx.queryKey;
-  const loader = getMatchingLoader(loaders, dataset, dataType, matchOn);
+  const [dataset, dataType, matchOn, isRequired] = queryKey;
+  const loader = getMatchingMatrixLoader(loaders, dataset, dataType, matchOn);
   if (loader) {
-    const implementsLoadAttrs = typeof loader.loadAttrs === 'function';
-    if (implementsLoadAttrs) {
+    if (loader.loadAttrs) {
       const payload = await loader.loadAttrs();
       if (!payload) return null;
       const { data: payloadData } = payload;
@@ -402,9 +423,9 @@ async function matrixIndicesQueryFn(ctx) {
  * @returns [data, dataStatus, errors]
  */
 export function useObsFeatureMatrixIndicesMultiLevel(
-  loaders: Record<string, unknown>, dataset: string, isRequired: boolean, matchOnObj: Record<string, unknown>,
+  loaders: Loaders, dataset: string, isRequired: boolean, matchOnObj: Record<string, unknown>,
   depth: number,
-) {
+): MultiLevelHookResult {
   // Create a flat list of tuples (queryKey, scopeInfo).
   const queryKeyScopeTuples = useMemo(() => getMatrixIndicesQueryKeyScopeTuples(
     matchOnObj, depth, dataset, DataType.OBS_FEATURE_MATRIX, isRequired,
@@ -415,14 +436,13 @@ export function useObsFeatureMatrixIndicesMultiLevel(
       structuralSharing: false,
       placeholderData: null,
       queryKey,
-      queryFn: matrixIndicesQueryFn,
-      meta: { loaders },
+      queryFn: () => matrixIndicesQueryFn(queryKey, loaders),
     })),
   });
 
   const anyLoading = indicesQueries.some(q => q.isFetching);
   const anyError = indicesQueries.some(q => q.isError);
-  const errors = anyError ? indicesQueries.filter(q => q.isError).map(q => q.error) : [];
+  const errors = indicesQueries.flatMap(q => (q.isError ? [q.error] : []));
   // eslint-disable-next-line no-nested-ternary
   const dataStatus = anyLoading ? STATUS.LOADING : (anyError ? STATUS.ERROR : STATUS.SUCCESS);
   const flatIndicesData = indicesQueries.map(q => q.data?.data || null);
@@ -451,9 +471,9 @@ export function useObsFeatureMatrixIndicesMultiLevel(
  * @returns [data, status, errors]
  */
 function useDataTypeMultiLevel(
-  loaders: Record<string, unknown>, dataset: string, isRequired: boolean, matchOnObj: Record<string, unknown>,
+  loaders: Loaders, dataset: string, isRequired: boolean, matchOnObj: Record<string, unknown>,
   depth: number, dataType: string,
-): unknown[] {
+): MultiLevelHookResult {
   // Create a flat list of tuples (queryKey, scopeInfo).
   const queryKeyScopeTuples = useMemo(() => getQueryKeyScopeTuples(
     matchOnObj, depth, dataset, dataType, isRequired,
@@ -464,14 +484,13 @@ function useDataTypeMultiLevel(
       structuralSharing: false,
       placeholderData: null,
       queryKey,
-      queryFn: dataQueryFn,
-      meta: { loaders },
+      queryFn: () => dataQueryFn(queryKey, loaders),
     })),
   });
 
   const anyLoading = locationsQueries.some(q => q.isFetching);
   const anyError = locationsQueries.some(q => q.isError);
-  const errors = anyError ? locationsQueries.filter(q => q.isError).map(q => q.error) : [];
+  const errors = locationsQueries.flatMap(q => (q.isError ? [q.error] : []));
   // eslint-disable-next-line no-nested-ternary
   const dataStatus = anyLoading ? STATUS.LOADING : (anyError ? STATUS.ERROR : STATUS.SUCCESS);
   const flatIndicesData = locationsQueries.map(q => q.data?.data || null);
@@ -498,9 +517,9 @@ function useDataTypeMultiLevel(
  * @returns [data, status, errors]
  */
 export function useObsLocationsMultiLevel(
-  loaders: Record<string, unknown>, dataset: string, isRequired: boolean, matchOnObj: Record<string, unknown>,
+  loaders: Loaders, dataset: string, isRequired: boolean, matchOnObj: Record<string, unknown>,
   depth: number,
-): unknown[] {
+): MultiLevelHookResult {
   return useDataTypeMultiLevel(
     loaders, dataset, isRequired, matchOnObj,
     depth, DataType.OBS_LOCATIONS,
@@ -512,9 +531,9 @@ export function useObsLocationsMultiLevel(
  * @returns [data, status, errors]
  */
 export function useObsSetsMultiLevel(
-  loaders: Record<string, unknown>, dataset: string, isRequired: boolean, matchOnObj: Record<string, unknown>,
+  loaders: Loaders, dataset: string, isRequired: boolean, matchOnObj: Record<string, unknown>,
   depth: number,
-): unknown[] {
+): MultiLevelHookResult {
   return useDataTypeMultiLevel(
     loaders, dataset, isRequired, matchOnObj,
     depth, DataType.OBS_SETS,
@@ -526,9 +545,9 @@ export function useObsSetsMultiLevel(
  * @returns [data, status, errors]
  */
 export function useObsLabelsMultiLevel(
-  loaders: Record<string, unknown>, dataset: string, isRequired: boolean, matchOnObj: Record<string, unknown>,
+  loaders: Loaders, dataset: string, isRequired: boolean, matchOnObj: Record<string, unknown>,
   depth: number,
-): unknown[] {
+): MultiLevelHookResult {
   return useDataTypeMultiLevel(
     loaders, dataset, isRequired, matchOnObj,
     depth, DataType.OBS_LABELS,
@@ -540,9 +559,9 @@ export function useObsLabelsMultiLevel(
  * @returns [data, status, errors]
  */
 export function useObsColorsMultiLevel(
-  loaders: Record<string, unknown>, dataset: string, isRequired: boolean, matchOnObj: Record<string, unknown>,
+  loaders: Loaders, dataset: string, isRequired: boolean, matchOnObj: Record<string, unknown>,
   depth: number,
-): unknown[] {
+): MultiLevelHookResult {
   return useDataTypeMultiLevel(
     loaders, dataset, isRequired, matchOnObj,
     depth, DataType.OBS_COLORS,

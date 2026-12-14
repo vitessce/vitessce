@@ -1,8 +1,13 @@
 import { useEffect } from 'react';
 import { log } from '@vitessce/globals';
 import { useViewConfigStoreApi, useLoaders, useWarning } from './state/hooks.js';
+import type { Loaders } from './vitessce-grid-utils.js';
+import type { ViewConfig } from './view-config-types.js';
 
-function validateViewConfig(viewConfig, pluginSpecificConfigSchema) {
+/** A schema that throws for an invalid view config, such as a Zod schema. */
+type ConfigSchema = { parse: (viewConfig: unknown) => unknown };
+
+function validateViewConfig(viewConfig: ViewConfig, pluginSpecificConfigSchema: ConfigSchema) {
   // Need the try-catch here since Zustand will actually
   // just catch and ignore errors in its subscription callbacks.
   try {
@@ -24,7 +29,13 @@ function validateViewConfig(viewConfig, pluginSpecificConfigSchema) {
  * @param props.validateOnConfigChange Whether to validate
  * against the view config schema when publishing changes.
  */
-export default function CallbackPublisher(props: { onConfigChange: ((...args: unknown[]) => unknown); onLoaderChange: ((...args: unknown[]) => unknown); validateOnConfigChange: boolean; }) {
+export default function CallbackPublisher(props: {
+  onWarn?: (warning: string) => void;
+  onConfigChange?: (viewConfig: ViewConfig) => void;
+  onLoaderChange?: (loaders: Loaders) => void;
+  validateOnConfigChange: boolean;
+  pluginSpecificConfigSchema: ConfigSchema;
+}) {
   const {
     onWarn,
     onConfigChange,

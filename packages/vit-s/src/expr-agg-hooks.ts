@@ -5,11 +5,36 @@ import {
   filterValidExpressionArrays,
   resolveFeatureAggregationStrategy,
 } from '@vitessce/utils';
+import type { FeatureArray } from '@vitessce/utils';
+import type { CoordinationValuesByScope } from './state/hooks.js';
+
+type Extent = [number, number];
+
+/** Per-feature arrays for one layer or channel, null while a feature is loading. */
+type ScopeArrays<T> = (T | null)[] | null | undefined;
+
+/** The aggregated arrays for one layer or channel. */
+type ScopeAggregation = { normData: Uint8Array[]; extents: (Extent | null)[] };
 
 const DEFAULT_FEATURE_AGGREGATION_STRATEGY = 'first';
 
-function isValidExpressionArray(arr) {
+function isValidExpressionArray<T extends FeatureArray>(arr: T | null | undefined): arr is T {
   return filterValidExpressionArrays([arr]).length === 1;
+}
+
+/**
+ * Read the featureAggregationStrategy and featureSelection
+ * coordination values of one layer or channel.
+ */
+function getAggregationValues(values: Record<string, unknown> | undefined) {
+  const strategy = values?.featureAggregationStrategy;
+  const featureSelection = values?.featureSelection;
+  return {
+    strategy: (typeof strategy === 'string' || typeof strategy === 'number') ? strategy : null,
+    featureSelection: Array.isArray(featureSelection)
+      ? featureSelection.filter(f => typeof f === 'string')
+      : null,
+  };
 }
 
 /**
@@ -47,10 +72,16 @@ function getSingleFeatureIndex(strategy: string | number, numFeatures: number): 
  * @param strategy The featureAggregationStrategy value.
  * @param featureSelection The featureSelection value,
  * used to resolve a strategy that refers to a feature by name.
- * Single-element arrays to use in place of the per-feature arrays,
+ * @returns Single-element arrays to use in place of the per-feature arrays,
  * or null if no aggregation is necessary.
  */
-export function aggregateExpressionForScope(data: (null | number[] | Float32Array)[], normData: (null | Uint8Array)[], extents: ([number, number] | null)[], strategy: string | number | null, featureSelection: string[] | null): { normData: Uint8Array[]; extents: [number, number][]; } | null {
+export function aggregateExpressionForScope(
+  data: ScopeArrays<FeatureArray>,
+  normData: ScopeArrays<Uint8Array>,
+  extents: ScopeArrays<Extent>,
+  strategy: string | number | null | undefined,
+  featureSelection?: string[] | null,
+): ScopeAggregation | null {
   if (!Array.isArray(normData) || normData.length <= 1) {
     return null;
   }
@@ -92,13 +123,25 @@ export function aggregateExpressionForScope(data: (null | number[] | Float32Arra
   };
 }
 
+type ByLayer<T> = Record<string, T>;
+
 export function useAggregatedNormalizedExpressionDataForLayers({
   multiExpressionData: spotMultiExpressionData,
   multiExpressionNormData: spotMultiExpressionNormData,
   multiExpressionExtents: spotMultiExpressionExtents,
   layerScopes: spotLayerScopes,
   layerCoordination: spotLayerCoordination,
-}) {
+}: {
+  multiExpressionData?: ByLayer<ScopeArrays<FeatureArray>> | null;
+  multiExpressionNormData?: ByLayer<ScopeArrays<Uint8Array>> | null;
+  multiExpressionExtents?: ByLayer<ScopeArrays<Extent>> | null;
+  layerScopes?: string[] | null;
+  /** The values returned by useComplexCoordination. */
+  layerCoordination?: readonly [CoordinationValuesByScope, ...unknown[]] | null;
+}): [
+  ByLayer<ScopeArrays<Uint8Array>> | null | undefined,
+  ByLayer<ScopeArrays<Extent>> | null | undefined,
+] {
   return useMemo(() => {
     if (!spotMultiExpressionNormData || !spotLayerScopes?.length || !spotLayerCoordination?.[0]) {
       return [spotMultiExpressionNormData, spotMultiExpressionExtents];
@@ -109,15 +152,14 @@ export function useAggregatedNormalizedExpressionDataForLayers({
     const extentsByLayer = { ...spotMultiExpressionExtents };
 
     spotLayerScopes.forEach((layerScope) => {
-      const {
-        featureAggregationStrategy,
-        featureSelection,
-      } = spotLayerCoordination[0][layerScope] || {};
+      const { strategy, featureSelection } = getAggregationValues(
+        spotLayerCoordination[0][layerScope],
+      );
       const result = aggregateExpressionForScope(
         spotMultiExpressionData?.[layerScope],
         spotMultiExpressionNormData[layerScope],
         spotMultiExpressionExtents?.[layerScope],
-        featureAggregationStrategy,
+        strategy,
         featureSelection,
       );
       if (result) {
@@ -139,7 +181,18 @@ export function useAggregatedNormalizedExpressionDataForChannels({
   layerScopes: segmentationLayerScopes,
   channelScopesByLayer: segmentationChannelScopesByLayer,
   channelCoordination: segmentationChannelCoordination,
-}) {
+}: {
+  multiExpressionData?: ByLayer<ByLayer<ScopeArrays<FeatureArray>> | undefined> | null;
+  multiExpressionNormData?: ByLayer<ByLayer<ScopeArrays<Uint8Array>> | undefined> | null;
+  multiExpressionExtents?: ByLayer<ByLayer<ScopeArrays<Extent>> | undefined> | null;
+  layerScopes?: string[] | null;
+  channelScopesByLayer?: ByLayer<string[] | undefined> | null;
+  /** The values returned by useComplexCoordinationSecondary. */
+  channelCoordination?: readonly [ByLayer<CoordinationValuesByScope>, ...unknown[]] | null;
+}): [
+  ByLayer<ByLayer<ScopeArrays<Uint8Array>> | undefined> | null | undefined,
+  ByLayer<ByLayer<ScopeArrays<Extent>> | undefined> | null | undefined,
+] {
   return useMemo(() => {
     if (!segmentationMultiExpressionNormData
       || !segmentationLayerScopes?.length
@@ -155,15 +208,14 @@ export function useAggregatedNormalizedExpressionDataForChannels({
     segmentationLayerScopes.forEach((layerScope) => {
       const channelScopes = segmentationChannelScopesByLayer[layerScope];
       channelScopes?.forEach((channelScope) => {
-        const {
-          featureAggregationStrategy,
-          featureSelection,
-        } = segmentationChannelCoordination[0][layerScope]?.[channelScope] || {};
+        const { strategy, featureSelection } = getAggregationValues(
+          segmentationChannelCoordination[0][layerScope]?.[channelScope],
+        );
         const result = aggregateExpressionForScope(
           segmentationMultiExpressionData?.[layerScope]?.[channelScope],
           segmentationMultiExpressionNormData[layerScope]?.[channelScope],
           segmentationMultiExpressionExtents?.[layerScope]?.[channelScope],
-          featureAggregationStrategy,
+          strategy,
           featureSelection,
         );
         if (result) {

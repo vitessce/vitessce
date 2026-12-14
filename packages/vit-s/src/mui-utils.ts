@@ -25,8 +25,11 @@ const defaultPrefix = 'vit-';
 
 // TODO: We are no longer using this; is it still needed?
 // Reference: https://mui.com/material-ui/experimental-api/classname-generator/
-export function createGenerateClassName(customPrefix) {
-  return (rule, styleSheet) => {
+export function createGenerateClassName(customPrefix?: string) {
+  return (
+    rule: { key: string },
+    styleSheet: { options: { name?: string; link?: boolean; classNamePrefix?: string } },
+  ) => {
     const {
       name: styleSheetName,
       link: styleSheetLink,

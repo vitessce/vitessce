@@ -1,8 +1,9 @@
 import React from 'react';
+import type { ReactNode } from 'react';
 import { Box, Table, TableBody, TableContainer } from '@vitessce/styles';
 import { useStyles } from './styles.js';
 
-export default function OptionsContainer(props) {
+export default function OptionsContainer(props: { children?: ReactNode }) {
   const {
     children,
   } = props;
@@ -13,7 +14,6 @@ export default function OptionsContainer(props) {
     <Box className={classes.box}>
       <TableContainer className={classes.tableContainer}>
         <Table
-          className={classes.table}
           size="small"
           aria-label="Menu of options available for the view"
         >
