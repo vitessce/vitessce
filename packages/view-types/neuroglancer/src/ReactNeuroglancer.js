@@ -908,6 +908,7 @@ export default class Neuroglancer extends React.Component {
 
       // Meshes (and segmentation chunks) needed for the current view. Reported on
       // every check: React ignores an unchanged value.
+      this.props.onMeshLoadingChange?.(meshNeeded > 0 && !isLoaded(meshNeeded, meshAvailable));
       this.props.onMeshesLoadedChange?.(meshNeeded > 0 && isLoaded(meshNeeded, meshAvailable));
 
       // Initial load: every segmentation/annotation source is ready and the chunks
