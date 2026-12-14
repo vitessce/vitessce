@@ -111,6 +111,11 @@ export {
   useHasLoader,
 } from './data-hook-utils.js';
 export {
+  aggregateExpressionForScope,
+  useAggregatedNormalizedExpressionDataForLayers,
+  useAggregatedNormalizedExpressionDataForChannels,
+} from './expr-agg-hooks.js';
+export {
   CellColorEncodingOption,
   OptionsContainer,
   OptionSelect,

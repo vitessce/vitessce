@@ -130,6 +130,7 @@ function generateMerfish3dtm() {
             featureType: 'gene',
             featureValueType: 'expression',
             featureSelection: featureSelectionScope,
+            featureAggregationStrategy: null,
             obsColorEncoding: colorEncodingScope,
             obsSetSelection: obsSetSelectionScope,
             obsSetColor: obsSetColorScope,
