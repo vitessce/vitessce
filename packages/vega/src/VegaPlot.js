@@ -33,7 +33,10 @@ function VegaEmbedPlot(props) {
 
   useEffect(() => {
     if (view) {
-      view.data(DATASET_NAME, data).runAsync();
+      // The view is embedded before the data is inserted, so its autosize layout
+      // was computed with empty axes. Call resize() so that the layout is
+      // recomputed to account for the axis labels of the new data.
+      view.data(DATASET_NAME, data).resize().runAsync();
     }
   }, [view, data]);
 
