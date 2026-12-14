@@ -1,11 +1,11 @@
 import { describe, it, expect } from 'vitest';
+import { toNgffV06Multiscale } from '@vitessce/zarr-utils';
 import {
   coordinateTransformationsToMatrix,
-  normalizeCoordinateTransformations,
-  getSwapAxesMatrix,
-  coordinateTransformationsToMatrixForSpatialData,
+  coordinateSystemTransformToMatrix,
   getDatasetScale,
-} from './spatial.js';
+  getSpatialAxisIndices,
+} from './ngff-transforms.js';
 
 const defaultAxes = [
   { type: 'time', name: 't' },
@@ -15,7 +15,7 @@ const defaultAxes = [
   { type: 'space', name: 'x' },
 ];
 
-describe('Spatial.js', () => {
+describe('ngff-transforms.js', () => {
   describe('coordinateTransformationsToMatrix', () => {
     it('returns an Array instance', () => {
       const transformations = [
@@ -40,40 +40,6 @@ describe('Spatial.js', () => {
         1, 0, 0, 0,
         0, 1, 0, 0,
         0, 0, 1, 0,
-        0, 0, 0, 1,
-      ]);
-    });
-
-    it('swap axes works for 2D', () => {
-      const inputAxes = ['x', 'y'];
-      const outputAxes = ['y', 'x'];
-      const swapMatrix = getSwapAxesMatrix(inputAxes, outputAxes);
-      expect(swapMatrix.flat()).toEqual([
-        0, 1, 0, 0,
-        1, 0, 0, 0,
-        0, 0, 1, 0,
-        0, 0, 0, 1,
-      ]);
-    });
-    it('swap axes works for 3D', () => {
-      const inputAxes = ['x', 'y', 'z'];
-      const outputAxes = ['z', 'y', 'x'];
-      const swapMatrix = getSwapAxesMatrix(inputAxes, outputAxes);
-      expect(swapMatrix.flat()).toEqual([
-        0, 0, 1, 0,
-        0, 1, 0, 0,
-        1, 0, 0, 0,
-        0, 0, 0, 1,
-      ]);
-    });
-    it('swap axes works for 3D, different order', () => {
-      const inputAxes = ['x', 'z', 'y'];
-      const outputAxes = ['x', 'y', 'z'];
-      const swapMatrix = getSwapAxesMatrix(inputAxes, outputAxes);
-      expect(swapMatrix.flat()).toEqual([
-        1, 0, 0, 0,
-        0, 0, 1, 0,
-        0, 1, 0, 0,
         0, 0, 0, 1,
       ]);
     });
@@ -116,11 +82,14 @@ describe('Spatial.js', () => {
         { type: 'space', name: 'y' },
         { type: 'space', name: 'z' },
       ];
+      // Column-major. The affine rows follow the output axes (c, z, y, x)
+      // and its columns follow the input axes (c, x, y, z):
+      // z' = z, y' = y, x' = 13.76 * x - 13.76.
       expect(coordinateTransformationsToMatrix(coordinateTransformations, axes)).toEqual([
-        1, 0, 0, 0,
+        13.76, 0, 0, 0,
         0, 1, 0, 0,
-        0, 0, 13.76, -13.76, // scale in Z by 13.76; translate in Z by -13.76 after scaling.
-        0, 0, 0, 1,
+        0, 0, 1, 0,
+        -13.76, 0, 0, 1,
       ]);
     });
     it('supports 3D affine transformation, for coordinate system without C axis', () => {
@@ -157,208 +126,18 @@ describe('Spatial.js', () => {
         { type: 'space', name: 'y' },
         { type: 'space', name: 'x' },
       ];
+      // Column-major. The affine rows follow the output axes (x, y, z)
+      // and its columns follow the input axes (z, y, x):
+      // x' = x, y' = y, z' = 13.76 * z - 13.76.
       expect(coordinateTransformationsToMatrix(coordinateTransformations, axes)).toEqual([
         1, 0, 0, 0,
         0, 1, 0, 0,
-        0, 0, 13.76, -13.76, // scale in Z by 13.76; translate in Z by -13.76 after scaling.
-        0, 0, 0, 1,
+        0, 0, 13.76, 0,
+        0, 0, -13.76, 1,
       ]);
     });
   });
-  describe('normalizeCoordinateTransformations', () => {
-    it('does nothing for OME-NGFF v0.4 input', () => {
-      const datasets = [
-        {
-          coordinateTransformations: [
-            {
-              scale: [
-                1,
-                0.5002025531914894,
-                0.3603981534640209,
-                0.3603981534640209,
-              ],
-              type: 'scale',
-            },
-          ],
-          path: '0',
-        },
-        {
-          coordinateTransformations: [
-            {
-              scale: [
-                1,
-                0.5002025531914894,
-                0.7207963069280418,
-                0.7207963069280418,
-              ],
-              type: 'scale',
-            },
-          ],
-          path: '1',
-        },
-        {
-          coordinateTransformations: [
-            {
-              scale: [
-                1,
-                0.5002025531914894,
-                1.4415926138560835,
-                1.4415926138560835,
-              ],
-              type: 'scale',
-            },
-          ],
-          path: '2',
-        },
-      ];
-      expect(normalizeCoordinateTransformations(undefined, datasets)).toEqual([
-        // Here, we expect only the first dataset to be used.
-        // However, we should eventually support transforms
-        // specified for each dataset individually,
-        // since there could in theory be irregular ways of downsampling.
-        {
-          scale: [
-            1,
-            0.5002025531914894,
-            0.3603981534640209,
-            0.3603981534640209,
-          ],
-          type: 'scale',
-        },
-      ]);
-    });
-    it('transforms SpatialData input', () => {
-      const newCoordinateTransformations = [
-        {
-          input: {
-            axes: [
-              {
-                name: 'c',
-                type: 'channel',
-              },
-              {
-                name: 'y',
-                type: 'space',
-                unit: 'unit',
-              },
-              {
-                name: 'x',
-                type: 'space',
-                unit: 'unit',
-              },
-            ],
-            name: 'cyx',
-          },
-          output: {
-            axes: [
-              {
-                name: 'c',
-                type: 'channel',
-              },
-              {
-                name: 'y',
-                type: 'space',
-                unit: 'unit',
-              },
-              {
-                name: 'x',
-                type: 'space',
-                unit: 'unit',
-              },
-            ],
-            name: 'ST8059048',
-          },
-          scale: [
-            1.0,
-            8.670500183814605,
-            8.670500183814605,
-          ],
-          type: 'scale',
-        },
-      ];
-      const datasets = [
-        {
-          coordinateTransformations: [
-            {
-              scale: [
-                1.0,
-                1.0,
-                1.0,
-              ],
-              type: 'scale',
-            },
-          ],
-          path: '0',
-        },
-      ];
-      expect(normalizeCoordinateTransformations(newCoordinateTransformations, datasets)).toEqual([
-        // Here, we expect only the first dataset to be used.
-        // However, we should eventually support transforms
-        // specified for each dataset individually,
-        // since there could in theory be irregular ways of downsampling.
-        {
-          scale: [
-            1.0,
-            1.0,
-            1.0,
-          ],
-          type: 'scale',
-        },
-        // We expect the dataset transform to be prepended
-        // to the newCoordinateTransformations items.
-        // We do not check the input/output coordinate systems, but we should eventually allow
-        // the user to specify this somehow and use that information to filter which transforms
-        // are included here.
-        {
-          input: {
-            axes: [
-              {
-                name: 'c',
-                type: 'channel',
-              },
-              {
-                name: 'y',
-                type: 'space',
-                unit: 'unit',
-              },
-              {
-                name: 'x',
-                type: 'space',
-                unit: 'unit',
-              },
-            ],
-            name: 'cyx',
-          },
-          output: {
-            axes: [
-              {
-                name: 'c',
-                type: 'channel',
-              },
-              {
-                name: 'y',
-                type: 'space',
-                unit: 'unit',
-              },
-              {
-                name: 'x',
-                type: 'space',
-                unit: 'unit',
-              },
-            ],
-            name: 'ST8059048',
-          },
-          scale: [
-            1.0,
-            8.670500183814605,
-            8.670500183814605,
-          ],
-          type: 'scale',
-        },
-      ]);
-    });
-  });
-  describe('coordinateTransformationsToMatrixForSpatialData', () => {
+  describe('coordinateSystemTransformToMatrix (SpatialData pre-v0.6 format)', () => {
     it('supports transformations from visium_hd_3.0.0_io.zip labels/rasterized_016um element', () => {
       const zattrs = {
         'image-label': {
@@ -854,8 +633,8 @@ describe('Spatial.js', () => {
       };
       const firstMultiscales = zattrs.multiscales[0];
       const targetCoordinateSystem = 'Visium_HD_Mouse_Small_Intestine';
-      const matrix = coordinateTransformationsToMatrixForSpatialData(
-        firstMultiscales,
+      const matrix = coordinateSystemTransformToMatrix(
+        toNgffV06Multiscale(firstMultiscales),
         targetCoordinateSystem,
       );
       expect(matrix).toEqual([
@@ -867,14 +646,198 @@ describe('Spatial.js', () => {
     });
   });
 
+  describe('getSpatialAxisIndices', () => {
+    it('maps x, y, and z by name, and other axes to -1', () => {
+      expect(getSpatialAxisIndices([
+        { name: 'c', type: 'channel' },
+        { name: 'x', type: 'space' },
+        { name: 'y', type: 'space' },
+      ])).toEqual([-1, 0, 1]);
+    });
+    it('maps other spatial axis names by position', () => {
+      expect(getSpatialAxisIndices([
+        { name: 'c', type: 'channel' },
+        { name: 'j', type: 'space' },
+        { name: 'i', type: 'space' },
+      ])).toEqual([-1, 1, 0]);
+    });
+  });
+
+  describe('coordinateSystemTransformToMatrix (OME-NGFF v0.6)', () => {
+    // From the OME-NGFF v0.6 specification:
+    // examples/multiscales_strict/multiscales_transformations.json
+    const multiscale = {
+      coordinateSystems: [
+        {
+          name: 'physical',
+          axes: [
+            { name: 'y', type: 'space', unit: 'micrometer' },
+            { name: 'x', type: 'space', unit: 'micrometer' },
+          ],
+        },
+        {
+          name: 'intrinsic',
+          axes: [
+            { name: 'y', type: 'space', unit: 'micrometer' },
+            { name: 'x', type: 'space', unit: 'micrometer' },
+          ],
+        },
+      ],
+      datasets: [
+        {
+          path: 's0',
+          coordinateTransformations: [{
+            type: 'sequence',
+            transformations: [
+              { type: 'scale', scale: [2, 3] },
+              { type: 'translation', translation: [0.5, 1] },
+            ],
+            input: { path: 's0' },
+            output: { name: 'intrinsic' },
+          }],
+        },
+      ],
+      coordinateTransformations: [
+        {
+          scale: [10, 10],
+          type: 'scale',
+          input: { name: 'intrinsic' },
+          output: { name: 'physical' },
+        },
+      ],
+    };
+
+    it('maps to the intrinsic coordinate system by default', () => {
+      // x' = 3x + 1, y' = 2y + 0.5
+      expect(coordinateSystemTransformToMatrix(multiscale)).toEqual([
+        3, 0, 0, 0,
+        0, 2, 0, 0,
+        0, 0, 1, 0,
+        1, 0.5, 0, 1,
+      ]);
+    });
+
+    it('maps to a named coordinate system', () => {
+      expect(coordinateSystemTransformToMatrix(multiscale, 'physical')).toEqual([
+        30, 0, 0, 0,
+        0, 20, 0, 0,
+        0, 0, 1, 0,
+        10, 5, 0, 1,
+      ]);
+    });
+
+    it('traverses transformations in reverse using their inverse', () => {
+      const reversed = {
+        ...multiscale,
+        coordinateTransformations: [{
+          type: 'translation',
+          translation: [100, 200],
+          input: { name: 'physical' },
+          output: { name: 'intrinsic' },
+        }],
+      };
+      // x' = 3x + 1 - 200, y' = 2y + 0.5 - 100
+      expect(coordinateSystemTransformToMatrix(reversed, 'physical')).toEqual([
+        3, 0, 0, 0,
+        0, 2, 0, 0,
+        0, 0, 1, 0,
+        -199, -99.5, 0, 1,
+      ]);
+    });
+
+    it('ignores transformations to coordinate systems of child label images', () => {
+      const withLabels = {
+        ...multiscale,
+        coordinateTransformations: [
+          {
+            type: 'scale',
+            scale: [5, 5],
+            input: { name: 'intrinsic' },
+            output: { name: 'intrinsic', path: 'labels/cells' },
+          },
+          ...multiscale.coordinateTransformations,
+        ],
+      };
+      expect(coordinateSystemTransformToMatrix(withLabels, 'physical'))
+        .toEqual(coordinateSystemTransformToMatrix(multiscale, 'physical'));
+    });
+
+    it('throws for an unknown coordinate system', () => {
+      expect(() => coordinateSystemTransformToMatrix(multiscale, 'global'))
+        .toThrow('No coordinate system named "global" was found.');
+    });
+
+    it('supports mapAxis, rotation, and affine transformations with a channel axis', () => {
+      const cyx = [
+        { name: 'c', type: 'channel', discrete: true },
+        { name: 'y', type: 'space' },
+        { name: 'x', type: 'space' },
+      ];
+      const base = {
+        coordinateSystems: [
+          { name: 'intrinsic', axes: cyx },
+          { name: 'out', axes: cyx },
+        ],
+        datasets: [{
+          path: '0',
+          coordinateTransformations: [{
+            type: 'identity', input: { path: '0' }, output: { name: 'intrinsic' },
+          }],
+        }],
+      };
+      const withTransform = transform => ({
+        ...base,
+        coordinateTransformations: [{
+          ...transform,
+          input: { name: 'intrinsic' },
+          output: { name: 'out' },
+        }],
+      });
+      // Swap y and x.
+      expect(coordinateSystemTransformToMatrix(withTransform({ type: 'mapAxis', mapAxis: [0, 2, 1] }), 'out')).toEqual([
+        0, 1, 0, 0,
+        1, 0, 0, 0,
+        0, 0, 1, 0,
+        0, 0, 0, 1,
+      ]);
+      // y' = -x, x' = y (rotation by 90 degrees).
+      expect(coordinateSystemTransformToMatrix(withTransform({
+        type: 'rotation',
+        rotation: [[1, 0, 0], [0, 0, -1], [0, 1, 0]],
+      }), 'out')).toEqual([
+        0, -1, 0, 0,
+        1, 0, 0, 0,
+        0, 0, 1, 0,
+        0, 0, 0, 1,
+      ]);
+      // From the OME-NGFF v0.6 specification:
+      // examples/transformations/affine2d2d_with_channel.json
+      // y' = y + 2x + 3, x' = 4y + 5x + 6
+      expect(coordinateSystemTransformToMatrix(withTransform({
+        type: 'affine',
+        affine: [[1, 0, 0, 0], [0, 1, 2, 3], [0, 4, 5, 6]],
+      }), 'out')).toEqual([
+        5, 2, 0, 0,
+        4, 1, 0, 0,
+        0, 0, 1, 0,
+        6, 3, 0, 1,
+      ]);
+    });
+  });
+
   describe('getDatasetScale', () => {
     it('gives the scale of a dataset, ignoring translations', () => {
       expect(getDatasetScale({
         path: '1',
-        coordinateTransformations: [
-          { type: 'scale', scale: [1, 1, 0.4, 0.2, 0.2] },
-          { type: 'translation', translation: [0, 0, 0, 0.1, 0.1] },
-        ],
+        coordinateTransformations: [{
+          type: 'sequence',
+          transformations: [
+            { type: 'scale', scale: [1, 1, 0.4, 0.2, 0.2] },
+            { type: 'translation', translation: [0, 0, 0, 0.1, 0.1] },
+          ],
+          input: { path: '1' },
+          output: { name: 'physical' },
+        }],
       })).toEqual([1, 1, 0.4, 0.2, 0.2]);
     });
 
@@ -882,8 +845,8 @@ describe('Spatial.js', () => {
       expect(getDatasetScale({
         coordinateTransformations: [{
           type: 'sequence',
-          input: 'array',
-          output: 'physical',
+          input: { path: '0' },
+          output: { name: 'physical' },
           transformations: [
             { type: 'scale', scale: [2, 4, 4] },
             { type: 'scale', scale: [1, 0.5, 0.25] },

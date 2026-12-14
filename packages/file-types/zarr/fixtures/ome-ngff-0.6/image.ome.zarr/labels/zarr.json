@@ -1,0 +1,12 @@
+{
+  "zarr_format": 3,
+  "node_type": "group",
+  "attributes": {
+    "ome": {
+      "version": "0.6",
+      "labels": [
+        "cells"
+      ]
+    }
+  }
+}

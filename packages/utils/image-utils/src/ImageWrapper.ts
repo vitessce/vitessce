@@ -14,10 +14,10 @@ import type {
   QueryClientLike,
 } from '@vitessce/types';
 import {
-  normalizeCoordinateTransformations,
   coordinateTransformationsToMatrix,
-  coordinateTransformationsToMatrixForSpatialData,
-  getNgffAxes,
+  coordinateSystemTransformToMatrix,
+  getIntrinsicCoordinateSystem,
+  isSpatialDataRasterElement,
   getNgffAxesForTiff,
   physicalSizeToMatrix,
   hexToRgb,
@@ -156,48 +156,31 @@ export default class ImageWrapper implements AbstractImageWrapper {
     // The user can always provide an additional transform matrix
     // via the file definition options property.
     const {
-      coordinateSystem = 'global',
+      coordinateSystem,
       coordinateTransformations: coordinateTransformationsFromOptions,
     } = this.options;
     // We combine any user-provided transform matrix with the one
     // from the image file.
     if ('multiscales' in this.vivLoader.metadata) {
-      // OME-Zarr case.
-      const {
-        multiscales: [
-          {
-            datasets,
-            coordinateTransformations: coordinateTransformationsFromFile,
-            axes,
-          },
-        ],
-      } = this.vivLoader.metadata;
-      // Axes in v0.4 format.
-      const ngffAxes = getNgffAxes(axes);
+      // OME-Zarr case. The metadata has the OME-NGFF v0.6 shape
+      // (see normalizeOmeNgffAttrs).
+      const { metadata } = this.vivLoader;
+      const multiscale = metadata.multiscales[0];
+      const axes = getIntrinsicCoordinateSystem(multiscale)?.axes ?? [];
       const transformMatrixFromOptions = coordinateTransformationsToMatrix(
-        coordinateTransformationsFromOptions, ngffAxes,
+        coordinateTransformationsFromOptions, axes,
       );
-
-      let transformMatrixFromFile;
-      // Note: Older SpatialData objects did not include 'spatialdata_attrs'
-      // in the image Element metadata.
-      if ('spatialdata_attrs' in this.vivLoader.metadata) {
-        // This is a SpatialData images or labels element.
-        transformMatrixFromFile = coordinateTransformationsToMatrixForSpatialData(
-          // Pass the first multiscales element.
-          this.vivLoader.metadata.multiscales[0],
-          coordinateSystem,
-        );
-      } else {
-        // TODO: update this if NGFF eventually supports named coordinate systems.
-        // Normalize the coordinate transformations from the file.
-        const normCoordinateTransformationsFromFile = normalizeCoordinateTransformations(
-          coordinateTransformationsFromFile, datasets,
-        );
-        transformMatrixFromFile = coordinateTransformationsToMatrix(
-          normCoordinateTransformationsFromFile, ngffAxes,
-        );
-      }
+      // By default, display the image in its "intrinsic" coordinate system,
+      // as recommended by OME-NGFF, except for SpatialData elements,
+      // which are displayed in the "global" coordinate system by convention.
+      const defaultCoordinateSystem = isSpatialDataRasterElement(metadata)
+        && multiscale.coordinateSystems.some(cs => cs.name === 'global')
+        ? 'global'
+        : undefined;
+      const transformMatrixFromFile = coordinateSystemTransformToMatrix(
+        multiscale,
+        coordinateSystem ?? defaultCoordinateSystem,
+      );
       const transformMatrix = transformMatrixFromFile.multiplyLeft(transformMatrixFromOptions);
       return transformMatrix;
     }
@@ -661,9 +644,9 @@ export default class ImageWrapper implements AbstractImageWrapper {
       return this.hasPhysicalSize() ? 'µm' : null;
     }
     if ('multiscales' in metadata) {
-      const axes = metadata.multiscales?.[0]?.axes ?? [];
-      const xAxis = axes.find((a: any) => (typeof a === 'string' ? a : a?.name) === 'x');
-      return (typeof xAxis === 'object' ? xAxis?.unit : null) || null;
+      const axes = getIntrinsicCoordinateSystem(metadata.multiscales?.[0])?.axes ?? [];
+      const xAxis = axes.find(a => a?.name === 'x');
+      return (typeof xAxis?.unit === 'string' ? xAxis.unit : null) || null;
     }
     return null;
   }

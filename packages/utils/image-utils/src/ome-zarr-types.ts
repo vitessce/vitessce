@@ -22,18 +22,36 @@ type Omero = {
   name?: string;
 };
 
-// See https://ngff.openmicroscopy.org/latest/#axes-md
+// Vitessce normalizes OME-NGFF metadata of every version
+// to the shape of OME-NGFF v0.6 when it is loaded.
+// See https://ngff.openmicroscopy.org/specifications/0.6/index.html#axes-md
 type Axis = {
   name: string;
   type?: string;
   unit?: string;
 };
 
+// See https://ngff.openmicroscopy.org/specifications/0.6/index.html#coordinate-systems-md
+type CoordinateSystem = {
+  name: string;
+  axes: Axis[];
+};
+
+type CoordinateTransformation = {
+  type: string;
+  input?: { name?: string; path?: string | null };
+  output?: { name?: string; path?: string | null };
+  [key: string]: unknown;
+};
+
+// See https://ngff.openmicroscopy.org/specifications/0.6/index.html#multiscales-md
 type Multiscale = {
-  datasets: { path: string }[];
-  axes?: string[] | Axis[];
+  name?: string;
+  coordinateSystems: CoordinateSystem[];
+  datasets: { path: string; coordinateTransformations: CoordinateTransformation[] }[];
+  coordinateTransformations?: CoordinateTransformation[];
+  // OME-NGFF v0.4 and earlier (kept to identify SpatialData's format).
   version?: string;
-  coordinateTransformations?: object[]; // TODO: stricter type
 };
 
 type SpatialDataTempAttrs = {

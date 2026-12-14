@@ -1,0 +1,183 @@
+{
+  "zarr_format": 3,
+  "node_type": "group",
+  "attributes": {
+    "ome": {
+      "version": "0.6",
+      "multiscales": [
+        {
+          "name": "blobs",
+          "coordinateSystems": [
+            {
+              "name": "physical",
+              "axes": [
+                {
+                  "name": "c",
+                  "type": "channel"
+                },
+                {
+                  "name": "y",
+                  "type": "space",
+                  "unit": "micrometer"
+                },
+                {
+                  "name": "x",
+                  "type": "space",
+                  "unit": "micrometer"
+                }
+              ]
+            },
+            {
+              "name": "global",
+              "axes": [
+                {
+                  "name": "c",
+                  "type": "channel"
+                },
+                {
+                  "name": "y",
+                  "type": "space",
+                  "unit": "micrometer"
+                },
+                {
+                  "name": "x",
+                  "type": "space",
+                  "unit": "micrometer"
+                }
+              ]
+            }
+          ],
+          "datasets": [
+            {
+              "path": "s0",
+              "coordinateTransformations": [
+                {
+                  "type": "scale",
+                  "input": {
+                    "path": "s0"
+                  },
+                  "output": {
+                    "name": "physical"
+                  },
+                  "scale": [
+                    1.0,
+                    0.5,
+                    0.5
+                  ]
+                }
+              ]
+            },
+            {
+              "path": "s1",
+              "coordinateTransformations": [
+                {
+                  "type": "sequence",
+                  "input": {
+                    "path": "s1"
+                  },
+                  "output": {
+                    "name": "physical"
+                  },
+                  "transformations": [
+                    {
+                      "type": "scale",
+                      "scale": [
+                        1.0,
+                        1.0,
+                        1.0
+                      ]
+                    },
+                    {
+                      "type": "translation",
+                      "translation": [
+                        0.0,
+                        0.25,
+                        0.25
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "coordinateTransformations": [
+            {
+              "type": "sequence",
+              "input": {
+                "name": "physical"
+              },
+              "output": {
+                "name": "global"
+              },
+              "transformations": [
+                {
+                  "type": "scale",
+                  "scale": [
+                    1.0,
+                    2.0,
+                    2.0
+                  ]
+                },
+                {
+                  "type": "translation",
+                  "translation": [
+                    0.0,
+                    10.0,
+                    20.0
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "identity",
+              "input": {
+                "name": "physical"
+              },
+              "output": {
+                "name": "physical",
+                "path": "labels/cells"
+              }
+            }
+          ]
+        }
+      ],
+      "omero": {
+        "channels": [
+          {
+            "window": {
+              "start": 0.0,
+              "min": 0.0,
+              "end": 200.0,
+              "max": 255.0
+            },
+            "label": "red",
+            "color": "FF0000"
+          },
+          {
+            "window": {
+              "start": 0.0,
+              "min": 0.0,
+              "end": 200.0,
+              "max": 255.0
+            },
+            "label": "green",
+            "color": "00FF00"
+          },
+          {
+            "window": {
+              "start": 0.0,
+              "min": 0.0,
+              "end": 200.0,
+              "max": 255.0
+            },
+            "label": "blue",
+            "color": "0000FF"
+          }
+        ],
+        "rdefs": {
+          "model": "color"
+        }
+      }
+    }
+  }
+}

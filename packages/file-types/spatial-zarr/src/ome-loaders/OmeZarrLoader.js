@@ -1,9 +1,6 @@
 import {
   initializeRasterLayersAndChannels,
-  coordinateTransformationsToMatrix,
-  getNgffAxes,
   hexToRgb,
-  normalizeCoordinateTransformations,
   loadOmeZarr,
 } from '@vitessce/spatial-utils';
 import {
@@ -23,9 +20,6 @@ export default class OmeZarrLoader extends AbstractTwoStepLoader {
   }
 
   async load() {
-    // const zattrs = await this.dataSource.getJson('.zattrs', this.storeRoot);
-    const { coordinateTransformations: coordinateTransformationsFromOptions } = this.options || {};
-
     // Here, we use this.storeRoot as opposed to this.dataSource.storeRoot.
     // Loader sub-classes may override this.storeRoot in their constructor
     // if their OME-Zarr image is not at the root of the store.
@@ -59,32 +53,11 @@ export default class OmeZarrLoader extends AbstractTwoStepLoader {
       log.error('Multiscales array must exist and have at least one element');
     }
 
-    const {
-      datasets,
-      coordinateTransformations: coordinateTransformationsFromFile,
-      name: imageName,
-    } = multiscales[0];
+    const { name: imageName } = multiscales[0];
 
-    // Axes in v0.4 format.
-    const axes = getNgffAxes(multiscales[0].axes);
-
-    // SpatialData uses the new coordinateTransformations spec.
-    // Reference: https://github.com/ome/ngff/pull/138
-
-    // This new spec is very flexible, so here we will attepmpt to convert it back to the old spec.
-    const normCoordinateTransformationsFromFile = normalizeCoordinateTransformations(
-      coordinateTransformationsFromFile, datasets,
-    );
-
-    const transformMatrixFromOptions = coordinateTransformationsToMatrix(
-      coordinateTransformationsFromOptions, axes,
-    );
-    const transformMatrixFromFile = coordinateTransformationsToMatrix(
-      normCoordinateTransformationsFromFile, axes,
-    );
-
-    const transformMatrix = transformMatrixFromFile.multiplyLeft(transformMatrixFromOptions);
-
+    // Combines the coordinate transformations from the file
+    // (to the target coordinate system) and from the options.
+    const transformMatrix = imageWrapper.getModelMatrix();
 
     const filterSelection = (sel) => {
       // Remove selection keys for which there is no dimension.
