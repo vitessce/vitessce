@@ -774,11 +774,12 @@ export function useInitialCoordination(parameters, coordinationScopes, coordinat
  * @param {string[]} parameters Array of coordination types.
  * @param {object} coordinationScopes Mapping of coordination types
  * to scope names.
- * @param {object} coordinationValues Mapping of coordination types to
+ * @param {object} [coordinationValues] Mapping of coordination types to
  * values which the view defines directly. Optional.
- * @param {string} viewUid The view of interest. Optional, but required for
+ * @param {string} [viewUid] The view of interest. Optional, but required for
  * setter functions to be able to write back to view-level coordinationValues.
- * @returns {array} Returns a tuple [values, setters]
+ * @returns {[Record<string, any>, Record<string, (value: any) => void>]}
+ * Returns a tuple [values, setters]
  * where values is an object containing all coordination values,
  * and setters is an object containing all coordination setter
  * functions for the values in `values`, named with a "set"

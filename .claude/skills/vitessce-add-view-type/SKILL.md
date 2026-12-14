@@ -16,7 +16,7 @@ pnpm run create-view line-plot
 
 Pass a kebab-case name (must match `/^[a-z][a-z0-9-]*$/`). `scripts/create-view.mjs` creates
 `packages/view-types/line-plot/` (with `package.json`, `tsconfig.json`, `vitest.config`,
-`LinePlot.js`, `LinePlotSubscriber.js`, `index.js`) **and** edits these existing files for you:
+`LinePlot.tsx`, `LinePlotSubscriber.tsx`, `index.ts`) **and** edits these existing files for you:
 
 - root `tsconfig.json` — adds the project reference
 - `packages/constants-internal/src/constants.ts` — adds the `ViewType` **and** `ViewHelpMapping` entries

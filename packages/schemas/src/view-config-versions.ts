@@ -51,25 +51,31 @@ function refineCoordinationTypes(config: AnyVersionConfig, ctx: z.RefinementCtx)
 
 // Run upgrade, then parse against the latest schema built against the registered plugins.
 export function upgradeAndParse(
-  config: any,
-  onConfigUpgrade: ((a: any, b: any) => void)|null = null,
+  config: unknown,
+  onConfigUpgrade: (
+    (prevConfig: AnyVersionConfig, nextConfig: AnyVersionConfig) => void
+  ) | null = null,
 ): z.infer<typeof latestConfigSchema> {
+  const isObject = typeof config === 'object' && config !== null;
+  const version = isObject && 'version' in config ? config.version : undefined;
   // If this is the latest schema version, then no upgrading required.
-  if (config?.version === latestConfigSchema.shape.version.value) {
+  if (version === latestConfigSchema.shape.version.value) {
     return latestConfigSchema.parse(config);
   }
   // Otherwise, do an upgrade (potentially multiple).
   // eslint-disable-next-line no-underscore-dangle
   const versions: string[] = SCHEMA_HANDLERS.map(([zodSchema]) => configSchemaToVersion(zodSchema));
-  if (versions.includes(config?.version)) {
-    const versionIndex = versions.indexOf(config.version);
+  if (typeof version === 'string' && versions.includes(version)) {
+    const versionIndex = versions.indexOf(version);
     let upgradable = SCHEMA_HANDLERS[versionIndex][0];
     SCHEMA_HANDLERS.slice(versionIndex, SCHEMA_HANDLERS.length).forEach((versionInfo) => {
       upgradable = upgradable
         .superRefine((prevConfig, ctx) => refineCoordinationTypes(
           prevConfig as AnyVersionConfig, ctx,
         ))
-        .transform((prevConfig) => {
+        .transform((parsedConfig) => {
+          // The schema of each handler parses a config of its own version.
+          const prevConfig = parsedConfig as AnyVersionConfig;
           const nextConfig = versionInfo[1](prevConfig);
           if (typeof onConfigUpgrade === 'function') {
             onConfigUpgrade(prevConfig, nextConfig);
@@ -80,7 +86,7 @@ export function upgradeAndParse(
     upgradable = upgradable.pipe(latestConfigSchema);
     return upgradable.parse(config) as z.infer<typeof latestConfigSchema>;
   }
-  if (typeof config === 'object' && !('version' in config)) {
+  if (isObject && !('version' in config)) {
     throw new Error('Missing version');
   }
   throw new Error('Config version was not recognized');

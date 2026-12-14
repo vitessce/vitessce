@@ -620,8 +620,9 @@ export function useObsSetStatsData(
  * @param {boolean} isRequired Should a warning be thrown if
  * loading is unsuccessful?
  * @param {object} matchOn Coordination values used to obtain a matching loader.
- * @returns {object} [attrs, status, urls, error]
- * where attrs is { rows, cols } object containing cell and gene names.
+ * @returns {[Record<string, any>, string, object[] | undefined, Error | null]}
+ * [attrs, status, urls, error]
+ * where attrs is { obsIndex, featureIndex } object containing cell and gene names.
  */
 export function useObsFeatureMatrixIndices(
   loaders, dataset, isRequired, matchOn,

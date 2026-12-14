@@ -503,8 +503,9 @@ export default defineConfig([
     rules: {
       // Allow importing js/ts files without extension
       'import/no-unresolved': 'off',
+      // Use real types or unknown instead of any.
+      '@typescript-eslint/no-explicit-any': 'error',
       // Keep the severities of the typescript-eslint v5 recommended config.
-      '@typescript-eslint/no-explicit-any': 'warn',
       '@typescript-eslint/no-unused-vars': ['warn', { caughtErrors: 'none' }],
       '@typescript-eslint/no-non-null-assertion': 'warn',
       '@typescript-eslint/no-inferrable-types': 'error',

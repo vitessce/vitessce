@@ -171,7 +171,7 @@ export function getInitialCoordinationScopeName(
   return `${prefix}${i === null ? 0 : i}`;
 }
 
-const identityFunc = ((d: any) => d);
+type NestedMap<Leaf> = Map<unknown, Leaf | NestedMap<Leaf>>;
 
 /**
  * Convert a (potentially nested) InternMap or Map
@@ -183,28 +183,28 @@ const identityFunc = ((d: any) => d);
  * @param aggFunc Optionally, an aggregation function to apply to leaves.
  * @returns The flattened array.
  */
-export function unnestMap(
-  map: Map<any, any>,
+export function unnestMap<Leaf>(
+  map: NestedMap<Leaf>,
   keys: string[],
-  aggFunc?: ((d: any) => any),
-): object[] {
+  aggFunc?: ((leaf: Leaf) => unknown),
+): Record<string, unknown>[] {
   if (keys.length < 2) {
     throw new Error('Insufficient number of keys passed to flattenInternMap');
   }
-  const aggFuncToUse = (!aggFunc ? identityFunc : aggFunc);
-  return Array.from(map.entries()).flatMap(([k, v]) => {
+  const aggFuncToUse = aggFunc ?? ((leaf: Leaf) => leaf);
+  return Array.from(map.entries()).flatMap(([k, v]): Record<string, unknown>[] => {
     if (v instanceof Map) {
       const keysWithoutFirst = [...keys];
       keysWithoutFirst.splice(0, 1);
-      return unnestMap(v, keysWithoutFirst, aggFuncToUse).map(childObj => ({
+      return unnestMap<Leaf>(v, keysWithoutFirst, aggFuncToUse).map(childObj => ({
         [keys[0]]: k,
         ...childObj,
       }));
     }
-    return {
+    return [{
       [keys[0]]: k,
       [keys[1]]: aggFuncToUse(v),
-    };
+    }];
   });
 }
 

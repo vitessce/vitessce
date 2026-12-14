@@ -89,13 +89,13 @@ type TreeNode = TreeNodeLeaf
  * during recursion.
  * @returns {object} The updated node.
  */
-export function nodeTransform(
+export function nodeTransform<MatchingNode extends TreeNode, TransformedNode>(
   node: TreeNode,
-  predicate: (a: TreeNode, b?: any) => boolean,
-  transform: (a: any, b?: any) => any,
+  predicate: (node: TreeNode, path: string[]) => node is MatchingNode,
+  transform: (node: MatchingNode, path: string[]) => TransformedNode,
   transformedPaths: Array<string[]>,
   currPath: string[] | null = null,
-): TreeNode {
+): TreeNode | TransformedNode {
   let newPath: string[];
   if (!currPath) {
     newPath = [node.name];
@@ -109,7 +109,7 @@ export function nodeTransform(
   if ('children' in node) {
     return {
       ...node,
-      children: node.children.map((child: TreeNode): TreeNode => nodeTransform(
+      children: node.children.map(child => nodeTransform(
         child, predicate, transform, transformedPaths, newPath.concat([child.name]),
       )),
     } as TreeNodeNonLeafProbabilistic;
@@ -127,7 +127,7 @@ export const obsSetsSchema = z.union([cellSets3, cellSets2])
       version: '0.1.3',
       tree: v.tree.map(levelZeroNode => nodeTransform(
         levelZeroNode,
-        (n: TreeNode) => !('children' in n) && Array.isArray(n.set),
+        (n: TreeNode): n is TreeNodeLeaf => !('children' in n) && Array.isArray(n.set),
         (n: TreeNodeLeaf) => ({ ...n, set: n.set.map((itemId: string) => ([itemId, null])) }),
         [],
       ) as TreeNodeNonLeafProbabilistic),

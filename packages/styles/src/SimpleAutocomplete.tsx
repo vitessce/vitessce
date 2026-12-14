@@ -5,20 +5,20 @@ import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import { makeStyles } from 'tss-react/mui';
 
-export interface AutocompleteItem {
+export interface AutocompleteItem<Data = unknown> {
   label: string;
-  data: any; // Additional data can be included as needed
+  data: Data; // Additional data can be included as needed
 }
 
-export interface SimpleAutocompleteProps {
+export interface SimpleAutocompleteProps<Data = unknown> {
   /**
    * Async function that takes a search string and returns matching items.
    */
-  getMatches: (inputValue: string) => Promise<AutocompleteItem[]>;
+  getMatches: (inputValue: string) => Promise<AutocompleteItem<Data>[]>;
   /**
    * Callback fired when the user selects an item from the dropdown.
    */
-  onChange: (item: AutocompleteItem | null) => void;
+  onChange: (item: AutocompleteItem<Data> | null) => void;
   /**
    * Label for the text input.
    */
@@ -26,12 +26,12 @@ export interface SimpleAutocompleteProps {
   /**
    * Function to get the label for an option, used in rendering the dropdown.
    */
-  getItemLabel?: (option: AutocompleteItem) => string;
+  getItemLabel?: (option: AutocompleteItem<Data>) => string;
   /**
    * The currently-selected item. If provided (including null),
    * the autocomplete is controlled. Otherwise, it is uncontrolled.
    */
-  value?: AutocompleteItem | null;
+  value?: AutocompleteItem<Data> | null;
 }
 
 const LIST_ROW_HEIGHT = 48;
@@ -47,7 +47,14 @@ const useStyles = makeStyles()(() => ({
 const LISTBOX_PADDING = 8;
 
 // Each item is the array created by the renderOption function of the Autocomplete component.
-type ListRowProps = { items: any[] };
+type ListboxItem = [
+  React.HTMLAttributes<HTMLLIElement> & { key: React.Key },
+  AutocompleteItem,
+  (option: AutocompleteItem) => string,
+  number,
+];
+
+type ListRowProps = { items: ListboxItem[] };
 
 function ListRow(props: RowComponentProps<ListRowProps>) {
   const { items, index, style } = props;
@@ -78,7 +85,7 @@ export const VirtualizedListbox = React.forwardRef<
     children, className, style, ...other
   } = props;
 
-  const items = children as any[];
+  const items = children as ListboxItem[];
   const itemCount = items.length;
 
   // The wrapper receives the listbox props (role, ARIA, and event handlers)
@@ -111,17 +118,17 @@ export const VirtualizedListbox = React.forwardRef<
  * The caller supplies an async `getMatches` function that receives
  * the current input value and returns matching `AutocompleteItem[]`.
  */
-export function SimpleAutocomplete(props: SimpleAutocompleteProps) {
+export function SimpleAutocomplete<Data = unknown>(props: SimpleAutocompleteProps<Data>) {
   const {
     getMatches,
     onChange,
     textInputLabel = 'Enter a gene',
-    getItemLabel = (option: AutocompleteItem) => option.label,
+    getItemLabel = (option: AutocompleteItem<Data>) => option.label,
     value: selectedItem,
   } = props;
   const { classes } = useStyles();
 
-  const [potentialItems, setPotentialItems] = useState<AutocompleteItem[]>([]);
+  const [potentialItems, setPotentialItems] = useState<AutocompleteItem<Data>[]>([]);
 
   const handleInputChange = async (
     _event: React.SyntheticEvent,
@@ -135,7 +142,7 @@ export function SimpleAutocomplete(props: SimpleAutocompleteProps) {
     setPotentialItems(results);
   };
 
-  const isItemEqual = (a: AutocompleteItem, b: AutocompleteItem) => (
+  const isItemEqual = (a: AutocompleteItem<Data>, b: AutocompleteItem<Data>) => (
     getItemLabel(a) === getItemLabel(b)
   );
   // When controlled, ensure the value is among the options

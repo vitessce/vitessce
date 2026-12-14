@@ -15,7 +15,7 @@ export default class FeatureLabelsAnndataLoader extends AbstractTwoStepLoader {
    * @returns {Promise<string[]>} A promise for the array.
    */
   async loadLabels() {
-    const { path } = this.options;
+    const { path } = /** @type {{ path: string }} */ (this.options);
     if (this.labels) {
       return this.labels;
     }
@@ -32,7 +32,7 @@ export default class FeatureLabelsAnndataLoader extends AbstractTwoStepLoader {
    * @returns {Promise<LoaderResult<FeatureLabelsData>>}
    */
   async load() {
-    const { path } = this.options;
+    const { path } = /** @type {{ path: string }} */ (this.options);
     const [featureIndex, featureLabels] = await Promise.all([
       // Pass in the obsEmbedding path,
       // to handle the MuData case where the obsIndex is located at

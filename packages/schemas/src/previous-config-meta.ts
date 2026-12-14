@@ -67,7 +67,11 @@ export type AnyVersionConfig = z.infer<typeof configSchema0_1_0>
   | z.infer<typeof configSchema1_0_17>
   | z.infer<typeof configSchema1_0_18>;
 
-export type UpgradeFunction = (config: any) => AnyVersionConfig;
+// Method syntax makes the parameter bivariant,
+// so that each upgrade function can take the config of its own version.
+export type UpgradeFunction = {
+  upgrade(config: AnyVersionConfig): AnyVersionConfig;
+}['upgrade'];
 
 export const SCHEMA_HANDLERS: [z.ZodTypeAny, UpgradeFunction][] = [
   [configSchema0_1_0, upgradeFrom0_1_0],
