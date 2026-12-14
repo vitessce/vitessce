@@ -24,4 +24,4 @@ export type DataSourceParams = {
   fileType: string;
   /** A react-query QueryClient, used for request coalescing and caching. */
   queryClient?: QueryClientLike;
-}
+};

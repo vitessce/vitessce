@@ -1,6 +1,6 @@
 {
   "name": "@vitessce/ome-tiff",
-  "version": "4.3.3",
+  "version": "4.3.4",
   "author": "HIDIVE Lab at HMS",
   "homepage": "http://vitessce.io",
   "repository": {
@@ -42,5 +42,8 @@
     "@vitessce/utils": "workspace:*",
     "d3-array": "catalog:",
     "lodash-es": "catalog:"
+  },
+  "devDependencies": {
+    "@vitessce/types": "workspace:*"
   }
 }

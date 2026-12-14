@@ -139,6 +139,7 @@ function generateNeuroglancerSorgerOnDemandLoadingConfig() {
             obsHighlight: null,
             obsColorEncoding: 'cellSetSelection',
             obsSetColor: cellTypeColors,
+            spatialLayerOpacityUnselected: 0,
           },
         ]),
       },

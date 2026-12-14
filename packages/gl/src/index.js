@@ -8,7 +8,7 @@ export { default as HeatmapCompositeTextLayer } from './HeatmapCompositeTextLaye
 export { default as PaddedExpressionHeatmapBitmapLayer } from './PaddedExpressionHeatmapBitmapLayer.js';
 
 export {
-  GLSL_COLORMAPS, GLSL_COLORMAP_DEFAULT, DEFAULT_GL_OPTIONS, SELECTION_TYPE,
+  GLSL_COLORMAPS, GLSL_COLORMAP_DEFAULT, SELECTION_TYPE,
 } from './constants.js';
 export { colormaps } from './glsl/index.js';
 
@@ -16,10 +16,12 @@ export { colormaps } from './glsl/index.js';
 export { default as ScaledExpressionExtension } from './ScaledExpressionExtension/index.js';
 export { default as SelectionExtension } from './SelectionExtension/index.js';
 export { default as BitmaskLayer } from './BitmaskLayer.js';
+export { NUM_CHANNELS as BITMASK_MAX_CHANNELS } from './bitmask-layer-shaders.js';
 export { default as BitmaskLayerBeta } from './BitmaskLayerBeta.js';
 export { default as ContourLayerWithText } from './ContourLayerWithText.js';
 export { default as AnnotationLayer } from './AnnotationLayer.js';
 export { default as SpotLayer } from './SpotLayer.js';
+export { default as ScaleBarLayer } from './ScaleBarLayer.js';
 
 export { default as ToolMenu, IconTool, IconButton } from './ToolMenu.js';
 export {

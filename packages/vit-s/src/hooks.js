@@ -155,11 +155,25 @@ export function useDeckCanvasSize() {
   // On new grid resize counts, re-compute the DeckGL canvas
   // width/height.
   useEffect(() => {
-    if (!deckRef.current) return;
-    const { canvas } = deckRef.current.deck;
-    const canvasRect = canvas.getBoundingClientRect();
-    setHeight(canvasRect.height);
-    setWidth(canvasRect.width);
+    const deck = deckRef.current?.deck;
+    // deck.gl creates its device (and sets deck.canvas) asynchronously,
+    // but the canvas element passed by the React component is available immediately.
+    const canvas = deck?.getCanvas() ?? deck?.props.canvas;
+    if (!canvas) return undefined;
+    function measure() {
+      const canvasRect = canvas.getBoundingClientRect();
+      setHeight(canvasRect.height);
+      setWidth(canvasRect.width);
+    }
+    measure();
+    if (typeof ResizeObserver === 'undefined') {
+      return undefined;
+    }
+    // deck.gl only applies the canvas CSS size once its device has been created,
+    // so the size measured above can be the default canvas size (300x150).
+    const observer = new ResizeObserver(measure);
+    observer.observe(canvas);
+    return () => observer.disconnect();
   }, [resizeCount]);
 
   return [width, height, deckRef];

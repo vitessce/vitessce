@@ -166,6 +166,7 @@ function generateNeuroglancerTissueClasses() {
           {
             obsType: 'cell',
             spatialChannelVisible: true,
+            spatialLayerOpacityUnselected: 0,
           },
         ]),
       },
