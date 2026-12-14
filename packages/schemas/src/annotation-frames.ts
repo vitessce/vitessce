@@ -77,6 +77,8 @@ export const annotationShapeObj = z.discriminatedUnion('type', [
   polylineShapeObj,
 ]);
 
+export type AnnotationShape = z.infer<typeof annotationShapeObj>;
+
 export const annotationShapesArray = z.array(annotationShapeObj);
 
 export const annotationFrameObj = z.object({

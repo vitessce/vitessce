@@ -1,22 +1,24 @@
 import { describe, it, expect, vi } from 'vitest';
 import { quadtree } from 'd3-quadtree';
 import SelectionLayer from './SelectionLayer.js';
+import type { ObsLayer } from './SelectionLayer.js';
 
-function makeObsLayer(points) {
-  const getObsCoords = i => points[i];
+type Point = ArrayLike<number>;
+
+function makeObsLayer(points: Point[]) {
   return {
-    getObsCoords,
+    getObsCoords: (i: number) => points[i],
     obsIndex: points.map((_, i) => `cell-${i}`),
     // Like the UMAP view, store observation indices as the quadtree's data.
-    obsQuadTree: quadtree()
+    obsQuadTree: quadtree<number>()
       .x(i => points[i][0])
       .y(i => points[i][1])
       .addAll(points.map((_, i) => i)),
-    onSelect: vi.fn(),
-  };
+    onSelect: vi.fn<ObsLayer['onSelect']>(),
+  } satisfies ObsLayer;
 }
 
-function select(points, coordinates, flipY = false) {
+function select(points: Point[], coordinates: number[][][], flipY = false) {
   const obsLayer = makeObsLayer(points);
   const layer = new SelectionLayer({ id: 'test', obsLayers: [obsLayer], flipY });
   // eslint-disable-next-line no-underscore-dangle
@@ -62,7 +64,12 @@ describe('SelectionLayer polygon selection', () => {
   it('applies independent results to every layer, including layers without a quadtree', () => {
     const inside = makeObsLayer([[1, 1]]);
     const outside = makeObsLayer([[5, 5]]);
-    const missing = { obsQuadTree: null, onSelect: vi.fn() };
+    const missing = {
+      getObsCoords: () => [],
+      obsIndex: [],
+      obsQuadTree: null,
+      onSelect: vi.fn<ObsLayer['onSelect']>(),
+    } satisfies ObsLayer;
     const layer = new SelectionLayer({ id: 'test', obsLayers: [inside, outside, missing] });
     // eslint-disable-next-line no-underscore-dangle
     layer._selectPolygonObjects([[[0, 0], [2, 0], [2, 2], [0, 2], [0, 0]]]);

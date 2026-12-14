@@ -122,6 +122,9 @@ catalogs:
     '@types/d3-shape':
       specifier: ^3.1.0
       version: 3.2.0
+    '@types/geojson':
+      specifier: ^7946.0.16
+      version: 7946.0.16
     '@types/lodash-es':
       specifier: ^4.17.12
       version: 4.17.12
@@ -1073,6 +1076,12 @@ importers:
       '@turf/union':
         specifier: catalog:turf
         version: 7.2.0
+      '@types/d3-quadtree':
+        specifier: 'catalog:'
+        version: 3.0.6
+      '@types/geojson':
+        specifier: 'catalog:'
+        version: 7946.0.16
       '@vitessce/constants-internal':
         specifier: workspace:*
         version: link:../constants-internal
@@ -1082,6 +1091,9 @@ importers:
       '@vitessce/icons':
         specifier: workspace:*
         version: link:../icons
+      '@vitessce/schemas':
+        specifier: workspace:*
+        version: link:../schemas
       '@vitessce/styles':
         specifier: workspace:*
         version: link:../styles
@@ -1104,9 +1116,6 @@ importers:
       '@types/d3-array':
         specifier: 'catalog:'
         version: 3.2.1
-      '@types/d3-quadtree':
-        specifier: 'catalog:'
-        version: 3.0.6
       '@types/lodash-es':
         specifier: 'catalog:'
         version: 4.17.12

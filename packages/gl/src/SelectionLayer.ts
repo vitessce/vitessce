@@ -3,6 +3,8 @@
 // File adopted from nebula.gl's SelectionLayer
 // https://github.com/uber/nebula.gl/blob/8e9c2ec8d7cf4ca7050909ed826eb847d5e2cd9c/modules/layers/src/layers/selection-layer.js
 import { CompositeLayer } from '@deck.gl/core';
+import type { DefaultProps } from '@deck.gl/core';
+import type { Quadtree, QuadtreeLeaf } from 'd3-quadtree';
 import { polygon as turfPolygon } from '@turf/helpers';
 import { booleanPointInPolygon } from '@turf/boolean-point-in-polygon';
 import { ScatterplotLayer } from '@deck.gl/layers';
@@ -10,6 +12,13 @@ import {
   EditableGeoJsonLayer,
   DrawPolygonByDraggingMode,
   ViewMode,
+} from '@deck.gl-community/editable-layers';
+import type {
+  ClickEvent,
+  EditAction,
+  EditableGeoJsonLayerProps,
+  ModeProps,
+  SimpleFeatureCollection,
 } from '@deck.gl-community/editable-layers';
 import { SELECTION_TYPE } from './constants.js';
 import { runSelectionWithBusySignal } from './selection-busy.js';
@@ -19,22 +28,48 @@ const EDIT_TYPE_CLEAR = 'clearFeatures';
 
 class ClickableDrawPolygonByDraggingMode extends DrawPolygonByDraggingMode {
   // eslint-disable-next-line class-methods-use-this
-  handleClick(event, props) {
-    props.onEdit({ editType: EDIT_TYPE_CLEAR });
+  handleClick(event: ClickEvent, props: ModeProps<SimpleFeatureCollection>) {
+    props.onEdit({ editType: EDIT_TYPE_CLEAR, updatedData: props.data, editContext: null });
   }
 }
 
-const MODE_MAP = {
+const MODE_MAP: Record<string, typeof ClickableDrawPolygonByDraggingMode> = {
   [SELECTION_TYPE.POLYGON]: ClickableDrawPolygonByDraggingMode,
 };
 
-const defaultProps = {
+/** An observation layer that a drawn selection can select from. */
+export type ObsLayer = {
+  getObsCoords: (obsI: number) => ArrayLike<number>;
+  obsIndex: string[];
+  // The quadtree data are observation indices.
+  obsQuadTree?: Pick<Quadtree<number>, 'visit'> | null;
+  onSelect: (obsIds: string[]) => void;
+};
+
+type _SelectionLayerProps = {
+  obsLayers: ObsLayer[];
+  flipY?: boolean;
+  selectionType?: string | null;
+  onSelectionBusy?: ((isBusy: boolean) => void) | null;
+  layerIds?: string[];
+  onSelect?: (info: { pickingInfos: unknown[] }) => void;
+  // Not in the editable-layers types, but passed through as with nebula.gl.
+  getTentativeLineDashArray?: () => number[];
+};
+// Props of the editable layer that this layer sets itself are omitted.
+type PassThroughProps = Partial<Omit<
+  EditableGeoJsonLayerProps<SimpleFeatureCollection>,
+  'data' | 'mode' | 'onEdit' | 'selectedFeatureIndexes'
+>>;
+export type SelectionLayerProps = _SelectionLayerProps & PassThroughProps;
+
+const defaultProps: DefaultProps<_SelectionLayerProps> = {
   layerIds: [],
-  onSelect: () => {},
+  onSelect: { type: 'function', value: () => undefined },
   onSelectionBusy: null,
 };
 
-const EMPTY_DATA = {
+const EMPTY_DATA: SimpleFeatureCollection = {
   type: 'FeatureCollection',
   features: [],
 };
@@ -69,8 +104,13 @@ const PASS_THROUGH_PROPS = [
   'modeHandlers',
 ];
 
-export default class SelectionLayer extends CompositeLayer {
-  _selectPolygonObjects(coordinates) {
+export default class SelectionLayer
+  extends CompositeLayer<Required<_SelectionLayerProps> & PassThroughProps> {
+  static layerName = 'SelectionLayer';
+
+  static defaultProps = defaultProps;
+
+  _selectPolygonObjects(coordinates: number[][][]) {
     const {
       flipY,
       obsLayers,
@@ -107,7 +147,7 @@ export default class SelectionLayer extends CompositeLayer {
 
       // Create an array to store the results.
       // Clear the array before checking each new layer.
-      const pickingIds = [];
+      const pickingIds: string[] = [];
 
       // It is possible for a layer to not have an obsQuadTree,
       // for example if the layer is a segmentation bitmask without associated
@@ -122,10 +162,10 @@ export default class SelectionLayer extends CompositeLayer {
 
         // Check if this is a leaf node.
         if (!node.length) {
-          let current = node;
+          let current: QuadtreeLeaf<number> | undefined = node;
           while (current) {
-            const [x, y] = getObsCoords(current.data);
-            if (booleanPointInPolygon([x, y], selectedPolygon)) {
+            const coords = getObsCoords(current.data);
+            if (booleanPointInPolygon([coords[0], coords[1]], selectedPolygon)) {
               pickingIds.push(obsIndex[current.data]);
             }
             current = current.next;
@@ -149,11 +189,13 @@ export default class SelectionLayer extends CompositeLayer {
   }
 
   renderLayers() {
-    const mode = MODE_MAP[this.props.selectionType] || ViewMode;
+    const { selectionType } = this.props;
+    const mode = (selectionType && MODE_MAP[selectionType]) || ViewMode;
 
-    const inheritedProps = {};
+    const { props }: { props: Record<string, unknown> } = this;
+    const inheritedProps: Record<string, unknown> = {};
     PASS_THROUGH_PROPS.forEach((p) => {
-      if (this.props[p] !== undefined) inheritedProps[p] = this.props[p];
+      if (props[p] !== undefined) inheritedProps[p] = props[p];
     });
     const layers = [
       new EditableGeoJsonLayer(
@@ -163,13 +205,16 @@ export default class SelectionLayer extends CompositeLayer {
           mode,
           selectedFeatureIndexes: [],
           data: EMPTY_DATA,
-          onEdit: ({ updatedData, editType }) => {
+          onEdit: ({ updatedData, editType }: EditAction<SimpleFeatureCollection>) => {
             const { onSelectionBusy } = this.props;
             if (editType === EDIT_TYPE_ADD) {
-              const { coordinates } = updatedData.features[0].geometry;
-              runSelectionWithBusySignal(
-                onSelectionBusy, () => this._selectPolygonObjects(coordinates),
-              );
+              const { geometry } = updatedData.features[0];
+              if (geometry.type === 'Polygon') {
+                const { coordinates } = geometry;
+                runSelectionWithBusySignal(
+                  onSelectionBusy, () => this._selectPolygonObjects(coordinates),
+                );
+              }
             } else if (editType === EDIT_TYPE_CLEAR) {
               // We want to select an empty array to clear any previous selection.
               runSelectionWithBusySignal(onSelectionBusy, () => this._selectEmpty());
@@ -201,6 +246,3 @@ export default class SelectionLayer extends CompositeLayer {
     return layers;
   }
 }
-
-SelectionLayer.layerName = 'SelectionLayer';
-SelectionLayer.defaultProps = defaultProps;

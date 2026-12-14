@@ -1,13 +1,21 @@
 /* eslint-disable import/no-extraneous-dependencies */
 import { Layer, project32, picking } from '@deck.gl/core';
+import type { DefaultProps, UpdateParameters } from '@deck.gl/core';
+import type { Device, SamplerProps, Texture } from '@luma.gl/core';
+import type { Model } from '@luma.gl/engine';
+import type { ShaderModule } from '@luma.gl/shadertools';
 import { XRLayer } from '@hms-dbmi/viv';
 import {
   fs, vs, bitmaskModule, NUM_CHANNELS,
 } from './bitmask-layer-shaders.js';
 import { GLSL_COLORMAPS, GLSL_COLORMAP_DEFAULT } from './constants.js';
 
+// Viv declares the static defaultProps of XRLayer with the literal types of its
+// values (such as a null colormap), which the defaults of subclasses cannot match.
+export const XRLayerBase: { new (...propObjects: object[]): XRLayer } = XRLayer;
+
 // Nearest for integer data, clamp to edge to remove tile artifacts.
-export const NEAREST_SAMPLER = {
+export const NEAREST_SAMPLER: SamplerProps = {
   minFilter: 'nearest',
   magFilter: 'nearest',
   addressModeU: 'clamp-to-edge',
@@ -20,7 +28,9 @@ export const NEAREST_SAMPLER = {
  * @param device The luma.gl device.
  * @returns The luma.gl texture.
  */
-export function createFloatTexture(device: Record<string, unknown>, data: ArrayLike<number>, width: number, height: number): Record<string, unknown> {
+export function createFloatTexture(
+  device: Device, data: ArrayLike<number>, width: number, height: number,
+): Texture {
   return device.createTexture({
     width,
     height,
@@ -37,7 +47,11 @@ export function createFloatTexture(device: Record<string, unknown>, data: ArrayL
  * @param numChannels The number of channel textures in the shaders.
  * @returns The merged shaders.
  */
-export function getXRLayerSubclassShaders(layer: Record<string, unknown>, { modules, ...shaders }: Record<string, unknown>, numChannels: number): Record<string, unknown> {
+export function getXRLayerSubclassShaders(
+  layer: Layer,
+  { modules, ...shaders }: { vs: string; fs: string; modules: ShaderModule[] },
+  numChannels: number,
+) {
   // Skip XRLayer.getShaders, which would add Viv's shaders.
   return Layer.prototype.getShaders.call(layer, {
     ...shaders,
@@ -48,7 +62,7 @@ export function getXRLayerSubclassShaders(layer: Record<string, unknown>, { modu
   });
 }
 
-function padWithDefault(arr, defaultValue, padWidth) {
+export function padWithDefault<T>(arr: T[], defaultValue: T, padWidth: number): T[] {
   const newArr = [...arr];
   for (let i = 0; i < padWidth; i += 1) {
     newArr.push(defaultValue);
@@ -56,59 +70,52 @@ function padWithDefault(arr, defaultValue, padWidth) {
   return newArr;
 }
 
+type BitmaskLayerProps = {
+  channelsVisible: boolean[];
+  hoveredCell?: number | null;
+  // RGB colors, one byte per component, in a texture of cellTexWidth x cellTexHeight.
+  cellColorData?: Uint8Array | null;
+  cellTexWidth: number;
+  cellTexHeight: number;
+  colormap?: string;
+  colorScaleLo: number;
+  colorScaleHi: number;
+  isExpressionMode: boolean;
+  expressionData?: ArrayLike<number> | null;
+};
+
+export type BitmaskLayerState = {
+  // Set by XRLayer.
+  textures?: unknown;
+  model?: Model;
+};
+
 const defaultProps = {
-  hoveredCell: { type: 'number', value: null, compare: true },
+  hoveredCell: null,
   // We do not want to deep-compare cellColorData,
   // as it is potentially a TypedArray with millions of elements.
   // For `compare`: "if a number is supplied, indicates the maximum depth to deep-compare,
   // where 0 is shallow comparison and -1 is infinite depth. true is equivalent to 1."
   // Reference: https://deck.gl/docs/developer-guide/custom-layers/prop-types#array
   cellColorData: { type: 'object', value: null, compare: 0 },
-  colormap: { type: 'string', value: GLSL_COLORMAP_DEFAULT, compare: true },
+  colormap: GLSL_COLORMAP_DEFAULT,
   // Same as with cellColorData, we do not want to deep-compare expressionData.
   expressionData: { type: 'object', value: null, compare: 0 },
-};
+} satisfies DefaultProps<BitmaskLayerProps>;
 
 /**
  * A BitmapLayer that performs aggregation in the fragment shader,
  * and renders its texture from a Uint8Array rather than an ImageData.
  */
-export default class BitmaskLayer extends XRLayer {
-  static BitmaskLayer: {
-    hoveredCell: { type: string; value: null; compare: boolean; };
-    // We do not want to deep-compare cellColorData,
-    // as it is potentially a TypedArray with millions of elements.
-    // For `compare`: "if a number is supplied, indicates the maximum depth to deep-compare,
-    // where 0 is shallow comparison and -1 is infinite depth. true is equivalent to 1."
-    // Reference: https://deck.gl/docs/developer-guide/custom-layers/prop-types#array
-    cellColorData: { type: string; value: null; compare: number; }; colormap: { type: string; value: string; compare: boolean; };
-    // Same as with cellColorData, we do not want to deep-compare expressionData.
-    expressionData: { type: string; value: null; compare: number; };
-  };
+export default class BitmaskLayer extends XRLayerBase {
+  static layerName = 'BitmaskLayer';
 
-  static BitmaskLayer: {
-    hoveredCell: { type: string; value: null; compare: boolean; };
-    // We do not want to deep-compare cellColorData,
-    // as it is potentially a TypedArray with millions of elements.
-    // For `compare`: "if a number is supplied, indicates the maximum depth to deep-compare,
-    // where 0 is shallow comparison and -1 is infinite depth. true is equivalent to 1."
-    // Reference: https://deck.gl/docs/developer-guide/custom-layers/prop-types#array
-    cellColorData: { type: string; value: null; compare: number; }; colormap: { type: string; value: string; compare: boolean; };
-    // Same as with cellColorData, we do not want to deep-compare expressionData.
-    expressionData: { type: string; value: null; compare: number; };
-  };
+  static defaultProps = defaultProps;
 
-  static BitmaskLayer: {
-    hoveredCell: { type: string; value: null; compare: boolean; };
-    // We do not want to deep-compare cellColorData,
-    // as it is potentially a TypedArray with millions of elements.
-    // For `compare`: "if a number is supplied, indicates the maximum depth to deep-compare,
-    // where 0 is shallow comparison and -1 is infinite depth. true is equivalent to 1."
-    // Reference: https://deck.gl/docs/developer-guide/custom-layers/prop-types#array
-    cellColorData: { type: string; value: null; compare: number; }; colormap: { type: string; value: string; compare: boolean; };
-    // Same as with cellColorData, we do not want to deep-compare expressionData.
-    expressionData: { type: string; value: null; compare: number; };
-  };
+  // Viv types the props and state of XRLayer as any.
+  declare props: Layer<Required<BitmaskLayerProps>>['props'];
+
+  declare state: BitmaskLayerState & { colorTex?: Texture | null; expressionTex?: Texture };
 
   // eslint-disable-next-line class-methods-use-this
   getNumChannels() {
@@ -119,7 +126,9 @@ export default class BitmaskLayer extends XRLayer {
     return getXRLayerSubclassShaders(this, { fs, vs, modules: [bitmaskModule] }, NUM_CHANNELS);
   }
 
-  updateState({ props, oldProps, changeFlags }) {
+  updateState(
+    { props, oldProps, changeFlags }: UpdateParameters<Layer<Required<BitmaskLayerProps>>>,
+  ) {
     super.updateState({ props, oldProps, changeFlags });
     // Check the cellColorData to determine whether
     // to update the texture.
@@ -200,9 +209,7 @@ export default class BitmaskLayer extends XRLayer {
   /**
    * This function creates textures from the data
    */
-  dataToTexture(data, width, height) {
+  dataToTexture(data: ArrayLike<number>, width: number, height: number) {
     return createFloatTexture(this.context.device, data, width, height);
   }
 }
-BitmaskLayer.layerName = 'BitmaskLayer';
-BitmaskLayer.defaultProps = defaultProps;

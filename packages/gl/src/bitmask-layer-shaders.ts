@@ -1,3 +1,4 @@
+import type { ShaderModule } from '@luma.gl/shadertools'; // eslint-disable-line import/no-extraneous-dependencies
 import { colormaps, colormapFunc } from './glsl/index.js';
 
 // Number of channel textures in the fragment shader.
@@ -95,7 +96,7 @@ void main() {
 }
 `;
 
-export const bitmaskModule = {
+export const bitmaskModule: ShaderModule = {
   name: 'bitmask',
   fs: `\
 layout(std140) uniform bitmaskUniforms {

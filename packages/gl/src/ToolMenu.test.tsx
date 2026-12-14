@@ -17,5 +17,10 @@ describe('ToolMenu.js', () => {
       const { container } = render(<IconButton alt="click to recenter" />);
       expect(container.querySelectorAll('[title="click to recenter"]').length).toEqual(1);
     });
+
+    it('passes its aria-label to the button', () => {
+      const { getByRole } = render(<IconButton alt="click to recenter" aria-label="Recenter view" />);
+      expect(getByRole('button').getAttribute('aria-label')).toEqual('Recenter view');
+    });
   });
 });

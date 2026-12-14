@@ -1,6 +1,8 @@
 /* eslint-disable no-underscore-dangle */
-import { COORDINATE_SYSTEM, CompositeLayer } from '@deck.gl/core'; // eslint-disable-line import/no-extraneous-dependencies
-import { TextLayer } from '@deck.gl/layers'; // eslint-disable-line import/no-extraneous-dependencies
+/* eslint-disable import/no-extraneous-dependencies */
+import { COORDINATE_SYSTEM, CompositeLayer } from '@deck.gl/core';
+import { TextLayer } from '@deck.gl/layers';
+import type { Theme } from '@vitessce/utils';
 import {
   AXIS_LABEL_TEXT_SIZE,
   AXIS_TITLE_TEXT_SIZE,
@@ -10,7 +12,42 @@ import {
   COLOR_BAR_SIZE,
 } from './heatmap-constants.js';
 
-export default class HeatmapCompositeTextLayer extends CompositeLayer {
+// A label and its index along the axis.
+type LabelDatum = [number, string];
+type TitleDatum = { title: string };
+
+type HeatmapCompositeTextLayerProps = {
+  axis: 'left' | 'top' | 'corner';
+  theme: Theme;
+  axisTopLabelData: LabelDatum[];
+  axisLeftLabelData: LabelDatum[];
+  cellColorLabelsData?: LabelDatum[];
+  axisTopTitle: string;
+  axisLeftTitle: string;
+  targetX: number;
+  targetY: number;
+  scaleFactor: number;
+  matrixLeft: number;
+  matrixTop: number;
+  matrixWidth: number;
+  matrixHeight: number;
+  width: number;
+  height: number;
+  viewWidth: number;
+  viewHeight: number;
+  cellWidth: number;
+  cellHeight: number;
+  axisOffsetTop: number;
+  axisOffsetLeft: number;
+  hideTopLabels: boolean;
+  hideLeftLabels: boolean;
+  transpose: boolean;
+};
+
+export default class HeatmapCompositeTextLayer
+  extends CompositeLayer<HeatmapCompositeTextLayerProps> {
+  static layerName = 'HeatmapCompositeTextLayer';
+
   _renderAxisTopLayers() {
     const {
       axisTopLabelData, matrixLeft, width, matrixWidth, viewWidth, theme,
@@ -20,7 +57,7 @@ export default class HeatmapCompositeTextLayer extends CompositeLayer {
     const showAxisTopLabels = cellWidth >= AXIS_LABEL_TEXT_SIZE;
     const axisLabelTop = targetY + (axisOffsetTop - AXIS_MARGIN) / 2 / scaleFactor;
     return hideTopLabels ? [] : [
-      new TextLayer({
+      new TextLayer<LabelDatum>({
         id: 'axisTopLabels',
         coordinateSystem: COORDINATE_SYSTEM.CARTESIAN,
         data: axisTopLabelData,
@@ -37,7 +74,7 @@ export default class HeatmapCompositeTextLayer extends CompositeLayer {
           getColor: [theme],
         },
       }),
-      new TextLayer({
+      new TextLayer<TitleDatum>({
         id: 'axisTopTitle',
         coordinateSystem: COORDINATE_SYSTEM.CARTESIAN,
         data: [{ title: axisTopTitle }],
@@ -63,8 +100,9 @@ export default class HeatmapCompositeTextLayer extends CompositeLayer {
     } = this.props;
     const axisLabelTop = targetY + (axisOffsetTop - AXIS_MARGIN) / 2 / scaleFactor;
     const axisLabelLeft = targetX + (axisOffsetLeft - AXIS_MARGIN) / 2 / scaleFactor;
-    return cellColorLabelsData.map(data => (
-      new TextLayer({
+    const numCellColorLabels = cellColorLabelsData?.length ?? 0;
+    return (cellColorLabelsData ?? []).map(data => (
+      new TextLayer<LabelDatum>({
         id: `cellColorLabel-${data[0]}`,
         coordinateSystem: COORDINATE_SYSTEM.CARTESIAN,
         data: [data],
@@ -77,12 +115,12 @@ export default class HeatmapCompositeTextLayer extends CompositeLayer {
           (transpose
             ? axisLabelLeft
             : targetX
-              + ((-cellColorLabelsData.length + d[0] * 2) * COLOR_BAR_SIZE + AXIS_MARGIN)
+              + ((-numCellColorLabels + d[0] * 2) * COLOR_BAR_SIZE + AXIS_MARGIN)
               / 2 / scaleFactor
           ),
           (transpose
             ? targetY
-              + ((-cellColorLabelsData.length + d[0] * 2) * COLOR_BAR_SIZE + AXIS_MARGIN)
+              + ((-numCellColorLabels + d[0] * 2) * COLOR_BAR_SIZE + AXIS_MARGIN)
               / 2 / scaleFactor
             : axisLabelTop
           ),
@@ -102,7 +140,7 @@ export default class HeatmapCompositeTextLayer extends CompositeLayer {
     const showAxisLeftLabels = cellHeight >= AXIS_LABEL_TEXT_SIZE;
     const axisLabelLeft = targetX + (axisOffsetLeft - AXIS_MARGIN) / 2 / scaleFactor;
     return hideLeftLabels ? [] : [
-      new TextLayer({
+      new TextLayer<LabelDatum>({
         id: 'axisLeftLabels',
         coordinateSystem: COORDINATE_SYSTEM.CARTESIAN,
         data: axisLeftLabelData,
@@ -119,7 +157,7 @@ export default class HeatmapCompositeTextLayer extends CompositeLayer {
           getColor: [theme],
         },
       }),
-      new TextLayer({
+      new TextLayer<TitleDatum>({
         id: 'axisLeftTitle',
         coordinateSystem: COORDINATE_SYSTEM.CARTESIAN,
         data: [{ title: axisLeftTitle }],
@@ -152,5 +190,3 @@ export default class HeatmapCompositeTextLayer extends CompositeLayer {
     return [];
   }
 }
-
-HeatmapCompositeTextLayer.layerName = 'HeatmapCompositeTextLayer';

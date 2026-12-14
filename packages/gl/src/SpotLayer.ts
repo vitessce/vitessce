@@ -1,4 +1,7 @@
-import { ScatterplotLayer } from '@deck.gl/layers'; // eslint-disable-line import/no-extraneous-dependencies
+/* eslint-disable import/no-extraneous-dependencies */
+import { ScatterplotLayer } from '@deck.gl/layers';
+import type { ScatterplotLayerProps } from '@deck.gl/layers';
+import type { DefaultProps } from '@deck.gl/core';
 import { log } from '@vitessce/globals';
 
 // The ScatterplotLayer fragment shader computes the distance from
@@ -26,15 +29,25 @@ layout(std140) uniform spotUniforms {
   },
 };
 
-const defaultProps = {
-  spotShape: { type: 'string', value: 'circle', compare: true },
+type _SpotLayerProps = {
+  spotShape?: 'circle' | 'square';
+};
+export type SpotLayerProps<DataT = unknown> = ScatterplotLayerProps<DataT> & _SpotLayerProps;
+
+const defaultProps: DefaultProps<SpotLayerProps> = {
+  spotShape: 'circle',
 };
 
 /**
  * A ScatterplotLayer which can render each point as
  * either a circle or a square, via the spotShape prop.
  */
-export default class SpotLayer extends ScatterplotLayer {
+export default class SpotLayer<DataT = unknown>
+  extends ScatterplotLayer<DataT, Required<_SpotLayerProps>> {
+  static layerName = 'SpotLayer';
+
+  static defaultProps = defaultProps;
+
   getShaders() {
     const shaders = super.getShaders();
     if (!shaders.fs.includes(DIST_TO_CENTER_ORIGINAL)) {
@@ -48,7 +61,7 @@ export default class SpotLayer extends ScatterplotLayer {
     };
   }
 
-  draw(opts) {
+  draw(opts: Parameters<ScatterplotLayer['draw']>[0]) {
     const { spotShape } = this.props;
     this.state.model?.shaderInputs.setProps({
       spot: { isSquare: spotShape === 'square' ? 1 : 0 },
@@ -56,6 +69,3 @@ export default class SpotLayer extends ScatterplotLayer {
     super.draw(opts);
   }
 }
-
-SpotLayer.layerName = 'SpotLayer';
-SpotLayer.defaultProps = defaultProps;

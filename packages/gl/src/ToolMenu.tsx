@@ -1,4 +1,5 @@
 import React from 'react';
+import type { ReactNode } from 'react';
 import clsx from 'clsx';
 import { PointerIconSVG, SelectLassoIconSVG } from '@vitessce/icons';
 import { makeStyles, CenterFocusStrong } from '@vitessce/styles';
@@ -68,7 +69,14 @@ const useStyles = makeStyles()(() => ({
   },
 }));
 
-export function IconTool(props) {
+type IconToolProps = {
+  alt: string;
+  onClick?: () => void;
+  isActive?: boolean;
+  children?: ReactNode;
+};
+
+export function IconTool(props: IconToolProps) {
   const {
     alt, onClick, isActive, children,
   } = props;
@@ -85,9 +93,16 @@ export function IconTool(props) {
   );
 }
 
-export function IconButton(props) {
+type IconButtonProps = {
+  alt: string;
+  onClick?: () => void;
+  children?: ReactNode;
+  'aria-label'?: string;
+};
+
+export function IconButton(props: IconButtonProps) {
   const {
-    alt, onClick, children,
+    alt, onClick, children, 'aria-label': ariaLabel,
   } = props;
   const { classes } = useStyles();
   return (
@@ -96,20 +111,28 @@ export function IconButton(props) {
       onClick={onClick}
       type="button"
       title={alt}
+      aria-label={ariaLabel}
     >
       {children}
     </button>
   );
 }
 
-export default function ToolMenu(props) {
+type ToolMenuProps = {
+  setActiveTool: (tool: string | null) => void;
+  activeTool: string | null;
+  visibleTools?: { pan?: boolean; selectLasso?: boolean; recenter?: boolean };
+  recenterOnClick?: () => void;
+};
+
+export default function ToolMenu(props: ToolMenuProps) {
   const pointerIconAltText = 'Pointer tool';
   const lassoIconAltText = 'Select lasso';
   const {
     setActiveTool,
     activeTool,
     visibleTools = { pan: true, selectLasso: true, recenter: true },
-    recenterOnClick = () => {},
+    recenterOnClick = () => undefined,
   } = props;
   const { classes } = useStyles();
 

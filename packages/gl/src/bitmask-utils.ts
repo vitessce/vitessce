@@ -4,13 +4,42 @@ import { extent, max as d3_max } from 'd3-array';
 
 import { log } from '@vitessce/globals';
 
-function normalize(arr) {
-  const [min, max] = extent(arr);
+type FeatureValues = ArrayLike<number> & Iterable<number>;
+
+/** The obsSet colors of one bitmask channel. */
+export type SetColorValues = {
+  // Map from obsId to an index into setColors.
+  setColorIndices: Map<string, number>;
+  setColors: { color: number[] }[];
+  obsIndex: string[];
+};
+
+/**
+ * Compare two arrays of per-channel values, such as typed arrays or obsIndex arrays.
+ * Channel values are equal when they are the same object,
+ * or when both are empty arrays (which may be re-created on every render).
+ * @param prevArr The previous per-channel values.
+ * @param nextArr The next per-channel values.
+ * @returns Whether the arrays are equal.
+ */
+export function isEqualShallow(prevArr: unknown, nextArr: unknown): boolean {
+  if (prevArr === nextArr) {
+    return true;
+  }
+  if (Array.isArray(prevArr) && Array.isArray(nextArr) && prevArr.length === nextArr.length) {
+    const isEmptyArray = (v: unknown) => Array.isArray(v) && v.length === 0;
+    return !prevArr.some((v, i) => (
+      v !== nextArr[i] && !(isEmptyArray(v) && isEmptyArray(nextArr[i]))
+    ));
+  }
+  return false;
+}
+
+function normalize(arr: FeatureValues): Uint8Array {
+  // Empty arrays have no extent, but then there are no values to normalize.
+  const [min = 0, max = 0] = extent(arr);
   const ratio = 255 / (max - min);
-  const data = new Uint8Array(
-    arr.map(i => Math.floor((i - min) * ratio)),
-  );
-  return data;
+  return Uint8Array.from(arr, i => Math.floor((i - min) * ratio));
 }
 
 /**
@@ -23,8 +52,12 @@ function normalize(arr) {
  * will be determined by the length of the concatenated values.
  */
 export function multiSetsToTextureData(
-  multiFeatureValues: unknown[][], multiMatrixObsIndex, setColorValues: Record<string, unknown>[], channelIsSetColorMode: boolean[], texSize: number,
-) {
+  multiFeatureValues: (FeatureValues | null | undefined)[],
+  multiMatrixObsIndex: (string[] | null)[],
+  setColorValues: (SetColorValues | null | undefined)[],
+  channelIsSetColorMode: boolean[],
+  texSize: number,
+): [Uint8Array, number, number[], Uint8Array, number, number[]] {
   let totalValuesLength = 0;
   let totalColorsLength = 0;
 
@@ -35,9 +68,10 @@ export function multiSetsToTextureData(
 
       // TODO: if we can assume values are monotonically increasing,
       // we can just use the final array value arr[-1] directly as the max.
+      const setObsIndex = setColorValues[channelIndex]?.obsIndex;
       totalValuesLength += (
-        setColorValues[channelIndex]?.obsIndex
-          ? d3_max(setColorValues[channelIndex].obsIndex.map(d => parseInt(d)))
+        setObsIndex
+          ? (d3_max(setObsIndex.map(d => parseInt(d))) ?? 0)
           : 0
       );
     } else {
@@ -45,9 +79,10 @@ export function multiSetsToTextureData(
 
       // TODO: if we can assume values are monotonically increasing,
       // we can just use the final array value arr[-1] directly as the max.
+      const matrixObsIndex = multiMatrixObsIndex[channelIndex];
       totalValuesLength += (
-        multiMatrixObsIndex[channelIndex]
-          ? d3_max(multiMatrixObsIndex[channelIndex].map(d => parseInt(d)))
+        matrixObsIndex
+          ? (d3_max(matrixObsIndex.map(d => parseInt(d))) ?? 0)
           : (multiFeatureValues[channelIndex]?.length ?? 0)
       );
     }
@@ -68,8 +103,9 @@ export function multiSetsToTextureData(
   const totalColors = new Uint8Array(texSize * colorTexHeight);
 
   // Per-channel offsets into the texture arrays.
-  const indicesOffsets = [];
-  const colorsOffsets = []; // Color offsets need to be multiplied by 3 in the shader.
+  const indicesOffsets: number[] = [];
+  // Color offsets need to be multiplied by 3 in the shader.
+  const colorsOffsets: number[] = [];
   let indexOffset = 0;
   let colorOffset = 0;
   // Iterate over the data for each channel.

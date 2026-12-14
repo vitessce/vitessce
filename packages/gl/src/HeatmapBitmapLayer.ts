@@ -1,19 +1,38 @@
 /* eslint-disable import/no-extraneous-dependencies */
 import { Layer, project32, picking } from '@deck.gl/core';
+import type { DefaultProps, LayerContext, UpdateParameters } from '@deck.gl/core';
 import { BitmapLayer } from '@deck.gl/layers';
+import type { BitmapLayerProps } from '@deck.gl/layers';
 import { Texture } from '@luma.gl/core';
 import { PIXELATED_TEXTURE_PARAMETERS, TILE_SIZE } from './heatmap-constants.js';
 import { GLSL_COLORMAPS, GLSL_COLORMAP_DEFAULT } from './constants.js';
 import { vertexShader, fragmentShader, heatmapModule } from './heatmap-bitmap-layer-shaders.js';
 
-const defaultProps = {
+type HeatmapImage = Uint8Array | Texture;
+
+type _HeatmapBitmapLayerProps = {
+  image?: HeatmapImage | null;
+  colormap?: string;
+  aggSizeX?: number;
+  aggSizeY?: number;
+  colorScaleLo?: number;
+  colorScaleHi?: number;
+};
+export type HeatmapBitmapLayerProps = Omit<BitmapLayerProps, 'image'> & _HeatmapBitmapLayerProps;
+
+type HeatmapTexture = { texture: Texture; isOwned: boolean };
+
+// Typed with the BitmapLayer image prop, which the static defaultProps must match.
+// The image is an object rather than an image prop, so that deck.gl does not
+// convert it to a texture.
+const defaultProps: DefaultProps<BitmapLayerProps & Omit<_HeatmapBitmapLayerProps, 'image'>> = {
   image: { type: 'object', value: null, async: true },
-  colormap: { type: 'string', value: GLSL_COLORMAP_DEFAULT, compare: true },
+  colormap: GLSL_COLORMAP_DEFAULT,
   bounds: { type: 'array', value: [1, 0, 0, 1], compare: true },
-  aggSizeX: { type: 'number', value: 8.0, compare: true },
-  aggSizeY: { type: 'number', value: 8.0, compare: true },
-  colorScaleLo: { type: 'number', value: 0.0, compare: true },
-  colorScaleHi: { type: 'number', value: 1.0, compare: true },
+  aggSizeX: { type: 'number', value: 8.0 },
+  aggSizeY: { type: 'number', value: 8.0 },
+  colorScaleLo: { type: 'number', value: 0.0 },
+  colorScaleHi: { type: 'number', value: 1.0 },
 };
 
 /**
@@ -25,7 +44,9 @@ const defaultProps = {
  * @returns The texture,
  * and whether the layer created it (and is responsible for destroying it).
  */
-function getHeatmapTexture(layer: Record<string, unknown>, image: Uint8Array | Texture, size: number): { texture: Texture; isOwned: boolean; } | null {
+function getHeatmapTexture(
+  layer: Layer, image: HeatmapImage | null, size: number,
+): HeatmapTexture | null {
   if (image instanceof Texture) {
     return { texture: image, isOwned: false };
   }
@@ -48,7 +69,14 @@ function getHeatmapTexture(layer: Record<string, unknown>, image: Uint8Array | T
  * A BitmapLayer that performs aggregation in the fragment shader,
  * and renders its texture from a Uint8Array rather than an ImageData.
  */
-export default class HeatmapBitmapLayer extends BitmapLayer {
+export default class HeatmapBitmapLayer<ExtraPropsT extends object = object>
+  extends BitmapLayer<ExtraPropsT & Required<_HeatmapBitmapLayerProps>> {
+  static layerName = 'HeatmapBitmapLayer';
+
+  static defaultProps = defaultProps;
+
+  declare state: BitmapLayer['state'] & { heatmapTexture?: HeatmapTexture | null };
+
   /**
    * Need to override to provide custom shaders.
    * Skip BitmapLayer.getShaders, which would add its own shaders and modules.
@@ -61,7 +89,7 @@ export default class HeatmapBitmapLayer extends BitmapLayer {
     });
   }
 
-  updateState(args) {
+  updateState(args: UpdateParameters<this>) {
     super.updateState(args);
     const { props, oldProps } = args;
     if (props.image !== oldProps.image) {
@@ -69,7 +97,7 @@ export default class HeatmapBitmapLayer extends BitmapLayer {
     }
   }
 
-  finalizeState(context) {
+  finalizeState(context: LayerContext) {
     super.finalizeState(context);
     this.loadTexture(null);
   }
@@ -105,7 +133,7 @@ export default class HeatmapBitmapLayer extends BitmapLayer {
     return TILE_SIZE;
   }
 
-  loadTexture(image: Uint8Array | Texture | null) {
+  loadTexture(image: HeatmapImage | null) {
     const { heatmapTexture } = this.state;
     if (heatmapTexture?.isOwned) {
       heatmapTexture.texture.destroy();
@@ -113,5 +141,3 @@ export default class HeatmapBitmapLayer extends BitmapLayer {
     this.setState({ heatmapTexture: getHeatmapTexture(this, image, this.getTextureSize()) });
   }
 }
-HeatmapBitmapLayer.layerName = 'HeatmapBitmapLayer';
-HeatmapBitmapLayer.defaultProps = defaultProps;

@@ -1,3 +1,7 @@
+import type { Layer, LayerExtension } from '@deck.gl/core';
+import type { Model } from '@luma.gl/engine';
+import type { ShaderModule } from '@luma.gl/shadertools';
+
 // Viv's 3D extensions ignore transparentColor, and its maximum and minimum
 // intensity projections always write an alpha of 1. VolumeLayer blends with
 // (SRC_ALPHA, ONE), so a black fragment adds no color but still makes the
@@ -17,7 +21,7 @@ const transparentColorModule = {
   vec3 transparentColor;
 } transparentColor3D;
 `,
-};
+} satisfies ShaderModule;
 
 const APPLY_TRANSPARENT_COLOR = `
   if (color.rgb == transparentColor3D.transparentColor) {
@@ -25,10 +29,31 @@ const APPLY_TRANSPARENT_COLOR = `
   }
 `;
 
-function createTransparentColorExtension(Extension) {
-  const TransparentColorExtension = class extends Extension {
-    constructor(...args) {
-      super(...args);
+/** The layer that draws a 3D projection extension (viv's XR3DLayer). */
+type ProjectionLayer = Layer<{ transparentColor?: number[] | null }> & {
+  state: { model?: Model };
+};
+
+/** The members of viv's ColorPalette3DExtensions that the subclass uses. */
+type ProjectionExtension = LayerExtension & {
+  rendering: { _BEFORE_RENDER: string; _RENDER: string; _AFTER_RENDER: string };
+  getVivShaderTemplates(): { modules?: ShaderModule[] };
+};
+
+/** A viv ColorPalette3DExtensions class. */
+export type ProjectionExtensionClass = {
+  new (options?: unknown): ProjectionExtension;
+  extensionName: string;
+};
+
+function createTransparentColorExtension(
+  Extension: ProjectionExtensionClass,
+): ProjectionExtensionClass {
+  return class TransparentColorExtension extends Extension {
+    static extensionName = `TransparentColor${Extension.extensionName}`;
+
+    constructor(options?: unknown) {
+      super(options);
       // XR3DLayer reads the shader snippets from the extension instance.
       this.rendering = {
         ...this.rendering,
@@ -48,8 +73,8 @@ function createTransparentColorExtension(Extension) {
 
     // deck.gl draws the extensions before the layer, so the uniform is set
     // on the model that XR3DLayer then draws.
-    draw(params, extension) {
-      super.draw(params, extension);
+    draw(this: ProjectionLayer, params: unknown, extension: this) {
+      super.draw.call(this, params, extension);
       const { transparentColor } = this.props;
       this.state.model?.shaderInputs.setProps({
         transparentColor3D: {
@@ -58,25 +83,29 @@ function createTransparentColorExtension(Extension) {
       });
     }
   };
-  TransparentColorExtension.extensionName = `TransparentColor${Extension.extensionName}`;
-  return TransparentColorExtension;
 }
 
 // deck.gl only keeps a layer's shaders when its extensions have the same
 // constructors as before, so each viv extension must always map to the same
 // subclass. Otherwise XR3DLayer would recompile its shaders on every render.
-const transparentColorExtensions = new WeakMap();
+const transparentColorExtensions = new WeakMap<
+  ProjectionExtensionClass, ProjectionExtensionClass
+>();
 
 /**
  * Wrap one of viv's 3D projection extensions so that fragments whose
  * projected color equals the layer's transparentColor get an alpha of 0.
  * Returns the same subclass every time it is called with the same extension.
- * @param {function} Extension A viv ColorPalette3DExtensions class.
- * @returns {function} The wrapped extension class.
+ * @param Extension A viv ColorPalette3DExtensions class.
+ * @returns The wrapped extension class.
  */
-export function withTransparentColor(Extension) {
-  if (!transparentColorExtensions.has(Extension)) {
-    transparentColorExtensions.set(Extension, createTransparentColorExtension(Extension));
+export function withTransparentColor(
+  Extension: ProjectionExtensionClass,
+): ProjectionExtensionClass {
+  let Wrapped = transparentColorExtensions.get(Extension);
+  if (!Wrapped) {
+    Wrapped = createTransparentColorExtension(Extension);
+    transparentColorExtensions.set(Extension, Wrapped);
   }
-  return transparentColorExtensions.get(Extension);
+  return Wrapped;
 }

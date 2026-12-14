@@ -1,4 +1,6 @@
-import { XRLayer } from '@hms-dbmi/viv';
+/* eslint-disable import/no-extraneous-dependencies */
+import type { DefaultProps, Layer, UpdateParameters } from '@deck.gl/core';
+import type { Texture } from '@luma.gl/core';
 import { range } from 'lodash-es';
 import {
   fs, vs, bitmaskModule, NUM_CHANNELS as MAX_CHANNELS,
@@ -7,46 +9,58 @@ import {
   GLSL_COLORMAPS,
   GLSL_COLORMAP_DEFAULT,
 } from './constants.js';
-import { multiSetsToTextureData } from './bitmask-utils.js';
-import { createFloatTexture, getXRLayerSubclassShaders } from './BitmaskLayer.js';
+import { multiSetsToTextureData, isEqualShallow } from './bitmask-utils.js';
+import type { SetColorValues } from './bitmask-utils.js';
+import {
+  createFloatTexture, getXRLayerSubclassShaders, padWithDefault, XRLayerBase,
+} from './BitmaskLayer.js';
+import type { BitmaskLayerState } from './BitmaskLayer.js';
 
 const MULTI_FEATURE_TEX_SIZE = 2048;
 
-function padWithDefault(arr, defaultValue, padWidth) {
-  const newArr = [...arr];
-  for (let i = 0; i < padWidth; i += 1) {
-    newArr.push(defaultValue);
-  }
-  return newArr;
-}
-
-function getColor(arr) {
+function getColor(arr: number[] | null | undefined): number[] {
   return arr ? arr.map(v => v / 255) : [0, 0, 0];
 }
 
-function isEqualShallow(prevArr, nextArr) {
-  if (prevArr === nextArr) {
-    return true;
-  }
-  if (Array.isArray(prevArr) && Array.isArray(nextArr)) {
-    if (prevArr.length === nextArr.length) {
-      return !prevArr.some((v, i) => (v !== nextArr[i] && (
-        (!Array.isArray(v) && !Array.isArray(nextArr[i]))
-        || (v.length > 0 || nextArr[i].length > 0)
-      )
-      ));
-    }
-  }
-  return prevArr === nextArr;
-}
+type FeatureValues = Parameters<typeof multiSetsToTextureData>[0][number];
+
+type BitmaskLayerBetaProps = {
+  channelsVisible: boolean[];
+  channelStrokeWidths: number[];
+  channelsFilled: boolean[];
+  channelOpacities: number[];
+  channelColors: (number[] | null | undefined)[];
+  hoveredCell: number | null;
+  colormap: string;
+  expressionData: unknown;
+  multiFeatureValues: FeatureValues[];
+  multiMatrixObsIndex: (string[] | null)[];
+  setColorValues: (SetColorValues | null | undefined)[];
+  channelFeatureValueColormaps: string[];
+  channelFeatureValueColormapRanges: ([number, number] | null | undefined)[];
+  channelIsStaticColorMode: boolean[];
+  channelIsSetColorMode: boolean[];
+  // Set by Viv's MultiscaleImageLayer.
+  zoom: number;
+  maxZoom: number;
+};
+
+type BitmaskLayerBetaState = BitmaskLayerState & {
+  valueTex?: Texture;
+  colorTex?: Texture;
+  valueTexOffsets?: number[];
+  colorTexOffsets?: number[];
+  valueTexHeight?: number;
+  colorTexHeight?: number;
+};
 
 const defaultProps = {
   channelStrokeWidths: { type: 'array', value: null, compare: true },
   channelsFilled: { type: 'array', value: null, compare: true },
   channelOpacities: { type: 'array', value: null, compare: true },
   channelColors: { type: 'array', value: null, compare: true },
-  hoveredCell: { type: 'number', value: null, compare: true },
-  colormap: { type: 'string', value: GLSL_COLORMAP_DEFAULT, compare: true },
+  hoveredCell: null,
+  colormap: GLSL_COLORMAP_DEFAULT,
   expressionData: { type: 'object', value: null, compare: true },
   multiFeatureValues: { type: 'array', value: null, compare: true },
   multiMatrixObsIndex: { type: 'array', value: null, compare: true },
@@ -55,18 +69,22 @@ const defaultProps = {
   channelFeatureValueColormapRanges: { type: 'array', value: null, compare: true },
   channelIsStaticColorMode: { type: 'array', value: null, compare: true },
   channelIsSetColorMode: { type: 'array', value: null, compare: true },
-};
+// The views always pass the per-channel props, so their null defaults are never used.
+} satisfies DefaultProps<{ [K in keyof BitmaskLayerBetaProps]: BitmaskLayerBetaProps[K] | null }>;
 
 /**
  * A BitmapLayer that performs aggregation in the fragment shader,
  * and renders its texture from a Uint8Array rather than an ImageData.
  */
-export default class BitmaskLayer extends XRLayer {
-  static BitmaskLayer: { channelStrokeWidths: { type: string; value: null; compare: boolean; }; channelsFilled: { type: string; value: null; compare: boolean; }; channelOpacities: { type: string; value: null; compare: boolean; }; channelColors: { type: string; value: null; compare: boolean; }; hoveredCell: { type: string; value: null; compare: boolean; }; colormap: { type: string; value: string; compare: boolean; }; expressionData: { type: string; value: null; compare: boolean; }; multiFeatureValues: { type: string; value: null; compare: boolean; }; multiMatrixObsIndex: { type: string; value: null; compare: boolean; }; setColorValues: { type: string; value: null; compare: boolean; }; channelFeatureValueColormaps: { type: string; value: null; compare: boolean; }; channelFeatureValueColormapRanges: { type: string; value: null; compare: boolean; }; channelIsStaticColorMode: { type: string; value: null; compare: boolean; }; channelIsSetColorMode: { type: string; value: null; compare: boolean; }; };
+export default class BitmaskLayer extends XRLayerBase {
+  static layerName = 'BitmaskLayer';
 
-  static BitmaskLayer: { channelStrokeWidths: { type: string; value: null; compare: boolean; }; channelsFilled: { type: string; value: null; compare: boolean; }; channelOpacities: { type: string; value: null; compare: boolean; }; channelColors: { type: string; value: null; compare: boolean; }; hoveredCell: { type: string; value: null; compare: boolean; }; colormap: { type: string; value: string; compare: boolean; }; expressionData: { type: string; value: null; compare: boolean; }; multiFeatureValues: { type: string; value: null; compare: boolean; }; multiMatrixObsIndex: { type: string; value: null; compare: boolean; }; setColorValues: { type: string; value: null; compare: boolean; }; channelFeatureValueColormaps: { type: string; value: null; compare: boolean; }; channelFeatureValueColormapRanges: { type: string; value: null; compare: boolean; }; channelIsStaticColorMode: { type: string; value: null; compare: boolean; }; channelIsSetColorMode: { type: string; value: null; compare: boolean; }; };
+  static defaultProps = defaultProps;
 
-  static BitmaskLayer: { channelStrokeWidths: { type: string; value: null; compare: boolean; }; channelsFilled: { type: string; value: null; compare: boolean; }; channelOpacities: { type: string; value: null; compare: boolean; }; channelColors: { type: string; value: null; compare: boolean; }; hoveredCell: { type: string; value: null; compare: boolean; }; colormap: { type: string; value: string; compare: boolean; }; expressionData: { type: string; value: null; compare: boolean; }; multiFeatureValues: { type: string; value: null; compare: boolean; }; multiMatrixObsIndex: { type: string; value: null; compare: boolean; }; setColorValues: { type: string; value: null; compare: boolean; }; channelFeatureValueColormaps: { type: string; value: null; compare: boolean; }; channelFeatureValueColormapRanges: { type: string; value: null; compare: boolean; }; channelIsStaticColorMode: { type: string; value: null; compare: boolean; }; channelIsSetColorMode: { type: string; value: null; compare: boolean; }; };
+  // Viv types the props and state of XRLayer as any.
+  declare props: Layer<BitmaskLayerBetaProps>['props'];
+
+  declare state: BitmaskLayerBetaState;
 
   // eslint-disable-next-line class-methods-use-this
   getNumChannels() {
@@ -77,7 +95,9 @@ export default class BitmaskLayer extends XRLayer {
     return getXRLayerSubclassShaders(this, { fs, vs, modules: [bitmaskModule] }, MAX_CHANNELS);
   }
 
-  updateState({ props, oldProps, changeFlags }) {
+  updateState(
+    { props, oldProps, changeFlags }: UpdateParameters<Layer<BitmaskLayerBetaProps>>,
+  ) {
     super.updateState({ props, oldProps, changeFlags });
     if (
       !isEqualShallow(props.multiFeatureValues, oldProps.multiFeatureValues)
@@ -151,7 +171,7 @@ export default class BitmaskLayer extends XRLayer {
     // Render the image
     if (textures && model && valueTex && colorTex) {
       const scaleFactor = 1 / (2 ** (maxZoom - zoom));
-      const pad = (arr, defaultValue) => padWithDefault(
+      const pad = <T, >(arr: T[], defaultValue: T) => padWithDefault(
         arr, defaultValue, MAX_CHANNELS - arr.length,
       );
       model.shaderInputs.setProps({
@@ -177,8 +197,8 @@ export default class BitmaskLayer extends XRLayer {
             channelFeatureValueColormapRanges.map(r => r?.[1] || 1.0),
             1.0,
           ),
-          valueTexOffsets: pad(valueTexOffsets, 0),
-          colorTexOffsets: pad(colorTexOffsets, 0),
+          valueTexOffsets: pad(valueTexOffsets ?? [], 0),
+          colorTexOffsets: pad(colorTexOffsets ?? [], 0),
           channelColors: range(MAX_CHANNELS).map(i => getColor(channelColors[i])),
           channelsFilled: pad(channelsFilled.map(Number), 1),
           channelStrokeWidths: pad(channelStrokeWidths, 1.0),
@@ -192,16 +212,16 @@ export default class BitmaskLayer extends XRLayer {
   /**
    * This function creates textures from the data
    */
-  dataToTexture(data, width, height) {
+  dataToTexture(data: ArrayLike<number>, width: number, height: number) {
     return createFloatTexture(this.context.device, data, width, height);
   }
 
   multiSetsToTexture(
-    multiFeatureValues,
-    multiMatrixObsIndex,
-    setColorValues,
-    channelIsSetColorMode,
-  ) {
+    multiFeatureValues: BitmaskLayerBetaProps['multiFeatureValues'],
+    multiMatrixObsIndex: BitmaskLayerBetaProps['multiMatrixObsIndex'],
+    setColorValues: BitmaskLayerBetaProps['setColorValues'],
+    channelIsSetColorMode: BitmaskLayerBetaProps['channelIsSetColorMode'],
+  ): [Texture, Texture, number[], number[], number, number] {
     const [
       totalData,
       valueTexHeight,
@@ -231,5 +251,3 @@ export default class BitmaskLayer extends XRLayer {
     ];
   }
 }
-BitmaskLayer.layerName = 'BitmaskLayer';
-BitmaskLayer.defaultProps = defaultProps;
