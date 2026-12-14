@@ -173,6 +173,11 @@ function generateSorgerMis3dtm() {
 
   }, { meta: false });
 
+  config.linkViewsByObject([scatterView], {
+    embeddingObsRadiusMode: 'manual',
+    embeddingObsRadius: 1,
+  }, { meta: false });
+
   config.linkViewsByObject([spatialView, layerController], {
     imageLayer: CL([
       {
