@@ -3,13 +3,12 @@ import { buildMembershipFromBuffers } from './obs-sets.js';
 
 /**
  * Build the observation set membership encoding off the main thread.
- * @param {object} params
- * @param {ArrayBuffer} params.obsIndexBuffer Packed observation index.
- * @param {ArrayBuffer} params.setObsIdsBuffer Packed concatenated leaf set members.
- * @param {Uint32Array} params.setSizes Size of each leaf set.
- * @returns {array} [message, transfers]
+ * @param params.obsIndexBuffer Packed observation index.
+ * @param params.setObsIdsBuffer Packed concatenated leaf set members.
+ * @param params.setSizes Size of each leaf set.
+ * @returns [message, transfers]
  */
-function buildMembership(params) {
+function buildMembership(params: { obsIndexBuffer: ArrayBuffer; setObsIdsBuffer: ArrayBuffer; setSizes: Uint32Array; }): unknown[] {
   const { offsets, setIds } = buildMembershipFromBuffers(params);
   // Transfer rather than copy: these are the only large values crossing back.
   return [{ offsets, setIds }, [offsets.buffer, setIds.buffer]];

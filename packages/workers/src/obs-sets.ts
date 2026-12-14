@@ -6,19 +6,19 @@ export const OBS_ID_SEPARATOR = '\n';
 
 /**
  * Pack an array of strings into a transferable buffer.
- * @param {string[]} strings The strings to pack.
- * @returns {Uint8Array} The packed, separator-delimited, UTF-8 encoded bytes.
+ * @param strings The strings to pack.
+ * @returns The packed, separator-delimited, UTF-8 encoded bytes.
  */
-export function packStrings(strings) {
+export function packStrings(strings: string[]): Uint8Array {
   return new TextEncoder().encode(strings.join(OBS_ID_SEPARATOR));
 }
 
 /**
  * Unpack a buffer produced by packStrings.
- * @param {ArrayBuffer|Uint8Array} buffer The packed bytes.
- * @returns {string[]} The unpacked strings.
+ * @param buffer The packed bytes.
+ * @returns The unpacked strings.
  */
-export function unpackStrings(buffer) {
+export function unpackStrings(buffer: ArrayBuffer | Uint8Array): string[] {
   const bytes = buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer);
   if (bytes.byteLength === 0) {
     return [];
@@ -32,17 +32,17 @@ export function unpackStrings(buffer) {
  * The result is positional with respect to obsIndex, so it is made entirely of
  * typed arrays and can be transferred back to the main thread without a copy.
  *
- * @param {string[]} obsIndex The observation index to align the result to.
- * @param {string[]} setObsIds The observation IDs of every leaf set, concatenated
+ * @param obsIndex The observation index to align the result to.
+ * @param setObsIds The observation IDs of every leaf set, concatenated
  * in set order.
- * @param {Uint32Array|number[]} setSizes The number of observation IDs belonging to
+ * @param setSizes The number of observation IDs belonging to
  * each leaf set, in the same order.
- * @returns {{ offsets: Uint32Array, setIds: Uint32Array }} `offsets` has one entry
+ * @returns `offsets` has one entry
  * per observation plus a trailing total; the set IDs for observation `i` are
  * `setIds[offsets[i]]` through `setIds[offsets[i + 1] - 1]`, where each set ID
  * indexes into the caller's leaf set list.
  */
-export function buildMembershipCsr(obsIndex, setObsIds, setSizes) {
+export function buildMembershipCsr(obsIndex: string[], setObsIds: string[], setSizes: Uint32Array | number[]): { offsets: Uint32Array; setIds: Uint32Array; } {
   const numObs = obsIndex.length;
   const obsIndexMap = new Map();
   for (let i = 0; i < numObs; i += 1) {
@@ -79,13 +79,12 @@ export function buildMembershipCsr(obsIndex, setObsIds, setSizes) {
 
 /**
  * Build the membership encoding from packed buffers.
- * @param {object} params
- * @param {ArrayBuffer} params.obsIndexBuffer Packed observation index.
- * @param {ArrayBuffer} params.setObsIdsBuffer Packed concatenated leaf set members.
- * @param {Uint32Array} params.setSizes Size of each leaf set.
- * @returns {{ offsets: Uint32Array, setIds: Uint32Array }} The membership encoding.
+ * @param params.obsIndexBuffer Packed observation index.
+ * @param params.setObsIdsBuffer Packed concatenated leaf set members.
+ * @param params.setSizes Size of each leaf set.
+ * @returns The membership encoding.
  */
-export function buildMembershipFromBuffers({ obsIndexBuffer, setObsIdsBuffer, setSizes }) {
+export function buildMembershipFromBuffers({ obsIndexBuffer, setObsIdsBuffer, setSizes }: { obsIndexBuffer: ArrayBuffer; setObsIdsBuffer: ArrayBuffer; setSizes: Uint32Array; }): { offsets: Uint32Array; setIds: Uint32Array; } {
   const obsIndex = unpackStrings(obsIndexBuffer);
   const setObsIds = unpackStrings(setObsIdsBuffer);
   let expectedMembers = 0;
