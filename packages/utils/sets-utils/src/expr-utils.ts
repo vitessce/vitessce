@@ -11,10 +11,9 @@ const hasSelection = selection => Array.isArray(selection) && selection.length >
 
 /**
  * The smallest unsigned typed array able to hold 1..count plus 0.
- * @param {number} count The number of selected sets.
- * @returns {Uint8ArrayConstructor|Uint16ArrayConstructor|Uint32ArrayConstructor}
+ * @param count The number of selected sets.
  */
-function getSlotArrayType(count) {
+function getSlotArrayType(count: number): Uint8ArrayConstructor | Uint16ArrayConstructor | Uint32ArrayConstructor {
   if (count + 1 <= 256) {
     return Uint8Array;
   }
@@ -34,13 +33,11 @@ function getSlotArrayType(count) {
  * (checked by reference), the cell set slots come from the codes without
  * walking the tree; otherwise from the tree, resolving each selected set's
  * members once rather than once per observation.
- * @param {object} params
- * @returns {{ cellSlot: ArrayLike<number>|null, sampleSlot: ArrayLike<number>|null }}
  */
 function computeStrata({
   obsIndex, mergedCellSets, cellSetSelection, obsSetsColumns,
   sampleEdges, sampleSets, sampleSetSelection,
-}) {
+}: Record<string, unknown>): { cellSlot: ArrayLike<number> | null; sampleSlot: ArrayLike<number> | null; } {
   const numObs = obsIndex?.length || 0;
   let cellSlot = null;
   if (hasSelection(cellSetSelection)) {
@@ -84,18 +81,15 @@ function computeStrata({
 /**
  * Assign every observation to a (cell set, sample set) group and count the
  * members of each, so that per-group arrays can be allocated at their final size.
- * @param {object} params
- * @param {number} params.numObs
- * @param {ArrayLike<number>|null} params.cellSlot From computeStrata.
- * @param {ArrayLike<number>|null} params.sampleSlot From computeStrata.
- * @param {number} params.numSampleGroups Number of sample set keys.
- * @param {number} params.numCellGroups Number of cell set keys.
- * @returns {{ groupOfObs: Int32Array, counts: Int32Array, numGroups: number }}
+ * @param params.cellSlot From computeStrata.
+ * @param params.sampleSlot From computeStrata.
+ * @param params.numSampleGroups Number of sample set keys.
+ * @param params.numCellGroups Number of cell set keys.
  * groupOfObs[i] = cellGroup * numSampleGroups + sampleGroup, or -1 when excluded.
  */
 function assignGroups({
   numObs, cellSlot, sampleSlot, numSampleGroups, numCellGroups,
-}) {
+}: { numObs: number; cellSlot: ArrayLike<number> | null; sampleSlot: ArrayLike<number> | null; numSampleGroups: number; numCellGroups: number; }): { groupOfObs: Int32Array; counts: Int32Array; numGroups: number; } {
   const numGroups = numCellGroups * numSampleGroups;
   const groupOfObs = new Int32Array(numObs);
   const counts = new Int32Array(numGroups);
@@ -121,30 +115,29 @@ function assignGroups({
  * sample set path (or null), each holding one array per key of arraysToStratify
  * (of the same constructor as the input) plus 'obsIndex', all aligned with one
  * another and in observation-index order.
- * @param {Map<string, string>|null} sampleEdges Mapping from obsId to sampleId.
- * @param {object|null} sampleSets Sample sets tree.
- * @param {array|null} sampleSetSelection Selected sample set paths.
- * @param {string[]} obsIndex The observation index the arrays align to.
- * @param {object|null} mergedCellSets Cell sets tree.
- * @param {array|null} cellSetSelection Selected cell set paths.
- * @param {object} arraysToStratify Arrays aligned with obsIndex. The key
+ * @param sampleEdges Mapping from obsId to sampleId.
+ * @param sampleSets Sample sets tree.
+ * @param sampleSetSelection Selected sample set paths.
+ * @param obsIndex The observation index the arrays align to.
+ * @param mergedCellSets Cell sets tree.
+ * @param cellSetSelection Selected cell set paths.
+ * @param arraysToStratify Arrays aligned with obsIndex. The key
  * 'featureValue' holds an array of per-feature arrays, aggregated per
  * featureAggregationStrategy.
- * @param {string|number} featureAggregationStrategy How to combine several
+ * @param featureAggregationStrategy How to combine several
  * features: 'first', 'last', a feature index, 'sum', or 'mean'.
- * @param {object} [options]
- * @param {object} [options.obsSetsColumns] Raw categorical columns for the
+ * @param [options.obsSetsColumns] Raw categorical columns for the
  * observation sets, as loaded alongside the tree, for a code-based fast path.
- * @returns {[InternMap, number]} The stratified arrays and the number of
+ * @returns The stratified arrays and the number of
  * observations placed.
  */
 export function stratifyArrays(
-  sampleEdges, sampleSets, sampleSetSelection,
-  obsIndex, mergedCellSets, cellSetSelection,
-  arraysToStratify, // Assumed to be sorted with respect to the obsIndex.
-  featureAggregationStrategy,
-  options = {},
-) {
+  sampleEdges: Map<string, string> | null, sampleSets: Record<string, unknown> | null, sampleSetSelection: unknown[] | null,
+  obsIndex: string[], mergedCellSets: Record<string, unknown> | null, cellSetSelection: unknown[] | null,
+  arraysToStratify: Record<string, unknown>, // Assumed to be sorted with respect to the obsIndex.
+  featureAggregationStrategy: string | number,
+  options: Record<string, unknown> = {},
+): [InternMap, number] {
   const { obsSetsColumns = null } = options;
   const arrKeys = Object.keys(arraysToStratify);
   if (arrKeys.includes('obsIndex') || arrKeys.includes('i')) {
@@ -251,31 +244,30 @@ export function stratifyArrays(
  * path (or null) of InternMaps keyed by gene, each holding a plain array of
  * transformed values in observation-index order, plus the maximum transformed
  * value overall.
- * @param {Map<string, string>|null} sampleEdges Mapping from obsId to sampleId.
- * @param {object|null} sampleSets Sample sets tree.
- * @param {array|null} sampleSetSelection Selected sample set paths.
- * @param {ArrayLike<number>[]} expressionData One array per selected gene,
+ * @param sampleEdges Mapping from obsId to sampleId.
+ * @param sampleSets Sample sets tree.
+ * @param sampleSetSelection Selected sample set paths.
+ * @param expressionData One array per selected gene,
  * aligned with obsIndex.
- * @param {string[]} obsIndex The observation index.
- * @param {object|null} mergedCellSets Cell sets tree.
- * @param {string[]} geneSelection Selected genes.
- * @param {array|null} cellSetSelection Selected cell set paths.
- * @param {object[]} cellSetColor Unused; kept for call compatibility.
- * @param {string|null} featureValueTransform Transform name, e.g. 'log1p'.
- * @param {number} featureValueTransformCoefficient Transform coefficient.
- * @param {object} [options]
- * @param {object} [options.obsSetsColumns] Raw categorical columns for the
+ * @param obsIndex The observation index.
+ * @param mergedCellSets Cell sets tree.
+ * @param geneSelection Selected genes.
+ * @param cellSetSelection Selected cell set paths.
+ * @param cellSetColor Unused; kept for call compatibility.
+ * @param featureValueTransform Transform name, e.g. 'log1p'.
+ * @param featureValueTransformCoefficient Transform coefficient.
+ * @param [options.obsSetsColumns] Raw categorical columns for the
  * observation sets, for a code-based fast path.
- * @returns {[InternMap|null, number|null]} The stratified values and the maximum.
+ * @returns The stratified values and the maximum.
  */
 export function stratifyExpressionData(
-  sampleEdges, sampleSets, sampleSetSelection,
-  expressionData, obsIndex, mergedCellSets,
-  geneSelection, cellSetSelection,
-  cellSetColor, // TODO: remove this parameter
-  featureValueTransform, featureValueTransformCoefficient,
-  options = {},
-) {
+  sampleEdges: Map<string, string> | null, sampleSets: Record<string, unknown> | null, sampleSetSelection: unknown[] | null,
+  expressionData: ArrayLike<number>[], obsIndex: string[], mergedCellSets: Record<string, unknown> | null,
+  geneSelection: string[], cellSetSelection: unknown[] | null,
+  cellSetColor: Record<string, unknown>[], // TODO: remove this parameter
+  featureValueTransform: string | null, featureValueTransformCoefficient: number,
+  options: Record<string, unknown> = {},
+): [InternMap | null, number | null] {
   const { obsSetsColumns = null } = options;
   if (!(mergedCellSets && cellSetSelection
     && geneSelection && geneSelection.length >= 1
@@ -369,13 +361,9 @@ export function stratifyExpressionData(
  * Aggregate stratified expression data so that there is
  * a single value for each (cell set, sample set) tuple.
  * I.e., aggregate along the gene axis.
- * @param {*} stratifiedResult
- * @param {*} geneSelection
- * @param {number|string} featureAggregationStrategy
- * @returns
  */
 export function aggregateStratifiedExpressionData(
-  stratifiedResult, geneSelection, featureAggregationStrategy,
+  stratifiedResult: unknown, geneSelection: unknown, featureAggregationStrategy: number | string,
 ) {
   const result = new InternMap([], JSON.stringify);
   Array.from(stratifiedResult.entries()).forEach(([cellSetKey, firstLevelInternMap]) => {

@@ -1,16 +1,16 @@
-// @ts-check
+export default class LoaderResult<LoaderDataType> {
+  requestInit: RequestInit | null;
 
-/**
- * @template {any} LoaderDataType
- */
-export default class LoaderResult {
+  coordinationValues: Record<string, unknown> | null;
+
+  url: string | Record<string, unknown>[] | null;
+
+  data: LoaderDataType;
+
   /**
-   * @param {LoaderDataType} data
-   * @param {object[]|string|null} url Single URL or array of { url, name } objects.
-   * @param {object|null} coordinationValues
-   * @param {RequestInit|null} requestInit
+   * @param url Single URL or array of { url, name } objects.
    */
-  constructor(data, url, coordinationValues = null, requestInit = null) {
+  constructor(data: LoaderDataType, url: Record<string, unknown>[] | string | null, coordinationValues: Record<string, unknown> | null = null, requestInit: RequestInit | null = null) {
     this.data = data;
     this.url = url;
     this.coordinationValues = coordinationValues;

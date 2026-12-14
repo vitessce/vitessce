@@ -1,7 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { getObsInfoFromDataWithinRange } from './utils.js';
 
-
 describe('getObsInfoFromDataWithinRange', () => {
   it('should return the correct obs info with no gene defined', () => {
     const data = [

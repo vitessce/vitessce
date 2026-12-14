@@ -1,24 +1,24 @@
 import { InternMap } from 'internmap';
 
-
 // Simple DAG class, with minimum functionality:
 // to find a path from targetInput-to-targetOutput.
 // Edges can have arbitrary attributes.
 export class DAG {
+  edgeData: any;
+
+  graph: Map<any, any>;
+
   /**
      * DAG constructor.
-     * @param {{ from: string, to: string, attributes: any}[]} edges
      */
-  constructor(edges) {
+  constructor(edges: { from: string; to: string; attributes: unknown; }[]) {
     /**
      * Adjacency list representation of the DAG.
      * Maps each input to an array of outputs.
-     * @type {Map<string, string[]>}
      */
     this.graph = new Map();
     /**
      * Mapping from [from, to] pairs to edge data.
-     * @type {InternMap<[string, string], any>}
      */
     this.edgeData = new InternMap([], JSON.stringify);
 
@@ -35,12 +35,10 @@ export class DAG {
 
   /**
    * Find a path from start to end using DFS.
-   * @param {string} start
-   * @param {string} end
-   * @returns {{ from: string, to: string, attributes: any }[] | null} Returns
+   * @returns Returns
    * the path as an array of edges or null if no path exists.
    */
-  findPath(start, end) {
+  findPath(start: string, end: string): { from: string; to: string; attributes: unknown; }[] | null {
     const path = [];
     const visited = new Set();
 

@@ -34,10 +34,10 @@ function isAxis(axisOrLabel) {
  * (viv selections, transforms, volume planning) expects t, c, z, y, x.
  * Some writers use T, C, Z, Y, X (e.g. Zebrahub ZSNS003). Names that would
  * collide once lowercased are left unchanged.
- * @param {object} rootAttrs Flattened root attributes.
- * @returns {object} Root attributes with lowercased axis names.
+ * @param rootAttrs Flattened root attributes.
+ * @returns Root attributes with lowercased axis names.
  */
-export function lowercaseAxisNames(rootAttrs) {
+export function lowercaseAxisNames(rootAttrs: Record<string, unknown>): Record<string, unknown> {
   if (!Array.isArray(rootAttrs?.multiscales)) return rootAttrs;
   const multiscales = rootAttrs.multiscales.map((multiscale) => {
     const { axes } = multiscale;

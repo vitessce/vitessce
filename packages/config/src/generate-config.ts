@@ -74,12 +74,7 @@ function urlToFileType(url) {
   throw new Error('The file extension contained in the URL did not map to a supported fileType.');
 }
 
-/**
- *
- * @param {{ fileType, url }} parsedUrl
- * @returns {Readable}
- */
-function getStore(parsedUrl) {
+function getStore(parsedUrl: { fileType; url; }): Readable {
   const { fileType, url } = parsedUrl;
   if (!ZARR_FILETYPES.includes(fileType)) {
     return null;
@@ -98,10 +93,8 @@ function getStore(parsedUrl) {
 /**
  * Ensure that each object { url, fileType, [store] }
  * contains a `store`.
- * @param {object[]} parsedUrls
- * @returns {object[]}
  */
-function ensureStores(parsedUrls) {
+function ensureStores(parsedUrls: Record<string, unknown>[]): Record<string, unknown>[] {
   return parsedUrls.map((parsedUrl) => {
     if (parsedUrl.store) {
       return parsedUrl;
@@ -116,10 +109,9 @@ function ensureStores(parsedUrls) {
 
 /**
  *
- * @param {string[]} arr
- * @returns {{ url: string, fileType: string }[]} The URLs with file types.
+ * @returns The URLs with file types.
  */
-export function parseUrls(arr) {
+export function parseUrls(arr: string[]): { url: string; fileType: string; }[] {
   return arr.map((urlWithHash) => {
     const parts = urlWithHash.split(FILE_TYPE_DELIM);
     if (parts.length === 1) {
@@ -141,16 +133,15 @@ export function parseUrls(arr) {
 
 /**
  *
- * @param {string} s A single string, like this
+ * @param s A single string, like this
  * `http://example.com/my_zarr.zarr#anndata.zarr;
  * http://example.com/my_tiff.ome.tif`
- * @returns {{ url: string, fileType: string}[]} The URLs with file types.
+ * @returns The URLs with file types.
  */
-export function parseUrlsFromString(s) {
+export function parseUrlsFromString(s: string): { url: string; fileType: string; }[] {
   const urlsWithHashes = s.split(';');
   return parseUrls(urlsWithHashes);
 }
-
 
 export async function parsedUrlToZmetadata(parsedUrl) {
   const { store: initialStore } = parsedUrl;
@@ -254,22 +245,16 @@ export async function parsedUrlToZmetadata(parsedUrl) {
 
 /**
  *
- * @param {{ url, fileType, store }[]} parsedUrls
- * @return {string[]} The layoutOptions.
+ * @return The layoutOptions.
  */
-export function parsedUrlsToLayoutOptions(parsedUrls) {
+export function parsedUrlsToLayoutOptions(parsedUrls: { url; fileType; store; }[]): string[] {
   // eslint-disable-next-line no-unused-vars
   const parsedStores = ensureStores(parsedUrls);
 
   // TODO: implement
 }
 
-/**
- *
- * @param {{ url, fileType, store }[]} parsedUrls
- * @param {string|null} layoutOption
- */
-export async function generateConfig(parsedUrls, layoutOption = null) {
+export async function generateConfig(parsedUrls: { url; fileType; store; }[], layoutOption: string | null = null) {
   // Map each URL to a Zarr store.
   const parsedStores = ensureStores(parsedUrls);
 

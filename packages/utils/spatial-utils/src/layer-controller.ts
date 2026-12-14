@@ -14,11 +14,10 @@ export const toRgbUIString = (on, arr, theme) => {
  * Ensure that the channel selection object does not have
  * extra dimension keys, as this will cause Viv functions
  * to throw errors about not being able to access the data.
- * @param {*} loader
- * @param {object} selection Mapping from dimension label to slice index.
- * @returns {object} The filtered selection.
+ * @param selection Mapping from dimension label to slice index.
+ * @returns The filtered selection.
  */
-export function filterSelection(loader, selection) {
+export function filterSelection(loader: unknown, selection: Record<string, unknown>): Record<string, unknown> {
   if (!selection) {
     return selection;
   }
@@ -83,12 +82,12 @@ async function getSingleSelectionStats3D({ loader, selection }) {
 
 /**
  * Get bounding cube for a given loader i.e [[0, width], [0, height], [0, depth]]
- * @param {Object} loader PixelSource|PixelSource[]
- * @param {[]} selection Selection for stats.
- * @param {boolean} use3d Whether or not to get 3d stats.
- * @returns {Object} { domains, sliders }
+ * @param loader PixelSource|PixelSource[]
+ * @param selection Selection for stats.
+ * @param use3d Whether or not to get 3d stats.
+ * @returns { domains, sliders }
  */
-export const getSingleSelectionStats = async ({ loader, selection, use3d }) => {
+export const getSingleSelectionStats = async ({ loader, selection, use3d }: Record<string, unknown>): Record<string, unknown> => {
   const getStats = use3d
     ? getSingleSelectionStats3D
     : getSingleSelectionStats2D;
@@ -108,10 +107,10 @@ export const getMultiSelectionStats = async ({ loader, selections, use3d }) => {
 
 /**
  * Get physical size scaling Matrix4
- * @param {Object} loader PixelSource
- * @returns {Object} matrix
+ * @param loader PixelSource
+ * @returns matrix
  */
-export function getPhysicalSizeScalingMatrix(loader) {
+export function getPhysicalSizeScalingMatrix(loader: Record<string, unknown>): Record<string, unknown> {
   const { x, y, z } = loader?.meta?.physicalSizes ?? {};
   if (x?.size && y?.size && z?.size) {
     const min = Math.min(z.size, x.size, y.size);
@@ -123,10 +122,10 @@ export function getPhysicalSizeScalingMatrix(loader) {
 
 /**
  * Get bounding cube for a given loader
- * @param {Object} loader PixelSource|PixelSource[]
- * @returns {Array} [0, width], [0, height], [0, depth]]
+ * @param loader PixelSource|PixelSource[]
+ * @returns [0, width], [0, height], [0, depth]]
  */
-export function getBoundingCube(loader) {
+export function getBoundingCube(loader: Record<string, unknown>): unknown[] {
   const source = Array.isArray(loader) ? loader[0] : loader;
   const { shape, labels } = source;
   const physicalSizeScalingMatrix = getPhysicalSizeScalingMatrix(source);

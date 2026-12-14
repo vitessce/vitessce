@@ -1,18 +1,11 @@
-// @ts-check
+import type { LoaderParams } from '@vitessce/types';
 import AbstractLoader from './AbstractLoader.js';
 
-/** @import { LoaderParams } from '@vitessce/types' */
 
-/**
- * @template DataSourceType
- */
-export default class AbstractTwoStepLoader extends AbstractLoader {
-  /**
-   *
-   * @param {DataSourceType} dataSource
-   * @param {LoaderParams} params
-   */
-  constructor(dataSource, params) {
+export default class AbstractTwoStepLoader<DataSourceType> extends AbstractLoader {
+  dataSource: DataSourceType;
+
+  constructor(dataSource: DataSourceType, params: LoaderParams) {
     super(params);
     this.dataSource = dataSource;
   }

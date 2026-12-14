@@ -10,11 +10,11 @@ import { DAG } from './dag.js';
 /**
  * Get a representative PixelSource from a loader object returned from
  * the Vitessce imaging loaders
- * @param {object} loader { data: (PixelSource[]|PixelSource), metadata, channels } object
- * @param {number | undefined} level Level of the multiscale loader from which to get a PixelSource
- * @returns {object} PixelSource object
+ * @param loader { data: (PixelSource[]|PixelSource), metadata, channels } object
+ * @param level Level of the multiscale loader from which to get a PixelSource
+ * @returns PixelSource object
  */
-export function getSourceFromLoader(loader, level) {
+export function getSourceFromLoader(loader: Record<string, unknown>, level: number | undefined): Record<string, unknown> {
   const { data } = loader;
   const source = Array.isArray(data) ? data[(level || data.length - 1)] : data;
   return source;
@@ -60,10 +60,8 @@ export const canLoadResolution = (loader, resolution) => {
 
 /**
  * Helper method to determine whether pixel data is interleaved and rgb or not.
- * @param {object} loader
- * @param {array|null} channels
  */
-export function isRgb(loader, channels) {
+export function isRgb(loader: Record<string, unknown>, channels: unknown[] | null) {
   const source = getSourceFromLoader(loader);
   const { shape, dtype, labels } = source;
   const channelSize = shape[(labels.includes('channel') ? labels.indexOf('channel') : labels.indexOf('c'))];
@@ -187,10 +185,10 @@ function getMetaWithTransformMatrices(imageMeta, imageLoaders) {
 
 /**
  * Return the midpoint of the global dimensions.
- * @param {object} source PixelSource object from Viv
- * @returns {object} The selection.
+ * @param source PixelSource object from Viv
+ * @returns The selection.
  */
-function getDefaultGlobalSelection(source) {
+function getDefaultGlobalSelection(source: Record<string, unknown>): Record<string, unknown> {
   const globalIndices = source.labels
     .filter(dim => GLOBAL_LABELS.includes(dim));
   const selection = {};
@@ -202,14 +200,13 @@ function getDefaultGlobalSelection(source) {
   return selection;
 }
 
-
 /**
  * Create a default selection using the midpoint of the available global dimensions,
  * and then the first four available selections from the first selectable channel.
- * @param {object} source PixelSource object from Viv
- * @returns {object} The selection.
+ * @param source PixelSource object from Viv
+ * @returns The selection.
  */
-function buildDefaultSelection(source) {
+function buildDefaultSelection(source: Record<string, unknown>): Record<string, unknown> {
   const selection = [];
   const globalSelection = getDefaultGlobalSelection(source);
   // First non-global dimension with some sort of selectable values
@@ -231,21 +228,21 @@ function buildDefaultSelection(source) {
 }
 
 /**
- * @param {Array.<number>} shape loader shape
+ * @param shape loader shape
  */
-export function isInterleaved(shape) {
+export function isInterleaved(shape: Array<number>) {
   const lastDimSize = shape[shape.length - 1];
   return lastDimSize === 3 || lastDimSize === 4;
 }
 
 /**
  * Initialize the channel selections for an individual layer.
- * @param {object} loader A viv loader instance with channel names appended by Vitessce loaders
+ * @param loader A viv loader instance with channel names appended by Vitessce loaders
  * of the form { data: (PixelSource[]|PixelSource), metadata: Object, channels }
- * @returns {object[]} An array of selected channels with default
+ * @returns An array of selected channels with default
  * domain/slider settings.
  */
-export async function initializeLayerChannels(loader, use3d) {
+export async function initializeLayerChannels(loader: Record<string, unknown>, use3d): Record<string, unknown>[] {
   const result = [];
   const source = getSourceFromLoader(loader);
   // Add channel automatically as the first avaialable value for each dimension.
@@ -289,13 +286,13 @@ export async function initializeLayerChannels(loader, use3d) {
  * which will be selected based on default values predefined in
  * the image data file or otherwise by a heuristic
  * (the midpoint of the layers array).
- * @param {object[]} rasterLayers A list of layer metadata objects with
+ * @param rasterLayers A list of layer metadata objects with
  * shape { name, type, url, createLoader }.
- * @param {(string[]|null)} rasterRenderLayers A list of default raster layers. Optional.
+ * @param rasterRenderLayers A list of default raster layers. Optional.
  */
 export async function initializeRasterLayersAndChannels(
-  rasterLayers,
-  rasterRenderLayers,
+  rasterLayers: Record<string, unknown>[],
+  rasterRenderLayers: (string[] | null),
   usePhysicalSizeScaling,
 ) {
   const nextImageLoaders = [];
@@ -409,11 +406,9 @@ export function getNgffAxesForTiff(dimOrder) {
 /**
  * Get a 4x4 matrix that swaps axes.
  * TODO: add unit tests.
- * @param {("x"|"y"|"z")[]} inputAxes
- * @param {("x"|"y"|"z")[]} outputAxes
- * @return {number[][]} 4x4 matrix that swaps axes.
+ * @return 4x4 matrix that swaps axes.
  */
-export function getSwapAxesMatrix(inputAxes, outputAxes) {
+export function getSwapAxesMatrix(inputAxes: ('x' | 'y' | 'z')[], outputAxes: ('x' | 'y' | 'z')[]): number[][] {
   const size = inputAxes.length;
   if (!(size === 2 || size === 3)) {
     throw new Error(`Expected input and output axes to have 2 or 3 elements, got ${size}.`);
@@ -445,13 +440,13 @@ export function getSwapAxesMatrix(inputAxes, outputAxes) {
 /**
  * Convert an array of coordinateTransformations objects to a 16-element
  * plain JS array using Matrix4 linear algebra transformation functions.
- * @param {object[]|undefined} coordinateTransformations List of objects matching the
+ * @param coordinateTransformations List of objects matching the
  * OME-NGFF v0.4 coordinateTransformations spec.
- * @param {object[]|undefined} axes Axes in OME-NGFF v0.4 format, objects
+ * @param axes Axes in OME-NGFF v0.4 format, objects
  * with { type, name }.
- * @returns {Matrix4} Array of 16 numbers representing the Matrix4.
+ * @returns Array of 16 numbers representing the Matrix4.
  */
-export function coordinateTransformationsToMatrix(coordinateTransformations, axes) {
+export function coordinateTransformationsToMatrix(coordinateTransformations: Record<string, unknown>[] | undefined, axes: Record<string, unknown>[] | undefined): Matrix4 {
   let mat = (new Matrix4()).identity();
   if (coordinateTransformations && axes) {
     // Get the indices of the objects corresponding to  X, Y, and Z from `axes`.
@@ -573,7 +568,6 @@ export function hexToRgb(hex) {
   ];
 }
 
-
 // TODO: is this needed?
 // In the spatialdata metadata the axis name/type/unit info are also listed in
 // coordinateTransformations[].input|output.axes[] entries.
@@ -595,18 +589,17 @@ export function getIntrinsicCoordinateSystem(normAxes) {
   return normAxes.map(axis => axis.name).join('');
 }
 
-
 /**
  * Normalize coordinate transformations to the OME-NGFF v0.4 format,
  * despite potentially being in the new format proposed in
  * https://github.com/ome/ngff/pull/138 (As of 2023-09-02).
- * @param {object[]|undefined} coordinateTransformations Value of
+ * @param coordinateTransformations Value of
  * multiscales[0].coordinateTransformations in either OME-NGFF v0.4 format
  * or that proposed in https://github.com/ome/ngff/pull/138.
- * @param {object[]} datasets Value of multiscales[0].datasets in OME-NGFF v0.4 format.
- * @returns {object[]} Array of coordinateTransformations in OME-NGFF v0.4 format.
+ * @param datasets Value of multiscales[0].datasets in OME-NGFF v0.4 format.
+ * @returns Array of coordinateTransformations in OME-NGFF v0.4 format.
  */
-export function normalizeCoordinateTransformations(coordinateTransformations, datasets) {
+export function normalizeCoordinateTransformations(coordinateTransformations: Record<string, unknown>[] | undefined, datasets: Record<string, unknown>[]): Record<string, unknown>[] {
   // "The transformations in the list are applied sequentially and in order."
   // Reference: https://ngff.openmicroscopy.org/0.4/index.html#trafo-md
   let result = [];
@@ -655,11 +648,11 @@ export function normalizeCoordinateTransformations(coordinateTransformations, da
  * the product of its scale transformations, including those within
  * sequences (as proposed in https://github.com/ome/ngff/pull/138).
  * Translations do not change the scale; other types are not supported.
- * @param {object} dataset An element of multiscales[0].datasets.
- * @returns {number[]|undefined} One factor per axis, in the order of the
+ * @param dataset An element of multiscales[0].datasets.
+ * @returns One factor per axis, in the order of the
  * multiscales axes, or undefined when the dataset has no scale.
  */
-export function getDatasetScale(dataset) {
+export function getDatasetScale(dataset: Record<string, unknown>): number[] | undefined {
   const scales = normalizeCoordinateTransformations(dataset?.coordinateTransformations, null)
     .filter(transform => transform?.type === 'scale' && Array.isArray(transform.scale))
     .map(transform => transform.scale);
@@ -674,19 +667,19 @@ export function getDatasetScale(dataset) {
  * spatial elements. This function is intended to be used with SpatialData
  * objects which have named coordinate systems. This function should
  * be compatible with any SpatialElement (shapes, points, labels, images).
- * @param {{
- *  axe?: (string[]|{ name: string, type?: string, unit?: string }[]),
- *  coordinateTransformations?: object[],
- *  datasets?: object[]
- * }} ngffMetadata For images/labels, this is multiscales[0] from .zattrs.
+ * @param ngffMetadata For images/labels, this is multiscales[0] from .zattrs.
  * For shapes/points, this is { axes, coordinateTransformations } from .zattrs.
- * @param {string} targetCoordinateSystem A target coordinate system name.
- * @returns {Matrix4} A 4x4 transformation matrix.
+ * @param targetCoordinateSystem A target coordinate system name.
+ * @returns A 4x4 transformation matrix.
  * This can later be multiplied with other matrices if needed.
  */
 export function coordinateTransformationsToMatrixForSpatialData(
-  ngffMetadata, targetCoordinateSystem,
-) {
+  ngffMetadata: {
+    axe?: (string[] | { name: string; type?: string; unit?: string; }[]);
+    coordinateTransformations?: Record<string, unknown>[];
+    datasets?: Record<string, unknown>[];
+  }, targetCoordinateSystem: string,
+): Matrix4 {
   const {
     datasets,
     coordinateTransformations,

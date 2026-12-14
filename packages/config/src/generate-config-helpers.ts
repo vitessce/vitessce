@@ -1,5 +1,11 @@
 /* eslint-disable no-unused-vars */
 export class AbstractAutoConfig {
+  zmetadata: any;
+
+  fileType: any;
+
+  url: any;
+
   constructor(parsedStore) {
     const { url, fileType, zmetadata } = parsedStore;
     this.url = url;

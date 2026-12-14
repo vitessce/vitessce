@@ -11,10 +11,10 @@ import {
 /**
  * Whether a decoded set value is missing. A negative categorical code decodes to
  * categories[-1] === undefined on the string route; other sources may yield null.
- * @param {*} value A decoded set value.
- * @returns {boolean} True when the value is missing.
+ * @param value A decoded set value.
+ * @returns True when the value is missing.
  */
-function isMissing(value) {
+function isMissing(value: unknown): boolean {
   return value === undefined || value === null;
 }
 
@@ -22,10 +22,10 @@ function isMissing(value) {
  * Name a decoded set value. Missing values share one set named by the shared
  * placeholder, so the name is a real string that survives JSON serialization
  * (an undefined name would be dropped) and that every view renders identically.
- * @param {*} value A decoded set value.
- * @returns {string} The set name.
+ * @param value A decoded set value.
+ * @returns The set name.
  */
-function toSetName(value) {
+function toSetName(value: unknown): string {
   return isMissing(value) ? MISSING_VALUE_PLACEHOLDER : value;
 }
 
@@ -36,14 +36,12 @@ function toSetName(value) {
  * same child ordering (via the same plain-object construction), and a set named
  * MISSING_VALUE_PLACEHOLDER, ordered last, for observations with a negative
  * (missing) code.
- * @param {object} params
- * @param {string[]} params.obsIndex The observation index shared by all columns.
- * @param {{ codes: ArrayLike<number>, categories: string[] }[]} params.columns
+ * @param params.obsIndex The observation index shared by all columns.
  * Raw codes and category names, one entry per obsSets option.
- * @param {{ name: string }[]} options The obsSets options, providing hierarchy names.
- * @returns {object} A tree object.
+ * @param options The obsSets options, providing hierarchy names.
+ * @returns A tree object.
  */
-export function codesToCellSetsTree({ obsIndex, columns }, options) {
+export function codesToCellSetsTree({ obsIndex, columns }: { obsIndex: string[]; columns: { codes: ArrayLike<number>; categories: string[]; }[]; }, options: { name: string; }[]): Record<string, unknown> {
   const cellSetsTree = treeInitialize(SETS_DATATYPE_OBS);
   columns.forEach(({ codes, categories }, j) => {
     const { name } = options[j];
