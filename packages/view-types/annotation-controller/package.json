@@ -36,7 +36,7 @@
     "@vitessce/gl": "workspace:*",
     "@vitessce/schemas": "workspace:*",
     "lodash-es": "catalog:",
-    "react-markdown": "^9.0.1",
+    "react-markdown": "^10.1.0",
     "uuid": "catalog:"
   },
   "devDependencies": {

@@ -13,22 +13,21 @@ catalog:
   "lodash-es": ^4.17.21
   "@types/lodash-es": ^4.17.12
   "internmap": ^2.0.3
-  "uuid": ^9.0.0
-  "@types/uuid": ^9.0.1
+  "uuid": ^14.0.3
   "@tanstack/react-query": ^5.80.2
   # Viv minor releases are breaking; it pins deck.gl/luma.gl to a minor (see catalogs below).
   "@hms-dbmi/viv": ~0.23.0
-  "clsx": ^1.1.1
+  "clsx": ^2.1.1
   # Zarrita
   "zarrita": 0.7.5
   "@zarrita/storage": 0.2.0
   "hdf5-as-virtual-zarr": 0.2.2
   # D3
-  "d3-array": ^2.4.0
-  "d3-dsv": ^1.1.1
-  "d3-force": ^2.1.1
+  "d3-array": ^3.2.5
+  "d3-dsv": ^3.0.2
+  "d3-force": ^3.0.1
   "d3-format": ^3.1.0
-  "d3-quadtree": ^1.0.7
+  "d3-quadtree": ^3.0.2
   # Radiology file types.
   # nifti-reader-js is pinned: 0.8.1 was published after a 20-month gap and has not been reviewed.
   "nifti-reader-js": 0.8.0
@@ -66,14 +65,14 @@ catalog:
   "pluralize": ^8.0.0
   "math.gl": ^4.1.0
   "@math.gl/core": ^4.1.0
-  "mathjs": ^9.2.0
+  "mathjs": ^15.3.0
   "zod": ^4.6.7
   "react-aria": ^3.47.0
-  "react-error-boundary": ^5.0.0
+  "react-error-boundary": ^6.1.6
   "semver": ^7.3.8
   "@types/semver": ^7.3.13
   # Arrow/Parquet/DuckDB
-  "apache-arrow": ^17.0.0
+  "apache-arrow": ^21.2.0
   "parquet-wasm": ^0.6.1
   # Material UI
   "@mui/material": ^9.4.0

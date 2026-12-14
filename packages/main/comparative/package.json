@@ -47,7 +47,6 @@
     "lodash-es": "catalog:",
     "internmap": "catalog:",
     "react-sticky-el": "^2.1.1",
-    "react-window": "^1.8.10",
     "nuqs": "^2.6.0"
   },
   "devDependencies": {

@@ -44,6 +44,8 @@ rules:
   no-plusplus: [0]
   react-refresh/only-export-components: [2, { "checkJS": true }]
   import/no-duplicates: [2]
+  # These packages only define the "exports" field, which the import resolver does not support.
+  import/no-unresolved: [2, { ignore: ['^uuid$', '^vega-tooltip$'] }]
   import/extensions: [0] # Using require-extensions instead.
   import/prefer-default-export: [0]
   jsx-a11y/label-has-for: [0] # Deprecated
