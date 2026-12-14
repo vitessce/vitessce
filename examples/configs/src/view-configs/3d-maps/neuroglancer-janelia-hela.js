@@ -26,6 +26,9 @@ function generateNeuroglancerJaneliaHelaConfig() {
     coordinationValues: {
       fileUid: 'em',
     },
+       options: {
+         volumeRendering: 'max',
+        },
   });
   dataset.addFile({
     fileType: 'obsSegmentations.ng-precomputed',
