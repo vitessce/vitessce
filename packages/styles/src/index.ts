@@ -15,10 +15,9 @@ export {
 } from '@mui/material/styles';
 export { grey } from '@mui/material/colors';
 
-// This hook provides the same functionality as react 19's useEffectEvent,
-// but is compatible with react 18.
-// Once backwards compatibility with react 18 is no longer needed,
-// or if there is a better way to polyfill useEffectEvent, this can be removed.
+// A stable callback that always calls the latest function.
+// Unlike React's useEffectEvent, the returned function may be passed to
+// child components and called from any event handler.
 export { useEventCallback } from '@mui/material/utils';
 
 // Components

@@ -67,7 +67,7 @@ catalog:
   "math.gl": ^4.1.0
   "@math.gl/core": ^4.1.0
   "mathjs": ^9.2.0
-  "zod": ^3.21.4
+  "zod": ^4.6.7
   "react-aria": ^3.47.0
   "react-error-boundary": ^5.0.0
   "semver": ^7.3.8
