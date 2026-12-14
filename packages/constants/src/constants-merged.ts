@@ -22,9 +22,11 @@ import {
  * Creates a constant with a deprecation message.
  * @returns A proxy object with deprecation warnings.
  */
-function makeConstantWithDeprecationMessage<T extends ViewTypeCurr | DataTypeCurr | FileTypeCurr | CoordinationTypeCurr>(currObj: T, oldObj: ViewTypeOld | DataTypeOld | FileTypeOld | CoordinationTypeOld): T {
-  /** @type */
-  const handler: ProxyHandler<unknown & string> = {
+function makeConstantWithDeprecationMessage<T extends Record<string, string>>(
+  currObj: T,
+  oldObj: Record<string, string[]>,
+): T {
+  const handler: ProxyHandler<T> = {
     get(obj, prop) {
       const oldKeys = Object.keys(oldObj);
       const propKey = String(prop);
@@ -32,12 +34,10 @@ function makeConstantWithDeprecationMessage<T extends ViewTypeCurr | DataTypeCur
         log.warn(`Notice about the constant mapping ${propKey}: '${oldObj[propKey][0]}':\n${oldObj[propKey][1]}`);
         return oldObj[propKey];
       }
-      return obj[prop];
+      return Reflect.get(obj, prop);
     },
   };
-  // eslint-disable-next-line no-undef
-  const objWithMessage = new Proxy(currObj, handler);
-  return objWithMessage;
+  return new Proxy(currObj, handler);
 }
 
 export const ViewType = makeConstantWithDeprecationMessage(

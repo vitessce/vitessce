@@ -12,7 +12,7 @@ export default defineConfig({
     emptyOutDir: false,
     minify: isProduction ? 'oxc' : false,
     lib: {
-      entry: resolve(import.meta.dirname, 'src/index.js'),
+      entry: resolve(import.meta.dirname, 'src/index.ts'),
       // The file extension used by Vite depends on whether the package.json contains "type": "module".
       // Reference: https://github.com/vitejs/vite/blob/1ee0014caa7ecf91ac147dca3801820020a4b8a0/docs/guide/build.md?plain=1#L212
       fileName: 'index',
@@ -33,7 +33,7 @@ export default defineConfig({
       jsxRuntime: 'classic',
     }),
     svgr({
-      // Keep the `import { ReactComponent } from './icon.svg'` syntax used in src/index.js.
+      // Keep the `import { ReactComponent } from './icon.svg'` syntax used in src/index.ts.
       include: '**/*.svg',
       svgrOptions: { exportType: 'named', namedExport: 'ReactComponent' },
       oxcOptions: { jsx: { runtime: 'classic' } },

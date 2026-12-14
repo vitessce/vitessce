@@ -58,7 +58,7 @@ This section contains an evolving set of code style guidelines that are not curr
 - Prefer more specific naming for utility functions (despite length/verbosity) to help readability.
 - Prefer event handlers to side effects (from React docs: [You Might Not Need an Effect](https://react.dev/learn/you-might-not-need-an-effect))
   - Related: exercise caution when removing effect dependencies (from React docs: [Removing Effect Dependencies](https://react.dev/learn/removing-effect-dependencies))
-- Web workers should be [inlined](../packages/workers/rollup.config.js) so that they do not depend on relative paths that consumer applications and libraries would need to configure.
+- Web workers should be [inlined](../packages/workers/vite.config.mjs) so that they do not depend on relative paths that consumer applications and libraries would need to configure.
 - Use `.js` extensions for relative imports, [even in TypeScript contexts](https://github.com/microsoft/TypeScript/issues/42151#issuecomment-914472944).
 - Do not use `.js` extensions for third-party packages, unless either:
   - The function or variable that needs to be accessed is not exported from the main entrypoint of the package.

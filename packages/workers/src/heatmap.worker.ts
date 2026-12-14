@@ -1,12 +1,20 @@
 /* eslint-disable no-restricted-globals */
 import { getGeneByCellTile, getCellByGeneTile } from './heatmap.js';
+import type { TileParams } from './heatmap.js';
+
+type GetTileParams = Omit<TileParams, 'numCells' | 'numGenes'> & {
+  curr: string;
+  cols: string[];
+  data: ArrayBuffer;
+  transpose: boolean;
+};
 
 /**
  * Map a gene expression matrix onto multiple square array tiles,
  * taking into account the ordering/selection of cells.
  * @param params.curr The current task uuid.
- * @param params.xTiles How many tiles required in the x direction?
- * @param params.yTiles How many tiles required in the y direction?
+ * @param params.tileI The row index of the tile.
+ * @param params.tileJ The column index of the tile.
  * @param params.tileSize How many entries along each tile axis?
  * @param params.cellOrdering The current ordering of cells.
  * @param params.cols The name of each column (gene ID).
@@ -28,7 +36,7 @@ function getTile({
   data,
   transpose,
   expressionRowLookUp,
-}: { curr: string; xTiles: number; yTiles: number; tileSize: number; cellOrdering: string[]; cols: string[]; data: ArrayBuffer; transpose: boolean; expressionRowLookUp: boolean; }): unknown[] {
+}: GetTileParams): [message: unknown, transfers: Transferable[]] {
   const view = new Uint8Array(data);
 
   const numGenes = cols.length;
@@ -55,16 +63,19 @@ function getTile({
  * Worker message passing logic.
  */
 if (typeof self !== 'undefined') {
+  // The DOM lib types `self` as a Window, but in a worker it is a
+  // DedicatedWorkerGlobalScope, whose methods have the same signatures as Worker's.
+  const scope = self as unknown as Pick<Worker, 'addEventListener' | 'postMessage'>;
   const nameToFunction = {
     getTile,
   };
 
-  self.addEventListener('message', (event) => {
+  scope.addEventListener('message', (event: MessageEvent<[keyof typeof nameToFunction, GetTileParams]>) => {
     try {
       if (Array.isArray(event.data)) {
         const [name, args] = event.data;
         const [message, transfers] = nameToFunction[name](args);
-        self.postMessage(message, transfers);
+        scope.postMessage(message, transfers);
       }
     } catch (e) {
       console.warn(e);

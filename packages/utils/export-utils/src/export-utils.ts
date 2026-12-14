@@ -13,7 +13,7 @@ function sniffBrowser() {
 }
 
 // https://stackoverflow.com/questions/417142/what-is-the-maximum-length-of-a-url-in-different-browsers
-const MAX_BROWSER_URL_LENGTHS = {
+const MAX_BROWSER_URL_LENGTHS: Record<string, number> = {
   Chrome: 32779,
   'Internet Explorer': 2047,
   Edge: 2047,
@@ -22,9 +22,9 @@ const MAX_BROWSER_URL_LENGTHS = {
 };
 
 export default class CompressedConfLengthError {
-  message: any;
+  message: string;
 
-  constructor(message) {
+  constructor(message: string) {
     this.message = message;
   }
 }
@@ -40,19 +40,23 @@ export default class CompressedConfLengthError {
  */
 export function encodeConfInUrl({
   conf,
-  onOverMaximumUrlLength = () => { },
-}: { conf: Record<string, unknown>; onOverMaximumUrlLength: ((...args: unknown[]) => unknown); }): string {
+  onOverMaximumUrlLength,
+}: {
+  conf: unknown;
+  onOverMaximumUrlLength?: (info: { message: string; willWorkOn: string[] }) => void;
+}): string {
   const compressedConf = compressToEncodedURIComponent(JSON.stringify(conf));
   const newParams = `${LENGTH_QUERY_STRING}=${compressedConf.length}&${VERSION_QUERY_STRING}=${CURRENT_VERSION}&${VITESSCE_CONF_QUERY_STRING}=${compressedConf}`;
   const browser = sniffBrowser();
-  const maxLength = MAX_BROWSER_URL_LENGTHS[browser];
+  // Unknown browsers are not checked.
+  const maxLength = MAX_BROWSER_URL_LENGTHS[browser ?? ''] ?? Infinity;
   if (newParams.length > maxLength) {
     const willWorkOn = Object.entries(MAX_BROWSER_URL_LENGTHS)
       .filter(entry => entry[1] > newParams.length)
       .map(entry => entry[0]);
     const message = `Configuration is ${compressedConf.length} characters; max URL for ${browser} is ${maxLength}: it will work on ${willWorkOn.join(', ') || 'no browser'}.`;
     log.error(message);
-    onOverMaximumUrlLength({ message, willWorkOn });
+    onOverMaximumUrlLength?.({ message, willWorkOn });
   }
   return newParams;
 }
@@ -65,9 +69,12 @@ export function encodeConfInUrl({
  * like vitessce_conf_length=10&vitessce_conf_version=0.0.1&vitessce_conf=fksdfasdfjkl.
  * @returns A vitessce configuration.
  */
-export function decodeURLParamsToConf(queryString: Record<string, unknown>): string {
+export function decodeURLParamsToConf(queryString: string): unknown {
   const params = new URLSearchParams(queryString.replace('#', '&'));
   const compressedConfString = params.get(VITESSCE_CONF_QUERY_STRING);
+  if (compressedConfString === null) {
+    throw new Error(`Missing ${VITESSCE_CONF_QUERY_STRING} URL param`);
+  }
   const expectedConfLength = Number(params.get(LENGTH_QUERY_STRING));
   if (expectedConfLength !== compressedConfString.length) {
     throw new CompressedConfLengthError(`Compressed conf length (${compressedConfString.length}) != expected (${expectedConfLength}). URL truncated?`);

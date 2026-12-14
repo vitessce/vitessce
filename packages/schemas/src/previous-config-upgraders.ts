@@ -45,12 +45,12 @@ const viewCoordinationScopes1_0_0 = configSchema1_0_0
  * into new coordination scopes, setting their values
  * in the coordination space and returning the new scope mappings.
  * This function does mutate the `coordinationSpace` parameter.
- * @param {string} prefix The coordination type prefix,
+ * @param prefix The coordination type prefix,
  * either 'embedding' or 'spatial'.
- * @param {object} view The view prop object containing
+ * @param view The view prop object containing
  * the properties `.target` and `.zoom`.
- * @param {object} coordinationSpace The coordination space.
- * @returns {object} The new coordination scope names.
+ * @param coordinationSpace The coordination space.
+ * @returns The new coordination scope names.
  */
 function upgradeReplaceViewProp(
   prefix: string,
@@ -81,8 +81,8 @@ function upgradeReplaceViewProp(
 
 /**
  * Convert an older view config to a newer view config.
- * @param {object} config A v0.1.0 "legacy" view config.
- * @returns {object} A v1.0.0 "upgraded" view config.
+ * @param config A v0.1.0 "legacy" view config.
+ * @returns A v1.0.0 "upgraded" view config.
  */
 export function upgradeFrom0_1_0(
   config: z.infer<typeof configSchema0_1_0>,

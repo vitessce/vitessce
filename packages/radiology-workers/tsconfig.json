@@ -3,7 +3,9 @@
   "compilerOptions": {
     "composite": true,
     "outDir": "dist-tsc",
-    "rootDir": "src"
+    "rootDir": "src",
+    // dist-tsc/decoders.js is the ./decoders export; dist/index.js is built by Vite.
+    "types": ["vite/client"]
   },
   "include": ["src"]
 }
