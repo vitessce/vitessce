@@ -2,11 +2,9 @@ import { BitmapLayer } from '@deck.gl/layers'; // eslint-disable-line import/no-
 import { CompositeLayer } from '@deck.gl/core'; // eslint-disable-line import/no-extraneous-dependencies
 import { PIXELATED_TEXTURE_PARAMETERS } from './heatmap-constants.js';
 
-
 // These are the same defaultProps as for BitmapLayer.
 // Typed as object since the inferred deck.gl prop types cannot be named in declaration files.
-/** @type {object} */
-const defaultProps = {
+const defaultProps: Record<string, unknown> = {
   ...BitmapLayer.defaultProps,
   image: { type: 'object', value: null, async: true },
   bounds: { type: 'array', value: [1, 0, 0, 1], compare: true },

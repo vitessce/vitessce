@@ -104,7 +104,6 @@ vec4 dataToColor(vec3 sampledDataAndIsEdge, float isStaticColorMode, vec3 channe
   float expressionValue = texture(valueTex, colorTexCoord).r / 255.;
   float scaledExpressionValue = (expressionValue - rangeStart) / max(0.005, (rangeEnd - rangeStart));
 
-
   // Get set color index value
   vec2 setIndicesTexCoord = vec2(mod(offsetSampledData, bitmask.multiFeatureTexSize) / bitmask.multiFeatureTexSize, floor(offsetSampledData / bitmask.multiFeatureTexSize) / (bitmask.valueTexHeight - 1.));
   float setColorIndex = texture(valueTex, setIndicesTexCoord).r;

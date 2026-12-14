@@ -13,6 +13,8 @@ const defaultProps = {
 };
 
 export default class ScaledExpressionExtension extends LayerExtension {
+  props: { colormap: any; colorScaleLo: any; colorScaleHi: any; isExpressionMode: any; };
+
   // eslint-disable-next-line class-methods-use-this
   getShaders() {
     return { modules: [module] };
@@ -42,6 +44,14 @@ export default class ScaledExpressionExtension extends LayerExtension {
     }
   }
 
+  getAttributeManager() {
+    throw new Error('Method not implemented.');
+  }
+
+  getCurrentLayer() {
+    throw new Error('Method not implemented.');
+  }
+
   draw() {
     const {
       colormap,
@@ -56,6 +66,10 @@ export default class ScaledExpressionExtension extends LayerExtension {
         colormapIndex: GLSL_COLORMAPS.indexOf(colormap),
       },
     });
+  }
+
+  setShaderModuleProps(arg0: { scaledExpression: { colorScaleRange: any[]; isExpressionMode: number; colormapIndex: number; }; }) {
+    throw new Error('Method not implemented.');
   }
 }
 

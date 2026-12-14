@@ -45,10 +45,10 @@ export default class AnnotationLayer extends CompositeLayer {
    * Note: we avoid getSubLayerProps here, since it would
    * overwrite the sublayer extensions (e.g., PathStyleExtension)
    * and opacity values.
-   * @param {object} layer A DeckGL layer instance.
-   * @returns {object} The cloned layer instance.
+   * @param layer A DeckGL layer instance.
+   * @returns The cloned layer instance.
    */
-  wrapSubLayer(layer) {
+  wrapSubLayer(layer: Record<string, unknown>): Record<string, unknown> {
     const { id, opacity, pickable, visible } = this.props;
     return layer.clone({
       id: `${id}-${layer.id}`,

@@ -49,11 +49,10 @@ function computeEllipsePolygon(cx, cy, rx, ry, numSegments = 64) {
 
 /**
  * Build a deck.gl layer that previews the in-progress annotation shape while drawing.
- * @param {{ type: string, vertices: [number, number][] }} inProgress
- * @param {[number, number] | null} hoverCoord - current mouse position in data coords
- * @param {number[]} strokeColor - [r, g, b]
+ * @param hoverCoord - current mouse position in data coords
+ * @param strokeColor - [r, g, b]
  */
-export function createPreviewLayer(inProgress, hoverCoord, strokeColor = [255, 255, 0]) {
+export function createPreviewLayer(inProgress: { type: string; vertices: [number, number][]; }, hoverCoord: [number, number] | null, strokeColor: number[] = [255, 255, 0]) {
   if (!inProgress || inProgress.vertices.length === 0) return null;
   const { type, vertices } = inProgress;
 
@@ -181,13 +180,13 @@ export function computeArrowhead(tipX, tipY, dirX, dirY, dataSize) {
  * Convert an array of annotation shape objects into deck.gl layers.
  * Works for any CARTESIAN coordinate system view (spatial images, embedding scatterplots).
  *
- * @param {object[]} shapes - Filtered shapes for this view (already targetView-matched).
- * @param {number} zoom - Current view zoom level, keeps arrowheads a fixed screen size.
- * @param {string|null} selectedShapeUid - UID of the shape to highlight (from editor selection).
- * @returns {object[]} Array of deck.gl layer instances.
+ * @param shapes - Filtered shapes for this view (already targetView-matched).
+ * @param zoom - Current view zoom level, keeps arrowheads a fixed screen size.
+ * @param selectedShapeUid - UID of the shape to highlight (from editor selection).
+ * @returns Array of deck.gl layer instances.
  */
 // Insert thousand-separator commas for large integers (no locale API needed).
-function fmtCommas(n) {
+function fmtCommas(n): Record<string, unknown>[] {
   return Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 }
 
@@ -270,7 +269,6 @@ function readableAngle(deg) {
   if (a < -90) a += 180;
   return a;
 }
-
 
 function getShapeCentroid(shape) {
   if (shape.type === 'rectangle') {
