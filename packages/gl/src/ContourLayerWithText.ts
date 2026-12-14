@@ -9,7 +9,6 @@ import { distance } from '@turf/distance';
 import { range } from 'lodash-es';
 import { AXIS_FONT_FAMILY } from './heatmap-constants.js';
 
-
 const DEFAULT_THRESHOLD = 1;
 
 const defaultProps = {
@@ -46,12 +45,12 @@ const MAX_NUM_VERTICES = 36;
 /**
  * Get the polygon with the maximum area,
  * and also return its area value.
- * @param {{contour, vertices}[]} levelToUse The
+ * @param levelToUse The
  * contourPolygons array filtered to a given level.
- * @returns {[number, object]} A tuple of
+ * @returns A tuple of
  * [area value, Turf polygon object].
  */
-function getMaxAreaPolygon(levelToUse) {
+function getMaxAreaPolygon(levelToUse: { contour; vertices; }[]): [number, Record<string, unknown>] {
   if (levelToUse.length === 0) {
     return [0, null];
   }
@@ -87,12 +86,12 @@ function getMaxAreaPolygon(levelToUse) {
  * Get the area, polygon, and level associated with
  * the "polygon of maximum area". (Not actually maximum
  * among all levels but the max within a given level)
- * @param {{contour, vertices}[]} contourPolygons The
+ * @param contourPolygons The
  * contour polygons, with vertices in world coordinates.
- * @returns {[number, object, number]} A tuple of
+ * @returns A tuple of
  * [area value, Turf polygon object, level index].
  */
-function getMaxAreaPolygonAndLevel(contourPolygons) {
+function getMaxAreaPolygonAndLevel(contourPolygons: { contour; vertices; }[]): [number, Record<string, unknown>, number] {
   const l2 = contourPolygons?.filter(d => d.contour.i === 2) ?? [];
   const [l2area, l2polygon] = getMaxAreaPolygon(l2);
   if (Math.log10(l2area) >= MIN_AREA_THRESHOLD) {
@@ -112,12 +111,8 @@ function getMaxAreaPolygonAndLevel(contourPolygons) {
  * Convert the contour polygons from grid cell units
  * (in which deck.gl ContourLayer stores them) to world coordinates.
  * Assumes a non-geospatial view, where common space equals world space.
- * @param {{contour, vertices}[]} gridPolygons
- * @param {[number, number]} cellOriginCommon
- * @param {[number, number]} cellSizeCommon
- * @returns {{contour, vertices}[]}
  */
-function getWorldContourPolygons(gridPolygons, cellOriginCommon, cellSizeCommon) {
+function getWorldContourPolygons(gridPolygons: { contour; vertices; }[], cellOriginCommon: [number, number], cellSizeCommon: [number, number]): { contour; vertices; }[] {
   const [ox, oy] = cellOriginCommon;
   const [sx, sy] = cellSizeCommon;
   return gridPolygons.map(d => ({
@@ -130,9 +125,9 @@ function getWorldContourPolygons(gridPolygons, cellOriginCommon, cellSizeCommon)
 export default class ContourLayerWithText extends ContourLayer {
   /**
    * Construct line and text layers to render.
-   * @returns {object[]} Array of DeckGL layers.
+   * @returns Array of DeckGL layers.
    */
-  getLineAndTextLayers() {
+  getLineAndTextLayers(): Record<string, unknown>[] {
     const lineAndTextLayers = [];
 
     const { contourData, cellOriginCommon, cellSizeCommon } = this.state;
@@ -258,9 +253,9 @@ export default class ContourLayerWithText extends ContourLayer {
    * Overrides the ContourLayer renderLayers function,
    * so that the custom text/line layers can be
    * appended to the contour line/polygon layers.
-   * @returns {object[]} Array of DeckGL layers.
+   * @returns Array of DeckGL layers.
    */
-  renderLayers() {
+  renderLayers(): Record<string, unknown>[] {
     const { obsSetLabelsVisible } = this.props;
     const contourLayers = super.renderLayers() || [];
     const lineAndTextLayers = obsSetLabelsVisible

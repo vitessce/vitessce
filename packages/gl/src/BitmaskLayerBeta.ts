@@ -40,7 +40,6 @@ function isEqualShallow(prevArr, nextArr) {
   return prevArr === nextArr;
 }
 
-
 const defaultProps = {
   channelStrokeWidths: { type: 'array', value: null, compare: true },
   channelsFilled: { type: 'array', value: null, compare: true },
@@ -63,6 +62,12 @@ const defaultProps = {
  * and renders its texture from a Uint8Array rather than an ImageData.
  */
 export default class BitmaskLayer extends XRLayer {
+  static BitmaskLayer: { channelStrokeWidths: { type: string; value: null; compare: boolean; }; channelsFilled: { type: string; value: null; compare: boolean; }; channelOpacities: { type: string; value: null; compare: boolean; }; channelColors: { type: string; value: null; compare: boolean; }; hoveredCell: { type: string; value: null; compare: boolean; }; colormap: { type: string; value: string; compare: boolean; }; expressionData: { type: string; value: null; compare: boolean; }; multiFeatureValues: { type: string; value: null; compare: boolean; }; multiMatrixObsIndex: { type: string; value: null; compare: boolean; }; setColorValues: { type: string; value: null; compare: boolean; }; channelFeatureValueColormaps: { type: string; value: null; compare: boolean; }; channelFeatureValueColormapRanges: { type: string; value: null; compare: boolean; }; channelIsStaticColorMode: { type: string; value: null; compare: boolean; }; channelIsSetColorMode: { type: string; value: null; compare: boolean; }; };
+
+  static BitmaskLayer: { channelStrokeWidths: { type: string; value: null; compare: boolean; }; channelsFilled: { type: string; value: null; compare: boolean; }; channelOpacities: { type: string; value: null; compare: boolean; }; channelColors: { type: string; value: null; compare: boolean; }; hoveredCell: { type: string; value: null; compare: boolean; }; colormap: { type: string; value: string; compare: boolean; }; expressionData: { type: string; value: null; compare: boolean; }; multiFeatureValues: { type: string; value: null; compare: boolean; }; multiMatrixObsIndex: { type: string; value: null; compare: boolean; }; setColorValues: { type: string; value: null; compare: boolean; }; channelFeatureValueColormaps: { type: string; value: null; compare: boolean; }; channelFeatureValueColormapRanges: { type: string; value: null; compare: boolean; }; channelIsStaticColorMode: { type: string; value: null; compare: boolean; }; channelIsSetColorMode: { type: string; value: null; compare: boolean; }; };
+
+  static BitmaskLayer: { channelStrokeWidths: { type: string; value: null; compare: boolean; }; channelsFilled: { type: string; value: null; compare: boolean; }; channelOpacities: { type: string; value: null; compare: boolean; }; channelColors: { type: string; value: null; compare: boolean; }; hoveredCell: { type: string; value: null; compare: boolean; }; colormap: { type: string; value: string; compare: boolean; }; expressionData: { type: string; value: null; compare: boolean; }; multiFeatureValues: { type: string; value: null; compare: boolean; }; multiMatrixObsIndex: { type: string; value: null; compare: boolean; }; setColorValues: { type: string; value: null; compare: boolean; }; channelFeatureValueColormaps: { type: string; value: null; compare: boolean; }; channelFeatureValueColormapRanges: { type: string; value: null; compare: boolean; }; channelIsStaticColorMode: { type: string; value: null; compare: boolean; }; channelIsSetColorMode: { type: string; value: null; compare: boolean; }; };
+
   // eslint-disable-next-line class-methods-use-this
   getNumChannels() {
     return MAX_CHANNELS;

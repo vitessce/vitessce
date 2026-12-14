@@ -4,19 +4,19 @@ import SelectionLayer from './SelectionLayer.js';
 
 /**
  * Convert a DeckGL layer ID to a "base" layer ID for selection.
- * @param {string} layerId The layer ID to convert.
- * @returns {string} The base layer ID.
+ * @param layerId The layer ID to convert.
+ * @returns The base layer ID.
  */
-function getBaseLayerId(layerId) {
+function getBaseLayerId(layerId: string): string {
   return `base-${layerId}`;
 }
 
 /**
  * Convert a DeckGL layer ID to a "selected" layer ID for selection.
- * @param {string} layerId The layer ID to convert.
- * @returns {string} The base layer ID.
+ * @param layerId The layer ID to convert.
+ * @returns The base layer ID.
  */
-function getSelectedLayerId(layerId) {
+function getSelectedLayerId(layerId: string): string {
   return `selected-${layerId}`;
 }
 
@@ -25,25 +25,21 @@ const onSelectNoop = ({ pickingInfos }) => {};
 
 /**
  * Construct DeckGL selection layers.
- * @param {string} tool
- * @param {number} zoom
- * @param {string} cellBaseLayerId
- * @param {object[]} obsLayers Objects with properties
+ * @param obsLayers Objects with properties
  * getObsCoords, obsIndex, obsQuadTree, onSelect.
- * @param {boolean} flipY
- * @param {null|((isBusy: boolean) => void)} onSelectionBusy Called with true
+ * @param onSelectionBusy Called with true
  * just before a drawn selection's blocking hit test and application begin,
  * and with false once they finish, so views can show a busy indicator.
- * @returns {object[]} The array of DeckGL selection layers.
+ * @returns The array of DeckGL selection layers.
  */
 export function getSelectionLayer(
-  tool,
-  zoom,
+  tool: string,
+  zoom: number,
   layerId,
-  obsLayers,
+  obsLayers: Record<string, unknown>[],
   flipY = false,
-  onSelectionBusy = null,
-) {
+  onSelectionBusy: null | ((isBusy: boolean) => void) = null,
+): Record<string, unknown>[] {
   if (!tool) {
     return [];
   }
@@ -77,12 +73,11 @@ export function getSelectionLayer(
 
 /**
  * Get deck.gl layer props for selection overlays.
- * @param {object} props
- * @returns {object} Object with two properties,
+ * @returns Object with two properties,
  * overlay: overlayProps, base: baseProps,
  * where the values are deck.gl layer props.
  */
-export function overlayBaseProps(props) {
+export function overlayBaseProps(props: Record<string, unknown>): Record<string, unknown> {
   const {
     id, getColor, data, isSelected, ...rest
   } = props;

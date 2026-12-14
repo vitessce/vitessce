@@ -15,16 +15,15 @@ function normalize(arr) {
 
 /**
  *
- * @param {array[]} multiFeatureValues One array per channel.
- * @param {object[]} setColorValues One object per channel.
- * @param {boolean[]} channelIsSetColorMode Whether the channel
+ * @param multiFeatureValues One array per channel.
+ * @param setColorValues One object per channel.
+ * @param channelIsSetColorMode Whether the channel
  * colors should use obsSet colors or quantitative feature values.
- * @param {number} texSize The width of the texture; the height
+ * @param texSize The width of the texture; the height
  * will be determined by the length of the concatenated values.
- * @returns
  */
 export function multiSetsToTextureData(
-  multiFeatureValues, multiMatrixObsIndex, setColorValues, channelIsSetColorMode, texSize,
+  multiFeatureValues: unknown[][], multiMatrixObsIndex, setColorValues: Record<string, unknown>[], channelIsSetColorMode: boolean[], texSize: number,
 ) {
   let totalValuesLength = 0;
   let totalColorsLength = 0;

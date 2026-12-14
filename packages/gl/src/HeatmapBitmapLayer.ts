@@ -19,13 +19,13 @@ const defaultProps = {
 /**
  * Create a single-channel texture for heatmap data,
  * unless the image is already a texture.
- * @param {object} layer The layer, used for its device.
- * @param {Uint8Array|Texture} image The data.
- * @param {number} size The texture width and height.
- * @returns {{ texture: Texture, isOwned: boolean }|null} The texture,
+ * @param layer The layer, used for its device.
+ * @param image The data.
+ * @param size The texture width and height.
+ * @returns The texture,
  * and whether the layer created it (and is responsible for destroying it).
  */
-function getHeatmapTexture(layer, image, size) {
+function getHeatmapTexture(layer: Record<string, unknown>, image: Uint8Array | Texture, size: number): { texture: Texture; isOwned: boolean; } | null {
   if (image instanceof Texture) {
     return { texture: image, isOwned: false };
   }
@@ -105,10 +105,7 @@ export default class HeatmapBitmapLayer extends BitmapLayer {
     return TILE_SIZE;
   }
 
-  /**
-   * @param {Uint8Array|Texture|null} image
-   */
-  loadTexture(image) {
+  loadTexture(image: Uint8Array | Texture | null) {
     const { heatmapTexture } = this.state;
     if (heatmapTexture?.isOwned) {
       heatmapTexture.texture.destroy();

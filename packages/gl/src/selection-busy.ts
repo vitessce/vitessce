@@ -5,11 +5,11 @@
  * starts. The false signal is emitted in the same task as the work, so React
  * batches it with the state updates the work makes: the indicator disappears
  * in the same commit that shows the applied selection.
- * @param {null|((isBusy: boolean) => void)} onBusy The busy signal, or
+ * @param onBusy The busy signal, or
  * null/undefined to run the work inline.
- * @param {() => void} work The blocking work.
+ * @param work The blocking work.
  */
-export function runSelectionWithBusySignal(onBusy, work) {
+export function runSelectionWithBusySignal(onBusy: null | ((isBusy: boolean) => void), work: () => void) {
   if (typeof onBusy !== 'function' || typeof requestAnimationFrame !== 'function') {
     work();
     return;

@@ -17,13 +17,10 @@ export const NEAREST_SAMPLER = {
 /**
  * Create a single-channel float texture.
  * Only use Float32 so we don't have to write two shaders.
- * @param {object} device The luma.gl device.
- * @param {ArrayLike<number>} data
- * @param {number} width
- * @param {number} height
- * @returns {object} The luma.gl texture.
+ * @param device The luma.gl device.
+ * @returns The luma.gl texture.
  */
-export function createFloatTexture(device, data, width, height) {
+export function createFloatTexture(device: Record<string, unknown>, data: ArrayLike<number>, width: number, height: number): Record<string, unknown> {
   return device.createTexture({
     width,
     height,
@@ -35,12 +32,12 @@ export function createFloatTexture(device, data, width, height) {
 
 /**
  * Get the shaders for a subclass of Viv's XRLayer that uses its own shaders.
- * @param {object} layer The layer.
- * @param {object} shaders The vs, fs, and modules.
- * @param {number} numChannels The number of channel textures in the shaders.
- * @returns {object} The merged shaders.
+ * @param layer The layer.
+ * @param shaders The vs, fs, and modules.
+ * @param numChannels The number of channel textures in the shaders.
+ * @returns The merged shaders.
  */
-export function getXRLayerSubclassShaders(layer, { modules, ...shaders }, numChannels) {
+export function getXRLayerSubclassShaders(layer: Record<string, unknown>, { modules, ...shaders }: Record<string, unknown>, numChannels: number): Record<string, unknown> {
   // Skip XRLayer.getShaders, which would add Viv's shaders.
   return Layer.prototype.getShaders.call(layer, {
     ...shaders,
@@ -77,6 +74,42 @@ const defaultProps = {
  * and renders its texture from a Uint8Array rather than an ImageData.
  */
 export default class BitmaskLayer extends XRLayer {
+  static BitmaskLayer: {
+    hoveredCell: { type: string; value: null; compare: boolean; };
+    // We do not want to deep-compare cellColorData,
+    // as it is potentially a TypedArray with millions of elements.
+    // For `compare`: "if a number is supplied, indicates the maximum depth to deep-compare,
+    // where 0 is shallow comparison and -1 is infinite depth. true is equivalent to 1."
+    // Reference: https://deck.gl/docs/developer-guide/custom-layers/prop-types#array
+    cellColorData: { type: string; value: null; compare: number; }; colormap: { type: string; value: string; compare: boolean; };
+    // Same as with cellColorData, we do not want to deep-compare expressionData.
+    expressionData: { type: string; value: null; compare: number; };
+  };
+
+  static BitmaskLayer: {
+    hoveredCell: { type: string; value: null; compare: boolean; };
+    // We do not want to deep-compare cellColorData,
+    // as it is potentially a TypedArray with millions of elements.
+    // For `compare`: "if a number is supplied, indicates the maximum depth to deep-compare,
+    // where 0 is shallow comparison and -1 is infinite depth. true is equivalent to 1."
+    // Reference: https://deck.gl/docs/developer-guide/custom-layers/prop-types#array
+    cellColorData: { type: string; value: null; compare: number; }; colormap: { type: string; value: string; compare: boolean; };
+    // Same as with cellColorData, we do not want to deep-compare expressionData.
+    expressionData: { type: string; value: null; compare: number; };
+  };
+
+  static BitmaskLayer: {
+    hoveredCell: { type: string; value: null; compare: boolean; };
+    // We do not want to deep-compare cellColorData,
+    // as it is potentially a TypedArray with millions of elements.
+    // For `compare`: "if a number is supplied, indicates the maximum depth to deep-compare,
+    // where 0 is shallow comparison and -1 is infinite depth. true is equivalent to 1."
+    // Reference: https://deck.gl/docs/developer-guide/custom-layers/prop-types#array
+    cellColorData: { type: string; value: null; compare: number; }; colormap: { type: string; value: string; compare: boolean; };
+    // Same as with cellColorData, we do not want to deep-compare expressionData.
+    expressionData: { type: string; value: null; compare: number; };
+  };
+
   // eslint-disable-next-line class-methods-use-this
   getNumChannels() {
     return NUM_CHANNELS;

@@ -25,6 +25,10 @@ export default class SelectionExtension extends LayerExtension {
       });
     }
   }
+
+  getAttributeManager() {
+    throw new Error('Method not implemented.');
+  }
 }
 
 SelectionExtension.extensionName = 'SelectionExtension';
