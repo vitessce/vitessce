@@ -128,7 +128,7 @@ import { invGzmb3dtm } from './view-configs/3d-maps/3dtm-inv-gzmb.js';
 import { lightsheet3dtm } from './view-configs/3d-maps/3dtm-lightsheet.js';
 import { metastatic3dtm } from './view-configs/3d-maps/3dtm-metastatic.js';
 import { hne3dtm } from './view-configs/3d-maps/3dtm-h&e.js';
-import { hneDetailed3dtm } from './view-configs/3d-maps/3dtm-h&e-detailed.js';
+import { hneDetailed3dtm } from './view-configs/3d-maps/3dtm-hne-detailed.js';
 import { skin3dtm } from './view-configs/3d-maps/3dtm-skin.js';
 import { melanomaSegments3dtm } from './view-configs/3d-maps/3dtm-melanoma-with-segments.js';
 import { merfish3dtm } from './view-configs/3d-maps/3dtm-merfish.js';
@@ -276,8 +276,8 @@ export const configs = {
   '3dtm-cycif': sorgerMis3dtm,
   '3dtm-skin': skin3dtm,
   '3dtm-macosko': macosko3dtm,
-  '3dtm-h&e': hne3dtm,
-  '3dtm-h&e-detailed': hneDetailed3dtm,
+  '3dtm-hne': hne3dtm,
+  '3dtm-hne-detailed': hneDetailed3dtm,
   '3dtm-light-sheet': lightsheet3dtm,
   '3dtm-multiple-point-layers': multiplePointsLayers3dtm,
   '3dtm-invasive': invasive3dtm,

@@ -18,7 +18,7 @@ function generate3dtmTissueClasses() {
     4: 'Fat',
     5: 'Acinar lobules',
     6: 'Stroma',
-    8: 'PanIN',
+    // 8: 'PanIN' -> shown per lesion in the PanIN lesions layer instead
     9: 'Nerves',
     10: 'Immune cell aggregates',
   };
@@ -100,10 +100,36 @@ function generate3dtmTissueClasses() {
     },
   });
 
+  // PanIN lesion meshes (own obsType: lesion IDs would otherwise collide with tissue-class IDs)
+  dataset.addFile({
+    fileType: 'obsSegmentations.ng-precomputed',
+    url: 'https://data-2.vitessce.io/data/kiemenetal/3dtm-outputs-sep-2026/5xPanin_precomputed/',
+    coordinationValues: {
+      fileUid: 'panin-lesions-mesh',
+    },
+  });
+
+  dataset.addFile({
+    fileType: 'obsSets.csv',
+    url: 'https://data-2.vitessce.io/data/kiemenetal/3dtm-outputs-sep-2026/5xPanin.csv',
+    coordinationValues: {
+      obsType: 'lesion',
+    },
+    options: {
+      obsIndex: 'id',
+      obsSets: [
+        {
+          name: 'PanIN lesions',
+          column: 'layer',
+        },
+      ],
+    },
+  });
+
   const spatialView = config.addView(dataset, 'spatialBeta');
   const lcView = config.addView(dataset, 'layerControllerBeta');
   const obsSets = config.addView(dataset, 'obsSets');
-
+  const paninSets = config.addView(dataset, 'obsSets');
 
   const neuroglancerView = config.addView(dataset, 'neuroglancer').setProps({
     initialNgCameraState: {
@@ -112,6 +138,16 @@ function generate3dtmTissueClasses() {
       projectionOrientation: [0, 0, 0, 1],
     },
   });
+
+  // Separate selection/color scopes per obsType, so selecting a tissue class
+  // does not hide or recolor the PanIN lesions (and vice versa).
+  const [
+    tissueSetSelectionScope, tissueSetColorScope, paninSetSelectionScope, paninSetColorScope,
+  ] = config.addCoordination('obsSetSelection', 'obsSetColor', 'obsSetSelection', 'obsSetColor');
+  config.linkViewsByObject([obsSets], { obsType: 'cell' }, { meta: false });
+  config.linkViewsByObject([paninSets], { obsType: 'lesion' }, { meta: false });
+  obsSets.useCoordination(tissueSetSelectionScope, tissueSetColorScope);
+  paninSets.useCoordination(paninSetSelectionScope, paninSetColorScope);
 
   config.linkViewsByObject([spatialView, lcView, neuroglancerView], {
     spatialRenderingMode: '3D',
@@ -162,10 +198,31 @@ function generate3dtmTissueClasses() {
         spatialLayerOpacity: 1,
         spatialTargetResolution: null,
         spatialLayerVisible: true,
+        spatialLayerLabel: 'Tissue classes',
         segmentationChannel: CL([
           {
             obsType: 'cell',
             spatialChannelVisible: true,
+            obsColorEncoding: 'cellSetSelection',
+            obsSetSelection: tissueSetSelectionScope,
+            obsSetColor: tissueSetColorScope,
+            spatialLayerOpacityUnselected: 0,
+          },
+        ]),
+      },
+      {
+        fileUid: 'panin-lesions-mesh',
+        spatialLayerOpacity: 1,
+        spatialTargetResolution: null,
+        spatialLayerVisible: true,
+        spatialLayerLabel: 'PanIN lesions',
+        segmentationChannel: CL([
+          {
+            obsType: 'lesion',
+            spatialChannelVisible: true,
+            obsColorEncoding: 'cellSetSelection',
+            obsSetSelection: paninSetSelectionScope,
+            obsSetColor: paninSetColorScope,
             spatialLayerOpacityUnselected: 0,
           },
         ]),
@@ -173,8 +230,7 @@ function generate3dtmTissueClasses() {
     ]),
   }, { scopePrefix: getInitialCoordinationScopePrefix('A', 'obsSegmentations') });
 
-
-  config.layout(hconcat(neuroglancerView, spatialView, vconcat(lcView, obsSets)));
+  config.layout(hconcat(neuroglancerView, spatialView, vconcat(lcView, obsSets, paninSets)));
 
   const configJSON = config.toJSON();
   return configJSON;
