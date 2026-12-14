@@ -1,19 +1,15 @@
-/* eslint-disable no-unused-vars */
-import GL from '@luma.gl/constants'; // eslint-disable-line import/no-extraneous-dependencies
-import { project32, picking } from '@deck.gl/core'; // eslint-disable-line import/no-extraneous-dependencies
-import { Texture2D, isWebGL2 } from '@luma.gl/core';
 import { XRLayer } from '@hms-dbmi/viv';
 import { range } from 'lodash-es';
-import { fs, vs } from './bitmask-layer-beta-shaders.js';
+import {
+  fs, vs, bitmaskModule, NUM_CHANNELS as MAX_CHANNELS,
+} from './bitmask-layer-beta-shaders.js';
 import {
   GLSL_COLORMAPS,
   GLSL_COLORMAP_DEFAULT,
-  COLORMAP_SHADER_PLACEHOLDER,
 } from './constants.js';
 import { multiSetsToTextureData } from './bitmask-utils.js';
+import { createFloatTexture, getXRLayerSubclassShaders } from './BitmaskLayer.js';
 
-
-const MAX_CHANNELS = 7;
 const MULTI_FEATURE_TEX_SIZE = 2048;
 
 function padWithDefault(arr, defaultValue, padWidth) {
@@ -68,45 +64,12 @@ const defaultProps = {
  */
 export default class BitmaskLayer extends XRLayer {
   // eslint-disable-next-line class-methods-use-this
-  getShaders() {
-    return {
-      fs,
-      vs,
-      modules: [project32, picking],
-    };
+  getNumChannels() {
+    return MAX_CHANNELS;
   }
 
-  /**
-   * Override the parent loadChannelTextures to enable
-   * up to eight channels (rather than six).
-   * Reference: https://github.com/hms-dbmi/viv/blob/v0.13.3/packages/layers/src/xr-layer/xr-layer.js#L316
-  */
-  loadChannelTextures(channelData) {
-    const textures = {
-      channel0: null,
-      channel1: null,
-      channel2: null,
-      channel3: null,
-      channel4: null,
-      channel5: null,
-      channel6: null,
-    };
-    if (this.state.textures) {
-      Object.values(this.state.textures).forEach(tex => tex && tex.delete());
-    }
-    if (channelData
-      && Object.keys(channelData).length > 0
-      && channelData.data
-    ) {
-      channelData.data.forEach((d, i) => {
-        textures[`channel${i}`] = this.dataToTexture(
-          d,
-          channelData.width,
-          channelData.height,
-        );
-      }, this);
-      this.setState({ textures });
-    }
+  getShaders() {
+    return getXRLayerSubclassShaders(this, { fs, vs, modules: [bitmaskModule] }, MAX_CHANNELS);
   }
 
   updateState({ props, oldProps, changeFlags }) {
@@ -135,6 +98,8 @@ export default class BitmaskLayer extends XRLayer {
         setColorValues,
         channelIsSetColorMode,
       );
+      this.state.valueTex?.destroy();
+      this.state.colorTex?.destroy();
       this.setState({
         valueTex,
         colorTex,
@@ -144,20 +109,15 @@ export default class BitmaskLayer extends XRLayer {
         colorTexHeight,
       });
     }
-    if (props.colormap !== oldProps.colormap) {
-      const { gl } = this.context;
-      if (this.state.model) {
-        this.state.model.delete();
-      }
-      // eslint-disable-next-line no-underscore-dangle
-      this.setState({ model: this._getModel(gl) });
-
-      this.getAttributeManager().invalidateAll();
-    }
   }
 
-  draw(opts) {
-    const { uniforms } = opts;
+  finalizeState() {
+    super.finalizeState();
+    this.state.valueTex?.destroy();
+    this.state.colorTex?.destroy();
+  }
+
+  draw() {
     const {
       channelStrokeWidths,
       channelsFilled,
@@ -169,13 +129,8 @@ export default class BitmaskLayer extends XRLayer {
       channelIsStaticColorMode,
       channelIsSetColorMode,
       hoveredCell,
-      colorScaleLo,
-      colorScaleHi,
-      isExpressionMode,
       zoom,
-      minZoom,
       maxZoom,
-      zoomOffset, // TODO: figure out if this needs to be used or not
     } = this.props;
     const {
       textures,
@@ -189,95 +144,43 @@ export default class BitmaskLayer extends XRLayer {
       colorTexHeight,
     } = this.state;
     // Render the image
-    if (textures && model) {
+    if (textures && model && valueTex && colorTex) {
       const scaleFactor = 1 / (2 ** (maxZoom - zoom));
-      const colors = Object.fromEntries(range(MAX_CHANNELS).map(i => ([`color${i}`, getColor(channelColors[i])])));
-      model
-        .setUniforms(
-          Object.assign({}, uniforms, {
-            ...colors,
-            // Bitmask image channel data textures
-            ...textures,
-            multiFeatureTexSize: MULTI_FEATURE_TEX_SIZE,
-            // Expression textures with offsets
-            valueTex,
-            valueTexOffsets: padWithDefault(
-              valueTexOffsets,
-              0,
-              MAX_CHANNELS - valueTexOffsets.length,
-            ),
-            valueTexHeight,
-            // Set indices and colors textures with offsets
-            colorTex,
-            colorTexOffsets: padWithDefault(
-              colorTexOffsets,
-              0,
-              MAX_CHANNELS - colorTexOffsets.length,
-            ),
-            colorTexHeight,
-            // Visualization properties
-            channelsFilled: padWithDefault(
-              channelsFilled,
-              true,
-              // There are six texture entries on the shaders
-              MAX_CHANNELS - channelsFilled.length,
-            ),
-            channelOpacities: padWithDefault(
-              channelOpacities,
-              0.0,
-              // There are six texture entries on the shaders
-              MAX_CHANNELS - channelOpacities.length,
-            ),
-            channelStrokeWidths: padWithDefault(
-              channelStrokeWidths,
-              1.0,
-              // There are six texture entries on the shaders
-              MAX_CHANNELS - channelStrokeWidths.length,
-            ),
-            channelColormapFuncIndices: padWithDefault(
-              channelFeatureValueColormaps.map(d => GLSL_COLORMAPS.indexOf(d)),
-              0,
-              // There are six texture entries on the shaders
-              MAX_CHANNELS - channelFeatureValueColormaps.length,
-            ),
-            channelColormapRangeStarts: padWithDefault(
-              channelFeatureValueColormapRanges.map(r => r?.[0] || 0.0),
-              0.0,
-              // There are six texture entries on the shaders
-              MAX_CHANNELS - channelFeatureValueColormapRanges.length,
-            ),
-            channelColormapRangeEnds: padWithDefault(
-              channelFeatureValueColormapRanges.map(r => r?.[1] || 1.0),
-              1.0,
-              // There are six texture entries on the shaders
-              MAX_CHANNELS - channelFeatureValueColormapRanges.length,
-            ),
-            channelIsStaticColorMode: padWithDefault(
-              channelIsStaticColorMode,
-              true,
-              // There are six texture entries on the shaders
-              MAX_CHANNELS - channelIsStaticColorMode.length,
-            ),
-            channelIsSetColorMode: padWithDefault(
-              channelIsSetColorMode,
-              false,
-              // There are six texture entries on the shaders
-              MAX_CHANNELS - channelIsSetColorMode.length,
-            ),
-            hovered: hoveredCell || 0,
-            channelsVisible: padWithDefault(
-              channelsVisible,
-              false,
-              // There are six texture entries on the shaders
-              MAX_CHANNELS - channelsVisible.length,
-            ),
-            // uColorScaleRange: [colorScaleLo, colorScaleHi],
-            // uIsExpressionMode: isExpressionMode,
-            // uIsOutlined: false,
-            scaleFactor,
-          }),
-        )
-        .draw();
+      const pad = (arr, defaultValue) => padWithDefault(
+        arr, defaultValue, MAX_CHANNELS - arr.length,
+      );
+      model.shaderInputs.setProps({
+        bitmask: {
+          hovered: hoveredCell || 0,
+          multiFeatureTexSize: MULTI_FEATURE_TEX_SIZE,
+          valueTexHeight,
+          colorTexHeight,
+          scaleFactor,
+          channelsVisible: pad(channelsVisible.map(Number), 0),
+          channelOpacities: pad(channelOpacities, 0.0),
+          channelIsStaticColorMode: pad(channelIsStaticColorMode.map(Number), 1),
+          channelIsSetColorMode: pad(channelIsSetColorMode.map(Number), 0),
+          channelColormapFuncIndices: pad(
+            channelFeatureValueColormaps.map(d => GLSL_COLORMAPS.indexOf(d)),
+            0,
+          ),
+          channelColormapRangeStarts: pad(
+            channelFeatureValueColormapRanges.map(r => r?.[0] || 0.0),
+            0.0,
+          ),
+          channelColormapRangeEnds: pad(
+            channelFeatureValueColormapRanges.map(r => r?.[1] || 1.0),
+            1.0,
+          ),
+          valueTexOffsets: pad(valueTexOffsets, 0),
+          colorTexOffsets: pad(colorTexOffsets, 0),
+          channelColors: range(MAX_CHANNELS).map(i => getColor(channelColors[i])),
+          channelsFilled: pad(channelsFilled.map(Number), 1),
+          channelStrokeWidths: pad(channelStrokeWidths, 1.0),
+        },
+      });
+      model.setBindings({ valueTex, colorTex });
+      model.draw(this.context.renderPass);
     }
   }
 
@@ -285,26 +188,7 @@ export default class BitmaskLayer extends XRLayer {
    * This function creates textures from the data
    */
   dataToTexture(data, width, height) {
-    const isWebGL2On = isWebGL2(this.context.gl);
-    return new Texture2D(this.context.gl, {
-      width,
-      height,
-      // Only use Float32 so we don't have to write two shaders
-      data: new Float32Array(data),
-      // we don't want or need mimaps
-      mipmaps: false,
-      parameters: {
-        // NEAREST for integer data
-        [GL.TEXTURE_MIN_FILTER]: GL.NEAREST,
-        [GL.TEXTURE_MAG_FILTER]: GL.NEAREST,
-        // CLAMP_TO_EDGE to remove tile artifacts
-        [GL.TEXTURE_WRAP_S]: GL.CLAMP_TO_EDGE,
-        [GL.TEXTURE_WRAP_T]: GL.CLAMP_TO_EDGE,
-      },
-      format: isWebGL2On ? GL.R32F : GL.LUMINANCE,
-      dataFormat: isWebGL2On ? GL.RED : GL.LUMINANCE,
-      type: GL.FLOAT,
-    });
+    return createFloatTexture(this.context.device, data, width, height);
   }
 
   multiSetsToTexture(
@@ -313,8 +197,6 @@ export default class BitmaskLayer extends XRLayer {
     setColorValues,
     channelIsSetColorMode,
   ) {
-    const isWebGL2On = isWebGL2(this.context.gl);
-
     const [
       totalData,
       valueTexHeight,
@@ -329,48 +211,12 @@ export default class BitmaskLayer extends XRLayer {
       channelIsSetColorMode,
       MULTI_FEATURE_TEX_SIZE,
     );
-
+    const { device } = this.context;
     return [
       // Color indices texture
-      new Texture2D(this.context.gl, {
-        width: MULTI_FEATURE_TEX_SIZE,
-        height: valueTexHeight,
-        // Only use Float32 so we don't have to write two shaders
-        data: new Float32Array(totalData),
-        // we don't want or need mimaps
-        mipmaps: false,
-        parameters: {
-          // NEAREST for integer data
-          [GL.TEXTURE_MIN_FILTER]: GL.NEAREST,
-          [GL.TEXTURE_MAG_FILTER]: GL.NEAREST,
-          // CLAMP_TO_EDGE to remove tile artifacts
-          [GL.TEXTURE_WRAP_S]: GL.CLAMP_TO_EDGE,
-          [GL.TEXTURE_WRAP_T]: GL.CLAMP_TO_EDGE,
-        },
-        format: isWebGL2On ? GL.R32F : GL.LUMINANCE,
-        dataFormat: isWebGL2On ? GL.RED : GL.LUMINANCE,
-        type: GL.FLOAT,
-      }),
+      createFloatTexture(device, totalData, MULTI_FEATURE_TEX_SIZE, valueTexHeight),
       // Colors texture
-      new Texture2D(this.context.gl, {
-        width: MULTI_FEATURE_TEX_SIZE,
-        height: colorTexHeight,
-        // Only use Float32 so we don't have to write two shaders
-        data: new Float32Array(totalColors),
-        // we don't want or need mimaps
-        mipmaps: false,
-        parameters: {
-          // NEAREST for integer data
-          [GL.TEXTURE_MIN_FILTER]: GL.NEAREST,
-          [GL.TEXTURE_MAG_FILTER]: GL.NEAREST,
-          // CLAMP_TO_EDGE to remove tile artifacts
-          [GL.TEXTURE_WRAP_S]: GL.CLAMP_TO_EDGE,
-          [GL.TEXTURE_WRAP_T]: GL.CLAMP_TO_EDGE,
-        },
-        format: isWebGL2On ? GL.R32F : GL.LUMINANCE,
-        dataFormat: isWebGL2On ? GL.RED : GL.LUMINANCE,
-        type: GL.FLOAT,
-      }),
+      createFloatTexture(device, totalColors, MULTI_FEATURE_TEX_SIZE, colorTexHeight),
       // Offsets
       indicesOffsets,
       colorsOffsets,

@@ -1,5 +1,5 @@
 import React, { PureComponent } from 'react';
-import { deck, DEFAULT_GL_OPTIONS, ToolMenu } from '@vitessce/gl';
+import { deck, ToolMenu } from '@vitessce/gl';
 import { Matrix4 } from 'math.gl';
 import { OrbitControls, PerspectiveCamera } from '../vendor/index.js';
 import { RawView } from './rawView.js';
@@ -26,7 +26,7 @@ export default class AbstractSpatialOrScatterplot extends PureComponent {
     super(props);
 
     this.state = {
-      gl: null,
+      device: null,
       tool: null,
       // The current mouse position (in view coordinates)
       // while an annotation shape is being drawn.
@@ -56,7 +56,7 @@ export default class AbstractSpatialOrScatterplot extends PureComponent {
     this.onTransitionEnd = this.onTransitionEnd.bind(this);
     this.onTransitionInterrupt = this.onTransitionInterrupt.bind(this);
     this.onInitializeViewInfo = this.onInitializeViewInfo.bind(this);
-    this.onWebGLInitialized = this.onWebGLInitialized.bind(this);
+    this.onDeviceInitialized = this.onDeviceInitialized.bind(this);
     this.onToolChange = this.onToolChange.bind(this);
     this.onHover = this.onHover.bind(this);
     this.onClick = this.onClick.bind(this);
@@ -209,10 +209,10 @@ export default class AbstractSpatialOrScatterplot extends PureComponent {
    * Called by DeckGL upon initialization,
    * helps to understand when to pass layers
    * to the DeckGL component.
-   * @param {object} gl The WebGL context object.
+   * @param {object} device The luma.gl device.
    */
-  onWebGLInitialized(gl) {
-    this.setState({ gl });
+  onDeviceInitialized(device) {
+    this.setState({ device });
   }
 
   /**
@@ -361,7 +361,7 @@ export default class AbstractSpatialOrScatterplot extends PureComponent {
     if (this.orbitControls) return; // already set up
     const { deckRef, spatialCameraSnapshot } = this.props;
     if (!this.use3d()) return; // only for the RawView/3D path
-    const canvas = deckRef?.current?.deck?.canvas;
+    const canvas = deckRef?.current?.deck?.getCanvas();
     if (!canvas || !spatialCameraSnapshot) return;
     const { fovDegrees, projectionScale } = spatialCameraSnapshot;
     const camera = new PerspectiveCamera(
@@ -516,7 +516,7 @@ export default class AbstractSpatialOrScatterplot extends PureComponent {
       deckRef, viewState, uuid, hideTools, hideRecenter, orbitAxis,
       spatialCameraSnapshot, annotationActiveTool,
     } = this.props;
-    const { gl, tool } = this.state;
+    const { device, tool } = this.state;
     const hasActiveTool = Boolean(tool || annotationActiveTool);
     const layers = this.getLayers();
     const use3d = this.use3d();
@@ -611,12 +611,11 @@ export default class AbstractSpatialOrScatterplot extends PureComponent {
           ref={deckRef}
           views={[activeView]}
           layers={
-            gl && viewState.target.slice(0, 2).every(i => typeof i === 'number')
+            device && viewState.target.slice(0, 2).every(i => typeof i === 'number')
               ? layers
               : []
           }
-          glOptions={DEFAULT_GL_OPTIONS}
-          onWebGLInitialized={this.onWebGLInitialized}
+          onDeviceInitialized={this.onDeviceInitialized}
           onViewStateChange={this.onViewStateChange}
           viewState={this.getDeckViewState()}
           useDevicePixels={useDevicePixels}

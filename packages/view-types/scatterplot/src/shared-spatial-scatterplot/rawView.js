@@ -16,7 +16,7 @@ export class RawView extends View {
   static displayName = 'RawView';
 
   // eslint-disable-next-line class-methods-use-this
-  get ViewportType() {
+  getViewportType() {
     return Viewport;
   }
 

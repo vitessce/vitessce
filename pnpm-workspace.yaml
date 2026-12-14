@@ -16,8 +16,8 @@ catalog:
   "uuid": ^9.0.0
   "@types/uuid": ^9.0.1
   "@tanstack/react-query": ^5.80.2
-  # note packages/types was on @hms-dbmi/viv ~0.13.8
-  "@hms-dbmi/viv": ~0.16.0
+  # Viv minor releases are breaking; it pins deck.gl/luma.gl to a minor (see catalogs below).
+  "@hms-dbmi/viv": ~0.23.0
   "clsx": ^1.1.1
   # Zarrita
   "zarrita": 0.7.5
@@ -64,8 +64,8 @@ catalog:
 
   "vega-scale": ^8.0.0
   "pluralize": ^8.0.0
-  "math.gl": ^3.5.6
-  "@math.gl/core": ^3.5.6
+  "math.gl": ^4.1.0
+  "@math.gl/core": ^4.1.0
   "mathjs": ^9.2.0
   "zod": ^3.21.4
   "react-aria": ^3.47.0
@@ -110,33 +110,21 @@ catalog:
 # (i.e., every package within the catalog has the same version value)
 catalogs:
   deck.gl:
-    "deck.gl": 8.8.27
-    "@deck.gl/core": 8.8.27
-    "@deck.gl/geo-layers": 8.8.27
-    "@deck.gl/mesh-layers": 8.8.27
-    "@deck.gl/aggregation-layers": 8.8.27
-    "@deck.gl/extensions": 8.8.27
-    "@deck.gl/layers": 8.8.27
-    "@deck.gl/react": 8.8.27
+    "@deck.gl/core": ~9.4.2
+    "@deck.gl/geo-layers": ~9.4.2
+    "@deck.gl/mesh-layers": ~9.4.2
+    "@deck.gl/aggregation-layers": ~9.4.2
+    "@deck.gl/extensions": ~9.4.2
+    "@deck.gl/layers": ~9.4.2
+    "@deck.gl/react": ~9.4.2
   luma.gl:
-    "luma.gl": 8.5.21
-    "@luma.gl/constants": 8.5.21
-    "@luma.gl/core": 8.5.21
-    "@luma.gl/engine": 8.5.21
-    "@luma.gl/gltools": 8.5.21
-    "@luma.gl/shadertools": 8.5.21
-    "@luma.gl/experimental": 8.5.21
-    "@luma.gl/webgl": 8.5.21
-  loaders.gl:
-    "loaders.gl": ^3.0.0
-    "@loaders.gl/3d-tiles": ^3.0.0
-    "@loaders.gl/core": ^3.0.0
-    "@loaders.gl/images": ^3.0.0
-    "@loaders.gl/loader-utils": ^3.0.0
-  nebula.gl:
-    "nebula.gl": 0.23.8
-    "@nebula.gl/layers": 0.23.8
-    "@nebula.gl/edit-modes": 0.23.8
+    "@luma.gl/constants": ~9.4.2
+    "@luma.gl/core": ~9.4.2
+    "@luma.gl/engine": ~9.4.2
+    "@luma.gl/shadertools": ~9.4.2
+    "@luma.gl/webgl": ~9.4.2
+  deck.gl-community:
+    "@deck.gl-community/editable-layers": ~9.4.10
   turf:
     "@turf/area": ^7.2.0
     "@turf/boolean-contains": ^7.2.0

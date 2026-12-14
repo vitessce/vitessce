@@ -5,6 +5,18 @@ title: Upgrade Guide
 
 This guide describes how to upgrade from one major version of the `vitessce` JavaScript package to the next.
 
+## v4 to v5
+
+### deck.gl v9
+
+Vitessce v5 uses deck.gl and luma.gl v9.4 (previously v8.8 and v8.5), and Viv v0.23.
+Vitessce still bundles these libraries, so most apps need no changes.
+
+- If your app renders its own deck.gl or luma.gl content on the same page as Vitessce, it must also use v9.4: luma.gl throws an error when two versions are loaded on one page. If you cannot upgrade, render one of them in an `<iframe>`.
+- The `DEFAULT_GL_OPTIONS` export of `@vitessce/gl` and `@vitessce/utils` was removed (deck.gl v9 always uses WebGL 2).
+- The `luma` namespace of `@vitessce/gl` no longer exports `Texture2D`. Create textures with `device.createTexture()` instead (see the [luma.gl upgrade guide](https://luma.gl/docs/upgrade-guide)).
+- Plugins with custom deck.gl layers must follow the [deck.gl v9 upgrade guide](https://deck.gl/docs/upgrade-guide). In particular, shaders must use GLSL 3.00 and uniform buffers.
+
 ## v3 to v4
 
 ### React 19
