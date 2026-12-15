@@ -12,18 +12,17 @@ import { useStyles } from './styles.js';
 
 /**
  * A plus button for creating or importing set hierarchies.
- * @param {object} props
- * @param {string} props.datatype The data type to validate imported hierarchies against.
- * @param {function} props.onError A callback to pass error message strings.
- * @param {function} props.onImportTree A callback to pass successfully-validated tree objects.
- * @param {function} props.onCreateLevelZeroNode A callback to create a new empty
+ * @param props.datatype The data type to validate imported hierarchies against.
+ * @param props.onError A callback to pass error message strings.
+ * @param props.onImportTree A callback to pass successfully-validated tree objects.
+ * @param props.onCreateLevelZeroNode A callback to create a new empty
  * level zero node.
- * @param {boolean} props.importable Is importing allowed?
+ * @param props.importable Is importing allowed?
  * If not, the import button will not be rendered.
- * @param {boolean} props.editable Is editing allowed?
+ * @param props.editable Is editing allowed?
  * If not, the create button will not be rendered.
  */
-export function PlusButton(props) {
+export function PlusButton(props: { datatype: string; onError: ((...args: unknown[]) => unknown); onImportTree: ((...args: unknown[]) => unknown); onCreateLevelZeroNode: ((...args: unknown[]) => unknown); importable: boolean; editable: boolean; }) {
   const {
     datatype, onError, onImportTree, onCreateLevelZeroNode,
     importable, editable,
@@ -33,9 +32,9 @@ export function PlusButton(props) {
 
   /**
    * Import a file, then process the imported data via the supplied handler function.
-   * @param {Function} importHandler The function to process the imported data.
-   * @param {string} mimeType The accepted mime type for the file upload input.
-   * @returns {Function} An import function corresponding to the supplied parameters.
+   * @param importHandler The function to process the imported data.
+   * @param mimeType The accepted mime type for the file upload input.
+   * @returns An import function corresponding to the supplied parameters.
    */
   const onImport = useCallback((importHandler, mimeType) => () => {
     const uploadInputNode = document.createElement('input');
@@ -105,14 +104,13 @@ export function PlusButton(props) {
 /**
  * Set operations buttons (union, intersection, complement)
  * and a view checked sets button.
- * @param {object} props
- * @param {function} props.onUnion A callback for the union button.
- * @param {function} props.onIntersection A callback for the intersection button.
- * @param {function} props.onComplement A callback for the complement button.
- * @param {boolean} props.operatable Are set operations allowed?
+ * @param props.onUnion A callback for the union button.
+ * @param props.onIntersection A callback for the intersection button.
+ * @param props.onComplement A callback for the complement button.
+ * @param props.operatable Are set operations allowed?
  * If not, the union, intersection, and complement buttons will not be rendered.
  */
-export function SetOperationButtons(props) {
+export function SetOperationButtons(props: { onUnion: ((...args: unknown[]) => unknown); onIntersection: ((...args: unknown[]) => unknown); onComplement: ((...args: unknown[]) => unknown); operatable: boolean; }) {
   const unionText = 'New set from union of checked sets';
   const intersectionText = 'New set from intersection of checked sets';
   const complementText = 'New set from complement of checked sets';

@@ -24,32 +24,30 @@ const useStyles = makeStyles()(theme => ({
   },
 }));
 
-
 /**
  * A subscriber component for a gene listing component.
- * @param {object} props
- * @param {string} props.theme The current theme name.
- * @param {object} props.coordinationScopes The mapping from coordination types to coordination
+ * @param props.theme The current theme name.
+ * @param props.coordinationScopes The mapping from coordination types to coordination
  * scopes.
- * @param {function} props.removeGridComponent The callback function to pass to TitleInfo,
+ * @param props.removeGridComponent The callback function to pass to TitleInfo,
  * to call when the component has been removed from the grid.
- * @param {string} props.title The component title.
- * @param {string} props.variablesLabelOverride The singular form
+ * @param props.title The component title.
+ * @param props.variablesLabelOverride The singular form
  * of the name of the variable.
- * @param {string} props.variablesPluralLabelOverride The plural
+ * @param props.variablesPluralLabelOverride The plural
  * form of the name of the variable.
- * @param {boolean} props.enableMultiSelect If true, allow
+ * @param props.enableMultiSelect If true, allow
  * shift-clicking to select multiple genes.
- * @param {boolean} props.requireShiftForMultiSelect If true,
+ * @param props.requireShiftForMultiSelect If true,
  * require shift+click to select multiple features. If false,
  * clicking subsequent features results in multi-selection.
- * @param {boolean} props.showTable If true, shows a table with the feature name and id.
- * @param {'alphabetical'|'original'} props.sort The sort order of the genes. If sort is defined and
+ * @param props.showTable If true, shows a table with the feature name and id.
+ * @param props.sort The sort order of the genes. If sort is defined and
  * it is not equal to `alphabetical`, the genes will be displayed in the feature list in
  * the original order.
- * @param {'featureIndex'|'featureLabels'|null} props.sortKey The information to use for sorting.
+ * @param props.sortKey The information to use for sorting.
  */
-export function FeatureListSubscriber(props) {
+export function FeatureListSubscriber(props: { theme: string; coordinationScopes: Record<string, unknown>; removeGridComponent: ((...args: unknown[]) => unknown); title: string; variablesLabelOverride: string; variablesPluralLabelOverride: string; enableMultiSelect: boolean; requireShiftForMultiSelect: boolean; showTable: boolean; sort: 'alphabetical' | 'original'; sortKey: 'featureIndex' | 'featureLabels' | null; }) {
   const {
     coordinationScopes: coordinationScopesRaw,
     removeGridComponent,

@@ -5,7 +5,6 @@ import { OptionsContainer, OptionSelect, usePlotOptionsStyles } from '@vitessce/
 import { TableCell, TableRow, Checkbox } from '@vitessce/styles';
 import { FEATURELIST_SORT_OPTIONS, ALT_COLNAME } from './constants.js';
 
-
 export default function FeatureListOptions(props) {
   const {
     children,

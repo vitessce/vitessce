@@ -57,15 +57,14 @@ const packageJson = { name: 'vitessce' };
 /**
  * A subscriber wrapper around the SetsManager component
  * for the 'cell' datatype.
- * @param {object} props
- * @param {string} props.theme The current theme name.
- * @param {object} props.coordinationScopes The mapping from coordination types to coordination
+ * @param props.theme The current theme name.
+ * @param props.coordinationScopes The mapping from coordination types to coordination
  * scopes.
- * @param {function} props.removeGridComponent The callback function to pass to TitleInfo,
+ * @param props.removeGridComponent The callback function to pass to TitleInfo,
  * to call when the component has been removed from the grid.
- * @param {string} props.title The component title.
+ * @param props.title The component title.
  */
-export function ObsSetsManagerSubscriber(props) {
+export function ObsSetsManagerSubscriber(props: { theme: string; coordinationScopes: Record<string, unknown>; removeGridComponent: ((...args: unknown[]) => unknown); title: string; }) {
   const {
     coordinationScopes: coordinationScopesRaw,
     closeButtonVisible,
@@ -99,7 +98,6 @@ export function ObsSetsManagerSubscriber(props) {
   }] = useCoordination(COMPONENT_COORDINATION_TYPES[ViewType.OBS_SETS], coordinationScopes);
 
   const title = titleOverride || `${capitalize(obsType)} Sets`;
-
 
   // Get data from loaders using the data hooks.
   const [
@@ -651,7 +649,6 @@ export function ObsSetsManagerSubscriber(props) {
     onNodeCheckNewName, onNodeRemove, onNodeSetColor, onNodeSetName, onNodeView, onUnion,
     setWarning, theme,
   ]);
-
 
   return (
     <TitleInfo

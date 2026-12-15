@@ -50,25 +50,25 @@ const REFERENCE_STATIC_FILES = {
 /**
  * A component for visualization of genomic profiles
  * with genome-wide bar plots.
- * @param {object} props The component props.
- * @param {string} props.theme The current theme name.
- * @param {object} props.coordinationScopes The mapping from coordination types to coordination
+ * @param props The component props.
+ * @param props.theme The current theme name.
+ * @param props.coordinationScopes The mapping from coordination types to coordination
  * scopes.
- * @param {function} props.removeGridComponent The callback function to pass to TitleInfo,
+ * @param props.removeGridComponent The callback function to pass to TitleInfo,
  * to call when the component has been removed from the grid.
- * @param {string} props.profileTrackUidKey The key in the genomic profiles row_info that identifies
+ * @param props.profileTrackUidKey The key in the genomic profiles row_info that identifies
  * each track. By default, 'path'.
- * @param {string} props.profileTrackNameKey The key in the genomic profiles row_info that
+ * @param props.profileTrackNameKey The key in the genomic profiles row_info that
  * gives a name for each track. By default, null. When null is provided, uses the
  * profileTrackUidKey for both UID and name. If UID values are path arrays,
  * they will be converted to name strings.
- * @param {string} props.higlassServer The URL for the higlass server used to retreive
+ * @param props.higlassServer The URL for the higlass server used to retreive
  * reference tilesets for the chromosome and gene annotations.
- * @param {string} props.assembly The genome assembly to use for the reference
+ * @param props.assembly The genome assembly to use for the reference
  * tilesets for the chromosome and gene annotations.
- * @param {string} props.title The title of the component.
+ * @param props.title The title of the component.
  */
-export function GenomicProfilesSubscriber(props) {
+export function GenomicProfilesSubscriber(props: { theme: string; coordinationScopes: Record<string, unknown>; removeGridComponent: ((...args: unknown[]) => unknown); profileTrackUidKey: string; profileTrackNameKey: string; higlassServer: string; assembly: string; title: string; }) {
   const {
     coordinationScopes: coordinationScopesRaw,
     theme,
@@ -275,7 +275,6 @@ export function GenomicProfilesSubscriber(props) {
     higlassServer, assembly]);
 
   const { classes } = useStyles();
-
 
   return (
     <div className={classes.higlassTitleWrapper}>

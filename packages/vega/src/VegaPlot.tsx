@@ -62,12 +62,11 @@ function VegaEmbedPlot(props) {
 
 /**
  * A wrapper around vega-embed (via react-vega).
- * @param {object} props
- * @param {object} spec A vega or vega-lite spec.
- * @param {object[]} data The plot data as an array of objects.
- * @param {object} signalListeners Vega signal listeners. Optional.
+ * @param spec A vega or vega-lite spec.
+ * @param data The plot data as an array of objects.
+ * @param signalListeners Vega signal listeners. Optional.
  */
-export function VegaPlot(props) {
+export function VegaPlot(props: Record<string, unknown>) {
   const {
     spec: partialSpec,
     data,

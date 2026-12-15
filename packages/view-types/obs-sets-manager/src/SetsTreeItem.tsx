@@ -29,10 +29,10 @@ const DROP_OVERLAY_ACTIONS = { '-1': 'reorder-above', 0: 'make-child', 1: 'reord
 
 /**
  * Construct a `menuConfig` array for the PopoverMenu component.
- * @param {object} props The props for the SetsTreeItem component.
- * @returns {object[]} An array of menu items to pass to PopoverMenu.
+ * @param props The props for the SetsTreeItem component.
+ * @returns An array of menu items to pass to PopoverMenu.
  */
-function makeNodeMenuConfig(props) {
+function makeNodeMenuConfig(props: Record<string, unknown>): Record<string, unknown>[] {
   const {
     nodeKey,
     path,
@@ -110,9 +110,9 @@ function makeNodeMenuConfig(props) {
 
 /**
  * The text input and save button shown while renaming a node.
- * @param {object} props The props for the SetsTreeItem component.
+ * @param props The props for the SetsTreeItem component.
  */
-function RenameInput(props) {
+function RenameInput(props: Record<string, unknown>) {
   const {
     title,
     path,
@@ -161,9 +161,9 @@ function RenameInput(props) {
 /**
  * The contents of a row: checkbox, title, menu,
  * and either the set size and color (sets) or the color-by droplet (hierarchies).
- * @param {object} props The props for the SetsTreeItem component.
+ * @param props The props for the SetsTreeItem component.
  */
-function NodeRow(props) {
+function NodeRow(props: Record<string, unknown>) {
   const {
     nodeKey,
     title,
@@ -311,16 +311,15 @@ function NodeRow(props) {
  * A Tree View item for one set or hierarchy.
  * Drag-and-drop is implemented here with HTML5 drag events,
  * since Tree View item reordering is not part of the MIT package.
- * @param {object} props
- * @param {string[]} props.path The set path.
- * @param {number} props.index The index of the node among its siblings.
- * @param {boolean} props.draggable Can this item be dragged and dropped onto?
- * @param {string[]|null} props.dragPath The path of the item being dragged, if any.
- * @param {function} props.onDropNode Called with
+ * @param props.path The set path.
+ * @param props.index The index of the node among its siblings.
+ * @param props.draggable Can this item be dragged and dropped onto?
+ * @param props.dragPath The path of the item being dragged, if any.
+ * @param props.onDropNode Called with
  * (dropKey, dragKey, dropPosition, dropToGap), as rc-tree's onDrop provided them:
  * dropPosition is -1/0/1 (before/inside/after) plus the drop node's sibling index.
  */
-export function SetsTreeItem(props) {
+export function SetsTreeItem(props: { path: string[]; index: number; draggable: boolean; dragPath: string[] | null; onDropNode: ((...args: unknown[]) => unknown); }) {
   const {
     path,
     nodeKey,
