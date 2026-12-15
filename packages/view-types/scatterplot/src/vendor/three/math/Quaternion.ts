@@ -1,10 +1,28 @@
 /* eslint-disable */
 // Vendored from three@0.162.0 (src/math/Quaternion.js). MIT License, see ../LICENSE.
 import * as MathUtils from './MathUtils.js';
+import type { Euler } from './Euler.js';
+import type { Vector3, Vector3Like } from './Vector3.js';
+import type { Matrix4 } from './Matrix4.js';
+
+export interface QuaternionLike {
+    readonly x: number;
+    readonly y: number;
+    readonly z: number;
+    readonly w: number;
+}
+
 
 class Quaternion {
 
-	constructor( x = 0, y = 0, z = 0, w = 1 ) {
+	declare _x: number;
+	declare _y: number;
+	declare _z: number;
+	declare _w: number;
+	declare isQuaternion: true;
+
+
+	constructor( x: number = 0, y: number = 0, z: number = 0, w: number = 1 ) {
 
 		this.isQuaternion = true;
 
@@ -15,7 +33,7 @@ class Quaternion {
 
 	}
 
-	static slerpFlat( dst, dstOffset, src0, srcOffset0, src1, srcOffset1, t ) {
+	static slerpFlat( dst: number[], dstOffset: number, src0: number[], srcOffset0: number, src1: number[], srcOffset1: number, t: number ): void {
 
 		// fuzz-free, array-based Quaternion SLERP operation
 
@@ -95,7 +113,7 @@ class Quaternion {
 
 	}
 
-	static multiplyQuaternionsFlat( dst, dstOffset, src0, srcOffset0, src1, srcOffset1 ) {
+	static multiplyQuaternionsFlat( dst: number[], dstOffset: number, src0: number[], srcOffset0: number, src1: number[], srcOffset1: number ): number[] {
 
 		const x0 = src0[ srcOffset0 ];
 		const y0 = src0[ srcOffset0 + 1 ];
@@ -116,59 +134,59 @@ class Quaternion {
 
 	}
 
-	get x() {
+	get x(): number {
 
 		return this._x;
 
 	}
 
-	set x( value ) {
+	set x( value: number ) {
 
 		this._x = value;
 		this._onChangeCallback();
 
 	}
 
-	get y() {
+	get y(): number {
 
 		return this._y;
 
 	}
 
-	set y( value ) {
+	set y( value: number ) {
 
 		this._y = value;
 		this._onChangeCallback();
 
 	}
 
-	get z() {
+	get z(): number {
 
 		return this._z;
 
 	}
 
-	set z( value ) {
+	set z( value: number ) {
 
 		this._z = value;
 		this._onChangeCallback();
 
 	}
 
-	get w() {
+	get w(): number {
 
 		return this._w;
 
 	}
 
-	set w( value ) {
+	set w( value: number ) {
 
 		this._w = value;
 		this._onChangeCallback();
 
 	}
 
-	set( x, y, z, w ) {
+	set( x: number, y: number, z: number, w: number ): this {
 
 		this._x = x;
 		this._y = y;
@@ -181,13 +199,13 @@ class Quaternion {
 
 	}
 
-	clone() {
+	clone(): this {
 
-		return new this.constructor( this._x, this._y, this._z, this._w );
+		return new ( this.constructor as new ( ...args: ConstructorParameters<typeof Quaternion> ) => this )( this._x, this._y, this._z, this._w );
 
 	}
 
-	copy( quaternion ) {
+	copy( quaternion: QuaternionLike ): this {
 
 		this._x = quaternion.x;
 		this._y = quaternion.y;
@@ -200,7 +218,7 @@ class Quaternion {
 
 	}
 
-	setFromEuler( euler, update = true ) {
+	setFromEuler( euler: Euler, update: boolean = true ): this {
 
 		const x = euler._x, y = euler._y, z = euler._z, order = euler._order;
 
@@ -274,7 +292,7 @@ class Quaternion {
 
 	}
 
-	setFromAxisAngle( axis, angle ) {
+	setFromAxisAngle( axis: Vector3Like, angle: number ): this {
 
 		// http://www.euclideanspace.com/maths/geometry/rotations/conversions/angleToQuaternion/index.htm
 
@@ -293,7 +311,7 @@ class Quaternion {
 
 	}
 
-	setFromRotationMatrix( m ) {
+	setFromRotationMatrix( m: Matrix4 ): this {
 
 		// http://www.euclideanspace.com/maths/geometry/rotations/conversions/matrixToQuaternion/index.htm
 
@@ -351,7 +369,7 @@ class Quaternion {
 
 	}
 
-	setFromUnitVectors( vFrom, vTo ) {
+	setFromUnitVectors( vFrom: Vector3, vTo: Vector3Like ): this {
 
 		// assumes direction vectors vFrom and vTo are normalized
 
@@ -394,13 +412,13 @@ class Quaternion {
 
 	}
 
-	angleTo( q ) {
+	angleTo( q: Quaternion ): number {
 
 		return 2 * Math.acos( Math.abs( MathUtils.clamp( this.dot( q ), - 1, 1 ) ) );
 
 	}
 
-	rotateTowards( q, step ) {
+	rotateTowards( q: Quaternion, step: number ): this {
 
 		const angle = this.angleTo( q );
 
@@ -414,13 +432,13 @@ class Quaternion {
 
 	}
 
-	identity() {
+	identity(): this {
 
 		return this.set( 0, 0, 0, 1 );
 
 	}
 
-	invert() {
+	invert(): this {
 
 		// quaternion is assumed to have unit length
 
@@ -428,7 +446,7 @@ class Quaternion {
 
 	}
 
-	conjugate() {
+	conjugate(): this {
 
 		this._x *= - 1;
 		this._y *= - 1;
@@ -440,25 +458,25 @@ class Quaternion {
 
 	}
 
-	dot( v ) {
+	dot( v: Quaternion ): number {
 
 		return this._x * v._x + this._y * v._y + this._z * v._z + this._w * v._w;
 
 	}
 
-	lengthSq() {
+	lengthSq(): number {
 
 		return this._x * this._x + this._y * this._y + this._z * this._z + this._w * this._w;
 
 	}
 
-	length() {
+	length(): number {
 
 		return Math.sqrt( this._x * this._x + this._y * this._y + this._z * this._z + this._w * this._w );
 
 	}
 
-	normalize() {
+	normalize(): this {
 
 		let l = this.length();
 
@@ -486,19 +504,19 @@ class Quaternion {
 
 	}
 
-	multiply( q ) {
+	multiply( q: Quaternion ): this {
 
 		return this.multiplyQuaternions( this, q );
 
 	}
 
-	premultiply( q ) {
+	premultiply( q: Quaternion ): this {
 
 		return this.multiplyQuaternions( q, this );
 
 	}
 
-	multiplyQuaternions( a, b ) {
+	multiplyQuaternions( a: Quaternion, b: Quaternion ): this {
 
 		// from http://www.euclideanspace.com/maths/algebra/realNormedAlgebra/quaternions/code/index.htm
 
@@ -516,7 +534,7 @@ class Quaternion {
 
 	}
 
-	slerp( qb, t ) {
+	slerp( qb: Quaternion, t: number ): this {
 
 		if ( t === 0 ) return this;
 		if ( t === 1 ) return this.copy( qb );
@@ -585,13 +603,13 @@ class Quaternion {
 
 	}
 
-	slerpQuaternions( qa, qb, t ) {
+	slerpQuaternions( qa: Quaternion, qb: Quaternion, t: number ): this {
 
 		return this.copy( qa ).slerp( qb, t );
 
 	}
 
-	random() {
+	random(): this {
 
 		// sets this quaternion to a uniform random unit quaternnion
 
@@ -615,13 +633,13 @@ class Quaternion {
 
 	}
 
-	equals( quaternion ) {
+	equals( quaternion: Quaternion ): boolean {
 
 		return ( quaternion._x === this._x ) && ( quaternion._y === this._y ) && ( quaternion._z === this._z ) && ( quaternion._w === this._w );
 
 	}
 
-	fromArray( array, offset = 0 ) {
+	fromArray( array: number[] | ArrayLike<number>, offset: number = 0 ): this {
 
 		this._x = array[ offset ];
 		this._y = array[ offset + 1 ];
@@ -634,7 +652,9 @@ class Quaternion {
 
 	}
 
-	toArray( array = [], offset = 0 ) {
+	toArray(array?: number[], offset?: number): number[];
+	toArray(array: ArrayLike<number>, offset?: number): ArrayLike<number>;
+	toArray( array: { [ index: number ]: number; length: number } = [], offset: number = 0 ): ArrayLike<number> {
 
 		array[ offset ] = this._x;
 		array[ offset + 1 ] = this._y;
@@ -645,26 +665,13 @@ class Quaternion {
 
 	}
 
-	fromBufferAttribute( attribute, index ) {
+	toJSON(): [number, number, number, number] {
 
-		this._x = attribute.getX( index );
-		this._y = attribute.getY( index );
-		this._z = attribute.getZ( index );
-		this._w = attribute.getW( index );
-
-		this._onChangeCallback();
-
-		return this;
+		return this.toArray() as [number, number, number, number];
 
 	}
 
-	toJSON() {
-
-		return this.toArray();
-
-	}
-
-	_onChange( callback ) {
+	_onChange( callback: () => void ): this {
 
 		this._onChangeCallback = callback;
 
@@ -672,9 +679,9 @@ class Quaternion {
 
 	}
 
-	_onChangeCallback() {}
+	_onChangeCallback(): void {}
 
-	*[ Symbol.iterator ]() {
+	*[ Symbol.iterator ](): Generator<number, void> {
 
 		yield this._x;
 		yield this._y;

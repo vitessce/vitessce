@@ -2,10 +2,57 @@
 // Vendored from three@0.162.0 (src/math/Matrix4.js). MIT License, see ../LICENSE.
 import { WebGLCoordinateSystem, WebGPUCoordinateSystem } from '../constants.js';
 import { Vector3 } from './Vector3.js';
+import type { Matrix, Matrix3 } from './Matrix3.js';
+import type { Euler } from './Euler.js';
+import type { Quaternion } from './Quaternion.js';
+import type { CoordinateSystem } from '../constants.js';
 
-class Matrix4 {
+export type Matrix4Tuple = [
+    number,
+    number,
+    number,
+    number,
+    number,
+    number,
+    number,
+    number,
+    number,
+    number,
+    number,
+    number,
+    number,
+    number,
+    number,
+    number,
+];
 
-	constructor( n11, n12, n13, n14, n21, n22, n23, n24, n31, n32, n33, n34, n41, n42, n43, n44 ) {
+
+class Matrix4 implements Matrix {
+
+	declare isMatrix4: true;
+	declare elements: number[];
+
+
+	constructor();
+	constructor(
+        n11: number,
+        n12: number,
+        n13: number,
+        n14: number,
+        n21: number,
+        n22: number,
+        n23: number,
+        n24: number,
+        n31: number,
+        n32: number,
+        n33: number,
+        n34: number,
+        n41: number,
+        n42: number,
+        n43: number,
+        n44: number,
+    );
+	constructor( n11?: number, n12?: number, n13?: number, n14?: number, n21?: number, n22?: number, n23?: number, n24?: number, n31?: number, n32?: number, n33?: number, n34?: number, n41?: number, n42?: number, n43?: number, n44?: number ) {
 
 		Matrix4.prototype.isMatrix4 = true;
 
@@ -20,13 +67,14 @@ class Matrix4 {
 
 		if ( n11 !== undefined ) {
 
-			this.set( n11, n12, n13, n14, n21, n22, n23, n24, n31, n32, n33, n34, n41, n42, n43, n44 );
+			// The overloads take either no elements or all of them.
+			this.set( n11, n12!, n13!, n14!, n21!, n22!, n23!, n24!, n31!, n32!, n33!, n34!, n41!, n42!, n43!, n44! );
 
 		}
 
 	}
 
-	set( n11, n12, n13, n14, n21, n22, n23, n24, n31, n32, n33, n34, n41, n42, n43, n44 ) {
+	set( n11: number, n12: number, n13: number, n14: number, n21: number, n22: number, n23: number, n24: number, n31: number, n32: number, n33: number, n34: number, n41: number, n42: number, n43: number, n44: number ): this {
 
 		const te = this.elements;
 
@@ -39,7 +87,7 @@ class Matrix4 {
 
 	}
 
-	identity() {
+	identity(): this {
 
 		this.set(
 
@@ -54,13 +102,13 @@ class Matrix4 {
 
 	}
 
-	clone() {
+	clone(): Matrix4 {
 
 		return new Matrix4().fromArray( this.elements );
 
 	}
 
-	copy( m ) {
+	copy( m: Matrix4 ): this {
 
 		const te = this.elements;
 		const me = m.elements;
@@ -74,7 +122,7 @@ class Matrix4 {
 
 	}
 
-	copyPosition( m ) {
+	copyPosition( m: Matrix4 ): this {
 
 		const te = this.elements, me = m.elements;
 
@@ -86,7 +134,7 @@ class Matrix4 {
 
 	}
 
-	setFromMatrix3( m ) {
+	setFromMatrix3( m: Matrix3 ): this {
 
 		const me = m.elements;
 
@@ -103,7 +151,7 @@ class Matrix4 {
 
 	}
 
-	extractBasis( xAxis, yAxis, zAxis ) {
+	extractBasis( xAxis: Vector3, yAxis: Vector3, zAxis: Vector3 ): this {
 
 		xAxis.setFromMatrixColumn( this, 0 );
 		yAxis.setFromMatrixColumn( this, 1 );
@@ -113,7 +161,7 @@ class Matrix4 {
 
 	}
 
-	makeBasis( xAxis, yAxis, zAxis ) {
+	makeBasis( xAxis: Vector3, yAxis: Vector3, zAxis: Vector3 ): this {
 
 		this.set(
 			xAxis.x, yAxis.x, zAxis.x, 0,
@@ -126,7 +174,7 @@ class Matrix4 {
 
 	}
 
-	extractRotation( m ) {
+	extractRotation( m: Matrix4 ): this {
 
 		// this method does not support reflection matrices
 
@@ -161,7 +209,7 @@ class Matrix4 {
 
 	}
 
-	makeRotationFromEuler( euler ) {
+	makeRotationFromEuler( euler: Euler ): this {
 
 		const te = this.elements;
 
@@ -283,13 +331,13 @@ class Matrix4 {
 
 	}
 
-	makeRotationFromQuaternion( q ) {
+	makeRotationFromQuaternion( q: Quaternion ): this {
 
 		return this.compose( _zero, q, _one );
 
 	}
 
-	lookAt( eye, target, up ) {
+	lookAt( eye: Vector3, target: Vector3, up: Vector3 ): this {
 
 		const te = this.elements;
 
@@ -336,19 +384,19 @@ class Matrix4 {
 
 	}
 
-	multiply( m ) {
+	multiply( m: Matrix4 ): this {
 
 		return this.multiplyMatrices( this, m );
 
 	}
 
-	premultiply( m ) {
+	premultiply( m: Matrix4 ): this {
 
 		return this.multiplyMatrices( m, this );
 
 	}
 
-	multiplyMatrices( a, b ) {
+	multiplyMatrices( a: Matrix4, b: Matrix4 ): this {
 
 		const ae = a.elements;
 		const be = b.elements;
@@ -388,7 +436,7 @@ class Matrix4 {
 
 	}
 
-	multiplyScalar( s ) {
+	multiplyScalar( s: number ): this {
 
 		const te = this.elements;
 
@@ -401,7 +449,7 @@ class Matrix4 {
 
 	}
 
-	determinant() {
+	determinant(): number {
 
 		const te = this.elements;
 
@@ -451,7 +499,7 @@ class Matrix4 {
 
 	}
 
-	transpose() {
+	transpose(): this {
 
 		const te = this.elements;
 		let tmp;
@@ -468,11 +516,13 @@ class Matrix4 {
 
 	}
 
-	setPosition( x, y, z ) {
+	setPosition(v: Vector3): this;
+	setPosition(x: number, y: number, z: number): this;
+	setPosition( x: Vector3 | number, y?: number, z?: number ): this {
 
 		const te = this.elements;
 
-		if ( x.isVector3 ) {
+		if ( typeof x !== 'number' ) {
 
 			te[ 12 ] = x.x;
 			te[ 13 ] = x.y;
@@ -481,8 +531,8 @@ class Matrix4 {
 		} else {
 
 			te[ 12 ] = x;
-			te[ 13 ] = y;
-			te[ 14 ] = z;
+			te[ 13 ] = y!;
+			te[ 14 ] = z!;
 
 		}
 
@@ -490,7 +540,7 @@ class Matrix4 {
 
 	}
 
-	invert() {
+	invert(): this {
 
 		// based on http://www.euclideanspace.com/maths/algebra/matrix/functions/inverse/fourD/index.htm
 		const te = this.elements,
@@ -535,7 +585,7 @@ class Matrix4 {
 
 	}
 
-	scale( v ) {
+	scale( v: Vector3 ): this {
 
 		const te = this.elements;
 		const x = v.x, y = v.y, z = v.z;
@@ -549,7 +599,7 @@ class Matrix4 {
 
 	}
 
-	getMaxScaleOnAxis() {
+	getMaxScaleOnAxis(): number {
 
 		const te = this.elements;
 
@@ -561,9 +611,11 @@ class Matrix4 {
 
 	}
 
-	makeTranslation( x, y, z ) {
+	makeTranslation(v: Vector3): this;
+	makeTranslation(x: number, y: number, z: number): this;
+	makeTranslation( x: Vector3 | number, y?: number, z?: number ): this {
 
-		if ( x.isVector3 ) {
+		if ( typeof x !== 'number' ) {
 
 			this.set(
 
@@ -579,8 +631,8 @@ class Matrix4 {
 			this.set(
 
 				1, 0, 0, x,
-				0, 1, 0, y,
-				0, 0, 1, z,
+				0, 1, 0, y!,
+				0, 0, 1, z!,
 				0, 0, 0, 1
 
 			);
@@ -591,7 +643,7 @@ class Matrix4 {
 
 	}
 
-	makeRotationX( theta ) {
+	makeRotationX( theta: number ): this {
 
 		const c = Math.cos( theta ), s = Math.sin( theta );
 
@@ -608,7 +660,7 @@ class Matrix4 {
 
 	}
 
-	makeRotationY( theta ) {
+	makeRotationY( theta: number ): this {
 
 		const c = Math.cos( theta ), s = Math.sin( theta );
 
@@ -625,7 +677,7 @@ class Matrix4 {
 
 	}
 
-	makeRotationZ( theta ) {
+	makeRotationZ( theta: number ): this {
 
 		const c = Math.cos( theta ), s = Math.sin( theta );
 
@@ -642,7 +694,7 @@ class Matrix4 {
 
 	}
 
-	makeRotationAxis( axis, angle ) {
+	makeRotationAxis( axis: Vector3, angle: number ): this {
 
 		// Based on http://www.gamedev.net/reference/articles/article1199.asp
 
@@ -665,7 +717,7 @@ class Matrix4 {
 
 	}
 
-	makeScale( x, y, z ) {
+	makeScale( x: number, y: number, z: number ): this {
 
 		this.set(
 
@@ -680,7 +732,7 @@ class Matrix4 {
 
 	}
 
-	makeShear( xy, xz, yx, yz, zx, zy ) {
+	makeShear( xy: number, xz: number, yx: number, yz: number, zx: number, zy: number ): this {
 
 		this.set(
 
@@ -695,7 +747,7 @@ class Matrix4 {
 
 	}
 
-	compose( position, quaternion, scale ) {
+	compose( position: Vector3, quaternion: Quaternion, scale: Vector3 ): this {
 
 		const te = this.elements;
 
@@ -731,7 +783,7 @@ class Matrix4 {
 
 	}
 
-	decompose( position, quaternion, scale ) {
+	decompose( position: Vector3, quaternion: Quaternion, scale: Vector3 ): this {
 
 		const te = this.elements;
 
@@ -776,7 +828,7 @@ class Matrix4 {
 
 	}
 
-	makePerspective( left, right, top, bottom, near, far, coordinateSystem = WebGLCoordinateSystem ) {
+	makePerspective( left: number, right: number, top: number, bottom: number, near: number, far: number, coordinateSystem: CoordinateSystem = WebGLCoordinateSystem ): this {
 
 		const te = this.elements;
 		const x = 2 * near / ( right - left );
@@ -812,7 +864,7 @@ class Matrix4 {
 
 	}
 
-	makeOrthographic( left, right, top, bottom, near, far, coordinateSystem = WebGLCoordinateSystem ) {
+	makeOrthographic( left: number, right: number, top: number, bottom: number, near: number, far: number, coordinateSystem: CoordinateSystem = WebGLCoordinateSystem ): this {
 
 		const te = this.elements;
 		const w = 1.0 / ( right - left );
@@ -849,7 +901,7 @@ class Matrix4 {
 
 	}
 
-	equals( matrix ) {
+	equals( matrix: Matrix4 ): boolean {
 
 		const te = this.elements;
 		const me = matrix.elements;
@@ -864,7 +916,7 @@ class Matrix4 {
 
 	}
 
-	fromArray( array, offset = 0 ) {
+	fromArray( array: number[] | ArrayLike<number>, offset: number = 0 ): this {
 
 		for ( let i = 0; i < 16; i ++ ) {
 
@@ -876,7 +928,10 @@ class Matrix4 {
 
 	}
 
-	toArray( array = [], offset = 0 ) {
+	toArray(array?: number[], offset?: number): number[];
+	toArray(array?: Matrix4Tuple, offset?: 0): Matrix4Tuple;
+	toArray(array?: ArrayLike<number>, offset?: number): ArrayLike<number>;
+	toArray( array: number[] = [], offset: number = 0 ): number[] {
 
 		const te = this.elements;
 

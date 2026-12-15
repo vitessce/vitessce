@@ -1,4 +1,5 @@
-/* eslint-disable */
+
+import type { Quaternion } from './Quaternion.js';/* eslint-disable */
 // Vendored from three@0.162.0 (src/math/MathUtils.js). MIT License, see ../LICENSE.
 const _lut = [ '00', '01', '02', '03', '04', '05', '06', '07', '08', '09', '0a', '0b', '0c', '0d', '0e', '0f', '10', '11', '12', '13', '14', '15', '16', '17', '18', '19', '1a', '1b', '1c', '1d', '1e', '1f', '20', '21', '22', '23', '24', '25', '26', '27', '28', '29', '2a', '2b', '2c', '2d', '2e', '2f', '30', '31', '32', '33', '34', '35', '36', '37', '38', '39', '3a', '3b', '3c', '3d', '3e', '3f', '40', '41', '42', '43', '44', '45', '46', '47', '48', '49', '4a', '4b', '4c', '4d', '4e', '4f', '50', '51', '52', '53', '54', '55', '56', '57', '58', '59', '5a', '5b', '5c', '5d', '5e', '5f', '60', '61', '62', '63', '64', '65', '66', '67', '68', '69', '6a', '6b', '6c', '6d', '6e', '6f', '70', '71', '72', '73', '74', '75', '76', '77', '78', '79', '7a', '7b', '7c', '7d', '7e', '7f', '80', '81', '82', '83', '84', '85', '86', '87', '88', '89', '8a', '8b', '8c', '8d', '8e', '8f', '90', '91', '92', '93', '94', '95', '96', '97', '98', '99', '9a', '9b', '9c', '9d', '9e', '9f', 'a0', 'a1', 'a2', 'a3', 'a4', 'a5', 'a6', 'a7', 'a8', 'a9', 'aa', 'ab', 'ac', 'ad', 'ae', 'af', 'b0', 'b1', 'b2', 'b3', 'b4', 'b5', 'b6', 'b7', 'b8', 'b9', 'ba', 'bb', 'bc', 'bd', 'be', 'bf', 'c0', 'c1', 'c2', 'c3', 'c4', 'c5', 'c6', 'c7', 'c8', 'c9', 'ca', 'cb', 'cc', 'cd', 'ce', 'cf', 'd0', 'd1', 'd2', 'd3', 'd4', 'd5', 'd6', 'd7', 'd8', 'd9', 'da', 'db', 'dc', 'dd', 'de', 'df', 'e0', 'e1', 'e2', 'e3', 'e4', 'e5', 'e6', 'e7', 'e8', 'e9', 'ea', 'eb', 'ec', 'ed', 'ee', 'ef', 'f0', 'f1', 'f2', 'f3', 'f4', 'f5', 'f6', 'f7', 'f8', 'f9', 'fa', 'fb', 'fc', 'fd', 'fe', 'ff' ];
 
@@ -9,7 +10,7 @@ const DEG2RAD = Math.PI / 180;
 const RAD2DEG = 180 / Math.PI;
 
 // http://stackoverflow.com/questions/105034/how-to-create-a-guid-uuid-in-javascript/21963136#21963136
-function generateUUID() {
+function generateUUID(): string {
 
 	const d0 = Math.random() * 0xffffffff | 0;
 	const d1 = Math.random() * 0xffffffff | 0;
@@ -25,7 +26,7 @@ function generateUUID() {
 
 }
 
-function clamp( value, min, max ) {
+function clamp( value: number, min: number, max: number ): number {
 
 	return Math.max( min, Math.min( max, value ) );
 
@@ -33,21 +34,21 @@ function clamp( value, min, max ) {
 
 // compute euclidean modulo of m % n
 // https://en.wikipedia.org/wiki/Modulo_operation
-function euclideanModulo( n, m ) {
+function euclideanModulo( n: number, m: number ): number {
 
 	return ( ( n % m ) + m ) % m;
 
 }
 
 // Linear mapping from range <a1, a2> to range <b1, b2>
-function mapLinear( x, a1, a2, b1, b2 ) {
+function mapLinear( x: number, a1: number, a2: number, b1: number, b2: number ): number {
 
 	return b1 + ( x - a1 ) * ( b2 - b1 ) / ( a2 - a1 );
 
 }
 
 // https://www.gamedev.net/tutorials/programming/general-and-gameplay-programming/inverse-lerp-a-super-useful-yet-often-overlooked-function-r5230/
-function inverseLerp( x, y, value ) {
+function inverseLerp( x: number, y: number, value: number ): number {
 
 	if ( x !== y ) {
 
@@ -62,28 +63,28 @@ function inverseLerp( x, y, value ) {
 }
 
 // https://en.wikipedia.org/wiki/Linear_interpolation
-function lerp( x, y, t ) {
+function lerp( x: number, y: number, t: number ): number {
 
 	return ( 1 - t ) * x + t * y;
 
 }
 
 // http://www.rorydriscoll.com/2016/03/07/frame-rate-independent-damping-using-lerp/
-function damp( x, y, lambda, dt ) {
+function damp( x: number, y: number, lambda: number, dt: number ): number {
 
 	return lerp( x, y, 1 - Math.exp( - lambda * dt ) );
 
 }
 
 // https://www.desmos.com/calculator/vcsjnyz7x4
-function pingpong( x, length = 1 ) {
+function pingpong( x: number, length: number = 1 ): number {
 
 	return length - Math.abs( euclideanModulo( x, length * 2 ) - length );
 
 }
 
 // http://en.wikipedia.org/wiki/Smoothstep
-function smoothstep( x, min, max ) {
+function smoothstep( x: number, min: number, max: number ): number {
 
 	if ( x <= min ) return 0;
 	if ( x >= max ) return 1;
@@ -94,7 +95,7 @@ function smoothstep( x, min, max ) {
 
 }
 
-function smootherstep( x, min, max ) {
+function smootherstep( x: number, min: number, max: number ): number {
 
 	if ( x <= min ) return 0;
 	if ( x >= max ) return 1;
@@ -106,28 +107,28 @@ function smootherstep( x, min, max ) {
 }
 
 // Random integer from <low, high> interval
-function randInt( low, high ) {
+function randInt( low: number, high: number ): number {
 
 	return low + Math.floor( Math.random() * ( high - low + 1 ) );
 
 }
 
 // Random float from <low, high> interval
-function randFloat( low, high ) {
+function randFloat( low: number, high: number ): number {
 
 	return low + Math.random() * ( high - low );
 
 }
 
 // Random float from <-range/2, range/2> interval
-function randFloatSpread( range ) {
+function randFloatSpread( range: number ): number {
 
 	return range * ( 0.5 - Math.random() );
 
 }
 
 // Deterministic pseudo-random float in the interval [ 0, 1 ]
-function seededRandom( s ) {
+function seededRandom( s?: number ): number {
 
 	if ( s !== undefined ) _seed = s;
 
@@ -143,37 +144,37 @@ function seededRandom( s ) {
 
 }
 
-function degToRad( degrees ) {
+function degToRad( degrees: number ): number {
 
 	return degrees * DEG2RAD;
 
 }
 
-function radToDeg( radians ) {
+function radToDeg( radians: number ): number {
 
 	return radians * RAD2DEG;
 
 }
 
-function isPowerOfTwo( value ) {
+function isPowerOfTwo( value: number ): boolean {
 
 	return ( value & ( value - 1 ) ) === 0 && value !== 0;
 
 }
 
-function ceilPowerOfTwo( value ) {
+function ceilPowerOfTwo( value: number ): number {
 
 	return Math.pow( 2, Math.ceil( Math.log( value ) / Math.LN2 ) );
 
 }
 
-function floorPowerOfTwo( value ) {
+function floorPowerOfTwo( value: number ): number {
 
 	return Math.pow( 2, Math.floor( Math.log( value ) / Math.LN2 ) );
 
 }
 
-function setQuaternionFromProperEuler( q, a, b, c, order ) {
+function setQuaternionFromProperEuler( q: Quaternion, a: number, b: number, c: number, order: string ): void {
 
 	// Intrinsic Proper Euler Angles - see https://en.wikipedia.org/wiki/Euler_angles
 
@@ -229,7 +230,7 @@ function setQuaternionFromProperEuler( q, a, b, c, order ) {
 
 }
 
-function denormalize( value, array ) {
+function denormalize( value: number, array: Float32Array | Uint32Array | Uint16Array | Uint8Array | Int32Array | Int16Array | Int8Array ): number {
 
 	switch ( array.constructor ) {
 
@@ -269,7 +270,7 @@ function denormalize( value, array ) {
 
 }
 
-function normalize( value, array ) {
+function normalize( value: number, array: Float32Array | Uint32Array | Uint16Array | Uint8Array | Int32Array | Int16Array | Int8Array ): number {
 
 	switch ( array.constructor ) {
 

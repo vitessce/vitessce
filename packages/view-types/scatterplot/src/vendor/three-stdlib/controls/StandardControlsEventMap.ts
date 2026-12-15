@@ -1,5 +1,4 @@
 /* eslint-disable */
-// @ts-nocheck
 // Vendored from three-stdlib@2.36.1 (src/controls/StandardControlsEventMap.ts), with the "three" import
 // replaced by relative imports of the vendored three sources. MIT License, see ../LICENSE.
 export interface StandardControlsEventMap {

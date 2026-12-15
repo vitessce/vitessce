@@ -3,13 +3,25 @@
 import { Quaternion } from './Quaternion.js';
 import { Matrix4 } from './Matrix4.js';
 import { clamp } from './MathUtils.js';
+import type { Vector3 } from './Vector3.js';
+
+export type EulerOrder = "XYZ" | "YXZ" | "ZXY" | "ZYX" | "YZX" | "XZY";
+
 
 const _matrix = /*@__PURE__*/ new Matrix4();
 const _quaternion = /*@__PURE__*/ new Quaternion();
 
 class Euler {
 
-	constructor( x = 0, y = 0, z = 0, order = Euler.DEFAULT_ORDER ) {
+	declare _x: number;
+	declare _y: number;
+	declare _z: number;
+	declare _order: EulerOrder;
+	declare isEuler: true;
+	declare static DEFAULT_ORDER: "XYZ";
+
+
+	constructor( x: number = 0, y: number = 0, z: number = 0, order: EulerOrder = Euler.DEFAULT_ORDER ) {
 
 		this.isEuler = true;
 
@@ -20,59 +32,59 @@ class Euler {
 
 	}
 
-	get x() {
+	get x(): number {
 
 		return this._x;
 
 	}
 
-	set x( value ) {
+	set x( value: number ) {
 
 		this._x = value;
 		this._onChangeCallback();
 
 	}
 
-	get y() {
+	get y(): number {
 
 		return this._y;
 
 	}
 
-	set y( value ) {
+	set y( value: number ) {
 
 		this._y = value;
 		this._onChangeCallback();
 
 	}
 
-	get z() {
+	get z(): number {
 
 		return this._z;
 
 	}
 
-	set z( value ) {
+	set z( value: number ) {
 
 		this._z = value;
 		this._onChangeCallback();
 
 	}
 
-	get order() {
+	get order(): EulerOrder {
 
 		return this._order;
 
 	}
 
-	set order( value ) {
+	set order( value: EulerOrder ) {
 
 		this._order = value;
 		this._onChangeCallback();
 
 	}
 
-	set( x, y, z, order = this._order ) {
+	set( x: number, y: number, z: number, order: EulerOrder = this._order ): Euler {
 
 		this._x = x;
 		this._y = y;
@@ -85,13 +97,13 @@ class Euler {
 
 	}
 
-	clone() {
+	clone(): this {
 
-		return new this.constructor( this._x, this._y, this._z, this._order );
+		return new ( this.constructor as new ( ...args: ConstructorParameters<typeof Euler> ) => this )( this._x, this._y, this._z, this._order );
 
 	}
 
-	copy( euler ) {
+	copy( euler: Euler ): this {
 
 		this._x = euler._x;
 		this._y = euler._y;
@@ -104,7 +116,7 @@ class Euler {
 
 	}
 
-	setFromRotationMatrix( m, order = this._order, update = true ) {
+	setFromRotationMatrix( m: Matrix4, order: EulerOrder = this._order, update: boolean = true ): Euler {
 
 		// assumes the upper 3x3 of m is a pure rotation matrix (i.e, unscaled)
 
@@ -237,7 +249,7 @@ class Euler {
 
 	}
 
-	setFromQuaternion( q, order, update ) {
+	setFromQuaternion( q: Quaternion, order?: EulerOrder, update?: boolean ): Euler {
 
 		_matrix.makeRotationFromQuaternion( q );
 
@@ -245,13 +257,13 @@ class Euler {
 
 	}
 
-	setFromVector3( v, order = this._order ) {
+	setFromVector3( v: Vector3, order: EulerOrder = this._order ): Euler {
 
 		return this.set( v.x, v.y, v.z, order );
 
 	}
 
-	reorder( newOrder ) {
+	reorder( newOrder: EulerOrder ): Euler {
 
 		// WARNING: this discards revolution information -bhouston
 
@@ -261,13 +273,13 @@ class Euler {
 
 	}
 
-	equals( euler ) {
+	equals( euler: Euler ): boolean {
 
 		return ( euler._x === this._x ) && ( euler._y === this._y ) && ( euler._z === this._z ) && ( euler._order === this._order );
 
 	}
 
-	fromArray( array ) {
+	fromArray( array: [number, number, number, EulerOrder?, ...unknown[]] ): this {
 
 		this._x = array[ 0 ];
 		this._y = array[ 1 ];
@@ -280,7 +292,7 @@ class Euler {
 
 	}
 
-	toArray( array = [], offset = 0 ) {
+	toArray( array: Array<number | string | undefined> = [], offset: number = 0 ): Array<number | string | undefined> {
 
 		array[ offset ] = this._x;
 		array[ offset + 1 ] = this._y;
@@ -291,7 +303,7 @@ class Euler {
 
 	}
 
-	_onChange( callback ) {
+	_onChange( callback: () => void ): this {
 
 		this._onChangeCallback = callback;
 
@@ -299,9 +311,9 @@ class Euler {
 
 	}
 
-	_onChangeCallback() {}
+	_onChangeCallback(): void {}
 
-	*[ Symbol.iterator ]() {
+	*[ Symbol.iterator ](): Generator<string | number, void> {
 
 		yield this._x;
 		yield this._y;

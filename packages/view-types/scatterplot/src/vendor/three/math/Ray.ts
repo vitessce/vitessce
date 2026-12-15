@@ -1,6 +1,8 @@
 /* eslint-disable */
 // Vendored from three@0.162.0 (src/math/Ray.js). MIT License, see ../LICENSE.
 import { Vector3 } from './Vector3.js';
+import type { Plane } from './Plane.js';
+import type { Matrix4 } from './Matrix4.js';
 
 const _vector = /*@__PURE__*/ new Vector3();
 const _segCenter = /*@__PURE__*/ new Vector3();
@@ -13,14 +15,18 @@ const _normal = /*@__PURE__*/ new Vector3();
 
 class Ray {
 
-	constructor( origin = new Vector3(), direction = new Vector3( 0, 0, - 1 ) ) {
+	declare origin: Vector3;
+	declare direction: Vector3;
+
+
+	constructor( origin: Vector3 = new Vector3(), direction: Vector3 = new Vector3( 0, 0, - 1 ) ) {
 
 		this.origin = origin;
 		this.direction = direction;
 
 	}
 
-	set( origin, direction ) {
+	set( origin: Vector3, direction: Vector3 ): Ray {
 
 		this.origin.copy( origin );
 		this.direction.copy( direction );
@@ -29,7 +35,7 @@ class Ray {
 
 	}
 
-	copy( ray ) {
+	copy( ray: Ray ): this {
 
 		this.origin.copy( ray.origin );
 		this.direction.copy( ray.direction );
@@ -38,13 +44,13 @@ class Ray {
 
 	}
 
-	at( t, target ) {
+	at( t: number, target: Vector3 ): Vector3 {
 
 		return target.copy( this.origin ).addScaledVector( this.direction, t );
 
 	}
 
-	lookAt( v ) {
+	lookAt( v: Vector3 ): Ray {
 
 		this.direction.copy( v ).sub( this.origin ).normalize();
 
@@ -52,7 +58,7 @@ class Ray {
 
 	}
 
-	recast( t ) {
+	recast( t: number ): Ray {
 
 		this.origin.copy( this.at( t, _vector ) );
 
@@ -60,7 +66,7 @@ class Ray {
 
 	}
 
-	closestPointToPoint( point, target ) {
+	closestPointToPoint( point: Vector3, target: Vector3 ): Vector3 {
 
 		target.subVectors( point, this.origin );
 
@@ -76,13 +82,13 @@ class Ray {
 
 	}
 
-	distanceToPoint( point ) {
+	distanceToPoint( point: Vector3 ): number {
 
 		return Math.sqrt( this.distanceSqToPoint( point ) );
 
 	}
 
-	distanceSqToPoint( point ) {
+	distanceSqToPoint( point: Vector3 ): number {
 
 		const directionDistance = _vector.subVectors( point, this.origin ).dot( this.direction );
 
@@ -100,7 +106,7 @@ class Ray {
 
 	}
 
-	distanceSqToSegment( v0, v1, optionalPointOnRay, optionalPointOnSegment ) {
+	distanceSqToSegment( v0: Vector3, v1: Vector3, optionalPointOnRay?: Vector3, optionalPointOnSegment?: Vector3 ): number {
 
 		// from https://github.com/pmjoniak/GeometricTools/blob/master/GTEngine/Include/Mathematics/GteDistRaySegment.h
 		// It returns the min distance between the ray and the segment
@@ -219,43 +225,7 @@ class Ray {
 
 	}
 
-	intersectSphere( sphere, target ) {
-
-		_vector.subVectors( sphere.center, this.origin );
-		const tca = _vector.dot( this.direction );
-		const d2 = _vector.dot( _vector ) - tca * tca;
-		const radius2 = sphere.radius * sphere.radius;
-
-		if ( d2 > radius2 ) return null;
-
-		const thc = Math.sqrt( radius2 - d2 );
-
-		// t0 = first intersect point - entrance on front of sphere
-		const t0 = tca - thc;
-
-		// t1 = second intersect point - exit point on back of sphere
-		const t1 = tca + thc;
-
-		// test to see if t1 is behind the ray - if so, return null
-		if ( t1 < 0 ) return null;
-
-		// test to see if t0 is behind the ray:
-		// if it is, the ray is inside the sphere, so return the second exit point scaled by t1,
-		// in order to always return an intersect point that is in front of the ray.
-		if ( t0 < 0 ) return this.at( t1, target );
-
-		// else t0 is in front of the ray, so return the first collision point scaled by t0
-		return this.at( t0, target );
-
-	}
-
-	intersectsSphere( sphere ) {
-
-		return this.distanceSqToPoint( sphere.center ) <= ( sphere.radius * sphere.radius );
-
-	}
-
-	distanceToPlane( plane ) {
+	distanceToPlane( plane: Plane ): number | null {
 
 		const denominator = plane.normal.dot( this.direction );
 
@@ -282,7 +252,7 @@ class Ray {
 
 	}
 
-	intersectPlane( plane, target ) {
+	intersectPlane( plane: Plane, target: Vector3 ): Vector3 | null {
 
 		const t = this.distanceToPlane( plane );
 
@@ -296,7 +266,7 @@ class Ray {
 
 	}
 
-	intersectsPlane( plane ) {
+	intersectsPlane( plane: Plane ): boolean {
 
 		// check if the ray lies on the plane first
 
@@ -322,79 +292,7 @@ class Ray {
 
 	}
 
-	intersectBox( box, target ) {
-
-		let tmin, tmax, tymin, tymax, tzmin, tzmax;
-
-		const invdirx = 1 / this.direction.x,
-			invdiry = 1 / this.direction.y,
-			invdirz = 1 / this.direction.z;
-
-		const origin = this.origin;
-
-		if ( invdirx >= 0 ) {
-
-			tmin = ( box.min.x - origin.x ) * invdirx;
-			tmax = ( box.max.x - origin.x ) * invdirx;
-
-		} else {
-
-			tmin = ( box.max.x - origin.x ) * invdirx;
-			tmax = ( box.min.x - origin.x ) * invdirx;
-
-		}
-
-		if ( invdiry >= 0 ) {
-
-			tymin = ( box.min.y - origin.y ) * invdiry;
-			tymax = ( box.max.y - origin.y ) * invdiry;
-
-		} else {
-
-			tymin = ( box.max.y - origin.y ) * invdiry;
-			tymax = ( box.min.y - origin.y ) * invdiry;
-
-		}
-
-		if ( ( tmin > tymax ) || ( tymin > tmax ) ) return null;
-
-		if ( tymin > tmin || isNaN( tmin ) ) tmin = tymin;
-
-		if ( tymax < tmax || isNaN( tmax ) ) tmax = tymax;
-
-		if ( invdirz >= 0 ) {
-
-			tzmin = ( box.min.z - origin.z ) * invdirz;
-			tzmax = ( box.max.z - origin.z ) * invdirz;
-
-		} else {
-
-			tzmin = ( box.max.z - origin.z ) * invdirz;
-			tzmax = ( box.min.z - origin.z ) * invdirz;
-
-		}
-
-		if ( ( tmin > tzmax ) || ( tzmin > tmax ) ) return null;
-
-		if ( tzmin > tmin || tmin !== tmin ) tmin = tzmin;
-
-		if ( tzmax < tmax || tmax !== tmax ) tmax = tzmax;
-
-		//return point closest to the ray (positive side)
-
-		if ( tmax < 0 ) return null;
-
-		return this.at( tmin >= 0 ? tmin : tmax, target );
-
-	}
-
-	intersectsBox( box ) {
-
-		return this.intersectBox( box, _vector ) !== null;
-
-	}
-
-	intersectTriangle( a, b, c, backfaceCulling, target ) {
+	intersectTriangle( a: Vector3, b: Vector3, c: Vector3, backfaceCulling: boolean, target: Vector3 ): Vector3 | null {
 
 		// Compute the offset origin, edges, and normal.
 
@@ -469,7 +367,7 @@ class Ray {
 
 	}
 
-	applyMatrix4( matrix4 ) {
+	applyMatrix4( matrix4: Matrix4 ): Ray {
 
 		this.origin.applyMatrix4( matrix4 );
 		this.direction.transformDirection( matrix4 );
@@ -478,15 +376,15 @@ class Ray {
 
 	}
 
-	equals( ray ) {
+	equals( ray: Ray ): boolean {
 
 		return ray.origin.equals( this.origin ) && ray.direction.equals( this.direction );
 
 	}
 
-	clone() {
+	clone(): this {
 
-		return new this.constructor().copy( this );
+		return new ( this.constructor as new () => this )().copy( this );
 
 	}
 

@@ -9,6 +9,29 @@ import { Layers } from './Layers.js';
 import { Matrix3 } from '../math/Matrix3.js';
 import * as MathUtils from '../math/MathUtils.js';
 
+export interface Object3DEventMap {
+    /**
+     * Fires when the object has been added to its parent object.
+     */
+    added: {};
+
+    /**
+     * Fires when the object has been removed from its parent object.
+     */
+    removed: {};
+
+    /**
+     * Fires when a new child object has been added.
+     */
+    childadded: { child: Object3D };
+
+    /**
+     * Fires when a new child object has been removed.
+     */
+    childremoved: { child: Object3D };
+}
+
+
 let _object3DId = 0;
 
 const _v1 = /*@__PURE__*/ new Vector3();
@@ -24,13 +47,48 @@ const _xAxis = /*@__PURE__*/ new Vector3( 1, 0, 0 );
 const _yAxis = /*@__PURE__*/ new Vector3( 0, 1, 0 );
 const _zAxis = /*@__PURE__*/ new Vector3( 0, 0, 1 );
 
-const _addedEvent = { type: 'added' };
-const _removedEvent = { type: 'removed' };
+const _addedEvent = { type: 'added' } as const;
+const _removedEvent = { type: 'removed' } as const;
 
-const _childaddedEvent = { type: 'childadded', child: null };
-const _childremovedEvent = { type: 'childremoved', child: null };
+// The child is reset to null after dispatching, so that the event does not keep a reference to it.
+const _childaddedEvent: { type: 'childadded'; child: Object3D | null } = { type: 'childadded', child: null };
+const _childremovedEvent: { type: 'childremoved'; child: Object3D | null } = { type: 'childremoved', child: null };
 
-class Object3D extends EventDispatcher {
+class Object3D<TEventMap extends Object3DEventMap = Object3DEventMap> extends EventDispatcher<TEventMap> {
+
+	declare isObject3D: true;
+	declare id: number;
+	declare uuid: string;
+	declare name: string;
+	declare type: string | "Object3D";
+	declare parent: Object3D | null;
+	declare children: Object3D[];
+	declare up: Vector3;
+	declare position: Vector3;
+	declare rotation: Euler;
+	declare quaternion: Quaternion;
+	declare scale: Vector3;
+	declare modelViewMatrix: Matrix4;
+	declare normalMatrix: Matrix3;
+	declare matrix: Matrix4;
+	declare matrixWorld: Matrix4;
+	declare matrixAutoUpdate: boolean;
+	declare matrixWorldAutoUpdate: boolean;
+	declare matrixWorldNeedsUpdate: boolean;
+	declare layers: Layers;
+	declare visible: boolean;
+	declare castShadow: boolean;
+	declare receiveShadow: boolean;
+	declare frustumCulled: boolean;
+	declare renderOrder: number;
+	declare animations: unknown[];
+	declare userData: Record<string, unknown>;
+	declare customDepthMaterial?: unknown;
+	declare customDistanceMaterial?: unknown;
+	declare static DEFAULT_UP: Vector3;
+	declare static DEFAULT_MATRIX_AUTO_UPDATE: boolean;
+	declare static DEFAULT_MATRIX_WORLD_AUTO_UPDATE: boolean;
+
 
 	constructor() {
 
@@ -122,15 +180,15 @@ class Object3D extends EventDispatcher {
 
 	}
 
-	onBeforeShadow( /* renderer, object, camera, shadowCamera, geometry, depthMaterial, group */ ) {}
+	onBeforeShadow( /* renderer, object, camera, shadowCamera, geometry, depthMaterial, group */ ): void {}
 
-	onAfterShadow( /* renderer, object, camera, shadowCamera, geometry, depthMaterial, group */ ) {}
+	onAfterShadow( /* renderer, object, camera, shadowCamera, geometry, depthMaterial, group */ ): void {}
 
-	onBeforeRender( /* renderer, scene, camera, geometry, material, group */ ) {}
+	onBeforeRender( /* renderer, scene, camera, geometry, material, group */ ): void {}
 
-	onAfterRender( /* renderer, scene, camera, geometry, material, group */ ) {}
+	onAfterRender( /* renderer, scene, camera, geometry, material, group */ ): void {}
 
-	applyMatrix4( matrix ) {
+	applyMatrix4( matrix: Matrix4 ): void {
 
 		if ( this.matrixAutoUpdate ) this.updateMatrix();
 
@@ -140,7 +198,7 @@ class Object3D extends EventDispatcher {
 
 	}
 
-	applyQuaternion( q ) {
+	applyQuaternion( q: Quaternion ): this {
 
 		this.quaternion.premultiply( q );
 
@@ -148,7 +206,7 @@ class Object3D extends EventDispatcher {
 
 	}
 
-	setRotationFromAxisAngle( axis, angle ) {
+	setRotationFromAxisAngle( axis: Vector3, angle: number ): void {
 
 		// assumes axis is normalized
 
@@ -156,13 +214,13 @@ class Object3D extends EventDispatcher {
 
 	}
 
-	setRotationFromEuler( euler ) {
+	setRotationFromEuler( euler: Euler ): void {
 
 		this.quaternion.setFromEuler( euler, true );
 
 	}
 
-	setRotationFromMatrix( m ) {
+	setRotationFromMatrix( m: Matrix4 ): void {
 
 		// assumes the upper 3x3 of m is a pure rotation matrix (i.e, unscaled)
 
@@ -170,7 +228,7 @@ class Object3D extends EventDispatcher {
 
 	}
 
-	setRotationFromQuaternion( q ) {
+	setRotationFromQuaternion( q: Quaternion ): void {
 
 		// assumes q is normalized
 
@@ -178,7 +236,7 @@ class Object3D extends EventDispatcher {
 
 	}
 
-	rotateOnAxis( axis, angle ) {
+	rotateOnAxis( axis: Vector3, angle: number ): this {
 
 		// rotate object on axis in object space
 		// axis is assumed to be normalized
@@ -191,7 +249,7 @@ class Object3D extends EventDispatcher {
 
 	}
 
-	rotateOnWorldAxis( axis, angle ) {
+	rotateOnWorldAxis( axis: Vector3, angle: number ): this {
 
 		// rotate object on axis in world space
 		// axis is assumed to be normalized
@@ -205,25 +263,25 @@ class Object3D extends EventDispatcher {
 
 	}
 
-	rotateX( angle ) {
+	rotateX( angle: number ): this {
 
 		return this.rotateOnAxis( _xAxis, angle );
 
 	}
 
-	rotateY( angle ) {
+	rotateY( angle: number ): this {
 
 		return this.rotateOnAxis( _yAxis, angle );
 
 	}
 
-	rotateZ( angle ) {
+	rotateZ( angle: number ): this {
 
 		return this.rotateOnAxis( _zAxis, angle );
 
 	}
 
-	translateOnAxis( axis, distance ) {
+	translateOnAxis( axis: Vector3, distance: number ): this {
 
 		// translate object by distance along axis in object space
 		// axis is assumed to be normalized
@@ -236,25 +294,25 @@ class Object3D extends EventDispatcher {
 
 	}
 
-	translateX( distance ) {
+	translateX( distance: number ): this {
 
 		return this.translateOnAxis( _xAxis, distance );
 
 	}
 
-	translateY( distance ) {
+	translateY( distance: number ): this {
 
 		return this.translateOnAxis( _yAxis, distance );
 
 	}
 
-	translateZ( distance ) {
+	translateZ( distance: number ): this {
 
 		return this.translateOnAxis( _zAxis, distance );
 
 	}
 
-	localToWorld( vector ) {
+	localToWorld( vector: Vector3 ): Vector3 {
 
 		this.updateWorldMatrix( true, false );
 
@@ -262,7 +320,7 @@ class Object3D extends EventDispatcher {
 
 	}
 
-	worldToLocal( vector ) {
+	worldToLocal( vector: Vector3 ): Vector3 {
 
 		this.updateWorldMatrix( true, false );
 
@@ -270,17 +328,19 @@ class Object3D extends EventDispatcher {
 
 	}
 
-	lookAt( x, y, z ) {
+	lookAt(vector: Vector3): void;
+	lookAt(x: number, y: number, z: number): void;
+	lookAt( x: Vector3 | number, y?: number, z?: number ): void {
 
 		// This method does not support objects having non-uniformly-scaled parent(s)
 
-		if ( x.isVector3 ) {
+		if ( typeof x !== 'number' ) {
 
 			_target.copy( x );
 
 		} else {
 
-			_target.set( x, y, z );
+			_target.set( x, y!, z! );
 
 		}
 
@@ -290,7 +350,8 @@ class Object3D extends EventDispatcher {
 
 		_position.setFromMatrixPosition( this.matrixWorld );
 
-		if ( this.isCamera || this.isLight ) {
+		const flags = this as { isCamera?: boolean; isLight?: boolean };
+		if ( flags.isCamera || flags.isLight ) {
 
 			_m1.lookAt( _position, _target, this.up );
 
@@ -312,19 +373,21 @@ class Object3D extends EventDispatcher {
 
 	}
 
-	add( object ) {
+	add( ...objects: Object3D[] ): this {
 
-		if ( arguments.length > 1 ) {
+		if ( objects.length > 1 ) {
 
-			for ( let i = 0; i < arguments.length; i ++ ) {
+			for ( let i = 0; i < objects.length; i ++ ) {
 
-				this.add( arguments[ i ] );
+				this.add( objects[ i ] );
 
 			}
 
 			return this;
 
 		}
+
+		const object = objects[ 0 ];
 
 		if ( object === this ) {
 
@@ -347,7 +410,7 @@ class Object3D extends EventDispatcher {
 			object.dispatchEvent( _addedEvent );
 
 			_childaddedEvent.child = object;
-			this.dispatchEvent( _childaddedEvent );
+			( this as Object3D ).dispatchEvent( _childaddedEvent as Object3DEventMap[ 'childadded' ] & { type: 'childadded' } );
 			_childaddedEvent.child = null;
 
 		} else {
@@ -360,19 +423,21 @@ class Object3D extends EventDispatcher {
 
 	}
 
-	remove( object ) {
+	remove( ...objects: Object3D[] ): this {
 
-		if ( arguments.length > 1 ) {
+		if ( objects.length > 1 ) {
 
-			for ( let i = 0; i < arguments.length; i ++ ) {
+			for ( let i = 0; i < objects.length; i ++ ) {
 
-				this.remove( arguments[ i ] );
+				this.remove( objects[ i ] );
 
 			}
 
 			return this;
 
 		}
+
+		const object = objects[ 0 ];
 
 		const index = this.children.indexOf( object );
 
@@ -384,7 +449,7 @@ class Object3D extends EventDispatcher {
 			object.dispatchEvent( _removedEvent );
 
 			_childremovedEvent.child = object;
-			this.dispatchEvent( _childremovedEvent );
+			( this as Object3D ).dispatchEvent( _childremovedEvent as Object3DEventMap[ 'childremoved' ] & { type: 'childremoved' } );
 			_childremovedEvent.child = null;
 
 		}
@@ -393,7 +458,7 @@ class Object3D extends EventDispatcher {
 
 	}
 
-	removeFromParent() {
+	removeFromParent(): this {
 
 		const parent = this.parent;
 
@@ -407,13 +472,13 @@ class Object3D extends EventDispatcher {
 
 	}
 
-	clear() {
+	clear(): this {
 
 		return this.remove( ... this.children );
 
 	}
 
-	attach( object ) {
+	attach( object: Object3D ): this {
 
 		// adds object as a child of this, while maintaining the object's world transform
 
@@ -441,21 +506,21 @@ class Object3D extends EventDispatcher {
 
 	}
 
-	getObjectById( id ) {
+	getObjectById( id: number ): Object3D | undefined {
 
 		return this.getObjectByProperty( 'id', id );
 
 	}
 
-	getObjectByName( name ) {
+	getObjectByName( name: string ): Object3D | undefined {
 
 		return this.getObjectByProperty( 'name', name );
 
 	}
 
-	getObjectByProperty( name, value ) {
+	getObjectByProperty( name: string, value: unknown ): Object3D | undefined {
 
-		if ( this[ name ] === value ) return this;
+		if ( ( this as unknown as Record<string, unknown> )[ name ] === value ) return this;
 
 		for ( let i = 0, l = this.children.length; i < l; i ++ ) {
 
@@ -474,9 +539,9 @@ class Object3D extends EventDispatcher {
 
 	}
 
-	getObjectsByProperty( name, value, result = [] ) {
+	getObjectsByProperty( name: string, value: unknown, result: Object3D[] = [] ): Object3D[] {
 
-		if ( this[ name ] === value ) result.push( this );
+		if ( ( this as unknown as Record<string, unknown> )[ name ] === value ) result.push( this );
 
 		const children = this.children;
 
@@ -490,7 +555,7 @@ class Object3D extends EventDispatcher {
 
 	}
 
-	getWorldPosition( target ) {
+	getWorldPosition( target: Vector3 ): Vector3 {
 
 		this.updateWorldMatrix( true, false );
 
@@ -498,7 +563,7 @@ class Object3D extends EventDispatcher {
 
 	}
 
-	getWorldQuaternion( target ) {
+	getWorldQuaternion( target: Quaternion ): Quaternion {
 
 		this.updateWorldMatrix( true, false );
 
@@ -508,7 +573,7 @@ class Object3D extends EventDispatcher {
 
 	}
 
-	getWorldScale( target ) {
+	getWorldScale( target: Vector3 ): Vector3 {
 
 		this.updateWorldMatrix( true, false );
 
@@ -518,7 +583,7 @@ class Object3D extends EventDispatcher {
 
 	}
 
-	getWorldDirection( target ) {
+	getWorldDirection( target: Vector3 ): Vector3 {
 
 		this.updateWorldMatrix( true, false );
 
@@ -528,9 +593,7 @@ class Object3D extends EventDispatcher {
 
 	}
 
-	raycast( /* raycaster, intersects */ ) {}
-
-	traverse( callback ) {
+	traverse( callback: (object: Object3D) => unknown ): void {
 
 		callback( this );
 
@@ -544,7 +607,7 @@ class Object3D extends EventDispatcher {
 
 	}
 
-	traverseVisible( callback ) {
+	traverseVisible( callback: (object: Object3D) => unknown ): void {
 
 		if ( this.visible === false ) return;
 
@@ -560,7 +623,7 @@ class Object3D extends EventDispatcher {
 
 	}
 
-	traverseAncestors( callback ) {
+	traverseAncestors( callback: (object: Object3D) => unknown ): void {
 
 		const parent = this.parent;
 
@@ -574,7 +637,7 @@ class Object3D extends EventDispatcher {
 
 	}
 
-	updateMatrix() {
+	updateMatrix(): void {
 
 		this.matrix.compose( this.position, this.quaternion, this.scale );
 
@@ -582,7 +645,7 @@ class Object3D extends EventDispatcher {
 
 	}
 
-	updateMatrixWorld( force ) {
+	updateMatrixWorld( force?: boolean ): void {
 
 		if ( this.matrixAutoUpdate ) this.updateMatrix();
 
@@ -622,7 +685,7 @@ class Object3D extends EventDispatcher {
 
 	}
 
-	updateWorldMatrix( updateParents, updateChildren ) {
+	updateWorldMatrix( updateParents: boolean, updateChildren: boolean ): void {
 
 		const parent = this.parent;
 
@@ -666,306 +729,13 @@ class Object3D extends EventDispatcher {
 
 	}
 
-	toJSON( meta ) {
+	clone( recursive?: boolean ): this {
 
-		// meta is a string when called from JSON.stringify
-		const isRootObject = ( meta === undefined || typeof meta === 'string' );
-
-		const output = {};
-
-		// meta is a hash used to collect geometries, materials.
-		// not providing it implies that this is the root object
-		// being serialized.
-		if ( isRootObject ) {
-
-			// initialize meta obj
-			meta = {
-				geometries: {},
-				materials: {},
-				textures: {},
-				images: {},
-				shapes: {},
-				skeletons: {},
-				animations: {},
-				nodes: {}
-			};
-
-			output.metadata = {
-				version: 4.6,
-				type: 'Object',
-				generator: 'Object3D.toJSON'
-			};
-
-		}
-
-		// standard Object3D serialization
-
-		const object = {};
-
-		object.uuid = this.uuid;
-		object.type = this.type;
-
-		if ( this.name !== '' ) object.name = this.name;
-		if ( this.castShadow === true ) object.castShadow = true;
-		if ( this.receiveShadow === true ) object.receiveShadow = true;
-		if ( this.visible === false ) object.visible = false;
-		if ( this.frustumCulled === false ) object.frustumCulled = false;
-		if ( this.renderOrder !== 0 ) object.renderOrder = this.renderOrder;
-		if ( Object.keys( this.userData ).length > 0 ) object.userData = this.userData;
-
-		object.layers = this.layers.mask;
-		object.matrix = this.matrix.toArray();
-		object.up = this.up.toArray();
-
-		if ( this.matrixAutoUpdate === false ) object.matrixAutoUpdate = false;
-
-		// object specific properties
-
-		if ( this.isInstancedMesh ) {
-
-			object.type = 'InstancedMesh';
-			object.count = this.count;
-			object.instanceMatrix = this.instanceMatrix.toJSON();
-			if ( this.instanceColor !== null ) object.instanceColor = this.instanceColor.toJSON();
-
-		}
-
-		if ( this.isBatchedMesh ) {
-
-			object.type = 'BatchedMesh';
-			object.perObjectFrustumCulled = this.perObjectFrustumCulled;
-			object.sortObjects = this.sortObjects;
-
-			object.drawRanges = this._drawRanges;
-			object.reservedRanges = this._reservedRanges;
-
-			object.visibility = this._visibility;
-			object.active = this._active;
-			object.bounds = this._bounds.map( bound => ( {
-				boxInitialized: bound.boxInitialized,
-				boxMin: bound.box.min.toArray(),
-				boxMax: bound.box.max.toArray(),
-
-				sphereInitialized: bound.sphereInitialized,
-				sphereRadius: bound.sphere.radius,
-				sphereCenter: bound.sphere.center.toArray()
-			} ) );
-
-			object.maxGeometryCount = this._maxGeometryCount;
-			object.maxVertexCount = this._maxVertexCount;
-			object.maxIndexCount = this._maxIndexCount;
-
-			object.geometryInitialized = this._geometryInitialized;
-			object.geometryCount = this._geometryCount;
-
-			object.matricesTexture = this._matricesTexture.toJSON( meta );
-
-			if ( this.boundingSphere !== null ) {
-
-				object.boundingSphere = {
-					center: object.boundingSphere.center.toArray(),
-					radius: object.boundingSphere.radius
-				};
-
-			}
-
-			if ( this.boundingBox !== null ) {
-
-				object.boundingBox = {
-					min: object.boundingBox.min.toArray(),
-					max: object.boundingBox.max.toArray()
-				};
-
-			}
-
-		}
-
-		//
-
-		function serialize( library, element ) {
-
-			if ( library[ element.uuid ] === undefined ) {
-
-				library[ element.uuid ] = element.toJSON( meta );
-
-			}
-
-			return element.uuid;
-
-		}
-
-		if ( this.isScene ) {
-
-			if ( this.background ) {
-
-				if ( this.background.isColor ) {
-
-					object.background = this.background.toJSON();
-
-				} else if ( this.background.isTexture ) {
-
-					object.background = this.background.toJSON( meta ).uuid;
-
-				}
-
-			}
-
-			if ( this.environment && this.environment.isTexture && this.environment.isRenderTargetTexture !== true ) {
-
-				object.environment = this.environment.toJSON( meta ).uuid;
-
-			}
-
-		} else if ( this.isMesh || this.isLine || this.isPoints ) {
-
-			object.geometry = serialize( meta.geometries, this.geometry );
-
-			const parameters = this.geometry.parameters;
-
-			if ( parameters !== undefined && parameters.shapes !== undefined ) {
-
-				const shapes = parameters.shapes;
-
-				if ( Array.isArray( shapes ) ) {
-
-					for ( let i = 0, l = shapes.length; i < l; i ++ ) {
-
-						const shape = shapes[ i ];
-
-						serialize( meta.shapes, shape );
-
-					}
-
-				} else {
-
-					serialize( meta.shapes, shapes );
-
-				}
-
-			}
-
-		}
-
-		if ( this.isSkinnedMesh ) {
-
-			object.bindMode = this.bindMode;
-			object.bindMatrix = this.bindMatrix.toArray();
-
-			if ( this.skeleton !== undefined ) {
-
-				serialize( meta.skeletons, this.skeleton );
-
-				object.skeleton = this.skeleton.uuid;
-
-			}
-
-		}
-
-		if ( this.material !== undefined ) {
-
-			if ( Array.isArray( this.material ) ) {
-
-				const uuids = [];
-
-				for ( let i = 0, l = this.material.length; i < l; i ++ ) {
-
-					uuids.push( serialize( meta.materials, this.material[ i ] ) );
-
-				}
-
-				object.material = uuids;
-
-			} else {
-
-				object.material = serialize( meta.materials, this.material );
-
-			}
-
-		}
-
-		//
-
-		if ( this.children.length > 0 ) {
-
-			object.children = [];
-
-			for ( let i = 0; i < this.children.length; i ++ ) {
-
-				object.children.push( this.children[ i ].toJSON( meta ).object );
-
-			}
-
-		}
-
-		//
-
-		if ( this.animations.length > 0 ) {
-
-			object.animations = [];
-
-			for ( let i = 0; i < this.animations.length; i ++ ) {
-
-				const animation = this.animations[ i ];
-
-				object.animations.push( serialize( meta.animations, animation ) );
-
-			}
-
-		}
-
-		if ( isRootObject ) {
-
-			const geometries = extractFromCache( meta.geometries );
-			const materials = extractFromCache( meta.materials );
-			const textures = extractFromCache( meta.textures );
-			const images = extractFromCache( meta.images );
-			const shapes = extractFromCache( meta.shapes );
-			const skeletons = extractFromCache( meta.skeletons );
-			const animations = extractFromCache( meta.animations );
-			const nodes = extractFromCache( meta.nodes );
-
-			if ( geometries.length > 0 ) output.geometries = geometries;
-			if ( materials.length > 0 ) output.materials = materials;
-			if ( textures.length > 0 ) output.textures = textures;
-			if ( images.length > 0 ) output.images = images;
-			if ( shapes.length > 0 ) output.shapes = shapes;
-			if ( skeletons.length > 0 ) output.skeletons = skeletons;
-			if ( animations.length > 0 ) output.animations = animations;
-			if ( nodes.length > 0 ) output.nodes = nodes;
-
-		}
-
-		output.object = object;
-
-		return output;
-
-		// extract data from the cache hash
-		// remove metadata on each item
-		// and return as array
-		function extractFromCache( cache ) {
-
-			const values = [];
-			for ( const key in cache ) {
-
-				const data = cache[ key ];
-				delete data.metadata;
-				values.push( data );
-
-			}
-
-			return values;
-
-		}
+		return new ( this.constructor as new () => this )().copy( this, recursive );
 
 	}
 
-	clone( recursive ) {
-
-		return new this.constructor().copy( this, recursive );
-
-	}
-
-	copy( source, recursive = true ) {
+	copy( source: this, recursive: boolean = true ): this {
 
 		this.name = source.name;
 

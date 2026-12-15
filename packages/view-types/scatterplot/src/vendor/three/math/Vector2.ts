@@ -1,10 +1,24 @@
 /* eslint-disable */
 // Vendored from three@0.162.0 (src/math/Vector2.js). MIT License, see ../LICENSE.
 import * as MathUtils from './MathUtils.js';
+import type { Matrix3 } from './Matrix3.js';
+
+export type Vector2Tuple = [number, number];
+
+export interface Vector2Like {
+    readonly x: number;
+    readonly y: number;
+}
+
 
 class Vector2 {
 
-	constructor( x = 0, y = 0 ) {
+	declare x: number;
+	declare y: number;
+	declare isVector2: true;
+
+
+	constructor( x: number = 0, y: number = 0 ) {
 
 		Vector2.prototype.isVector2 = true;
 
@@ -13,31 +27,31 @@ class Vector2 {
 
 	}
 
-	get width() {
+	get width(): number {
 
 		return this.x;
 
 	}
 
-	set width( value ) {
+	set width( value: number ) {
 
 		this.x = value;
 
 	}
 
-	get height() {
+	get height(): number {
 
 		return this.y;
 
 	}
 
-	set height( value ) {
+	set height( value: number ) {
 
 		this.y = value;
 
 	}
 
-	set( x, y ) {
+	set( x: number, y: number ): this {
 
 		this.x = x;
 		this.y = y;
@@ -46,7 +60,7 @@ class Vector2 {
 
 	}
 
-	setScalar( scalar ) {
+	setScalar( scalar: number ): this {
 
 		this.x = scalar;
 		this.y = scalar;
@@ -55,7 +69,7 @@ class Vector2 {
 
 	}
 
-	setX( x ) {
+	setX( x: number ): this {
 
 		this.x = x;
 
@@ -63,7 +77,7 @@ class Vector2 {
 
 	}
 
-	setY( y ) {
+	setY( y: number ): this {
 
 		this.y = y;
 
@@ -71,7 +85,7 @@ class Vector2 {
 
 	}
 
-	setComponent( index, value ) {
+	setComponent( index: number, value: number ): this {
 
 		switch ( index ) {
 
@@ -85,7 +99,7 @@ class Vector2 {
 
 	}
 
-	getComponent( index ) {
+	getComponent( index: number ): number {
 
 		switch ( index ) {
 
@@ -97,13 +111,13 @@ class Vector2 {
 
 	}
 
-	clone() {
+	clone(): this {
 
-		return new this.constructor( this.x, this.y );
+		return new ( this.constructor as new ( ...args: ConstructorParameters<typeof Vector2> ) => this )( this.x, this.y );
 
 	}
 
-	copy( v ) {
+	copy( v: Vector2Like ): this {
 
 		this.x = v.x;
 		this.y = v.y;
@@ -112,7 +126,7 @@ class Vector2 {
 
 	}
 
-	add( v ) {
+	add( v: Vector2Like ): this {
 
 		this.x += v.x;
 		this.y += v.y;
@@ -121,7 +135,7 @@ class Vector2 {
 
 	}
 
-	addScalar( s ) {
+	addScalar( s: number ): this {
 
 		this.x += s;
 		this.y += s;
@@ -130,7 +144,7 @@ class Vector2 {
 
 	}
 
-	addVectors( a, b ) {
+	addVectors( a: Vector2Like, b: Vector2Like ): this {
 
 		this.x = a.x + b.x;
 		this.y = a.y + b.y;
@@ -139,7 +153,7 @@ class Vector2 {
 
 	}
 
-	addScaledVector( v, s ) {
+	addScaledVector( v: Vector2Like, s: number ): this {
 
 		this.x += v.x * s;
 		this.y += v.y * s;
@@ -148,7 +162,7 @@ class Vector2 {
 
 	}
 
-	sub( v ) {
+	sub( v: Vector2Like ): this {
 
 		this.x -= v.x;
 		this.y -= v.y;
@@ -157,7 +171,7 @@ class Vector2 {
 
 	}
 
-	subScalar( s ) {
+	subScalar( s: number ): this {
 
 		this.x -= s;
 		this.y -= s;
@@ -166,7 +180,7 @@ class Vector2 {
 
 	}
 
-	subVectors( a, b ) {
+	subVectors( a: Vector2Like, b: Vector2Like ): this {
 
 		this.x = a.x - b.x;
 		this.y = a.y - b.y;
@@ -175,7 +189,7 @@ class Vector2 {
 
 	}
 
-	multiply( v ) {
+	multiply( v: Vector2Like ): this {
 
 		this.x *= v.x;
 		this.y *= v.y;
@@ -184,7 +198,7 @@ class Vector2 {
 
 	}
 
-	multiplyScalar( scalar ) {
+	multiplyScalar( scalar: number ): this {
 
 		this.x *= scalar;
 		this.y *= scalar;
@@ -193,7 +207,7 @@ class Vector2 {
 
 	}
 
-	divide( v ) {
+	divide( v: Vector2Like ): this {
 
 		this.x /= v.x;
 		this.y /= v.y;
@@ -202,13 +216,13 @@ class Vector2 {
 
 	}
 
-	divideScalar( scalar ) {
+	divideScalar( scalar: number ): this {
 
 		return this.multiplyScalar( 1 / scalar );
 
 	}
 
-	applyMatrix3( m ) {
+	applyMatrix3( m: Matrix3 ): this {
 
 		const x = this.x, y = this.y;
 		const e = m.elements;
@@ -220,7 +234,7 @@ class Vector2 {
 
 	}
 
-	min( v ) {
+	min( v: Vector2Like ): this {
 
 		this.x = Math.min( this.x, v.x );
 		this.y = Math.min( this.y, v.y );
@@ -229,7 +243,7 @@ class Vector2 {
 
 	}
 
-	max( v ) {
+	max( v: Vector2Like ): this {
 
 		this.x = Math.max( this.x, v.x );
 		this.y = Math.max( this.y, v.y );
@@ -238,7 +252,7 @@ class Vector2 {
 
 	}
 
-	clamp( min, max ) {
+	clamp( min: Vector2Like, max: Vector2Like ): this {
 
 		// assumes min < max, componentwise
 
@@ -249,7 +263,7 @@ class Vector2 {
 
 	}
 
-	clampScalar( minVal, maxVal ) {
+	clampScalar( minVal: number, maxVal: number ): this {
 
 		this.x = Math.max( minVal, Math.min( maxVal, this.x ) );
 		this.y = Math.max( minVal, Math.min( maxVal, this.y ) );
@@ -258,7 +272,7 @@ class Vector2 {
 
 	}
 
-	clampLength( min, max ) {
+	clampLength( min: number, max: number ): this {
 
 		const length = this.length();
 
@@ -266,7 +280,7 @@ class Vector2 {
 
 	}
 
-	floor() {
+	floor(): this {
 
 		this.x = Math.floor( this.x );
 		this.y = Math.floor( this.y );
@@ -275,7 +289,7 @@ class Vector2 {
 
 	}
 
-	ceil() {
+	ceil(): this {
 
 		this.x = Math.ceil( this.x );
 		this.y = Math.ceil( this.y );
@@ -284,7 +298,7 @@ class Vector2 {
 
 	}
 
-	round() {
+	round(): this {
 
 		this.x = Math.round( this.x );
 		this.y = Math.round( this.y );
@@ -293,7 +307,7 @@ class Vector2 {
 
 	}
 
-	roundToZero() {
+	roundToZero(): this {
 
 		this.x = Math.trunc( this.x );
 		this.y = Math.trunc( this.y );
@@ -302,7 +316,7 @@ class Vector2 {
 
 	}
 
-	negate() {
+	negate(): this {
 
 		this.x = - this.x;
 		this.y = - this.y;
@@ -311,43 +325,43 @@ class Vector2 {
 
 	}
 
-	dot( v ) {
+	dot( v: Vector2Like ): number {
 
 		return this.x * v.x + this.y * v.y;
 
 	}
 
-	cross( v ) {
+	cross( v: Vector2Like ): number {
 
 		return this.x * v.y - this.y * v.x;
 
 	}
 
-	lengthSq() {
+	lengthSq(): number {
 
 		return this.x * this.x + this.y * this.y;
 
 	}
 
-	length() {
+	length(): number {
 
 		return Math.sqrt( this.x * this.x + this.y * this.y );
 
 	}
 
-	manhattanLength() {
+	manhattanLength(): number {
 
 		return Math.abs( this.x ) + Math.abs( this.y );
 
 	}
 
-	normalize() {
+	normalize(): this {
 
 		return this.divideScalar( this.length() || 1 );
 
 	}
 
-	angle() {
+	angle(): number {
 
 		// computes the angle in radians with respect to the positive x-axis
 
@@ -357,7 +371,7 @@ class Vector2 {
 
 	}
 
-	angleTo( v ) {
+	angleTo( v: Vector2 ): number {
 
 		const denominator = Math.sqrt( this.lengthSq() * v.lengthSq() );
 
@@ -371,32 +385,32 @@ class Vector2 {
 
 	}
 
-	distanceTo( v ) {
+	distanceTo( v: Vector2Like ): number {
 
 		return Math.sqrt( this.distanceToSquared( v ) );
 
 	}
 
-	distanceToSquared( v ) {
+	distanceToSquared( v: Vector2Like ): number {
 
 		const dx = this.x - v.x, dy = this.y - v.y;
 		return dx * dx + dy * dy;
 
 	}
 
-	manhattanDistanceTo( v ) {
+	manhattanDistanceTo( v: Vector2Like ): number {
 
 		return Math.abs( this.x - v.x ) + Math.abs( this.y - v.y );
 
 	}
 
-	setLength( length ) {
+	setLength( length: number ): this {
 
 		return this.normalize().multiplyScalar( length );
 
 	}
 
-	lerp( v, alpha ) {
+	lerp( v: Vector2Like, alpha: number ): this {
 
 		this.x += ( v.x - this.x ) * alpha;
 		this.y += ( v.y - this.y ) * alpha;
@@ -405,7 +419,7 @@ class Vector2 {
 
 	}
 
-	lerpVectors( v1, v2, alpha ) {
+	lerpVectors( v1: Vector2Like, v2: Vector2Like, alpha: number ): this {
 
 		this.x = v1.x + ( v2.x - v1.x ) * alpha;
 		this.y = v1.y + ( v2.y - v1.y ) * alpha;
@@ -414,13 +428,13 @@ class Vector2 {
 
 	}
 
-	equals( v ) {
+	equals( v: Vector2Like ): boolean {
 
 		return ( ( v.x === this.x ) && ( v.y === this.y ) );
 
 	}
 
-	fromArray( array, offset = 0 ) {
+	fromArray( array: number[] | ArrayLike<number>, offset: number = 0 ): this {
 
 		this.x = array[ offset ];
 		this.y = array[ offset + 1 ];
@@ -429,7 +443,10 @@ class Vector2 {
 
 	}
 
-	toArray( array = [], offset = 0 ) {
+	toArray(array?: number[], offset?: number): number[];
+	toArray(array?: Vector2Tuple, offset?: 0): Vector2Tuple;
+	toArray(array: ArrayLike<number>, offset?: number): ArrayLike<number>;
+	toArray( array: { [ index: number ]: number; length: number } = [], offset: number = 0 ): ArrayLike<number> {
 
 		array[ offset ] = this.x;
 		array[ offset + 1 ] = this.y;
@@ -438,16 +455,7 @@ class Vector2 {
 
 	}
 
-	fromBufferAttribute( attribute, index ) {
-
-		this.x = attribute.getX( index );
-		this.y = attribute.getY( index );
-
-		return this;
-
-	}
-
-	rotateAround( center, angle ) {
+	rotateAround( center: Vector2Like, angle: number ): this {
 
 		const c = Math.cos( angle ), s = Math.sin( angle );
 
@@ -461,7 +469,7 @@ class Vector2 {
 
 	}
 
-	random() {
+	random(): this {
 
 		this.x = Math.random();
 		this.y = Math.random();
@@ -470,7 +478,7 @@ class Vector2 {
 
 	}
 
-	*[ Symbol.iterator ]() {
+	*[ Symbol.iterator ](): Iterator<number> {
 
 		yield this.x;
 		yield this.y;
