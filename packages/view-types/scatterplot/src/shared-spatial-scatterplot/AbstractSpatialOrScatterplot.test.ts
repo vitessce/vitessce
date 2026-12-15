@@ -1,9 +1,13 @@
 import { describe, it, expect } from 'vitest';
+import { deck } from '@vitessce/gl';
 import AbstractSpatialOrScatterplot from './AbstractSpatialOrScatterplot.js';
+import type { AbstractSpatialOrScatterplotState, ViewState } from './AbstractSpatialOrScatterplot.js';
 
-const transitionInterpolator = {};
+const transitionInterpolator = new deck.LinearInterpolator();
 
-function getViewState(zoom, targetX, targetY, hasTransition) {
+function getViewState(
+  zoom: number, targetX: number, targetY: number, hasTransition: boolean,
+): ViewState {
   return {
     zoom,
     target: [targetX, targetY, 0],
@@ -11,13 +15,30 @@ function getViewState(zoom, targetX, targetY, hasTransition) {
   };
 }
 
-function createInstance(viewState) {
-  const instance = new AbstractSpatialOrScatterplot({ viewState });
+function getProps(viewState: ViewState) {
+  return { uuid: 'test', viewState, setViewState: () => undefined };
+}
+
+function createInstance(viewState: ViewState) {
+  const instance = new AbstractSpatialOrScatterplot(getProps(viewState));
   // The instance is not mounted, so apply state updates synchronously.
   instance.setState = (nextState) => {
-    instance.state = { ...instance.state, ...nextState };
+    instance.state = {
+      ...instance.state,
+      ...nextState as Partial<AbstractSpatialOrScatterplotState>,
+    };
   };
   return instance;
+}
+
+/** Re-render the unmounted instance with a new viewState prop. */
+function setViewStateProp(instance: AbstractSpatialOrScatterplot, viewState: ViewState) {
+  Object.assign(instance, { props: getProps(viewState) });
+}
+
+/** The parameters of a deck.gl viewState change. */
+function change(viewState: ViewState) {
+  return { viewId: 'ortho', viewState, interactionState: {} };
 }
 
 describe('AbstractSpatialOrScatterplot.getDeckViewState', () => {
@@ -33,28 +54,28 @@ describe('AbstractSpatialOrScatterplot.getDeckViewState', () => {
     const instance = createInstance(getViewState(-2, 5, 6, true));
     instance.onTransitionStart();
     const intermediateViewState = getViewState(-1, 2, 3, false);
-    instance.onViewStateChange({ viewState: intermediateViewState });
+    instance.onViewStateChange(change(intermediateViewState));
     expect(instance.getDeckViewState()).toBe(intermediateViewState);
   });
 
   it('omits the transition props after the transition ends, so it does not restart', () => {
     const instance = createInstance(getViewState(-2, 5, 6, true));
     instance.onTransitionStart();
-    instance.onViewStateChange({ viewState: getViewState(-1.9, 4.8, 5.8, false) });
-    instance.onViewStateChange({ viewState: getViewState(-2, 5, 6, false) });
+    instance.onViewStateChange(change(getViewState(-1.9, 4.8, 5.8, false)));
+    instance.onViewStateChange(change(getViewState(-2, 5, 6, false)));
     instance.onTransitionEnd();
 
     const deckViewState = instance.getDeckViewState();
     expect(deckViewState).toEqual(getViewState(-2, 5, 6, false));
     // Unrelated re-renders keep the transition props in the viewState prop.
-    instance.props = { viewState: getViewState(-2, 5, 6, true) };
+    setViewStateProp(instance, getViewState(-2, 5, 6, true));
     expect(instance.getDeckViewState().transitionDuration).toBeUndefined();
   });
 
   it('omits the transition props after the transition is interrupted', () => {
     const instance = createInstance(getViewState(-2, 5, 6, true));
     instance.onTransitionStart();
-    instance.onViewStateChange({ viewState: getViewState(-1, 2, 3, false) });
+    instance.onViewStateChange(change(getViewState(-1, 2, 3, false)));
     instance.onTransitionInterrupt();
     expect(instance.getDeckViewState().transitionDuration).toBeUndefined();
   });
@@ -66,11 +87,11 @@ describe('AbstractSpatialOrScatterplot.getDeckViewState', () => {
     expect(instance.getDeckViewState().transitionDuration).toBeUndefined();
 
     // For example, the user pans away from the annotation frame's view state.
-    instance.props = { viewState: getViewState(-2, 7, 6, false) };
+    setViewStateProp(instance, getViewState(-2, 7, 6, false));
     expect(instance.getDeckViewState()).toEqual(getViewState(-2, 7, 6, false));
 
     // The same annotation frame is re-applied.
-    instance.props = { viewState: getViewState(-2, 5, 6, true) };
+    setViewStateProp(instance, getViewState(-2, 5, 6, true));
     expect(instance.getDeckViewState().transitionDuration).toEqual(250);
   });
 });

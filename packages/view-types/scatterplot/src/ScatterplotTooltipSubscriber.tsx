@@ -1,8 +1,20 @@
 import React from 'react';
 import { Tooltip2D, TooltipContent } from '@vitessce/tooltip';
+import type { TooltipInfo } from '@vitessce/tooltip';
 import { useComponentHover, useComponentViewInfo } from '@vitessce/vit-s';
+import type { ViewInfo } from './shared-spatial-scatterplot/AbstractSpatialOrScatterplot.js';
 
-export default function ScatterplotTooltipSubscriber(props) {
+type ScatterplotTooltipSubscriberProps = {
+  parentUuid: string;
+  obsHighlight?: string | null;
+  width: number;
+  height: number;
+  getObsInfo?: ((obsId: string) => TooltipInfo | null | undefined) | null;
+  featureType?: string | null;
+  featureLabelsMap?: Map<string, string> | null;
+};
+
+export default function ScatterplotTooltipSubscriber(props: ScatterplotTooltipSubscriberProps) {
   const {
     parentUuid,
     obsHighlight,
@@ -14,14 +26,13 @@ export default function ScatterplotTooltipSubscriber(props) {
   } = props;
 
   const sourceUuid = useComponentHover();
-  const viewInfo = useComponentViewInfo(parentUuid);
+  // The scatterplot sets its view info in AbstractSpatialOrScatterplot.viewInfoDidUpdate.
+  const viewInfo = useComponentViewInfo(parentUuid) as ViewInfo | undefined;
 
-  const [cellInfo, x, y] = (obsHighlight && getObsInfo ? (
-    [
-      getObsInfo(obsHighlight),
-      ...(viewInfo && viewInfo.projectFromId ? viewInfo.projectFromId(obsHighlight) : [null, null]),
-    ]
-  ) : ([null, null, null]));
+  const cellInfo = (obsHighlight && getObsInfo ? getObsInfo(obsHighlight) : null);
+  const [x, y] = (obsHighlight && getObsInfo && viewInfo?.projectFromId
+    ? viewInfo.projectFromId(obsHighlight)
+    : [null, null]);
 
   return (
     (cellInfo ? (

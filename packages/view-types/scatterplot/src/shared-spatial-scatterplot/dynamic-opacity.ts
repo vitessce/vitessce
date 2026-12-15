@@ -39,7 +39,8 @@ export function getInitialPointSize(numCells: number = LARGE_DATASET_CELL_COUNT)
  *
  */
 export function getPointSizeDevicePixels(
-  devicePixelRatio: number, zoom: number, xRange: number, yRange: number, width: number, height: number, numCells: number,
+  devicePixelRatio: number, zoom: number | null, xRange: number, yRange: number,
+  width: number, height: number, numCells: number,
 ): number {
   // Smaller datasets get larger point sizes
   const pointSize = getInitialPointSize(numCells);
@@ -50,7 +51,7 @@ export function getPointSizeDevicePixels(
   // Point size minimum, in screen pixels.
   const pointScreenSizeMin = 1 / devicePixelRatio;
 
-  const scaleFactor = 2 ** zoom;
+  const scaleFactor = 2 ** (zoom ?? 0);
   const xAxisRange = 2.0 / ((xRange * scaleFactor) / width);
   const yAxisRange = 2.0 / ((yRange * scaleFactor) / height);
 
@@ -83,16 +84,23 @@ export function getPointSizeDevicePixels(
  * @param avgFillDensity Optional average fill density to use instead of calculating one.
  * @returns The calculated point opacity.
  */
-export function getPointOpacity(zoom: unknown, xRange: number, yRange: number, width: number, height: number, numCells: number, avgFillDensity: number): number {
+export function getPointOpacity(
+  zoom: number | null, xRange: number, yRange: number, width: number, height: number,
+  numCells: number, avgFillDensity?: number,
+): number {
   const N = numCells;
   let minX; let minY; let maxX; let
     maxY;
   try {
-    [minX, minY, maxX, maxY] = new deck.OrthographicView({ zoom }).makeViewport({
+    const viewport = new deck.OrthographicView().makeViewport({
       height,
       width,
-      viewState: { zoom, target: [0, 0, 0] },
-    }).getBounds();
+      viewState: { zoom: zoom ?? 0, target: [0, 0, 0] },
+    });
+    if (!viewport) {
+      return 1.0;
+    }
+    [minX, minY, maxX, maxY] = viewport.getBounds();
   } catch {
     return 1.0;
   }

@@ -8,13 +8,20 @@
 // is only present to satisfy View's abstract contract and is never
 // actually instantiated.
 
+import type { NumericArray } from 'math.gl';
 import { deck } from '@vitessce/gl';
+import type { DeckTransitionProps } from './AbstractSpatialOrScatterplot.js';
 
 const { View, Viewport, OrbitController } = deck;
 
-// View is cast to any since its props reference deck.gl types that cannot be named
-// in declaration files.
-export class RawView extends /** @type */ (View) {
+type RawViewState = DeckTransitionProps & {
+  viewMatrix: NumericArray;
+  fovy: number;
+  near: number;
+  far: number;
+};
+
+export class RawView extends View<RawViewState> {
   static displayName = 'RawView';
 
   // eslint-disable-next-line class-methods-use-this

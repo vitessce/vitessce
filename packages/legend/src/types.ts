@@ -65,7 +65,9 @@ export interface FeatureLabelsData {
 
 export type ThemeType = 'light' | 'dark' | 'light2';
 
-export type Extent = [number, number] | [number, number][] | null;
+// The extent of a feature without values (e.g., all NaN) is [undefined, undefined].
+export type Extent = [number, number] | [undefined, undefined]
+  | ([number, number] | [undefined, undefined])[] | null;
 
 
 export interface ImageLayerData {

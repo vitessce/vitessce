@@ -1,8 +1,23 @@
 import React from 'react';
 import { Tooltip2D, TooltipContent } from '@vitessce/tooltip';
 import { useComponentHover, useComponentViewInfo } from '@vitessce/vit-s';
+import type { TooltipInfo } from '@vitessce/tooltip';
+import type { HeatmapViewInfo } from './Heatmap.js';
 
-export default function HeatmapTooltipSubscriber(props) {
+type HeatmapTooltipSubscriberProps = {
+  parentUuid: string;
+  width: number;
+  height: number;
+  transpose: boolean | undefined;
+  getObsInfo: ((obsId: string) => TooltipInfo | null | undefined) | null;
+  getFeatureInfo: (featureId: string) => TooltipInfo | null;
+  obsHighlight: string | null;
+  featureHighlight: string | null;
+  featureType: string;
+  featureLabelsMap: Map<string, string> | null | undefined;
+};
+
+export default function HeatmapTooltipSubscriber(props: HeatmapTooltipSubscriberProps) {
   const {
     parentUuid,
     width, height, transpose,
@@ -13,7 +28,7 @@ export default function HeatmapTooltipSubscriber(props) {
   } = props;
 
   const sourceUuid = useComponentHover();
-  const viewInfo = useComponentViewInfo(parentUuid);
+  const viewInfo = useComponentViewInfo(parentUuid) as HeatmapViewInfo | undefined;
 
   const [cellInfo, cellCoord] = (obsHighlight && getObsInfo ? (
     [

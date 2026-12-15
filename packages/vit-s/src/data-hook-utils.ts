@@ -39,8 +39,8 @@ export type DataQueryKey = [string | null, string, Record<string, unknown>, bool
 export type DataHookResult<T = unknown> = [T, string, DataUrl[] | undefined, Error | null];
 
 /** [data, status, urls, errors], where data and urls are keyed by scope. */
-export type DataMultiHookResult = [
-  Record<string, unknown>, string, Record<string, DataUrl[] | undefined>, Error[],
+export type DataMultiHookResult<T = unknown> = [
+  Record<string, T | undefined>, string, Record<string, DataUrl[] | undefined>, Error[],
 ];
 
 /**
@@ -235,12 +235,12 @@ export function useDataType<T = unknown>(
  * @param viewUid The view UID to use for merging coordination values.
  * @returns [data, status, urls, errors]
  */
-export function useDataTypeMulti(
+export function useDataTypeMulti<T = unknown>(
   dataType: string, loaders: Loaders, dataset: string | null, isRequired: boolean,
   coordinationSetters: CoordinationSetters, initialCoordinationValues: Record<string, unknown>,
   matchOnObj: Record<string, Record<string, unknown>> | null | undefined,
   mergeCoordination?: ViewConfigStoreState['mergeCoordination'], viewUid?: string,
-): DataMultiHookResult {
+): DataMultiHookResult<T> {
   const placeholderObject = useMemo((): DataQueryResult => ({}), []);
   const matchOnEntries = matchOnObj ? Object.entries(matchOnObj) : [];
   const dataQueries = useQueries({
@@ -311,7 +311,8 @@ export function useDataTypeMulti(
   // eslint-disable-next-line react-hooks/exhaustive-deps
   ), [dataQueries]);
 
-  return [data, dataStatus, urls, errors];
+  // The loaders of a data type return data of the same shape.
+  return [data as Record<string, T | undefined>, dataStatus, urls, errors];
 }
 
 export function useHasLoader(

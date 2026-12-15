@@ -1,4 +1,5 @@
 import React, { useCallback } from 'react';
+import type { ChangeEvent, ReactNode } from 'react';
 import { useId } from 'react-aria';
 import { debounce } from 'lodash-es';
 import { Checkbox, Slider, TableCell, TableRow } from '@vitessce/styles';
@@ -7,10 +8,64 @@ import {
   usePlotOptionsStyles, CellColorEncodingOption, OptionsContainer, OptionSelect,
 } from '@vitessce/vit-s';
 import { GLSL_COLORMAPS } from '@vitessce/gl';
+import type { CoordinationValueOf } from '@vitessce/schemas';
 
 const FEATURE_AGGREGATION_STRATEGIES = ['first', 'last', 'sum', 'mean'];
+const CONTOUR_COLOR_ENCODINGS = ['cellSetSelection', 'sampleSetSelection', 'contourColor'] as const;
 
-export default function ScatterplotOptions(props) {
+type Mode = CoordinationValueOf<'embeddingObsRadiusMode'>;
+type ContourColorEncoding = CoordinationValueOf<'contourColorEncoding'>;
+type Setter<T> = (value: T) => void;
+
+function isMode(value: string): value is Mode {
+  return value === 'auto' || value === 'manual';
+}
+
+type ScatterplotOptionsProps = {
+  children?: ReactNode;
+  observationsLabel: string;
+  cellRadius: number;
+  setCellRadius: Setter<number>;
+  cellRadiusMode: Mode;
+  setCellRadiusMode: Setter<Mode>;
+  cellOpacity: number;
+  setCellOpacity: Setter<number>;
+  cellOpacityMode: Mode;
+  setCellOpacityMode: Setter<Mode>;
+  cellSetLabelsVisible: boolean;
+  setCellSetLabelsVisible: Setter<boolean>;
+  tooltipsVisible?: boolean;
+  setTooltipsVisible?: Setter<boolean>;
+  cellSetLabelSize: number;
+  setCellSetLabelSize: Setter<number>;
+  cellSetPolygonsVisible: boolean;
+  setCellSetPolygonsVisible: Setter<boolean>;
+  cellColorEncoding: CoordinationValueOf<'obsColorEncoding'>;
+  setCellColorEncoding: Setter<CoordinationValueOf<'obsColorEncoding'>>;
+  geneExpressionColormap: CoordinationValueOf<'featureValueColormap'>;
+  setGeneExpressionColormap: Setter<string>;
+  geneExpressionColormapRange: number[];
+  setGeneExpressionColormapRange: Setter<number[]>;
+
+  embeddingPointsVisible?: boolean;
+  setEmbeddingPointsVisible?: Setter<boolean>;
+  embeddingContoursVisible?: boolean;
+  setEmbeddingContoursVisible?: Setter<boolean>;
+  embeddingContoursFilled?: boolean;
+  setEmbeddingContoursFilled?: Setter<boolean>;
+
+  contourPercentiles?: number[] | null;
+  setContourPercentiles?: Setter<number[]>;
+  defaultContourPercentiles?: number[];
+
+  contourColorEncoding?: ContourColorEncoding;
+  setContourColorEncoding?: Setter<ContourColorEncoding>;
+
+  featureAggregationStrategy?: CoordinationValueOf<'featureAggregationStrategy'>;
+  setFeatureAggregationStrategy?: Setter<string>;
+};
+
+export default function ScatterplotOptions(props: ScatterplotOptionsProps) {
   const {
     children,
     observationsLabel,
@@ -61,76 +116,95 @@ export default function ScatterplotOptions(props) {
 
   const { classes } = usePlotOptionsStyles();
 
-  function handleCellRadiusModeChange(event) {
-    setCellRadiusMode(event.target.value);
+  function handleCellRadiusModeChange(event: ChangeEvent<HTMLSelectElement>) {
+    const { value } = event.target;
+    if (isMode(value)) {
+      setCellRadiusMode(value);
+    }
   }
 
-  function handleContourColorEncodingChange(event) {
-    setContourColorEncoding(event.target.value);
+  function handleContourColorEncodingChange(event: ChangeEvent<HTMLSelectElement>) {
+    const encoding = CONTOUR_COLOR_ENCODINGS.find(option => option === event.target.value);
+    if (encoding) {
+      setContourColorEncoding?.(encoding);
+    }
   }
 
-  function handleCellOpacityModeChange(event) {
-    setCellOpacityMode(event.target.value);
+  function handleCellOpacityModeChange(event: ChangeEvent<HTMLSelectElement>) {
+    const { value } = event.target;
+    if (isMode(value)) {
+      setCellOpacityMode(value);
+    }
   }
 
-  function handleRadiusChange(event, value) {
-    setCellRadius(value);
+  function handleRadiusChange(event: Event, value: number | number[]) {
+    if (typeof value === 'number') {
+      setCellRadius(value);
+    }
   }
 
-  function handleOpacityChange(event, value) {
-    setCellOpacity(value);
+  function handleOpacityChange(event: Event, value: number | number[]) {
+    if (typeof value === 'number') {
+      setCellOpacity(value);
+    }
   }
 
-  function handleLabelVisibilityChange(event) {
+  function handleLabelVisibilityChange(event: ChangeEvent<HTMLInputElement>) {
     setCellSetLabelsVisible(event.target.checked);
   }
 
-  function handleTooltipsVisibilityChange(event) {
-    setTooltipsVisible(event.target.checked);
+  function handleTooltipsVisibilityChange(event: ChangeEvent<HTMLInputElement>) {
+    setTooltipsVisible?.(event.target.checked);
   }
 
-  function handleLabelSizeChange(event, value) {
-    setCellSetLabelSize(value);
+  function handleLabelSizeChange(event: Event, value: number | number[]) {
+    if (typeof value === 'number') {
+      setCellSetLabelSize(value);
+    }
   }
 
-  function handlePolygonVisibilityChange(event) {
+  function handlePolygonVisibilityChange(event: ChangeEvent<HTMLInputElement>) {
     setCellSetPolygonsVisible(event.target.checked);
   }
 
-  function handlePointsVisibilityChange(event) {
-    setEmbeddingPointsVisible(event.target.checked);
+  function handlePointsVisibilityChange(event: ChangeEvent<HTMLInputElement>) {
+    setEmbeddingPointsVisible?.(event.target.checked);
   }
 
-  function handleContoursVisibilityChange(event) {
-    setEmbeddingContoursVisible(event.target.checked);
+  function handleContoursVisibilityChange(event: ChangeEvent<HTMLInputElement>) {
+    setEmbeddingContoursVisible?.(event.target.checked);
   }
 
-  function handleContoursFilledChange(event) {
-    setEmbeddingContoursFilled(event.target.checked);
+  function handleContoursFilledChange(event: ChangeEvent<HTMLInputElement>) {
+    setEmbeddingContoursFilled?.(event.target.checked);
   }
 
-  function handleGeneExpressionColormapChange(event) {
+  function handleGeneExpressionColormapChange(event: ChangeEvent<HTMLSelectElement>) {
     setGeneExpressionColormap(event.target.value);
   }
 
-  function handleColormapRangeChange(event, value) {
-    setGeneExpressionColormapRange(value);
+  function handleColormapRangeChange(event: Event, value: number | number[]) {
+    if (Array.isArray(value)) {
+      setGeneExpressionColormapRange(value);
+    }
   }
   const handleColormapRangeChangeDebounced = useCallback(
     debounce(handleColormapRangeChange, 5, { trailing: true }),
     [handleColormapRangeChange],
   );
 
-  function handlePercentilesChange(event, values) {
-    setContourPercentiles(values);
+  function handlePercentilesChange(event: Event, values: number | number[]) {
+    if (Array.isArray(values)) {
+      setContourPercentiles?.(values);
+    }
   }
   const handlePercentilesChangeDebounced = useCallback(
     debounce(handlePercentilesChange, 5, { trailing: true }),
     [handlePercentilesChange],
   );
 
-  function handleFeatureAggregationStrategyChange(event) {
-    setFeatureAggregationStrategy(event.target.value);
+  function handleFeatureAggregationStrategyChange(event: ChangeEvent<HTMLSelectElement>) {
+    setFeatureAggregationStrategy?.(event.target.value);
   }
 
   return (
@@ -470,7 +544,7 @@ export default function ScatterplotOptions(props) {
           >
             <option value="sampleSetSelection">Sample Sets</option>
             <option value="cellSetSelection">{observationsLabelNice} Sets</option>
-            <option value="staticColor">Static Color</option>
+            <option value="contourColor">Static Color</option>
           </OptionSelect>
         </TableCell>
       </TableRow>

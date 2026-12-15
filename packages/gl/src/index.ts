@@ -14,12 +14,14 @@ export { colormaps } from './glsl/index.js';
 
 // Layer extensions
 export { default as ScaledExpressionExtension } from './ScaledExpressionExtension/index.js';
+export type { ScaledExpressionExtensionProps } from './ScaledExpressionExtension/ScaledExpressionExtension.js';
 export { default as SelectionExtension } from './SelectionExtension/index.js';
 export { withTransparentColor } from './TransparentColor3DExtensions.js';
 export { default as BitmaskLayer } from './BitmaskLayer.js';
 export { NUM_CHANNELS as BITMASK_MAX_CHANNELS } from './bitmask-layer-shaders.js';
 export { default as BitmaskLayerBeta } from './BitmaskLayerBeta.js';
 export { default as ContourLayerWithText } from './ContourLayerWithText.js';
+export type { CircleInfo } from './ContourLayerWithText.js';
 export { default as AnnotationLayer } from './AnnotationLayer.js';
 export { default as SpotLayer } from './SpotLayer.js';
 export { default as ScaleBarLayer } from './ScaleBarLayer.js';

@@ -3,13 +3,16 @@ import type { ChangeEvent } from 'react';
 import { useId } from 'react-aria';
 import { TableCell, TableRow } from '@vitessce/styles';
 import { capitalize } from '@vitessce/utils';
+import type { CoordinationValueOf } from '@vitessce/schemas';
 import OptionSelect from './OptionSelect.js';
 import { useStyles } from './styles.js';
 
+type ObsColorEncoding = CoordinationValueOf<'obsColorEncoding'>;
+
 export default function CellColorEncodingOption(props: {
   observationsLabel: string;
-  cellColorEncoding: string;
-  setCellColorEncoding: (cellColorEncoding: string) => void;
+  cellColorEncoding: ObsColorEncoding;
+  setCellColorEncoding: (cellColorEncoding: ObsColorEncoding) => void;
 }) {
   const {
     observationsLabel,
@@ -24,7 +27,10 @@ export default function CellColorEncodingOption(props: {
   const observationsLabelNice = capitalize(observationsLabel);
 
   function handleColorEncodingChange(event: ChangeEvent<HTMLSelectElement>) {
-    setCellColorEncoding(event.target.value);
+    const { value } = event.target;
+    if (value === 'cellSetSelection' || value === 'geneSelection') {
+      setCellColorEncoding(value);
+    }
   }
 
   return (

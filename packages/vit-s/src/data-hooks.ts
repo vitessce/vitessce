@@ -15,7 +15,10 @@ import type {
   ObsSegmentationsData,
   ObsSetsData,
   ObsSpotsData,
+  SampleEdgesData,
+  SampleSetsData,
 } from '@vitessce/types';
+import type { FeatureArray } from '@vitessce/utils';
 import {
   LoaderNotFoundError,
 } from '@vitessce/error';
@@ -210,8 +213,8 @@ export function useSampleSetsData(
   loaders: Loaders, dataset: string | null, isRequired: boolean,
   coordinationSetters: CoordinationSetters, initialCoordinationValues: Record<string, unknown>,
   matchOn: Record<string, unknown>,
-): DataHookResult {
-  return useDataType(
+): DataHookResult<Partial<SampleSetsData>> {
+  return useDataType<Partial<SampleSetsData>>(
     DataType.SAMPLE_SETS,
     loaders, dataset, isRequired,
     coordinationSetters, initialCoordinationValues, matchOn,
@@ -226,8 +229,8 @@ export function useSampleEdgesData(
   loaders: Loaders, dataset: string | null, isRequired: boolean,
   coordinationSetters: CoordinationSetters, initialCoordinationValues: Record<string, unknown>,
   matchOn: Record<string, unknown>,
-): DataHookResult {
-  return useDataType(
+): DataHookResult<Partial<SampleEdgesData>> {
+  return useDataType<Partial<SampleEdgesData>>(
     DataType.SAMPLE_EDGES,
     loaders, dataset, isRequired,
     coordinationSetters, initialCoordinationValues, matchOn,
@@ -352,7 +355,7 @@ export function useFeatureSelection(
   isRequired: boolean,
   selection: string[] | null | undefined,
   matchOn: Record<string, unknown>,
-): [unknown[] | null, (string | null)[] | null, string, Error[]] {
+): [(FeatureArray | null)[] | null, (string | null)[] | null, string, Error[]] {
   const featureQueries = useQueries({
     queries: selection?.map(featureId => ({
       structuralSharing: false,
@@ -755,7 +758,7 @@ export function useSpotMultiFeatureLabels(
 export function useMultiObsLabels(
   coordinationScopes: CoordinationScopes, obsType: unknown,
   loaders: Loaders, dataset: string | null,
-): [Record<string, unknown>, ...DataMultiHookResult] {
+): [Record<string, unknown>, ...DataMultiHookResult<Partial<ObsLabelsData>>] {
   const obsLabelsTypes = useMultiCoordinationValues(
     CoordinationType.OBS_LABELS_TYPE,
     coordinationScopes,
@@ -766,7 +769,9 @@ export function useMultiObsLabels(
       { obsLabelsType, obsType },
     ])),
   ), [obsLabelsTypes, obsType]);
-  const [obsLabelsData, obsLabelsDataStatus, obsLabelsUrls, obsLabelsErrors] = useDataTypeMulti(
+  const [
+    obsLabelsData, obsLabelsDataStatus, obsLabelsUrls, obsLabelsErrors,
+  ] = useDataTypeMulti<Partial<ObsLabelsData>>(
     DataType.OBS_LABELS, loaders, dataset,
     false, {}, {},
     obsLabelsMatchOnObj,

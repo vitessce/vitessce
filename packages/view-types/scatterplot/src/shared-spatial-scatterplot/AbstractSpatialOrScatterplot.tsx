@@ -1,5 +1,13 @@
 import React, { PureComponent } from 'react';
+import type { RefObject } from 'react';
+import type {
+  LayersList, PickingInfo, View, ViewStateChangeParameters,
+} from '@deck.gl/core';
+import type { DeckGLRef } from '@deck.gl/react';
+import type { Device } from '@luma.gl/core';
 import { deck, ToolMenu } from '@vitessce/gl';
+import type { CoordinationValueOf } from '@vitessce/schemas';
+import type { AnnotationDrawing } from '@vitessce/vit-s';
 import { Matrix4 } from 'math.gl';
 import { OrbitControls, PerspectiveCamera } from '../vendor/index.js';
 import { RawView } from './rawView.js';
@@ -9,7 +17,87 @@ const ROTATION_THRESHOLD = 1;
 const ZOOM_THRESHOLD = 0.01;
 const TRANSLATION_THRESHOLD = 2;
 
-function isSameZoomAndTarget(viewStateA, viewStateB) {
+/** The transition props of deck.gl view states, which deck.gl does not export. */
+export type DeckTransitionProps = View extends View<infer ViewStateT> ? ViewStateT : never;
+
+/**
+ * The deck.gl view state of a spatial or scatterplot view.
+ * It can also hold the other view state values of deck.gl.
+ */
+export type ViewState = DeckTransitionProps & {
+  target: number[];
+  zoom: number;
+  rotationX?: number;
+  rotationOrbit?: number;
+  [key: string]: unknown;
+};
+
+/** The ref of the DeckGL component of a spatial or scatterplot view. */
+export type DeckRef = DeckGLRef<View>;
+
+export type SpatialCameraSnapshot = NonNullable<CoordinationValueOf<'spatialCameraSnapshot'>>;
+
+/**
+ * The view info of a spatial or scatterplot view,
+ * which projects observations to screen coordinates (e.g., for tooltips).
+ */
+export type ViewInfo = {
+  uuid: string;
+  project: (coords: number[]) => number[];
+  projectFromId: (obsId: string) => (number | null)[];
+};
+
+export type AbstractSpatialOrScatterplotProps = {
+  uuid: string;
+  deckRef?: RefObject<DeckRef | null>;
+  viewState: ViewState;
+  setViewState: (viewState: ViewState) => void;
+  spatialAxisFixed?: boolean | null;
+  onToolChange?: (tool: string | null) => void;
+  hideTools?: boolean;
+  hideRecenter?: boolean;
+  orbitAxis?: string | null;
+  updateViewInfo?: (viewInfo: ViewInfo) => void;
+  setComponentHover?: () => void;
+  // Bitmask hover (in the spatial view).
+  layers?: { type?: string }[] | null;
+  cellHighlight?: string | null;
+  setCellHighlight?: (obsId: string | null) => void;
+  setHoverInfo?: (hoverData: number[] | null, coordinate: number[] | null) => void;
+  // 3D camera.
+  spatialCameraSnapshot?: SpatialCameraSnapshot | null;
+  setSpatialCameraSnapshot?: (snapshot: SpatialCameraSnapshot) => void;
+  // Annotation editing.
+  annotationActiveTool?: string | null;
+  onAnnotationVertexAdd?: (coordinate: number[]) => void;
+  annotationInProgressShape?: AnnotationDrawing | null;
+  annotationSelectedShapeUid?: string | null;
+};
+
+export type AbstractSpatialOrScatterplotState = {
+  device: Device | null;
+  tool: string | null;
+  // The current mouse position (in view coordinates)
+  // while an annotation shape is being drawn.
+  annotationHoverCoord: [number, number] | null;
+  // The intermediate { viewState, endViewState } during a
+  // viewState transition (e.g., between annotation frames).
+  transitionViewState: { viewState: ViewState; endViewState: ViewState | null } | null;
+};
+
+/** The picking info of a tile of the bitmask TileLayer of the spatial view. */
+type BitmaskTilePickingInfo = PickingInfo & {
+  tile?: {
+    content: { data: ArrayLike<number>[]; width: number } | null;
+    bbox: { left: number; top: number };
+    index: { z: number };
+  };
+};
+
+function isSameZoomAndTarget(
+  viewStateA: ViewState | null | undefined,
+  viewStateB: ViewState | null | undefined,
+) {
   return viewStateA?.zoom === viewStateB?.zoom
     && viewStateA?.target?.[0] === viewStateB?.target?.[0]
     && viewStateA?.target?.[1] === viewStateB?.target?.[1];
@@ -21,59 +109,59 @@ function isSameZoomAndTarget(viewStateA, viewStateB) {
  * Contains a common constructor, common DeckGL callbacks,
  * and common render function.
  */
-export default class AbstractSpatialOrScatterplot extends PureComponent {
-  obsLocationsData: any;
+export default class AbstractSpatialOrScatterplot<
+  P extends AbstractSpatialOrScatterplotProps = AbstractSpatialOrScatterplotProps,
+> extends PureComponent<P, AbstractSpatialOrScatterplotState> {
+  // The data of the spatial view subclasses, which the toolbar and device pixels depend on.
+  declare obsLocationsData?: { shape?: number[] } | null;
 
-  obsSegmentationsData: null;
+  declare obsSegmentationsData?: { shape?: number[] } | null;
 
-  isApplyingLocalChange: boolean;
+  // The last view state that was emitted via setViewState.
+  lastApplied: ViewState | null;
+
+  // The viewState prop at the start of the current transition, if any.
+  transitionEndViewState: ViewState | null;
+
+  // The end viewState of the most recently ended or interrupted transition,
+  // until the viewState prop changes to different values.
+  finishedTransitionEndViewState: ViewState | null;
+
+  viewport: { project: (coords: number[]) => number[] } | null;
+
+  threeCamera: PerspectiveCamera | null;
+
+  orbitControls: OrbitControls | null;
+
+  canvasCheckIntervalId: ReturnType<typeof setInterval> | null;
+
+  // The most recent external camera snapshot applied to the local camera.
+  lastSyncedSnapshot: SpatialCameraSnapshot | null;
+
+  // The most recent camera snapshot published by this view.
+  lastPublishedSnapshot: SpatialCameraSnapshot | null;
 
   isApplyingExternalSync: boolean;
 
-  lastPublishedSnapshot: null;
+  isApplyingLocalChange: boolean;
 
-  lastSyncedSnapshot: null;
-
-  canvasCheckIntervalId: null;
-
-  orbitControls: null;
-
-  threeCamera: null;
-
-  viewport: null;
-
-  finishedTransitionEndViewState: null;
-
-  transitionEndViewState: null;
-
-  lastApplied: null;
-
-  constructor(props) {
+  constructor(props: P) {
     super(props);
 
     this.state = {
       device: null,
       tool: null,
-      // The current mouse position (in view coordinates)
-      // while an annotation shape is being drawn.
       annotationHoverCoord: null,
-      // The intermediate { viewState, endViewState } during a
-      // viewState transition (e.g., between annotation frames).
       transitionViewState: null,
     };
     this.lastApplied = null;
-    // The viewState prop at the start of the current transition, if any.
     this.transitionEndViewState = null;
-    // The end viewState of the most recently ended or interrupted transition,
-    // until the viewState prop changes to different values.
     this.finishedTransitionEndViewState = null;
     this.viewport = null;
     this.threeCamera = null;
     this.orbitControls = null;
     this.canvasCheckIntervalId = null;
-    // The most recent external camera snapshot applied to the local camera.
     this.lastSyncedSnapshot = null;
-    // The most recent camera snapshot published by this view.
     this.lastPublishedSnapshot = null;
     this.isApplyingExternalSync = false;
     this.isApplyingLocalChange = false;
@@ -97,7 +185,9 @@ export default class AbstractSpatialOrScatterplot extends PureComponent {
    * handler prop.
    * @param params.viewState The next deck.gl viewState.
    */
-  onViewStateChange({ viewState: nextViewState }: { viewState: Record<string, unknown>; }) {
+  onViewStateChange<V extends DeckTransitionProps>(params: ViewStateChangeParameters<V>) {
+    // The orthographic and orbit views of deck.gl have a target and zoom.
+    const nextViewState = params.viewState as V & ViewState;
     const {
       setViewState, viewState, spatialAxisFixed,
     } = this.props;
@@ -180,8 +270,8 @@ export default class AbstractSpatialOrScatterplot extends PureComponent {
    * Get the viewState to pass to DeckGL.
    * @returns The viewState.
    */
-  getDeckViewState(): Record<string, unknown> {
-    const { viewState } = this.props;
+  getDeckViewState(): ViewState {
+    const { viewState }: { viewState: ViewState } = this.props;
     const { transitionViewState } = this.state;
     if (
       transitionViewState
@@ -224,8 +314,9 @@ export default class AbstractSpatialOrScatterplot extends PureComponent {
    * Called by DeckGL upon viewport
    * initialization.
    */
-  onInitializeViewInfo({ viewport }: { viewport: Record<string, unknown>; }) {
+  onInitializeViewInfo({ viewport }: { viewport: { project: (coords: number[]) => number[] } }) {
     this.viewport = viewport;
+    return null;
   }
 
   /**
@@ -234,7 +325,7 @@ export default class AbstractSpatialOrScatterplot extends PureComponent {
    * to the DeckGL component.
    * @param device The luma.gl device.
    */
-  onDeviceInitialized(device: Record<string, unknown>) {
+  onDeviceInitialized(device: Device) {
     this.setState({ device });
   }
 
@@ -244,7 +335,7 @@ export default class AbstractSpatialOrScatterplot extends PureComponent {
    * `onToolChange` prop.
    * @param tool Name of tool.
    */
-  onToolChange(tool: string) {
+  onToolChange(tool: string | null) {
     const { onToolChange: onToolChangeProp } = this.props;
     this.setState({ tool });
     if (onToolChangeProp) {
@@ -259,7 +350,7 @@ export default class AbstractSpatialOrScatterplot extends PureComponent {
    * Intended to be overriden by descendants.
    */
   // eslint-disable-next-line class-methods-use-this
-  getLayers(): Record<string, unknown>[] {
+  getLayers(): LayersList {
     return [];
   }
 
@@ -269,7 +360,7 @@ export default class AbstractSpatialOrScatterplot extends PureComponent {
    * emit the clicked position to the `onAnnotationVertexAdd` prop.
    * @param info The deck.gl picking info.
    */
-  onClick(info: Record<string, unknown>) {
+  onClick(info: PickingInfo) {
     const { annotationActiveTool, onAnnotationVertexAdd } = this.props;
     if (annotationActiveTool && onAnnotationVertexAdd && info.coordinate) {
       onAnnotationVertexAdd(info.coordinate);
@@ -281,7 +372,7 @@ export default class AbstractSpatialOrScatterplot extends PureComponent {
    * which are shared by the Spatial and Scatterplot components.
    * @returns The props.
    */
-  getAnnotationEditingLayerProps(): Record<string, unknown> {
+  getAnnotationEditingLayerProps() {
     const { annotationInProgressShape, annotationSelectedShapeUid } = this.props;
     const { annotationHoverCoord } = this.state;
     return {
@@ -293,8 +384,7 @@ export default class AbstractSpatialOrScatterplot extends PureComponent {
 
   // TODO: remove this method and use the layer-level onHover instead.
   // (e.g., see delegateHover in spatial-beta/SpatialSubscriber.js).
-  // eslint-disable-next-line consistent-return
-  onHover(info) {
+  onHover(info: BitmaskTilePickingInfo) {
     const {
       coordinate, sourceLayer: layer, tile,
     } = info;
@@ -308,7 +398,7 @@ export default class AbstractSpatialOrScatterplot extends PureComponent {
     }
     const hasBitmask = (layers || []).some(l => l.type === 'bitmask');
     if (!setCellHighlight || !tile) {
-      return null;
+      return;
     }
     if (!layer || !coordinate) {
       if (cellHighlight && hasBitmask) {
@@ -317,7 +407,7 @@ export default class AbstractSpatialOrScatterplot extends PureComponent {
       if (setHoverInfo) {
         setHoverInfo(null, null);
       }
-      return null;
+      return;
     }
     const {
       content,
@@ -331,23 +421,14 @@ export default class AbstractSpatialOrScatterplot extends PureComponent {
       if (setHoverInfo) {
         setHoverInfo(null, null);
       }
-      return null;
+      return;
     }
-    const { data, width, height } = content;
-    const {
-      left, right, top, bottom,
-    } = bbox;
-    const bounds = [
-      left,
-      data.height < layer.tileSize ? height : bottom,
-      data.width < layer.tileSize ? width : right,
-      top,
-    ];
+    const { data, width } = content;
     if (!data) {
       if (cellHighlight && hasBitmask) {
         setCellHighlight(null);
       }
-      return null;
+      return;
     }
     // Tiled layer needs a custom layerZoomScale.
     if (layer.id.includes('bitmask')) {
@@ -357,8 +438,8 @@ export default class AbstractSpatialOrScatterplot extends PureComponent {
         2 ** Math.round(-z),
       );
       const dataCoords = [
-        Math.floor((coordinate[0] - bounds[0]) / layerZoomScale),
-        Math.floor((coordinate[1] - bounds[3]) / layerZoomScale),
+        Math.floor((coordinate[0] - bbox.left) / layerZoomScale),
+        Math.floor((coordinate[1] - bbox.top) / layerZoomScale),
       ];
       const coords = dataCoords[1] * width + dataCoords[0];
       const hoverData = data.map(d => d[coords]);
@@ -367,7 +448,6 @@ export default class AbstractSpatialOrScatterplot extends PureComponent {
         if (setComponentHover) {
           setComponentHover();
         }
-        // eslint-disable-next-line no-unused-expressions
         setCellHighlight(cellId ? String(cellId) : null);
       }
       if (setHoverInfo) {
@@ -415,8 +495,12 @@ export default class AbstractSpatialOrScatterplot extends PureComponent {
    * an external camera snapshot.
    * @param snapshot A spatialCameraSnapshot coordination value.
    */
-  applyCameraSnapshot(snapshot: Record<string, unknown>) {
-    const { position: pivot, quaternion, projectionScale, fovDegrees } = snapshot;
+  applyCameraSnapshot(snapshot: SpatialCameraSnapshot) {
+    const { threeCamera, orbitControls } = this;
+    if (!threeCamera || !orbitControls) return;
+    const {
+      position: pivot, quaternion, projectionScale, fovDegrees,
+    } = snapshot;
     const fovyRad = (fovDegrees * Math.PI) / 180;
     const distance = projectionScale / (2 * Math.tan(fovyRad / 2)) || 1;
     const rotation = new Matrix4().fromQuaternion(quaternion);
@@ -427,10 +511,10 @@ export default class AbstractSpatialOrScatterplot extends PureComponent {
     // so that the orientation (including roll) is preserved, rather than
     // snapping back to a world-Y-up orientation upon the next interaction.
     const up = rotation.transformAsVector([0, 1, 0]);
-    this.threeCamera.up.set(...up);
-    this.threeCamera.position.set(...eye);
-    this.threeCamera.quaternion.set(...quaternion);
-    this.orbitControls.target.set(...pivot);
+    threeCamera.up.set(up[0], up[1], up[2]);
+    threeCamera.position.set(eye[0], eye[1], eye[2]);
+    threeCamera.quaternion.set(quaternion[0], quaternion[1], quaternion[2], quaternion[3]);
+    orbitControls.target.set(pivot[0], pivot[1], pivot[2]);
     this.lastSyncedSnapshot = snapshot;
   }
 
@@ -467,7 +551,11 @@ export default class AbstractSpatialOrScatterplot extends PureComponent {
    * spatial coordinate space, via the
    * `updateViewInfo` prop.
    */
-  viewInfoDidUpdate(obsIndex, obsLocations, makeGetObsCoords) {
+  viewInfoDidUpdate<L>(
+    obsIndex: string[] | null | undefined,
+    obsLocations: L | null | undefined,
+    makeGetObsCoords: (obsLocations: L) => (i: number) => number[],
+  ) {
     const { updateViewInfo, uuid } = this.props;
     const { viewport } = this;
     if (updateViewInfo && viewport) {
@@ -493,10 +581,11 @@ export default class AbstractSpatialOrScatterplot extends PureComponent {
 
   componentDidMount() {
     // Canvas may not exist yet on first mount; retry briefly until it does.
-    this.canvasCheckIntervalId = setInterval(() => {
+    const intervalId = setInterval(() => {
       this.setUpOrbitControlsIfReady();
-      if (this.orbitControls) clearInterval(this.canvasCheckIntervalId);
+      if (this.orbitControls) clearInterval(intervalId);
     }, 100);
+    this.canvasCheckIntervalId = intervalId;
   }
 
   componentWillUnmount() {
@@ -507,18 +596,10 @@ export default class AbstractSpatialOrScatterplot extends PureComponent {
     }
   }
 
-  /**
-   * Intended to be overridden by descendants.
-   */
-  // eslint-disable-next-line @typescript-eslint/no-empty-function
-  componentDidUpdate() {
-
-  }
-
   /** Intended to be overridden by descendants.
    * Resets the view type to its original position.
   */
-  // eslint-disable-next-line class-methods-use-this
+  // eslint-disable-next-line class-methods-use-this, @typescript-eslint/no-empty-function
   recenter() {}
 
   /**
@@ -546,17 +627,18 @@ export default class AbstractSpatialOrScatterplot extends PureComponent {
     // RawView path: when there's a real camera snapshot to render from,
     // build a genuine view matrix (position + quaternion + fovy) instead of
     // OrbitView's 2-angle + log2-zoom approximation
-    let activeView;
+    let activeView: View;
     let isRawView = false;
     if (use3d && spatialCameraSnapshot) {
       isRawView = true;
-      const { position: pivot,
+      const {
+        position: pivot,
         quaternion,
         projectionScale,
         fovDegrees,
       } = spatialCameraSnapshot;
-      let eye;
-      let quaternionForMatrix;
+      let eye: ArrayLike<number>;
+      let quaternionForMatrix: number[];
 
       if (this.orbitControls && this.threeCamera) {
         if (
@@ -577,7 +659,7 @@ export default class AbstractSpatialOrScatterplot extends PureComponent {
       }
 
       const modelMatrix = new Matrix4()
-        .translate(eye)
+        .translate([eye[0], eye[1], eye[2]])
         .multiplyRight(new Matrix4().fromQuaternion(quaternionForMatrix));
       const rawViewMatrix = modelMatrix.invert();
       activeView = new RawView({
@@ -591,7 +673,12 @@ export default class AbstractSpatialOrScatterplot extends PureComponent {
         },
       });
     } else if (use3d) {
-      activeView = new deck.OrbitView({ id: 'orbit', controller: true, orbitAxis });
+      activeView = new deck.OrbitView({
+        id: 'orbit',
+        controller: true,
+        // The OrbitView only supports the Y and Z orbit axes.
+        orbitAxis: orbitAxis === 'Z' ? 'Z' : 'Y',
+      });
     } else {
       activeView = new deck.OrthographicView({ id: 'ortho' });
     }
@@ -603,12 +690,12 @@ export default class AbstractSpatialOrScatterplot extends PureComponent {
     // https://deck.gl/docs/api-reference/core/deck#usedevicepixels
     const useDevicePixels = (!use3d
       && (
-        this.obsSegmentationsData?.shape?.[0] < 100000
-        || this.obsLocationsData?.shape?.[1] < 100000
+        (this.obsSegmentationsData?.shape?.[0] ?? Infinity) < 100000
+        || (this.obsLocationsData?.shape?.[1] ?? Infinity) < 100000
       )
     );
 
-    let controller;
+    let controller: boolean | { dragPan: boolean };
     if (isRawView) {
       controller = false;
     } else if (hasActiveTool) {
@@ -629,10 +716,10 @@ export default class AbstractSpatialOrScatterplot extends PureComponent {
           }}
           recenterOnClick={this.recenter}
         />
-        <deck.DeckGL
+        <deck.DeckGL<View>
           id={`deckgl-overlay-${uuid}`}
           ref={deckRef}
-          views={[activeView]}
+          views={activeView}
           layers={
             device && viewState.target.slice(0, 2).every(i => typeof i === 'number')
               ? layers

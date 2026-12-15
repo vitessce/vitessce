@@ -1,4 +1,5 @@
 import { clamp } from 'lodash-es';
+import type { FilterContext } from '@deck.gl/core';
 import {
   AXIS_LABEL_TEXT_SIZE,
   AXIS_FONT_FAMILY,
@@ -15,7 +16,7 @@ import {
  * @param params.viewport The viewport to check.
  * @returns Should this layer be rendered in this viewport?
  */
-export function layerFilter({ layer, viewport }: { layer: Record<string, unknown>; viewport: Record<string, unknown>; }): boolean {
+export function layerFilter({ layer, viewport }: FilterContext): boolean {
   if (viewport.id === 'axisLeft') {
     return layer.id.startsWith('axisLeft');
   }
@@ -55,10 +56,12 @@ export function layerFilter({ layer, viewport }: { layer: Record<string, unknown
  *
  * @see https://stackoverflow.com/questions/118241/calculate-text-width-with-javascript/21015393#21015393
  */
+let textWidthCanvas: HTMLCanvasElement | null = null;
 function getTextWidth(text: string, font: string) {
   // re-use canvas object for better performance
-  const canvas = getTextWidth.canvas || (getTextWidth.canvas = document.createElement('canvas'));
-  const context = canvas.getContext('2d');
+  textWidthCanvas ??= document.createElement('canvas');
+  const context = textWidthCanvas.getContext('2d');
+  if (!context) return 0;
   context.font = font;
   const metrics = context.measureText(text);
   return metrics.width;
@@ -78,7 +81,7 @@ function getTextWidth(text: string, font: string) {
 export function getAxisSizes(
   transpose: boolean, longestGeneLabel: string, longestCellLabel: string,
   hideObservationLabels: boolean, hideVariableLabels: boolean,
-): number[] {
+): [number, number] {
   const font = `${AXIS_LABEL_TEXT_SIZE}pt ${AXIS_FONT_FAMILY}`;
   const geneLabelMaxWidth = hideVariableLabels
     ? 0 : getTextWidth(longestGeneLabel, font) + AXIS_PADDING;
@@ -98,6 +101,27 @@ export function getAxisSizes(
   return [axisOffsetLeft, axisOffsetTop];
 }
 
+/** The current sizes and scale factors of the heatmap. */
+export type HeatmapPositionParams = {
+  offsetLeft: number;
+  offsetTop: number;
+  targetX: number;
+  targetY: number;
+  scaleFactor: number;
+  matrixWidth: number;
+  matrixHeight: number;
+  numRows: number;
+  numCols: number;
+};
+
+type CellColorPositionParams = HeatmapPositionParams & {
+  axisOffsetTop: number;
+  axisOffsetLeft: number;
+  colorBarSize: number;
+  numCellColorTracks: number;
+  transpose: boolean;
+};
+
 /**
  * Convert a mouse coordinate (x, y) to a heatmap coordinate (col index, row index).
  * @param mouseX The mouse X of interest.
@@ -107,7 +131,7 @@ export function getAxisSizes(
  */
 export function mouseToHeatmapPosition(mouseX: number, mouseY: number, {
   offsetLeft, offsetTop, targetX, targetY, scaleFactor, matrixWidth, matrixHeight, numRows, numCols,
-}: Record<string, unknown>): number[] {
+}: HeatmapPositionParams): [number, number] | [null, null] {
   // TODO: use linear algebra
   const viewMouseX = mouseX - offsetLeft;
   const viewMouseY = mouseY - offsetTop;
@@ -145,12 +169,12 @@ export function mouseToHeatmapPosition(mouseX: number, mouseY: number, {
  * @param param2 An object containing current sizes and scale factors.
  * @returns [x, y]
  */
-export function heatmapToMousePosition(colI: number, rowI: number, {
+export function heatmapToMousePosition(colI: number | null, rowI: number | null, {
   offsetLeft, offsetTop, targetX, targetY, scaleFactor, matrixWidth, matrixHeight, numRows, numCols,
-}: Record<string, unknown>): number[] {
+}: HeatmapPositionParams): [number | null, number | null] {
   // TODO: use linear algebra
-  let zoomedMouseY = null;
-  let zoomedMouseX = null;
+  let zoomedMouseY: number | null = null;
+  let zoomedMouseX: number | null = null;
 
   if (rowI !== null) {
     const minY = -matrixHeight * scaleFactor / 2;
@@ -209,7 +233,7 @@ export function mouseToCellColorPosition(mouseX: number, mouseY: number, {
   matrixHeight,
   numRows,
   numCols,
-}: Record<string, unknown>): number[] {
+}: CellColorPositionParams): [number, number] | [null, null] {
   const cellPosition = transpose ? mouseX - offsetLeft : mouseY - offsetTop;
   const trackPosition = transpose ? mouseY - axisOffsetTop : mouseX - axisOffsetLeft;
 
@@ -223,7 +247,7 @@ export function mouseToCellColorPosition(mouseX: number, mouseY: number, {
   // Determine the trackI and cellI values based on the current viewState.
   const trackI = Math.floor(trackPosition / colorBarSize);
 
-  let cellI;
+  let cellI: number;
   if (transpose) {
     const viewMouseX = mouseX - offsetLeft;
     const bboxTargetX = targetX * scaleFactor + matrixWidth * scaleFactor / 2;
