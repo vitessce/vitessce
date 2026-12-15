@@ -6,6 +6,13 @@
 import { PALETTE, getDefaultColor } from '@vitessce/utils';
 import { colormaps, GLSL_COLORMAPS, GLSL_COLORMAP_DEFAULT } from '@vitessce/gl';
 
+// Points at or below this opacity are discarded rather than drawn: in NG, a
+// (nearly) fully transparent point still hides the points under it (it is
+// drawn into the depth buffer), leaving dark holes. Applies to unselected
+// points and to per-feature opacities (e.g. a gene's opacity slider at 0).
+const OPACITY_DISCARD_THRESHOLD = 0.01;
+const OPACITY_DISCARD_THRESHOLD_GLSL = OPACITY_DISCARD_THRESHOLD.toFixed(4);
+
 /**
  * Normalize an RGB color array from [0, 255] to [0, 1].
  * @param {[number, number, number]} rgbColor
@@ -239,6 +246,7 @@ export function getGeneSelectionWithSelectionShader(
                     color = vec4(featureColors[i], featureOpacities[i]);
                 }
             }
+            if (color.a <= ${OPACITY_DISCARD_THRESHOLD_GLSL}) discard;
             setColor(color);
             ${borderWidthGlsl(borderWidth)}
         }
@@ -293,6 +301,7 @@ export function getGeneSelectionFilteredShader(
             if (!isSelected) {
                 discard;
             }
+            if (matchedOpacity <= ${OPACITY_DISCARD_THRESHOLD_GLSL}) discard;
             setColor(vec4(matchedColor, matchedOpacity));
             ${borderWidthGlsl(borderWidth)}
         }
@@ -357,6 +366,7 @@ export function getRandomByFeatureShader(
             int colorIdx = geneIndex - (geneIndex / ${paletteSize}) * ${paletteSize};
             if (colorIdx < 0) { colorIdx = -colorIdx; }
             vec3 color = palette[colorIdx];
+            if (matchedOpacity <= ${OPACITY_DISCARD_THRESHOLD_GLSL}) discard;
             setColor(vec4(color, matchedOpacity));
             ${borderWidthGlsl(borderWidth)}
         }
@@ -406,6 +416,7 @@ export function getRandomByFeatureWithSelectionShader(
             if (isSelected) {
                 int colorIdx = geneIndex - (geneIndex / ${paletteSize}) * ${paletteSize};
                 if (colorIdx < 0) { colorIdx = -colorIdx; }
+                if (matchedOpacity <= ${OPACITY_DISCARD_THRESHOLD_GLSL}) discard;
                 setColor(vec4(palette[colorIdx], matchedOpacity));
                 ${borderWidthGlsl(borderWidth)}
             } else {
@@ -461,6 +472,7 @@ export function getRandomByFeatureFilteredShader(
             }
             int colorIdx = geneIndex - (geneIndex / ${paletteSize}) * ${paletteSize};
             if (colorIdx < 0) { colorIdx = -colorIdx; }
+            if (matchedOpacity <= ${OPACITY_DISCARD_THRESHOLD_GLSL}) discard;
             setColor(vec4(palette[colorIdx], matchedOpacity));
             ${borderWidthGlsl(borderWidth)}
         }
@@ -733,9 +745,8 @@ function getPointsShaderInner(layerCoordination) {
   const isFiltered = featureFilterMode === 'featureSelection';
   // When unselected points would be (nearly) fully transparent, discard them
   // entirely (via the filtered shaders) rather than rendering them.
-  const UNSELECTED_OPACITY_DISCARD_THRESHOLD = 0.01;
   const shouldDiscardUnselected = (
-    isFiltered || unselectedOpacity <= UNSELECTED_OPACITY_DISCARD_THRESHOLD
+    isFiltered || unselectedOpacity <= OPACITY_DISCARD_THRESHOLD
   );
 
   // Resolve selected feature names to numeric indices.
