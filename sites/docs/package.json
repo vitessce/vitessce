@@ -1,6 +1,6 @@
 {
   "name": "docs",
-  "version": "3.3.110",
+  "version": "3.3.111",
   "private": true,
   "scripts": {
     "docusaurus": "docusaurus",
@@ -10,6 +10,7 @@
     "swizzle": "docusaurus swizzle --danger",
     "serve": "docusaurus serve --port 3002 --dir dist-root",
     "clear": "docusaurus clear",
+    "clean": "rm -rf .docusaurus node_modules/.cache dist-root dist-versioned",
     "generate-screenshots": "node scripts/generate-screenshots.mjs"
   },
   "dependencies": {

@@ -8,41 +8,12 @@ import {
 } from '@vitessce/config';
 import { makeIdsCsvDataUrl, makeColorsCsvDataUrl } from '../../utils.js';
 
-function generateNeuroglancerTissueClasses() {
-  // Tissue class names (received via slack) from the pancreas FTU config (7 = nontissue_space omitted;
-  // 11 = panin_segmented lives in 5xPanIn.ome.tiff, not this mask)
-  const tissueClasses = {
-    1: 'Islets of Langerhans',
-    2: 'Ducts',
-    3: 'Vasculature',
-    4: 'Fat',
-    5: 'Acinar lobules',
-    6: 'Stroma',
-    8: 'PanIN',
-    9: 'Nerves',
-    10: 'Immune cell aggregates',
-  };
-  const tissueClassIds = Object.keys(tissueClasses).map(Number);
-  const tissueClassesCsvUrl = `data:text/csv,${encodeURIComponent(
-    ['id,name', ...Object.entries(tissueClasses).map(([id, name]) => `${id},${name}`)].join('\n'),
-  )}`;
-
+function generateHneDetailed3dtm() {
   const config = new VitessceConfig({
     schemaVersion: '1.0.16',
     name: 'Pancreas (Kiemen et al.)',
   });
   const dataset = config.addDataset('My dataset').addFile({
-    fileType: 'image.ome-tiff',
-    url: 'https://data-2.vitessce.io/data/kiemenetal/5xHE_HE_norm.ome.tiff',
-    options: {
-      offsetsUrl: 'https://data-2.vitessce.io/data/kiemenetal/5xHE_HE_norm.offsets.json',
-    },
-    coordinationValues: {
-      fileUid: 'tissue-classes',
-    },
-  });
-
-  dataset.addFile({
     fileType: 'obsSegmentations.ng-precomputed',
     url: 'https://data-2.vitessce.io/data/kiemenetal/3dtm-outputs-sep-2026/5xLabelled_precomputed/',
     coordinationValues: {
@@ -52,7 +23,7 @@ function generateNeuroglancerTissueClasses() {
 
   dataset.addFile({
     fileType: 'obsFeatureMatrix.csv',
-    url: makeIdsCsvDataUrl(tissueClassIds),
+    url: makeIdsCsvDataUrl([1, 2, 3, 4, 5, 6, 8, 9, 10]),
     coordinationValues: {
       obsType: 'cell',
       featureType: 'feature',
@@ -69,7 +40,7 @@ function generateNeuroglancerTissueClasses() {
       4: '#117733',
       5: '#88ccee',
       6: '#882255',
-      // 7: '#44aa99', //This is the non-tissue-space
+      // 7: '#44aa99', //This is the tissue background
       8: '#999933',
       9: '#aa4499',
       10: '#dddddd',
@@ -85,7 +56,7 @@ function generateNeuroglancerTissueClasses() {
 
   dataset.addFile({
     fileType: 'obsSets.csv',
-    url: tissueClassesCsvUrl,
+    url: 'https://data-2.vitessce.io/data/kiemenetal/3dtm-outputs-sep-2026/5xLabelled.csv',
     coordinationValues: {
       obsType: 'cell',
     },
@@ -94,13 +65,13 @@ function generateNeuroglancerTissueClasses() {
       obsSets: [
         {
           name: 'Tissue Classes',
-          column: 'name',
+          column: 'id',
         },
       ],
     },
   });
 
-  const spatialView = config.addView(dataset, 'spatialBeta');
+
   const lcView = config.addView(dataset, 'layerControllerBeta');
   const obsSets = config.addView(dataset, 'obsSets');
 
@@ -111,9 +82,23 @@ function generateNeuroglancerTissueClasses() {
       projectionScale: 40000000,
       projectionOrientation: [0, 0, 0, 1],
     },
+    title: 'Meshes Overview (Neuroglancer)',
   });
 
-  config.linkViewsByObject([spatialView, lcView, neuroglancerView], {
+  const neuroglancerDetailView = config.addView(dataset, 'neuroglancer').setProps({
+    initialNgCameraState: {
+      position: [15921000, 12177000, 2448000],
+      projectionScale: 40000000,
+      projectionOrientation: [0, 0, 0, 1],
+    },
+    detailMode: true,
+    title: 'Selected meshes',
+    showAxisLines: false,
+    // Also show the obsSets selection in the detail view (off = hover only).
+    detailUseSelection: false,
+  });
+
+  config.linkViewsByObject([lcView, neuroglancerView], {
     spatialRenderingMode: '3D',
     spatialZoom: 0,
     spatialTargetT: 0,
@@ -125,37 +110,8 @@ function generateNeuroglancerTissueClasses() {
     spatialRotationOrbit: 0,
   }, { meta: false });
 
-  config.linkViewsByObject([spatialView, lcView], {
-    imageLayer: CL([
-      {
-        fileUid: 'tissue-classes',
-        spatialLayerOpacity: 1,
-        spatialTargetResolution: 5,
-        photometricInterpretation: 'BlackIsZero',
-        volumetricRenderingAlgorithm: 'additive',
-        imageChannel: CL([
-          {
-            // Hematoxylin (nuclei): blue-purple
-            spatialTargetC: 0,
-            spatialChannelColor: [90, 60, 220],
-            spatialChannelVisible: true,
-            spatialChannelOpacity: 1.0,
-            spatialChannelWindow: [30, 220],
-          },
-          {
-            // Eosin (cytoplasm / stroma): pink
-            spatialTargetC: 1,
-            spatialChannelColor: [255, 80, 170],
-            spatialChannelVisible: true,
-            spatialChannelOpacity: 1.0,
-            spatialChannelWindow: [30, 255],
-          },
-        ]),
-      },
-    ]),
-  }, { scopePrefix: getInitialCoordinationScopePrefix('A', 'image') });
 
-  config.linkViewsByObject([neuroglancerView, lcView], {
+  config.linkViewsByObject([neuroglancerView, neuroglancerDetailView, lcView], {
     segmentationLayer: CL([
       {
         fileUid: 'tissue-classes-mesh',
@@ -166,7 +122,7 @@ function generateNeuroglancerTissueClasses() {
           {
             obsType: 'cell',
             spatialChannelVisible: true,
-            spatialLayerOpacityUnselected: 0,
+            // obsColorEncoding: 'obsColors',
           },
         ]),
       },
@@ -174,10 +130,15 @@ function generateNeuroglancerTissueClasses() {
   }, { scopePrefix: getInitialCoordinationScopePrefix('A', 'obsSegmentations') });
 
 
-  config.layout(hconcat(neuroglancerView, spatialView, vconcat(lcView, obsSets)));
+  config.layout(hconcat(neuroglancerView, neuroglancerDetailView, vconcat(lcView, obsSets)));
+  config.linkViews(
+    [neuroglancerView, neuroglancerDetailView, obsSets],
+    ['obsHighlight'],
+    [[], null],
+  );
 
   const configJSON = config.toJSON();
   return configJSON;
 }
 
-export const neuroglancerKiemenTissueClasses = generateNeuroglancerTissueClasses();
+export const hneDetailed3dtm = generateHneDetailed3dtm();

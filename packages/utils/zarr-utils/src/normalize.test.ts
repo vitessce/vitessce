@@ -251,7 +251,7 @@ describe('applyStoreExtensions', () => {
     expect(ranges).toEqual(['/X/c/0/0:{"offset":0,"length":950}']);
   });
 
-  it('reads a range again when a coalesced neighbor aborted the merged request', async () => {
+  it('keeps a coalesced range when a neighbor aborts the merged request', async () => {
     const file = Uint8Array.from({ length: 1000 }, (_, i) => i % 251);
     const ranges: string[] = [];
     const store = {
@@ -276,12 +276,9 @@ describe('applyStoreExtensions', () => {
     await Promise.resolve();
     controller.abort();
     await expect(aborted).rejects.toThrow(/abort/i);
-    // zarrita aborts the merged request when any of its ranges aborts; the
-    // other range is read again rather than failing for a caller that did not abort.
     expect(await kept).toEqual(file.slice(100, 150));
     expect(ranges).toEqual([
       '{"offset":0,"length":150}',
-      '{"offset":100,"length":50}',
     ]);
   });
 });

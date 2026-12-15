@@ -7,24 +7,16 @@ import {
   getInitialCoordinationScopePrefix,
 } from '@vitessce/config';
 
-const ZOOM = 5; // zoomed view shows ZOOM× the primary's magnification
-
-const INITIAL_CAMERA = {
-  position: [2768719.75, 1295911.625, 5205.9638671875],
-  projectionScale: 864615,
-  projectionOrientation: [1, 0, 0, 0],
-};
-
-function generateNeuroglancerInterscellarDetailConfiguration() {
+function generateMisInterscellar3dtm() {
   const config = new VitessceConfig({
     schemaVersion: '1.0.16',
-    name: 'MIS-Interscellar',
+    name: 'Melanoma',
   });
   const dataset = config.addDataset('My dataset').addFile({
     fileType: 'obsSegmentations.ng-precomputed',
     url: 'https://data-2.vitessce.io/data/sorger/tissue-map-tools-output-tab/MIS_interscellarv2_interscellar_nuclei_excluded_precomputed/',
     coordinationValues: {
-      fileUid: 'interscellar-meshes',
+      fileUid: 'intersceller-meshes',
     },
   });
 
@@ -45,32 +37,24 @@ function generateNeuroglancerInterscellarDetailConfiguration() {
     },
   });
 
-  const lcView = config.addView(dataset, 'layerControllerBeta');
+  const lcView = config.addView(dataset, 'layerControllerBeta').setProps({
+
+  });
   const obsSets = config.addView(dataset, 'obsSets');
 
   const neuroglancerView = config.addView(dataset, 'neuroglancer').setProps({
-    initialNgCameraState: INITIAL_CAMERA,
-  });
-
-  const neuroglancerZoomView = config.addView(dataset, 'neuroglancer').setProps({
-    title: `Spatial Zoomed (${ZOOM}×)`,
-    cameraZoomFactor: ZOOM,
     initialNgCameraState: {
-      ...INITIAL_CAMERA,
-      projectionScale: INITIAL_CAMERA.projectionScale / ZOOM,
+      position: [2768719.75, 1295911.625, 5205.9638671875],
+      projectionScale: 864615,
+      projectionOrientation: [1, 0, 0, 0],
     },
   });
 
-  config.linkViews(
-    [neuroglancerView, neuroglancerZoomView],
-    ['spatialCameraSnapshot', 'spatialRenderingMode'],
-    [null, '3D'],
-  );
 
-  config.linkViewsByObject([neuroglancerView, neuroglancerZoomView, lcView], {
+  config.linkViewsByObject([neuroglancerView, lcView], {
     segmentationLayer: CL([
       {
-        fileUid: 'interscellar-meshes',
+        fileUid: 'intersceller-meshes',
         spatialLayerOpacity: 1,
         spatialTargetResolution: null,
         spatialLayerVisible: true,
@@ -84,14 +68,11 @@ function generateNeuroglancerInterscellarDetailConfiguration() {
     ]),
   }, { scopePrefix: getInitialCoordinationScopePrefix('A', 'obsSegmentations') });
 
-  config.layout(hconcat(
-    neuroglancerView,
-    neuroglancerZoomView,
-    vconcat(lcView, obsSets),
-  ));
+
+  config.layout(hconcat(neuroglancerView, vconcat(lcView, obsSets)));
 
   const configJSON = config.toJSON();
   return configJSON;
 }
 
-export const neuroglancerInterscellarDetail = generateNeuroglancerInterscellarDetailConfiguration();
+export const misInterscellar3dtm = generateMisInterscellar3dtm();
