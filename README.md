@@ -75,6 +75,14 @@ pnpm run create-view line-plot
 
 Further details for internal developers can be found within [dev-docs](./dev-docs/).
 
+### Docs site
+
+```sh
+# pnpm run clean # Optional
+pnpm run build
+pnpm run start-docs
+```
+
 ### Changesets
 
 We use [changesets](https://github.com/changesets/changesets) to manage the changelog.
