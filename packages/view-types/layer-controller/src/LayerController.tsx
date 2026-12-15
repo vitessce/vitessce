@@ -29,6 +29,7 @@ import {
   useControllerSectionStyles,
   useInputLabelStyles,
   useAccordionStyles,
+  useOverflowEllipsisGridStyles,
 } from './styles.js';
 import type {
   ChannelControllerProps, ChannelPropertyChange, ImageChannel, ImageLayer,
@@ -442,7 +443,8 @@ export default function LayerController(props: LayerControllerProps) {
   }
 
   const { classes: controllerSectionClasses } = useControllerSectionStyles();
-  const { classes: accordionClasses } = useAccordionStyles();
+  const { classes: accordionClasses, cx } = useAccordionStyles();
+  const { classes: overflowEllipsisClasses } = useOverflowEllipsisGridStyles();
   const { classes: inputLabelClasses } = useInputLabelStyles();
 
   const { visible } = layer;
@@ -535,12 +537,15 @@ export default function LayerController(props: LayerControllerProps) {
             flexDirection: 'column',
             justifyContent: 'center',
             flexGrow: 1,
+            // Let the column shrink below the layer name width, so that the name can be truncated.
+            minWidth: 0,
           }}
         >
           <Grid
             container
             size={12}
             direction="row"
+            wrap="nowrap"
             sx={{
               alignItems: 'flex-start',
             }}
@@ -561,7 +566,11 @@ export default function LayerController(props: LayerControllerProps) {
             >
               <Visibility />
             </Box>
-            <Box component="div" className={accordionClasses.accordionNameBox}>
+            <Box
+              component="div"
+              className={cx(accordionClasses.accordionNameBox, overflowEllipsisClasses.item)}
+              title={name}
+            >
               {name}
             </Box>
           </Grid>

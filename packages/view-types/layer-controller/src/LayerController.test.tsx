@@ -86,4 +86,18 @@ describe('LayerController', () => {
     if (!valueLabel) throw new Error('No value label');
     expect(getComputedStyle(valueLabel).marginTop).toEqual('7px');
   });
+
+  it('truncates a long layer name with an ellipsis', () => {
+    const name = 'A very long image layer name that does not fit in the layer controller';
+    renderController({ name });
+    const nameBox = screen.getByTitle(name);
+    expect(getComputedStyle(nameBox)).toMatchObject({
+      overflow: 'hidden',
+      whiteSpace: 'nowrap',
+      textOverflow: 'ellipsis',
+    });
+    // The name and the visibility icon stay on one row, so the name shrinks instead of wrapping.
+    if (!nameBox.parentElement) throw new Error('No name row');
+    expect(getComputedStyle(nameBox.parentElement).flexWrap).toEqual('nowrap');
+  });
 });
