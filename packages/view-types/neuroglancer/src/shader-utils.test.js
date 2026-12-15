@@ -197,6 +197,7 @@ describe('getGeneSelectionWithSelectionShader', () => {
                 color = vec4(featureColors[i], featureOpacities[i]);
             }
         }
+        if (color.a <= 0.0100) discard;
         setColor(color);
         setPointMarkerBorderWidth(0.0);
     }
@@ -230,6 +231,7 @@ void main() {
             color = vec4(featureColors[i], featureOpacities[i]);
         }
     }
+    if (color.a <= 0.0100) discard;
     setColor(color);
     setPointMarkerBorderWidth(0.0);
 }
@@ -267,6 +269,7 @@ describe('getGeneSelectionFilteredShader', () => {
           if (!isSelected) {
               discard;
           }
+          if (matchedOpacity <= 0.0100) discard;
           setColor(vec4(matchedColor, matchedOpacity));
           setPointMarkerBorderWidth(0.0);
       }
@@ -319,6 +322,7 @@ void main() {
     if (isSelected) {
         int colorIdx = geneIndex - (geneIndex / 3) * 3;
         if (colorIdx < 0) { colorIdx = -colorIdx; }
+        if (matchedOpacity <= 0.0100) discard;
         setColor(vec4(palette[colorIdx], matchedOpacity));
         setPointMarkerBorderWidth(0.0);
     } else {
@@ -353,6 +357,7 @@ void main() {
     }
     int colorIdx = geneIndex - (geneIndex / 3) * 3;
     if (colorIdx < 0) { colorIdx = -colorIdx; }
+    if (matchedOpacity <= 0.0100) discard;
     setColor(vec4(palette[colorIdx], matchedOpacity));
     setPointMarkerBorderWidth(0.0);
 }
@@ -601,7 +606,8 @@ describe('getPointsShader spatialLayerOpacityUnselected', () => {
       spatialLayerOpacity: 1.0,
       spatialLayerOpacityUnselected: 0.02,
     });
-    expect(aboveThreshold).not.toContain('discard;');
+    // Not routed to the filtered shader (which discards every unselected point).
+    expect(aboveThreshold).not.toContain('if (!isSelected)');
     expect(aboveThreshold).toContain(`vec4 color = vec4(${DEFAULT}, 0.0200);`);
   });
 
@@ -736,5 +742,15 @@ describe('getPointsShader randomByFeature respects per-feature opacity', () => {
     const result = getPointsShader({ ...base, featureSelection: null, featureColor: null });
     expect(result).not.toContain('featureOpacities');
     expect(result).toContain('setColor(vec4(color, 0.5));');
+  });
+});
+
+describe('per-feature opacity discard', () => {
+  it('discards points of a feature whose opacity is at or below 0.01', () => {
+    const result = getGeneSelectionFilteredShader(
+      [2, 8], [[255, 0, 0], [0, 0, 255]], [0.0, 1.0], [128, 128, 128], 1.0, 'gene_index',
+    );
+    expect(result).toContain('float featureOpacities[2] = float[2](0.0000, 1.0000);');
+    expect(result).toContain('if (matchedOpacity <= 0.0100) discard;');
   });
 });
