@@ -15,7 +15,18 @@ export default {
     // Opt in to the Docusaurus v4 defaults, which include
     // building with Rspack and SWC (Docusaurus Faster).
     // Reference: https://docusaurus.io/docs/api/docusaurus-config#future
-    v4: true,
+    v4: {
+      removeLegacyPostBuildHeadAttribute: true,
+      // Keep CSS cascade layers disabled: when enabled, the production build
+      // boosts the specificity of the theme (Infima) CSS, which then overrides
+      // our custom.css and CSS module styles (e.g., the primary color,
+      // the highlighted code line colors, and paragraph margins).
+      // Reference: https://github.com/vitessce/vitessce/issues/2792
+      useCssCascadeLayers: false,
+      siteStorageNamespacing: true,
+      fasterByDefault: true,
+      mdx1CompatDisabledByDefault: true,
+    },
     faster: true,
   },
   themes: ['@docusaurus/theme-live-codeblock'],
