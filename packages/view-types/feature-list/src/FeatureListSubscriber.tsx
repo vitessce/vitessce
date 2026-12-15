@@ -8,10 +8,25 @@ import {
   useExpandedFeatureLabelsMap,
   useCoordinationScopes,
 } from '@vitessce/vit-s';
+import type { ViewProps } from '@vitessce/vit-s';
 import { ViewType, COMPONENT_COORDINATION_TYPES, ViewHelpMapping } from '@vitessce/constants-internal';
 import { makeStyles } from '@vitessce/styles';
 import FeatureList from './FeatureList.js';
 import FeatureListOptions from './FeatureListOptions.js';
+import type { FeatureListSort, FeatureListSortKey } from './constants.js';
+
+type FeatureListSubscriberProps = ViewProps & {
+  title?: string;
+  closeButtonVisible?: boolean;
+  downloadButtonVisible?: boolean;
+  helpText?: string;
+  variablesLabelOverride?: string;
+  enableMultiSelect?: boolean;
+  requireShiftForMultiSelect?: boolean;
+  showTable?: boolean;
+  sort?: FeatureListSort;
+  sortKey?: FeatureListSortKey | null;
+};
 
 const useStyles = makeStyles()(theme => ({
   featureListContainer: {
@@ -26,7 +41,6 @@ const useStyles = makeStyles()(theme => ({
 
 /**
  * A subscriber component for a gene listing component.
- * @param props.theme The current theme name.
  * @param props.coordinationScopes The mapping from coordination types to coordination
  * scopes.
  * @param props.removeGridComponent The callback function to pass to TitleInfo,
@@ -34,8 +48,6 @@ const useStyles = makeStyles()(theme => ({
  * @param props.title The component title.
  * @param props.variablesLabelOverride The singular form
  * of the name of the variable.
- * @param props.variablesPluralLabelOverride The plural
- * form of the name of the variable.
  * @param props.enableMultiSelect If true, allow
  * shift-clicking to select multiple genes.
  * @param props.requireShiftForMultiSelect If true,
@@ -47,12 +59,11 @@ const useStyles = makeStyles()(theme => ({
  * the original order.
  * @param props.sortKey The information to use for sorting.
  */
-export function FeatureListSubscriber(props: { theme: string; coordinationScopes: Record<string, unknown>; removeGridComponent: ((...args: unknown[]) => unknown); title: string; variablesLabelOverride: string; variablesPluralLabelOverride: string; enableMultiSelect: boolean; requireShiftForMultiSelect: boolean; showTable: boolean; sort: 'alphabetical' | 'original'; sortKey: 'featureIndex' | 'featureLabels' | null; }) {
+export function FeatureListSubscriber(props: FeatureListSubscriberProps) {
   const {
     coordinationScopes: coordinationScopesRaw,
     removeGridComponent,
     variablesLabelOverride,
-    theme,
     title: titleOverride,
     enableMultiSelect = false,
     requireShiftForMultiSelect = true,
@@ -80,8 +91,6 @@ export function FeatureListSubscriber(props: { theme: string; coordinationScopes
     obsColorEncoding: cellColorEncoding,
   }, {
     setFeatureSelection: setGeneSelection,
-    setFeatureFilter: setGeneFilter,
-    setFeatureHighlight: setGeneHighlight,
     setObsColorEncoding: setCellColorEncoding,
   }] = useCoordination(COMPONENT_COORDINATION_TYPES[ViewType.FEATURE_LIST], coordinationScopes);
 
@@ -125,13 +134,13 @@ export function FeatureListSubscriber(props: { theme: string; coordinationScopes
   const numGenes = geneList.length;
   const hasFeatureLabels = Boolean(expandedFeatureLabelsMap);
 
-  function setGeneSelectionAndColorEncoding(newSelection) {
+  function setGeneSelectionAndColorEncoding(newSelection: string[] | null) {
     setGeneSelection(newSelection);
     setCellColorEncoding('geneSelection');
   }
   const [showFeatureTable, setShowFeatureTable] = useState(showTable);
   const [featureListSort, setFeatureListSort] = useState(sort);
-  const [featureListSortKey, setFeatureListSortKey] = useState(null);
+  const [featureListSortKey, setFeatureListSortKey] = useState<FeatureListSortKey | null>(null);
   const initialSortKey = sortKey || (hasFeatureLabels ? 'featureLabels' : 'featureIndex');
 
   const primaryColumnName = `${capitalize(featureType)} ID`;
@@ -140,7 +149,6 @@ export function FeatureListSubscriber(props: { theme: string; coordinationScopes
     <TitleInfo
       title={title}
       info={`${commaNumber(numGenes)} ${plur(variablesLabel, numGenes)}`}
-      theme={theme}
       withPadding={false}
       closeButtonVisible={closeButtonVisible}
       downloadButtonVisible={downloadButtonVisible}
@@ -174,12 +182,9 @@ export function FeatureListSubscriber(props: { theme: string; coordinationScopes
           featureListSort={featureListSort}
           featureListSortKey={featureListSortKey || initialSortKey}
           featureLabelsMap={expandedFeatureLabelsMap}
-          featureType={featureType}
           geneSelection={geneSelection}
           geneFilter={geneFilter}
           setGeneSelection={setGeneSelectionAndColorEncoding}
-          setGeneFilter={setGeneFilter}
-          setGeneHighlight={setGeneHighlight}
           enableMultiSelect={enableMultiSelect}
           requireShiftForMultiSelect={requireShiftForMultiSelect}
           hasFeatureLabels={hasFeatureLabels}

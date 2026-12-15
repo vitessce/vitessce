@@ -1447,7 +1447,7 @@ const mapCoordinationScopes = (coordinationScopes: CoordinationScopes): Coordina
   return newCoordinationScopes;
 };
 
-const mapParameters = (parameters: string[]) => parameters
+const mapParameters = (parameters: readonly string[]) => parameters
   .map(parameter => AUXILIARY_COORDINATION_TYPES_MAP[parameter]).filter(Boolean).flat();
 
 /**
@@ -1467,7 +1467,7 @@ const mapParameters = (parameters: string[]) => parameters
  * prefix.
  */
 export function useAuxiliaryCoordination(
-  parameters: string[], coordinationScopes: CoordinationScopes,
+  parameters: readonly string[], coordinationScopes: CoordinationScopes,
 ): [Record<string, unknown>, Record<string, (value: unknown) => void>] {
   const setCoordinationValue = useAuxiliaryStore(state => state.setCoordinationValue);
   const mappedCoordinationScopes = mapCoordinationScopes(coordinationScopes);

@@ -246,7 +246,7 @@ const helpTooltipCommon = {
   fontSize: '14px',
   listStyle: 'none',
   position: 'absolute',
-};
+} as const;
 
 export const useHelpTooltipStyles = makeStyles()(theme => ({
   helpTooltip: {
@@ -388,7 +388,7 @@ export const useHelpTooltipStyles = makeStyles()(theme => ({
   },
 }));
 
-function HelpTooltipGlobalStyles(props) {
+function HelpTooltipGlobalStyles(props: { classes: { helpTooltip: string } }) {
   const { classes } = props;
   return (
     <ScopedGlobalStyles
@@ -414,7 +414,7 @@ function HelpTooltipGlobalStyles(props) {
   );
 }
 
-function PopoverGlobalStyles(props) {
+function PopoverGlobalStyles(props: { classes: { popover: string } }) {
   const { classes } = props;
   const { theme } = useTheme();
   return (

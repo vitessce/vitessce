@@ -1,12 +1,14 @@
 /* eslint-disable no-console */
 import React, { useMemo, useEffect, useRef, useCallback, useState } from 'react';
 import { shallow } from 'zustand/shallow';
+import { useQueryClient } from '@tanstack/react-query';
 import {
   useViewConfigStoreApi,
   createLoaders,
   useViewConfig,
   useSetViewConfig,
 } from '@vitessce/vit-s';
+import type { ViewConfig, ViewProps } from '@vitessce/vit-s';
 import {
   Checkbox,
   Grid,
@@ -14,7 +16,17 @@ import {
 
 import { log } from '@vitessce/globals';
 
-export default function LinkController(props) {
+type LinkControllerProps = {
+  linkIDInit?: string | null;
+  authToken: string;
+  linkEndpoint: string;
+  websocketEndpoint: string;
+  fileTypes: ViewProps['fileTypes'];
+  coordinationTypes: ViewProps['coordinationTypes'];
+  stores: ViewProps['stores'];
+};
+
+export default function LinkController(props: LinkControllerProps) {
   const {
     linkIDInit,
     authToken,
@@ -25,31 +37,33 @@ export default function LinkController(props) {
     stores,
   } = props;
   const viewConfigStoreApi = useViewConfigStoreApi();
+  const queryClient = useQueryClient();
 
   const viewConfig = useViewConfig();
   const setViewConfig = useSetViewConfig(viewConfigStoreApi);
   const [socketOpen, setSocketOpen] = useState(false);
   const [sync, setSync] = useState(true);
-  const connection = useRef(null);
-  const [linkID, setLinkID] = useState(null);
+  const connection = useRef<WebSocket | null>(null);
+  const [linkID, setLinkID] = useState<string | null>(null);
   const id = useMemo(() => `id_${Math.floor(Math.random() * 1000)}`, []);
 
   // Reference: https://github.com/pmndrs/zustand/tree/v3.7.2?tab=readme-ov-file#readingwriting-state-and-reacting-to-changes-outside-of-components
-  const setConfig = useCallback((newConfig) => {
+  const setConfig = useCallback((newConfig: ViewConfig) => {
     viewConfigStoreApi.setState({
       viewConfig: newConfig,
       mostRecentConfigSource: 'external',
       loaders: createLoaders(
         newConfig.datasets,
         newConfig.description,
-        fileTypes,
-        coordinationTypes,
+        fileTypes ?? [],
+        coordinationTypes ?? [],
         stores,
+        queryClient,
       ),
     });
-  }, [viewConfigStoreApi]);
+  }, [viewConfigStoreApi, queryClient]);
 
-  const onConfigChange = useCallback((configValue) => {
+  const onConfigChange = useCallback((configValue: ViewConfig) => {
     if (sync && socketOpen) {
       try {
         const configString = `${id};${btoa(encodeURI(JSON.stringify(configValue)))}`;
@@ -148,8 +162,8 @@ export default function LinkController(props) {
       connection.current = ws;
       return () => ws.close();
     }
-    // No-op when websocket was not constructed.
-    return () => {};
+    // No cleanup needed when websocket was not constructed.
+    return undefined;
   }, [viewConfigStoreApi, socketOpen, linkID, sync, authToken, websocketEndpoint]);
 
   return (

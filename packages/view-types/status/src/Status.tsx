@@ -1,4 +1,5 @@
 import React from 'react';
+import type { ReactNode } from 'react';
 import clsx from 'clsx';
 import { makeStyles } from '@vitessce/styles';
 
@@ -24,10 +25,15 @@ const useStyles = makeStyles()(() => ({
   },
 }));
 
-export default function Status(props) {
+type StatusProps = {
+  info?: string;
+  warn?: string | null;
+};
+
+export default function Status(props: StatusProps) {
   const { info, warn } = props;
   const { classes } = useStyles();
-  const messages = [];
+  const messages: ReactNode[] = [];
   if (info) {
     messages.push(<p className={classes.info} key="info">{info}</p>);
   }

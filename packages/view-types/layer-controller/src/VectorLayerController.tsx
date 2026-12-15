@@ -3,7 +3,14 @@ import React from 'react';
 import { Grid, Checkbox, Paper, Typography, Slider } from '@vitessce/styles';
 import { useControllerSectionStyles } from './styles.js';
 
-export default function VectorLayerController(props) {
+type VectorLayer = { visible: boolean; opacity: number; stroked?: boolean };
+
+export default function VectorLayerController<L extends VectorLayer>(props: {
+  label: string;
+  layer: L;
+  layerType: 'molecules' | 'cells';
+  handleLayerChange: (layer: L) => void;
+}) {
   const {
     label,
     layer,
@@ -14,7 +21,7 @@ export default function VectorLayerController(props) {
   const slider = layer.opacity;
   const isOn = layer.visible;
 
-  function handleSliderChange(v) {
+  function handleSliderChange(v: number) {
     if (layerType === 'cells') {
       const stroked = v < 0.7;
       handleLayerChange({ ...layer, opacity: v, stroked });
@@ -23,7 +30,7 @@ export default function VectorLayerController(props) {
     }
   }
 
-  function handleCheckBoxChange(v) {
+  function handleCheckBoxChange(v: boolean) {
     handleLayerChange({ ...layer, visible: v });
   }
 

@@ -3,6 +3,13 @@
 // the same keys that the previous rc-tree implementation used.
 // The subscriber maps them back to paths with `key.split(PATH_SEP)`.
 import { nodeToRenderProps, nodeToSet, pathToKey } from '@vitessce/sets-utils';
+import type { SetColor, SetsTreeNode } from '@vitessce/types';
+
+/** The render props of a set node, its color, and the items of its children. */
+export type TreeItem = ReturnType<typeof nodeToRenderProps> & {
+  color: number[];
+  children: TreeItem[];
+};
 
 /**
  * Get the rows to show as checked or indeterminate.
@@ -15,16 +22,18 @@ import { nodeToRenderProps, nodeToSet, pathToKey } from '@vitessce/sets-utils';
  * @param checkedPaths The checked set paths (`obsSetSelection`).
  * @returns Sets of item ids.
  */
-export function getCheckedState(tree: Record<string, unknown>[], checkedPaths: string[][]): { checked: Set<string>; indeterminate: Set<string>; } {
+export function getCheckedState(
+  tree: SetsTreeNode[], checkedPaths: string[][] | null | undefined,
+): { checked: Set<string>; indeterminate: Set<string>; } {
   const listed = new Set((checkedPaths || []).map(pathToKey));
-  const checked = new Set();
-  const indeterminate = new Set();
+  const checked = new Set<string>();
+  const indeterminate = new Set<string>();
   // Returns whether this node or a node beneath it is listed.
-  function visit(node, path, hasCheckedAncestor) {
+  function visit(node: SetsTreeNode, path: string[], hasCheckedAncestor: boolean): boolean {
     const key = pathToKey(path);
     const isListed = listed.has(key);
     let hasListedDescendant = false;
-    let areAllChildrenChecked = node.children?.length > 0;
+    let areAllChildrenChecked = (node.children?.length ?? 0) > 0;
     node.children?.forEach((child) => {
       const childPath = [...path, child.name];
       if (visit(child, childPath, hasCheckedAncestor || isListed)) {
@@ -53,14 +62,16 @@ export function getCheckedState(tree: Record<string, unknown>[], checkedPaths: s
  * @param expandedPaths The expanded set paths (`obsSetExpansion`).
  * @returns The expanded item ids.
  */
-export function getExpandedItemIds(tree: Record<string, unknown>[], expandedPaths: string[][]): string[] {
-  const treeKeys = new Set();
-  function visit(node, path) {
+export function getExpandedItemIds(
+  tree: SetsTreeNode[], expandedPaths: string[][] | null | undefined,
+): string[] {
+  const treeKeys = new Set<string>();
+  function visit(node: SetsTreeNode, path: string[]) {
     treeKeys.add(pathToKey(path));
     node.children?.forEach(child => visit(child, [...path, child.name]));
   }
   tree.forEach(node => visit(node, [node.name]));
-  const expanded = new Set();
+  const expanded = new Set<string>();
   (expandedPaths || []).forEach((path) => {
     if (treeKeys.has(pathToKey(path))) {
       path.forEach((_, i) => expanded.add(pathToKey(path.slice(0, i + 1))));
@@ -78,10 +89,13 @@ export function getExpandedItemIds(tree: Record<string, unknown>[], expandedPath
  * @returns One item per level zero node, with its render props
  * and its child items in `children`.
  */
-export function getTreeItems(tree: Record<string, unknown>[], setColor: Record<string, unknown>[], defaultColor: number[]): Record<string, unknown>[] {
+export function getTreeItems(
+  tree: SetsTreeNode[], setColor: SetColor[] | null | undefined, defaultColor: number[],
+): TreeItem[] {
   const colors = new Map((setColor || []).map(({ path, color }) => [pathToKey(path), color]));
-  function toItem(node, path) {
-    const renderProps = nodeToRenderProps(node, path);
+  function toItem(node: SetsTreeNode, path: string[]): TreeItem {
+    // The colors are looked up by key below, rather than by searching for each path.
+    const renderProps = nodeToRenderProps(node, path, null);
     return {
       ...renderProps,
       color: colors.get(renderProps.nodeKey) || defaultColor,
@@ -99,9 +113,9 @@ export function getTreeItems(tree: Record<string, unknown>[], setColor: Record<s
  * @param tree The level zero nodes of a set hierarchy.
  * @returns Map from item id to size.
  */
-export function getSetSizes(tree: Record<string, unknown>[]): Map<string, number> {
-  const sizes = new Map();
-  function visit(node, path) {
+export function getSetSizes(tree: SetsTreeNode[]): Map<string, number> {
+  const sizes = new Map<string, number>();
+  function visit(node: SetsTreeNode, path: string[]) {
     if (path.length > 1) {
       sizes.set(pathToKey(path), node.children
         ? new Set(nodeToSet(node).map(([obsId]) => obsId)).size
@@ -122,7 +136,9 @@ export function getSetSizes(tree: Record<string, unknown>[]): Map<string, number
  * @param rect The row bounds.
  * @returns -1 for before, 0 for inside, 1 for after.
  */
-export function getDropPosition(clientY: number, rect: { top: number; bottom: number; height: number; }): -1 | 0 | 1 {
+export function getDropPosition(
+  clientY: number, rect: { top: number; bottom: number; height: number },
+): -1 | 0 | 1 {
   const gap = Math.max(rect.height * 0.25, 2);
   if (clientY <= rect.top + gap) {
     return -1;

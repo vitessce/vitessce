@@ -9,6 +9,7 @@ import {
   useGenomicProfilesData,
   useCoordinationScopes,
 } from '@vitessce/vit-s';
+import type { ViewProps } from '@vitessce/vit-s';
 import { ViewType, COMPONENT_COORDINATION_TYPES, ViewHelpMapping } from '@vitessce/constants-internal';
 import HiGlassLazy, { setStoreRootForHiGlass } from './HiGlassLazy.js';
 import { useStyles, HiglassGlobalStyles } from './styles.js';
@@ -47,11 +48,38 @@ const REFERENCE_STATIC_FILES = {
   },
 };
 
+type Assembly = keyof typeof REFERENCE_TILESETS;
+
+/** The data of the genomic-profiles.zarr loader. */
+type GenomicProfilesData = {
+  genomicProfiles?: {
+    storeRoot: unknown;
+    // The attributes of the Zarr store, as written to the file.
+    attrs: Record<string, unknown>;
+  };
+};
+
+type GenomicProfilesSubscriberProps = ViewProps & {
+  closeButtonVisible?: boolean;
+  downloadButtonVisible?: boolean;
+  profileTrackUidKey?: string;
+  profileTrackNameKey?: string | null;
+  higlassServer?: string;
+  assembly?: Assembly;
+  title?: string;
+  showGeneAnnotations?: boolean;
+  helpText?: string;
+};
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
 /**
  * A component for visualization of genomic profiles
  * with genome-wide bar plots.
  * @param props The component props.
- * @param props.theme The current theme name.
+ * @param props.theme The current theme name, from the grid.
  * @param props.coordinationScopes The mapping from coordination types to coordination
  * scopes.
  * @param props.removeGridComponent The callback function to pass to TitleInfo,
@@ -68,7 +96,7 @@ const REFERENCE_STATIC_FILES = {
  * tilesets for the chromosome and gene annotations.
  * @param props.title The title of the component.
  */
-export function GenomicProfilesSubscriber(props: { theme: string; coordinationScopes: Record<string, unknown>; removeGridComponent: ((...args: unknown[]) => unknown); profileTrackUidKey: string; profileTrackNameKey: string; higlassServer: string; assembly: string; title: string; }) {
+export function GenomicProfilesSubscriber(props: GenomicProfilesSubscriberProps) {
   const {
     coordinationScopes: coordinationScopesRaw,
     theme,
@@ -85,8 +113,7 @@ export function GenomicProfilesSubscriber(props: { theme: string; coordinationSc
     helpViewTypes,
   } = props;
 
-  // eslint-disable-next-line no-unused-vars
-  const [width, height, containerRef] = useGridItemSize();
+  const [, height, containerRef] = useGridItemSize();
   const loaders = useLoaders();
   const coordinationScopes = useCoordinationScopes(coordinationScopesRaw);
 
@@ -115,13 +142,18 @@ export function GenomicProfilesSubscriber(props: { theme: string; coordinationSc
   const urls = useUrls([genomicProfilesUrls]);
 
   const hgViewConfig = useMemo(() => {
-    const { genomicProfiles } = genomicProfilesData;
+    // The genomic-profiles.zarr loader returns this data.
+    const { genomicProfiles } = genomicProfilesData as GenomicProfilesData;
     if (!genomicProfiles) {
       return null;
     }
     const { attrs: genomicProfilesAttrs, storeRoot: genomicProfilesStoreRoot } = genomicProfiles;
 
     if (!genomicProfilesAttrs || !genomicProfilesStoreRoot) {
+      return null;
+    }
+    const rowInfos = genomicProfilesAttrs.row_infos;
+    if (!Array.isArray(rowInfos) || height === undefined) {
       return null;
     }
     // Get the URL to the data file from the downloadable URLs array.
@@ -188,24 +220,25 @@ export function GenomicProfilesSubscriber(props: { theme: string; coordinationSc
     // dividing by the number of profiles.
     const referenceTracksHeightSum = sum(referenceTracks.map(t => t.height));
     const profileTracksHeightSum = height - referenceTracksHeightSum - 10;
-    const profileTrackHeight = profileTracksHeightSum / genomicProfilesAttrs.row_infos.length;
-    const profileTracks = genomicProfilesAttrs.row_infos.map((rowInfo, i) => {
+    const profileTrackHeight = profileTracksHeightSum / rowInfos.length;
+    const profileTracks = rowInfos.map((rowInfo: unknown, i) => {
+      const rowInfoObj = isRecord(rowInfo) ? rowInfo : {};
       // Get the uid for the HiGlass track.
-      const trackUid = rowInfo[profileTrackUidKey];
+      const trackUid = rowInfoObj[profileTrackUidKey];
       // When profiles correspond to cell sets, the profile UID will be the cell set path array.
       const isPath = Array.isArray(trackUid);
       // Get the name for the HiGlass track: try the name key first,
       // then try the tail of the path, and otherwise the track UID.
       // eslint-disable-next-line no-nested-ternary
       const trackName = profileTrackNameKey
-        ? rowInfo[profileTrackNameKey]
+        ? rowInfoObj[profileTrackNameKey]
         : (isPath ? trackUid[trackUid.length - 1] : trackUid);
       // If the uid is a path, then try to get the corresponding cell set's color,
       // if it is currently selected.
       const setInSelection = isPath ? cellSetSelection?.find(s => isEqual(s, trackUid)) : false;
       const setColor = isPath ? cellSetColor?.find(s => isEqual(s.path, trackUid))?.color : null;
       // Get the track UID as a string before passing to HiGlass.
-      const trackUidString = isPath ? trackUid.join('__') : trackUid;
+      const trackUidString = isPath ? trackUid.join('__') : String(trackUid);
 
       // Store the storeRoot on the global to make it available to the HiGlass data fetcher.
       // This is not ideal, but it is our current workaround because we cannot pass the storeRoot
@@ -231,16 +264,13 @@ export function GenomicProfilesSubscriber(props: { theme: string; coordinationSc
           labelColor: (theme === 'dark' ? 'white' : 'black'),
           labelBackgroundColor: (theme === 'dark' ? 'black' : 'white'),
           labelShowAssembly: false,
+          // Use the set color if it is available.
+          barFillColor: (setColor && setInSelection)
+            ? `rgb(${setColor[0]},${setColor[1]},${setColor[2]})`
+            : dimColor,
         },
         height: profileTrackHeight,
       };
-      // Set the track color if it is available.
-      if (setColor && setInSelection) {
-        const c = setColor;
-        track.options.barFillColor = `rgb(${c[0]},${c[1]},${c[2]})`;
-      } else {
-        track.options.barFillColor = dimColor;
-      }
       return track;
     });
 
@@ -283,7 +313,6 @@ export function GenomicProfilesSubscriber(props: { theme: string; coordinationSc
         closeButtonVisible={closeButtonVisible}
         downloadButtonVisible={downloadButtonVisible}
         removeGridComponent={removeGridComponent}
-        theme={theme}
         isReady={isReady}
         urls={urls}
         helpText={helpText}

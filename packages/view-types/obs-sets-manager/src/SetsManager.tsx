@@ -1,12 +1,17 @@
 import React, { useState, useMemo, useRef } from 'react';
+import type { ReactNode } from 'react';
 import { SimpleTreeView, useEventCallback } from '@vitessce/styles';
 import { pathToKey } from '@vitessce/sets-utils';
 import { getDefaultColor } from '@vitessce/utils';
+import type { Theme } from '@vitessce/utils';
+import type { SetColor, SetsTree as SetsTreeData } from '@vitessce/types';
 import { SetsTreeItem } from './SetsTreeItem.js';
+import type { CheckedLevel, SetsTreeItemCallbacks, SetsTreeItemProps } from './SetsTreeItem.js';
 import { PlusButton, SetOperationButtons } from './SetsManagerButtons.js';
 import {
   getCheckedState, getExpandedItemIds, getSetSizes, getTreeItems,
 } from './tree-utils.js';
+import type { TreeItem } from './tree-utils.js';
 import { useStyles, TooltipGlobalStyles } from './styles.js';
 
 const HIDDEN_ICONS = { expandIcon: null, collapseIcon: null };
@@ -16,11 +21,30 @@ const HIDDEN_ICONS = { expandIcon: null, collapseIcon: null };
 // stable callbacks (see useEventCallback below).
 const MemoizedSetsTreeItem = React.memo(SetsTreeItem);
 
+type OnExpandNode = (expandedKeys: string[], targetKey: string, isExpanded: boolean) => void;
+
+/** The props of SetsTree that it passes on to every row. */
+type SharedItemProps = Omit<
+  SetsTreeItemProps,
+  keyof TreeItem | 'index' | 'isEditing' | 'isExpanded' | 'isChecked' | 'isIndeterminate'
+>;
+
+type SetsTreeProps = SharedItemProps & {
+  tree: SetsTreeData['tree'];
+  setColor: SetColor[] | null;
+  setSelection: string[][] | null;
+  setExpansion: string[][] | null;
+  expandable: boolean;
+  onExpandNode: OnExpandNode;
+  editingKey: string | null;
+  theme: Theme;
+};
+
 /**
  * One Tree View for a set hierarchy tree (either the sets from the data,
  * or the user-defined "additional" sets).
  */
-function SetsTree(props) {
+function SetsTree(props: SetsTreeProps) {
   const {
     tree,
     setColor,
@@ -49,9 +73,9 @@ function SetsTree(props) {
   );
   // The child elements last rendered for each item (keyed by item object,
   // so that a new tree, colors, or theme starts over).
-  const childElementsRef = useRef(new WeakMap());
+  const childElementsRef = useRef(new WeakMap<TreeItem, ReactNode[]>());
 
-  function renderItems(itemsToRender) {
+  function renderItems(itemsToRender: TreeItem[]): ReactNode[] {
     return itemsToRender.map((item, index) => {
       const { children: childItems, ...renderProps } = item;
       const { nodeKey } = renderProps;
@@ -60,7 +84,7 @@ function SetsTree(props) {
       // (they stay mounted only while the row collapses, unchanged).
       // So a collapsed row keeps its previous child elements, which lets it skip
       // re-rendering (via React.memo) when another row is expanded, collapsed, or checked.
-      let childElements = childElementsRef.current.get(item);
+      let childElements: ReactNode[] | null | undefined = childElementsRef.current.get(item);
       if (childItems.length === 0) {
         childElements = null;
       } else if (isExpanded || !childElements) {
@@ -164,7 +188,40 @@ function SetsTree(props) {
  * associated with the currently-checked nodes.
  * @prop theme "light" or "dark" for the vitessce theme
  */
-export default function SetsManager(props) {
+type SetsManagerProps = Pick<SetsTreeItemCallbacks,
+  'onCheckNode' | 'onCheckGroup' | 'onDropNode' | 'onCheckLevel' | 'onNodeSetColor'
+  | 'onNodeSetName' | 'onNodeCheckNewName' | 'onNodeRemove' | 'onNodeView'
+  | 'onExportLevelZeroNodeJSON' | 'onExportLevelZeroNodeTabular' | 'onExportSetJSON'
+> & {
+  theme: Theme;
+  sets: SetsTreeData | null | undefined;
+  additionalSets: SetsTreeData | null;
+  setColor: SetColor[] | null;
+  levelSelection: CheckedLevel;
+  setSelection: string[][] | null;
+  setExpansion: string[][] | null;
+  hasColorEncoding: boolean;
+  datatype: string;
+  draggable?: boolean;
+  checkable?: boolean;
+  editable?: boolean;
+  expandable?: boolean;
+  operatable?: boolean;
+  exportable?: boolean;
+  importable?: boolean;
+  onError: (message: string | null) => void;
+  onExpandNode: OnExpandNode;
+  onImportTree: (tree: SetsTreeData) => void;
+  onCreateLevelZeroNode: () => void;
+  onUnion: () => void;
+  onIntersection: () => void;
+  onComplement: () => void;
+  hasCheckedSetsToUnion: boolean;
+  hasCheckedSetsToIntersect: boolean;
+  hasCheckedSetsToComplement: boolean;
+};
+
+export default function SetsManager(props: SetsManagerProps) {
   const {
     theme,
     sets,
@@ -207,29 +264,28 @@ export default function SetsManager(props) {
   } = props;
 
   // The path of the item being dragged (also hides tooltips while dragging).
-  const [dragPath, setDragPath] = useState(null);
-  const [editingPath, setEditingPath] = useState(null);
+  const [dragPath, setDragPath] = useState<string[] | null>(null);
+  const [editingPath, setEditingPath] = useState<string[] | null>(null);
 
   // The rows are memoized, so they get stable callbacks that call the latest props.
   const rowCallbacks = {
     onDragEndItem: useEventCallback(() => setDragPath(null)),
-    onCheckNode: useEventCallback((...args) => onCheckNode(...args)),
-    onCheckGroup: useEventCallback((...args) => onCheckGroup(...args)),
-    onCheckLevel: useEventCallback((...args) => onCheckLevel(...args)),
-    onNodeView: useEventCallback((...args) => onNodeView(...args)),
-    onNodeSetColor: useEventCallback((...args) => onNodeSetColor(...args)),
-    onNodeSetName: useEventCallback((targetPath, name) => {
+    // useEventCallback returns a stable function that calls the latest callback.
+    onCheckNode: useEventCallback(onCheckNode),
+    onCheckGroup: useEventCallback(onCheckGroup),
+    onCheckLevel: useEventCallback(onCheckLevel),
+    onNodeView: useEventCallback(onNodeView),
+    onNodeSetColor: useEventCallback(onNodeSetColor),
+    onNodeSetName: useEventCallback((targetPath: string[], name: string) => {
       onNodeSetName(targetPath, name);
       setEditingPath(null);
     }),
-    onNodeCheckNewName: useEventCallback((...args) => onNodeCheckNewName(...args)),
-    onNodeRemove: useEventCallback((...args) => onNodeRemove(...args)),
-    onExportLevelZeroNodeJSON: useEventCallback((...args) => onExportLevelZeroNodeJSON(...args)),
-    onExportLevelZeroNodeTabular: useEventCallback(
-      (...args) => onExportLevelZeroNodeTabular(...args),
-    ),
-    onExportSetJSON: useEventCallback((...args) => onExportSetJSON(...args)),
-    onDropNode: useEventCallback((...args) => onDropNode(...args)),
+    onNodeCheckNewName: useEventCallback(onNodeCheckNewName),
+    onNodeRemove: useEventCallback(onNodeRemove),
+    onExportLevelZeroNodeJSON: useEventCallback(onExportLevelZeroNodeJSON),
+    onExportLevelZeroNodeTabular: useEventCallback(onExportLevelZeroNodeTabular),
+    onExportSetJSON: useEventCallback(onExportSetJSON),
+    onDropNode: useEventCallback(onDropNode),
   };
 
   const sharedProps = {
@@ -272,6 +328,7 @@ export default function SetsManager(props) {
         />
         <PlusButton
           datatype={datatype}
+          theme={theme}
           onError={onError}
           onImportTree={onImportTree}
           onCreateLevelZeroNode={onCreateLevelZeroNode}

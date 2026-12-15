@@ -1,8 +1,11 @@
 import React, { useState, useMemo } from 'react';
+import type { ChangeEvent } from 'react';
 import { makeStyles } from '@vitessce/styles';
 import { cleanFeatureId } from '@vitessce/utils';
 import { SelectableTable } from './selectable-table/index.js';
 import { ALT_COLNAME } from './constants.js';
+import type { FeatureListSort, FeatureListSortKey } from './constants.js';
+import type { RowSelection } from './selectable-table/SelectableTable.js';
 
 const useStyles = makeStyles()(() => ({
   searchBar: {
@@ -16,7 +19,25 @@ const useStyles = makeStyles()(() => ({
   },
 }));
 
-export default function FeatureList(props) {
+type FeatureListProps = {
+  width: number | undefined;
+  height: number | undefined;
+  hasColorEncoding: boolean;
+  geneList?: string[];
+  featureLabelsMap?: Map<string, string> | null;
+  geneSelection?: string[] | null;
+  geneFilter?: string[] | null;
+  setGeneSelection?: (newSelection: string[] | null) => void;
+  enableMultiSelect: boolean;
+  requireShiftForMultiSelect: boolean;
+  showFeatureTable: boolean;
+  featureListSort: FeatureListSort;
+  featureListSortKey: FeatureListSortKey;
+  hasFeatureLabels: boolean;
+  primaryColumnName: string;
+};
+
+export default function FeatureList(props: FeatureListProps) {
   const {
     width,
     height,
@@ -53,7 +74,7 @@ export default function FeatureList(props) {
           ?.toLowerCase().includes(searchTerm.toLowerCase())
     )), [geneList, searchTerm, featureLabelsMap]);
 
-  function onChange(selection) {
+  function onChange(selection: RowSelection<'key'> | RowSelection<'key'>[] | null) {
     if (setGeneSelection && selection) {
       const selectedHiddenKeys = (geneSelection || []).filter(
         key => !searchResults.includes(key),
@@ -103,7 +124,7 @@ export default function FeatureList(props) {
     geneFilter, featureLabelsMap,
   ]);
 
-  const handleChange = (event) => {
+  const handleChange = (event: ChangeEvent<HTMLInputElement>) => {
     setSearchTerm(event.target.value);
   };
 
@@ -120,7 +141,7 @@ export default function FeatureList(props) {
     ];
   }, [showFeatureTable, primaryColumnName, hasFeatureLabels]);
 
-  return (width > 0 && height > 0) ? (
+  return (width !== undefined && height !== undefined && width > 0 && height > 0) ? (
     <>
       <input
         className={classes.searchBar}

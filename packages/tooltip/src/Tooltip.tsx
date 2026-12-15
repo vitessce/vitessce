@@ -1,9 +1,18 @@
 import React, { useEffect, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
 import { Paper, PopperV4 } from '@vitessce/styles';
 import { useVitessceContainer } from '@vitessce/vit-s';
 import { useStyles } from './styles.js';
 
-export default function Tooltip(props) {
+type TooltipProps = {
+  x: number;
+  y: number;
+  parentWidth: number;
+  parentHeight: number;
+  children?: ReactNode;
+};
+
+export default function Tooltip(props: TooltipProps) {
   const {
     x,
     y,
@@ -11,10 +20,10 @@ export default function Tooltip(props) {
     parentHeight,
     children,
   } = props;
-  const ref = useRef();
+  const ref = useRef<HTMLDivElement>(null);
   const { classes } = useStyles();
-  const [placementX, setPlacementX] = useState('start');
-  const [placementY, setPlacementY] = useState('bottom');
+  const [placementX, setPlacementX] = useState<'start' | 'end'>('start');
+  const [placementY, setPlacementY] = useState<'top' | 'bottom'>('bottom');
 
   const getTooltipContainer = useVitessceContainer(ref);
 

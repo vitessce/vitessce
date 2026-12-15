@@ -12,6 +12,7 @@ import {
   useObsSetsData,
   useCoordinationScopes,
 } from '@vitessce/vit-s';
+import type { ViewProps } from '@vitessce/vit-s';
 import { COMPONENT_COORDINATION_TYPES, ViewType, ViewHelpMapping } from '@vitessce/constants-internal';
 import {
   treeExportLevelZeroNode,
@@ -48,11 +49,24 @@ import {
   getNextNumberedNodeName,
 } from '@vitessce/sets-utils';
 import { capitalize } from '@vitessce/utils';
+import type { SetsTree, SetsTreeNode, SetsTreeNodeNonLeaf } from '@vitessce/types';
 import SetsManager from './SetsManager.js';
 
 // TODO(monorepo): import package.json
 // import packageJson from '../../../package.json';
 const packageJson = { name: 'vitessce' };
+
+// Level zero nodes always have children.
+function isNonLeaf(node: SetsTreeNode | null): node is SetsTreeNodeNonLeaf {
+  return Boolean(node?.children);
+}
+
+type ObsSetsManagerSubscriberProps = ViewProps & {
+  title?: string;
+  closeButtonVisible?: boolean;
+  downloadButtonVisible?: boolean;
+  helpText?: string;
+};
 
 /**
  * A subscriber wrapper around the SetsManager component
@@ -64,7 +78,7 @@ const packageJson = { name: 'vitessce' };
  * to call when the component has been removed from the grid.
  * @param props.title The component title.
  */
-export function ObsSetsManagerSubscriber(props: { theme: string; coordinationScopes: Record<string, unknown>; removeGridComponent: ((...args: unknown[]) => unknown); title: string; }) {
+export function ObsSetsManagerSubscriber(props: ObsSetsManagerSubscriberProps) {
   const {
     coordinationScopes: coordinationScopesRaw,
     closeButtonVisible,
@@ -145,7 +159,7 @@ export function ObsSetsManagerSubscriber(props: { theme: string; coordinationSco
   // Callback functions
 
   // The user wants to select all nodes at a particular hierarchy level.
-  const onCheckLevel = useCallback((levelZeroName, levelIndex) => {
+  const onCheckLevel = useCallback((levelZeroName: string, levelIndex: number) => {
     const lzn = mergedObsSets.tree.find(n => n.name === levelZeroName);
     if (lzn) {
       const newObsSetSelection = nodeToLevelDescendantNamePaths(lzn, levelIndex, [], true);
@@ -155,15 +169,12 @@ export function ObsSetsManagerSubscriber(props: { theme: string; coordinationSco
   }, [mergedObsSets, setObsSetColorEncoding, setObsSetSelection]);
 
   // The user wants to check or uncheck a cell set node.
-  const onCheckNode = useCallback((targetKey, checked) => {
-    const targetPath = (Array.isArray(targetKey) ? targetKey : targetKey.split(PATH_SEP));
-    if (!targetKey) {
-      return;
-    }
+  const onCheckNode = useCallback((targetPath: string[], checked: boolean) => {
+    const prevObsSetSelection = obsSetSelection || [];
     if (checked) {
-      setObsSetSelection([...obsSetSelection, targetPath]);
+      setObsSetSelection([...prevObsSetSelection, targetPath]);
     } else {
-      setObsSetSelection(obsSetSelection.filter(d => !isEqual(d, targetPath)));
+      setObsSetSelection(prevObsSetSelection.filter(d => !isEqual(d, targetPath)));
     }
     setObsSetColorEncoding();
   }, [obsSetSelection, setObsSetColorEncoding, setObsSetSelection]);
@@ -172,11 +183,12 @@ export function ObsSetsManagerSubscriber(props: { theme: string; coordinationSco
   // (via the checkbox of its level zero node).
   // Checking selects the sets one level below the level zero node,
   // in addition to any sets checked in other hierarchies.
-  const onCheckGroup = useCallback((levelZeroPath, checked) => {
+  const onCheckGroup = useCallback((levelZeroPath: string[], checked: boolean) => {
     const otherPaths = (obsSetSelection || []).filter(d => !isEqualOrPrefix(levelZeroPath, d));
     if (checked) {
       const lzn = treeFindNodeByNamePath(mergedObsSets, levelZeroPath);
-      setObsSetSelection([...otherPaths, ...nodeToLevelDescendantNamePaths(lzn, 1, [], true)]);
+      const lznPaths = (lzn && nodeToLevelDescendantNamePaths(lzn, 1, [], true)) || [];
+      setObsSetSelection([...otherPaths, ...lznPaths]);
     } else {
       setObsSetSelection(otherPaths);
     }
@@ -184,7 +196,9 @@ export function ObsSetsManagerSubscriber(props: { theme: string; coordinationSco
   }, [mergedObsSets, obsSetSelection, setObsSetColorEncoding, setObsSetSelection]);
 
   // The user wants to expand or collapse a node in the tree.
-  const onExpandNode = useCallback((expandedKeys, targetKey, expanded) => {
+  const onExpandNode = useCallback((
+    expandedKeys: string[], targetKey: string, expanded: boolean,
+  ) => {
     const targetPath = targetKey.split(PATH_SEP);
     const prevObsSetExpansion = obsSetExpansion || [];
     if (expanded) {
@@ -201,10 +215,15 @@ export function ObsSetsManagerSubscriber(props: { theme: string; coordinationSco
   // to re-arrange or re-order the nodes.
   // We need to verify that their drop target is valid, and if so, complete
   // the tree re-arrangement.
-  const onDropNode = useCallback((dropKey, dragKey, dropPosition, dropToGap) => {
+  const onDropNode = useCallback((
+    dropKey: string, dragKey: string, dropPosition: number, dropToGap: boolean,
+  ) => {
+    if (!additionalObsSets) {
+      return;
+    }
     const dropPath = dropKey.split(PATH_SEP);
     const dropNode = treeFindNodeByNamePath(additionalObsSets, dropPath);
-    if (!dropNode.children && !dropToGap) {
+    if (!dropNode || (!dropNode.children && !dropToGap)) {
       // Do not allow a node with a set (i.e. leaf) to become a child of another node with a set,
       // as this will result in an internal node having a set, which we do not allow.
       return;
@@ -215,34 +234,29 @@ export function ObsSetsManagerSubscriber(props: { theme: string; coordinationSco
     // Get drag node.
     const dragPath = dragKey.split(PATH_SEP);
     const dragNode = treeFindNodeByNamePath(additionalObsSets, dragPath);
+    if (!dragNode) {
+      return;
+    }
 
     if (dropNodeIsLevelZero && dropToGap && !dragNode.children) {
       // Do not allow a leaf node to become a level zero node.
       return;
     }
 
-    let dropParentNode;
-    let dropParentPath;
-    let dropNodeCurrIndex;
-    if (!dropNodeIsLevelZero) {
-      dropParentPath = dropPath.slice(0, -1);
-      dropParentNode = treeFindNodeByNamePath(additionalObsSets, dropParentPath);
-      dropNodeCurrIndex = dropParentNode.children.findIndex(c => c.name === dropNode.name);
-    } else {
-      dropNodeCurrIndex = additionalObsSets.tree.findIndex(
-        lzn => lzn.name === dropNode.name,
-      );
-    }
+    const dropParentPath = dropPath.slice(0, -1);
+    const dropParentNode = dropNodeIsLevelZero
+      ? null
+      : treeFindNodeByNamePath(additionalObsSets, dropParentPath);
     // Further, only allow dragging if the dragged node will have a unique
     // name among its new siblings.
     let hasSiblingNameConflict;
     const dragNodeName = dragNode.name;
     if (!dropNodeIsLevelZero && dropToGap) {
-      hasSiblingNameConflict = dropParentNode.children
-        .find(c => c !== dragNode && c.name === dragNodeName);
+      hasSiblingNameConflict = dropParentNode?.children
+        ?.find(c => c !== dragNode && c.name === dragNodeName);
     } else if (!dropToGap) {
       hasSiblingNameConflict = dropNode.children
-        .find(c => c !== dragNode && c.name === dragNodeName);
+        ?.find(c => c !== dragNode && c.name === dragNodeName);
     } else {
       hasSiblingNameConflict = additionalObsSets.tree
         .find(lzn => lzn !== dragNode && lzn.name === dragNodeName);
@@ -257,33 +271,34 @@ export function ObsSetsManagerSubscriber(props: { theme: string; coordinationSco
     // matches the path of the node to delete.
     // If so, return null, and then always use
     // .filter(Boolean) to eliminate any null array elements.
-    const nextAdditionalObsSets = {
+    const nextAdditionalObsSets: SetsTree = {
       ...additionalObsSets,
-      tree: additionalObsSets.tree.map(lzn => filterNode(lzn, [], dragPath)).filter(Boolean),
+      tree: additionalObsSets.tree.map(lzn => filterNode(lzn, [], dragPath)).filter(isNonLeaf),
     };
 
-    // Update index values after temporarily removing the dragged node.
+    // Get the index of the drop node after removing the dragged node.
     // Names are unique as children of their parents.
+    let dropNodeCurrIndex;
     if (!dropNodeIsLevelZero) {
       // Look up the parent in the updated tree, which no longer has the dragged node.
-      dropNodeCurrIndex = treeFindNodeByNamePath(nextAdditionalObsSets, dropParentPath)
-        .children.findIndex(c => c.name === dropNode.name);
+      dropNodeCurrIndex = (treeFindNodeByNamePath(nextAdditionalObsSets, dropParentPath)
+        ?.children?.findIndex(c => c.name === dropNode.name)) ?? -1;
     } else {
       dropNodeCurrIndex = nextAdditionalObsSets.tree.findIndex(
         lzn => lzn.name === dropNode.name,
       );
     }
-    let newDragPath = [];
+    let newDragPath: string[] = [];
     if (!dropToGap || !dropNodeIsLevelZero) {
-      let addChildFunction;
-      let checkPathFunction;
-      const newPath = [];
+      let addChildFunction: (n: SetsTreeNodeNonLeaf) => SetsTreeNodeNonLeaf;
+      let checkPathFunction: (path: string[]) => boolean;
+      const newPath: string[][] = [];
       if (!dropToGap) {
         // Append the dragNode to dropNode's children if dropping _onto_ the dropNode.
         // Set dragNode as the last child of dropNode.
         addChildFunction = n => nodeAppendChild(n, dragNode);
         checkPathFunction = path => isEqual(path, dropPath);
-      } else if (!dropNodeIsLevelZero) {
+      } else {
         // Prepend or insert the dragNode if dropping _between_ (above or below dropNode).
         // The dropNode is at a level greater than zero,
         // so it has a parent.
@@ -301,17 +316,18 @@ export function ObsSetsManagerSubscriber(props: { theme: string; coordinationSco
         node => nodeTransform(
           node,
           (n, path) => checkPathFunction(path),
-          (n) => {
-            const newNode = addChildFunction(n);
-            return newNode;
-          },
+          // The drop node or its parent, which has children.
+          n => (n.children ? addChildFunction(n) : n),
           newPath,
         ),
-      );
+      ).filter(isNonLeaf);
       // Done
       setAdditionalObsSets(nextAdditionalObsSets);
       newDragPath = [...newPath[0], dragNode.name];
       setObsSetSelection([newDragPath]);
+    } else if (!isNonLeaf(dragNode)) {
+      // A leaf node cannot become a level zero node (checked above).
+      return;
     } else if (dropPosition === -1) {
       // We need to drop the dragNode to level zero,
       // and level zero nodes do not have parents.
@@ -330,7 +346,8 @@ export function ObsSetsManagerSubscriber(props: { theme: string; coordinationSco
       newDragPath = [dragNode.name];
       setObsSetSelection([newDragPath]);
     }
-    const oldColors = obsSetColor.filter(
+    const prevObsSetColor = obsSetColor || [];
+    const oldColors = prevObsSetColor.filter(
       i => isEqualOrPrefix(dragPath, i.path),
     );
     const newColors = oldColors.map(
@@ -343,7 +360,7 @@ export function ObsSetsManagerSubscriber(props: { theme: string; coordinationSco
         }
       ),
     );
-    const newObsSetColor = obsSetColor.filter(
+    const newObsSetColor = prevObsSetColor.filter(
       i => !isEqualOrPrefix(dragPath, i.path),
     );
     newObsSetColor.push(...newColors);
@@ -353,30 +370,22 @@ export function ObsSetsManagerSubscriber(props: { theme: string; coordinationSco
   ]);
 
   // The user wants to change the color of a cell set node.
-  const onNodeSetColor = useCallback((targetPath, color) => {
+  const onNodeSetColor = useCallback((targetPath: string[], color: number[]) => {
     // Replace the color if an array element for this path already exists.
-    const prevNodeColor = obsSetColor?.find(d => isEqual(d.path, targetPath));
-    if (!prevNodeColor) {
-      setObsSetColor([
-        ...(obsSetColor || []),
-        {
-          path: targetPath,
-          color,
-        },
-      ]);
-    } else {
-      setObsSetColor([
-        ...obsSetColor.filter(d => !isEqual(d.path, targetPath)),
-        {
-          path: targetPath,
-          color,
-        },
-      ]);
-    }
+    setObsSetColor([
+      ...(obsSetColor || []).filter(d => !isEqual(d.path, targetPath)),
+      {
+        path: targetPath,
+        color,
+      },
+    ]);
   }, [obsSetColor, setObsSetColor]);
 
   // The user wants to change the name of a cell set node.
-  const onNodeSetName = useCallback((targetPath, name) => {
+  const onNodeSetName = useCallback((targetPath: string[], name: string) => {
+    if (!additionalObsSets) {
+      return;
+    }
     const nextNamePath = [...targetPath];
     nextNamePath.pop();
     nextNamePath.push(name);
@@ -386,7 +395,7 @@ export function ObsSetsManagerSubscriber(props: { theme: string; coordinationSco
     // Recursively check whether each node path
     // matches the path or a prefix of the path of the node to rename.
     // If so, rename the node using the new path.
-    function renameNode(node, prevPath) {
+    function renameNode<N extends SetsTreeNode>(node: N, prevPath: string[]): N {
       if (isEqual([...prevPath, node.name], targetPath)) {
         return {
           ...node,
@@ -406,11 +415,11 @@ export function ObsSetsManagerSubscriber(props: { theme: string; coordinationSco
       tree: additionalObsSets.tree.map(lzn => renameNode(lzn, [])),
     };
     // Change all paths that have this node as a prefix (i.e. descendants).
-    const nextObsSetColor = obsSetColor.map(d => ({
+    const nextObsSetColor = (obsSetColor || []).map(d => ({
       path: tryRenamePath(targetPath, d.path, nextNamePath),
       color: d.color,
     }));
-    const nextObsSetSelection = obsSetSelection.map(d => (
+    const nextObsSetSelection = (obsSetSelection || []).map(d => (
       tryRenamePath(targetPath, d, nextNamePath)
     ));
     const nextObsSetExpansion = prevObsSetExpansion.map(d => (
@@ -430,19 +439,23 @@ export function ObsSetsManagerSubscriber(props: { theme: string; coordinationSco
   // we need to check whether the potential new name conflicts
   // with any existing cell set node names.
   // If there are conflicts, we want to disable the "Save" button.
-  const onNodeCheckNewName = useCallback((targetPath, name) => {
+  const onNodeCheckNewName = useCallback((targetPath: string[], name: string) => {
     const nextNamePath = [...targetPath];
     nextNamePath.pop();
     nextNamePath.push(name);
     const hasConflicts = (
       !isEqual(targetPath, nextNamePath)
-      && treeFindNodeByNamePath(additionalObsSets, nextNamePath)
+      && additionalObsSets !== null
+      && treeFindNodeByNamePath(additionalObsSets, nextNamePath) !== null
     );
     return hasConflicts;
   }, [additionalObsSets]);
 
   // The user wants to delete a cell set node, and has confirmed their choice.
-  const onNodeRemove = useCallback((targetPath) => {
+  const onNodeRemove = useCallback((targetPath: string[]) => {
+    if (!additionalObsSets) {
+      return;
+    }
     const prevObsSetExpansion = obsSetExpansion || [];
     // Recursively check whether each node path
     // matches the path of the node to delete.
@@ -450,12 +463,14 @@ export function ObsSetsManagerSubscriber(props: { theme: string; coordinationSco
     // .filter(Boolean) to eliminate any null array elements.
     const nextAdditionalObsSets = {
       ...additionalObsSets,
-      tree: additionalObsSets.tree.map(lzn => filterNode(lzn, [], targetPath)).filter(Boolean),
+      tree: additionalObsSets.tree.map(lzn => filterNode(lzn, [], targetPath)).filter(isNonLeaf),
     };
     // Delete state for all paths that have this node
     // path as a prefix (i.e. delete all descendents).
-    const nextObsSetColor = obsSetColor.filter(d => !isEqualOrPrefix(targetPath, d.path));
-    const nextObsSetSelection = obsSetSelection.filter(d => !isEqualOrPrefix(targetPath, d));
+    const nextObsSetColor = (obsSetColor || []).filter(d => !isEqualOrPrefix(targetPath, d.path));
+    const nextObsSetSelection = (obsSetSelection || []).filter(
+      d => !isEqualOrPrefix(targetPath, d),
+    );
     const nextObsSetExpansion = prevObsSetExpansion.filter(d => !isEqualOrPrefix(targetPath, d));
     setAdditionalObsSets(nextAdditionalObsSets);
     setObsSetColor(nextObsSetColor);
@@ -468,14 +483,14 @@ export function ObsSetsManagerSubscriber(props: { theme: string; coordinationSco
 
   // The user wants to view (i.e. select) a particular node,
   // or its expanded descendents.
-  const onNodeView = useCallback((targetPath) => {
+  const onNodeView = useCallback((targetPath: string[]) => {
     // If parent node is clicked, and if it is expanded,
     // then select the expanded descendent nodes.
-    const setsToView = [];
+    const setsToView: string[][] = [];
     // Recursively determine which descendent nodes are currently expanded.
-    function viewNode(node, nodePath) {
+    function viewNode(node: SetsTreeNode | null, nodePath: string[]) {
       if (obsSetExpansion?.find(expandedPath => isEqual(nodePath, expandedPath))) {
-        if (node.children) {
+        if (node?.children) {
           node.children.forEach((c) => {
             viewNode(c, [...nodePath, c.name]);
           });
@@ -510,7 +525,7 @@ export function ObsSetsManagerSubscriber(props: { theme: string; coordinationSco
   // The user wants to create a new node corresponding to
   // the union of the selected sets.
   const onUnion = useCallback(() => {
-    const newSet = treeToUnion(mergedObsSets, obsSetSelection);
+    const newSet = treeToUnion(mergedObsSets, obsSetSelection || []);
     setObsSelection(
       newSet, additionalObsSets, obsSetColor,
       setObsSetSelection, setAdditionalObsSets, setObsSetColor,
@@ -524,7 +539,7 @@ export function ObsSetsManagerSubscriber(props: { theme: string; coordinationSco
   // The user wants to create a new node corresponding to
   // the intersection of the selected sets.
   const onIntersection = useCallback(() => {
-    const newSet = treeToIntersection(mergedObsSets, obsSetSelection);
+    const newSet = treeToIntersection(mergedObsSets, obsSetSelection || []);
     setObsSelection(
       newSet, additionalObsSets, obsSetColor,
       setObsSetSelection, setAdditionalObsSets, setObsSetColor,
@@ -538,7 +553,7 @@ export function ObsSetsManagerSubscriber(props: { theme: string; coordinationSco
   // The user wants to create a new node corresponding to
   // the complement of the selected sets.
   const onComplement = useCallback(() => {
-    const newSet = treeToComplement(mergedObsSets, obsSetSelection, allCellIds);
+    const newSet = treeToComplement(mergedObsSets, obsSetSelection || [], allCellIds);
     setObsSelection(
       newSet, additionalObsSets, obsSetColor,
       setObsSetSelection, setAdditionalObsSets, setObsSetColor,
@@ -552,7 +567,7 @@ export function ObsSetsManagerSubscriber(props: { theme: string; coordinationSco
 
   // The user wants to import a cell set hierarchy,
   // probably from a CSV or JSON file.
-  const onImportTree = useCallback((treeToImport) => {
+  const onImportTree = useCallback((treeToImport: SetsTree) => {
     // Check for any naming conflicts with the current sets
     // (both user-defined and dataset-defined) before importing.
     const hasConflict = treesConflict(mergedObsSets, treeToImport);
@@ -564,19 +579,16 @@ export function ObsSetsManagerSubscriber(props: { theme: string; coordinationSco
           ...treeToImport.tree,
         ],
       });
-      // Automatically initialize set colors for the imported sets.
-      const importAutoSetColors = initializeCellSetColor(treeToImport, obsSetColor);
-      setObsSetColor([
-        ...obsSetColor,
-        ...importAutoSetColors,
-      ]);
+      // Automatically initialize set colors for the imported sets
+      // (this keeps the previous colors).
+      setObsSetColor(initializeCellSetColor(treeToImport, obsSetColor));
     }
   }, [additionalObsSets, obsSetColor, mergedObsSets, setAdditionalObsSets,
     setObsSetColor,
   ]);
 
   // The user wants to download a particular hierarchy to a JSON file.
-  const onExportLevelZeroNodeJSON = useCallback((nodePath) => {
+  const onExportLevelZeroNodeJSON = useCallback((nodePath: string[]) => {
     const {
       treeToExport, nodeName,
     } = treeExportLevelZeroNode(mergedObsSets, nodePath, SETS_DATATYPE_OBS, obsSetColor, theme);
@@ -587,7 +599,7 @@ export function ObsSetsManagerSubscriber(props: { theme: string; coordinationSco
   }, [obsSetColor, mergedObsSets, theme]);
 
   // The user wants to download a particular hierarchy to a CSV file.
-  const onExportLevelZeroNodeTabular = useCallback((nodePath) => {
+  const onExportLevelZeroNodeTabular = useCallback((nodePath: string[]) => {
     const {
       treeToExport, nodeName,
     } = treeExportLevelZeroNode(mergedObsSets, nodePath, SETS_DATATYPE_OBS, obsSetColor, theme);
@@ -598,12 +610,11 @@ export function ObsSetsManagerSubscriber(props: { theme: string; coordinationSco
   }, [obsSetColor, mergedObsSets, theme]);
 
   // The user wants to download a particular set to a JSON file.
-  const onExportSetJSON = useCallback((nodePath) => {
+  const onExportSetJSON = useCallback((nodePath: string[]) => {
     const { setToExport, nodeName } = treeExportSet(mergedObsSets, nodePath);
     downloadForUser(
       handleExportJSON(setToExport),
       `${nodeName}_${packageJson.name}-${SETS_DATATYPE_OBS}-set.${FILE_EXTENSION_JSON}`,
-      FILE_EXTENSION_JSON,
     );
   }, [mergedObsSets]);
 
@@ -637,9 +648,9 @@ export function ObsSetsManagerSubscriber(props: { theme: string; coordinationSco
       onUnion={onUnion}
       onIntersection={onIntersection}
       onComplement={onComplement}
-      hasCheckedSetsToUnion={obsSetSelection?.length > 1}
-      hasCheckedSetsToIntersect={obsSetSelection?.length > 1}
-      hasCheckedSetsToComplement={obsSetSelection?.length > 0}
+      hasCheckedSetsToUnion={(obsSetSelection?.length ?? 0) > 1}
+      hasCheckedSetsToIntersect={(obsSetSelection?.length ?? 0) > 1}
+      hasCheckedSetsToComplement={(obsSetSelection?.length ?? 0) > 0}
       theme={theme}
     />
   ), [additionalObsSets, obsColorEncoding, obsSetColor, obsSetExpansion, obsSetSelection,
@@ -660,7 +671,6 @@ export function ObsSetsManagerSubscriber(props: { theme: string; coordinationSco
       downloadButtonVisible={downloadButtonVisible}
       removeGridComponent={removeGridComponent}
       urls={urls}
-      theme={theme}
       isReady={isReady}
       helpText={helpText}
       errors={errors}

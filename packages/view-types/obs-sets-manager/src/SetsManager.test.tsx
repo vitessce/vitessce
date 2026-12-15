@@ -1,13 +1,16 @@
 import React from 'react';
+import type { ComponentProps } from 'react';
 import { describe, it, expect, vi } from 'vitest';
 import {
   render, screen, fireEvent, createEvent, within,
 } from '@testing-library/react';
+import type { SetColor, SetsTree } from '@vitessce/types';
 import SetsManager from './SetsManager.js';
 
 vi.mock('@vitessce/vit-s', () => ({ useVitessceContainer: () => () => null }));
 
-const sets = {
+const sets: SetsTree = {
+  version: '0.1.3',
   tree: [{
     name: 'Cell Type',
     children: [
@@ -16,7 +19,8 @@ const sets = {
     ],
   }],
 };
-const additionalSets = {
+const additionalSets: SetsTree = {
+  version: '0.1.3',
   tree: [{
     name: 'My Selections',
     children: [
@@ -27,9 +31,11 @@ const additionalSets = {
 };
 
 // The same array in every render, as the coordination value would be.
-const setColor = [];
+const setColor: SetColor[] = [];
 
-function renderManager(props = {}) {
+type SetsManagerProps = ComponentProps<typeof SetsManager>;
+
+function renderManager(props: Partial<SetsManagerProps> = {}) {
   const callbacks = {
     onCheckNode: vi.fn(),
     onCheckGroup: vi.fn(),
@@ -37,8 +43,21 @@ function renderManager(props = {}) {
     onExpandNode: vi.fn(),
     onDropNode: vi.fn(),
     onNodeView: vi.fn(),
+    onError: vi.fn(),
+    onNodeSetColor: vi.fn(),
+    onNodeSetName: vi.fn(),
+    onNodeCheckNewName: vi.fn(() => false),
+    onNodeRemove: vi.fn(),
+    onImportTree: vi.fn(),
+    onCreateLevelZeroNode: vi.fn(),
+    onExportLevelZeroNodeJSON: vi.fn(),
+    onExportLevelZeroNodeTabular: vi.fn(),
+    onExportSetJSON: vi.fn(),
+    onUnion: vi.fn(),
+    onIntersection: vi.fn(),
+    onComplement: vi.fn(),
   };
-  const renderWithProps = renderFunc => newProps => renderFunc(
+  const ui = (newProps: Partial<SetsManagerProps>) => (
     <SetsManager
       sets={sets}
       additionalSets={additionalSets}
@@ -49,38 +68,60 @@ function renderManager(props = {}) {
       hasColorEncoding
       datatype="cell"
       theme="light"
+      hasCheckedSetsToUnion={false}
+      hasCheckedSetsToIntersect={false}
+      hasCheckedSetsToComplement={false}
       {...callbacks}
       {...newProps}
-    />,
+    />
   );
-  const { rerender } = renderWithProps(render)(props);
-  return { ...callbacks, rerender: renderWithProps(rerender) };
+  const { rerender } = render(ui(props));
+  return {
+    ...callbacks,
+    rerender: (newProps: Partial<SetsManagerProps>) => rerender(ui(newProps)),
+  };
 }
 
 // jsdom has no DragEvent, so set the pointer position on a generic event.
-function drag(type, element, clientY = 0) {
+function drag(
+  type: 'dragStart' | 'dragOver' | 'dragEnd' | 'drop', element: HTMLElement, clientY = 0,
+) {
   const event = createEvent[type](element, { dataTransfer: { setData: vi.fn() } });
   Object.defineProperty(event, 'clientY', { value: clientY });
   fireEvent(element, event);
 }
 
-const row = name => screen.getByRole('button', { name }).closest('.MuiTreeItem-content');
+function row(name: string) {
+  const element = screen.getByRole('button', { name }).closest<HTMLElement>('.MuiTreeItem-content');
+  if (!element) throw new Error(`No row for ${name}`);
+  return element;
+}
+
+const checkbox = (name: string) => screen.getByRole<HTMLInputElement>('checkbox', { name });
+const iconContainer = (name: string) => {
+  const element = row(name).querySelector('.MuiTreeItem-iconContainer');
+  if (!element) throw new Error(`No icon container for ${name}`);
+  return element;
+};
 
 describe('SetsManager.js', () => {
   it('shows checked state, counts, and expansion from the coordination values', () => {
     renderManager();
-    expect(screen.getByRole('checkbox', { name: 'Uncheck T cell' }).checked).toBe(true);
-    expect(screen.getByRole('checkbox', { name: 'Check B cell' }).checked).toBe(false);
-    expect(screen.getByRole('checkbox', { name: 'Check Cell Type' }).dataset.indeterminate).toEqual('true');
+    expect(checkbox('Uncheck T cell').checked).toBe(true);
+    expect(checkbox('Check B cell').checked).toBe(false);
+    expect(checkbox('Check Cell Type').dataset.indeterminate).toEqual('true');
     expect(within(row('T cell')).getByText('2')).toBeTruthy();
     expect(within(row('B cell')).getByText('1')).toBeTruthy();
-    expect(row('Cell Type').closest('[role="treeitem"]').getAttribute('aria-expanded')).toEqual('true');
+    expect(row('Cell Type').closest('[role="treeitem"]')?.getAttribute('aria-expanded')).toEqual('true');
   });
 
   it('also has a shortened count for narrow views, with the full count on hover', () => {
-    const bigSet = Array.from({ length: 2976 }, (_, i) => [`cell-${i}`, null]);
+    const bigSet = Array.from({ length: 2976 }, (_, i): [string, null] => [`cell-${i}`, null]);
     renderManager({
-      additionalSets: { tree: [{ name: 'Big', children: [{ name: 'Many', set: bigSet }] }] },
+      additionalSets: {
+        version: '0.1.3',
+        tree: [{ name: 'Big', children: [{ name: 'Many', set: bigSet }] }],
+      },
       setExpansion: [['Big']],
     });
     expect(within(row('Many')).getByText('2,976')).toBeTruthy();
@@ -125,8 +166,7 @@ describe('SetsManager.js', () => {
 
   it('calls onExpandNode with the item id when a hierarchy is collapsed', () => {
     const { onExpandNode } = renderManager();
-    const iconContainer = row('Cell Type').querySelector('.MuiTreeItem-iconContainer');
-    fireEvent.click(iconContainer);
+    fireEvent.click(iconContainer('Cell Type'));
     // Like rc-tree, each tree (data and user-defined sets) reports its own expanded keys.
     expect(onExpandNode).toHaveBeenLastCalledWith([], 'Cell Type', false);
   });
@@ -135,13 +175,13 @@ describe('SetsManager.js', () => {
     const { rerender } = renderManager({ setExpansion: [] });
     rerender({ setExpansion: [], setSelection: [['Cell Type', 'B cell']] });
     rerender({ setExpansion: [['Cell Type']], setSelection: [['Cell Type', 'B cell']] });
-    expect(screen.getByRole('checkbox', { name: 'Uncheck B cell' }).checked).toBe(true);
-    expect(screen.getByRole('checkbox', { name: 'Check T cell' }).checked).toBe(false);
+    expect(checkbox('Uncheck B cell').checked).toBe(true);
+    expect(checkbox('Check T cell').checked).toBe(false);
   });
 
   it('does not expand or collapse when expandable is false', () => {
     const { onExpandNode } = renderManager({ expandable: false });
-    fireEvent.click(row('Cell Type').querySelector('.MuiTreeItem-iconContainer'));
+    fireEvent.click(iconContainer('Cell Type'));
     expect(onExpandNode).not.toHaveBeenCalled();
   });
 
@@ -176,7 +216,7 @@ describe('SetsManager.js', () => {
     const { onDropNode } = renderManager();
     const dragged = row('Selection 2');
     const target = row('Selection 1');
-    target.getBoundingClientRect = () => ({ top: 100, bottom: 132, height: 32 });
+    target.getBoundingClientRect = () => new DOMRect(0, 100, 0, 32);
     drag('dragStart', dragged);
     // Top quarter of the first sibling: before index 0, so -1 + 0.
     drag('dragOver', target, 101);

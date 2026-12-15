@@ -1,8 +1,10 @@
 import React, { useState } from 'react';
+import type { ReactNode } from 'react';
 import { makeStyles, MenuItem, MoreVert as MoreVertIcon } from '@vitessce/styles';
 import { PopperMenu } from '@vitessce/vit-s';
 import { useSpanStyles } from './styles.js';
 import ColorPalette from './ColorPalette.js';
+import type { ChannelControllerProps } from './types.js';
 
 const useStyles = makeStyles()(() => ({
   menuButton: {
@@ -17,7 +19,7 @@ const useStyles = makeStyles()(() => ({
   },
 }));
 
-function MuiSpan(props) {
+function MuiSpan(props: { children: ReactNode }) {
   const { children } = props;
   const { classes } = useSpanStyles();
   return <span className={classes.span}>{children}</span>;
@@ -29,12 +31,14 @@ function MuiSpan(props) {
  * @prop handleChannelRemove Callback for channel removal.
  * @prop handleIQRUpdate Callback for IQR slider update.
  */
-function ChannelOptions({ handlePropertyChange, handleChannelRemove, handleIQRUpdate }) {
+function ChannelOptions({ handlePropertyChange, handleChannelRemove, handleIQRUpdate }: Pick<
+  ChannelControllerProps, 'handlePropertyChange' | 'handleChannelRemove' | 'handleIQRUpdate'
+>) {
   const [open, setOpen] = useState(false);
 
   const { classes } = useStyles();
 
-  const handleColorSelect = (color) => {
+  const handleColorSelect = (color: number[]) => {
     handlePropertyChange('color', color);
   };
 

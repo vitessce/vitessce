@@ -18,6 +18,12 @@ export function ChannelSelectionDropdown({
   channelOptions,
   selectionIndex,
   channelsSortOrder,
+}: {
+  handleChange: (channelIndex: number) => void;
+  disabled?: boolean;
+  channelOptions: string[];
+  selectionIndex: number;
+  channelsSortOrder: string;
 }) {
   const { classes } = useSelectStyles();
   const sortedOptions = useMemo(
@@ -49,6 +55,11 @@ export function ChannelSelectionDropdown({
  */
 export function ChannelVisibilityCheckbox({
   color, checked, toggle, disabled,
+}: {
+  color?: string;
+  checked: boolean;
+  toggle: () => void;
+  disabled?: boolean;
 }) {
   return (
     <Checkbox
@@ -56,7 +67,7 @@ export function ChannelVisibilityCheckbox({
       checked={checked}
       disabled={disabled}
       sx={{ paddingLeft: 0 }}
-      style={{ color, '&$checked': { color } }}
+      style={{ color }}
       slotProps={{
         input: { 'aria-label': 'Toggle on or off a channel' },
       }}

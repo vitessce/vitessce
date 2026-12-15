@@ -1,4 +1,5 @@
 import React from 'react';
+import type { ReactNode } from 'react';
 import { makeStyles } from '@vitessce/styles';
 import Tooltip from './Tooltip.js';
 
@@ -24,7 +25,15 @@ const useStyles = makeStyles()(theme => ({
  * @param props.parentHeight The height of the parent plot container element.
  * @param props.children The tooltip contents as a react component.
  */
-export default function Tooltip2D(props: { parentUuid: string; sourceUuid: string; x: number; y: number; parentWidth: number; parentHeight: number; children: React.Component; }) {
+export default function Tooltip2D(props: {
+  parentUuid: string;
+  sourceUuid: string;
+  x: number;
+  y: number;
+  parentWidth: number;
+  parentHeight: number;
+  children?: ReactNode;
+}) {
   const {
     parentUuid,
     sourceUuid,

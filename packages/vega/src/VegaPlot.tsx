@@ -2,6 +2,10 @@ import React, { useEffect, useMemo, useRef } from 'react';
 import { useVegaEmbed } from 'react-vega';
 import { Handler } from 'vega-tooltip';
 import * as vegaImport from 'vega';
+import type {
+  Item, SignalListenerHandler, Spec, View,
+} from 'vega';
+import type { EmbedOptions, VisualizationSpec } from 'vega-embed';
 import { useTooltipStyles } from '@vitessce/tooltip';
 import { getInterpolateFunction } from '@vitessce/legend';
 import { DATASET_NAME, renderTooltipContents } from './utils.js';
@@ -11,16 +15,24 @@ import { VegaGlobalStyles } from './styles.js';
 // Reference: https://vega.github.io/vega/docs/schemes/
 vegaImport.scheme('jet', getInterpolateFunction('jet'));
 
-function isVega(spec) {
+function isVega(spec: VisualizationSpec): spec is Spec {
   return spec.$schema?.startsWith('https://vega.github.io/schema/vega/') ?? false;
 }
+
+type VegaEmbedPlotProps = {
+  spec: VisualizationSpec;
+  options: EmbedOptions;
+  data: unknown[];
+  signalListeners?: Record<string, SignalListenerHandler>;
+  onNewView?: (view: View) => void;
+};
 
 /**
  * Embeds the spec, and keeps the embedded view's data and signal listeners up to date.
  * Only mounted once there is data, since the view is only created when the container
  * element exists and is re-created when the spec or options change.
  */
-function VegaEmbedPlot(props) {
+function VegaEmbedPlot(props: VegaEmbedPlotProps) {
   const {
     spec,
     options,
@@ -28,7 +40,7 @@ function VegaEmbedPlot(props) {
     signalListeners,
     onNewView,
   } = props;
-  const ref = useRef(null);
+  const ref = useRef<HTMLDivElement>(null);
   const view = useVegaEmbed({ ref, spec, options })?.view;
 
   useEffect(() => {
@@ -60,13 +72,23 @@ function VegaEmbedPlot(props) {
   return <div ref={ref} />;
 }
 
+export type VegaPlotProps = {
+  /** A vega or vega-lite spec, without the data. */
+  spec: VisualizationSpec;
+  /** The plot data as an array of objects. */
+  data: unknown[] | null | undefined;
+  /** Returns the tooltip rows for a hovered item. Optional. */
+  getTooltipText?: (item: Item<unknown>) => Record<string, unknown>;
+  /** Vega signal listeners. Optional. */
+  signalListeners?: Record<string, SignalListenerHandler>;
+  renderer?: EmbedOptions['renderer'];
+  onNewView?: (view: View) => void;
+};
+
 /**
  * A wrapper around vega-embed (via react-vega).
- * @param spec A vega or vega-lite spec.
- * @param data The plot data as an array of objects.
- * @param signalListeners Vega signal listeners. Optional.
  */
-export function VegaPlot(props: Record<string, unknown>) {
+export function VegaPlot(props: VegaPlotProps) {
   const {
     spec: partialSpec,
     data,
@@ -86,7 +108,9 @@ export function VegaPlot(props: Record<string, unknown>) {
         offsetX: 10,
         offsetY: 10,
         // Use table element to match packages/tooltip/TooltipContent implementation.
-        formatTooltip: (tooltipText, sanitize) => `
+        formatTooltip: (
+          tooltipText: Record<string, unknown>, sanitize: (value: unknown) => string,
+        ) => `
           <div class="${tooltipClasses.tooltipContent}">
             ${renderTooltipContents(tooltipText, sanitize)}
           </div>
@@ -94,13 +118,14 @@ export function VegaPlot(props: Record<string, unknown>) {
       };
 
       const handlerInstance = new Handler(tooltipConfig);
+      // The handler function is bound to its Handler instance in the constructor.
       const originalCall = handlerInstance.call;
       handlerInstance.call = (handler, event, item, value) => {
         if (item && item.datum && value) {
           const tooltipText = getTooltipText(item);
-          originalCall.call(this, handler, event, item, tooltipText);
+          originalCall(handler, event, item, tooltipText);
         } else {
-          originalCall.call(this, handler, event, item, value);
+          originalCall(handler, event, item, value);
         }
       };
       return handlerInstance.call;
@@ -108,19 +133,22 @@ export function VegaPlot(props: Record<string, unknown>) {
     return false;
   }, [getTooltipText, tooltipClasses.tooltipContent]);
 
-  const spec = useMemo(() => ({
-    ...partialSpec,
-    data: (isVega(partialSpec)
-      ? [
+  const spec = useMemo((): VisualizationSpec => (isVega(partialSpec)
+    ? {
+      ...partialSpec,
+      data: [
         { name: DATASET_NAME },
-        ...partialSpec.data,
-      ]
-      : { name: DATASET_NAME }
-    ),
-  }), [partialSpec]);
+        ...(partialSpec.data ?? []),
+      ],
+    }
+    : {
+      ...partialSpec,
+      data: { name: DATASET_NAME },
+    }
+  ), [partialSpec]);
 
   // Options for vega-embed. The scale factor applies to exported images.
-  const options = useMemo(() => ({
+  const options = useMemo((): EmbedOptions => ({
     renderer,
     tooltip: tooltipHandler,
     scaleFactor: 3,
@@ -139,7 +167,10 @@ export function VegaPlot(props: Record<string, unknown>) {
           // We need to force a re-render when the spec
           // is the same except for changed width/height
           // (to support responsive plots).
-          key={JSON.stringify({ width: spec.width, height: spec.height })}
+          key={JSON.stringify({
+            width: 'width' in spec ? spec.width : undefined,
+            height: 'height' in spec ? spec.height : undefined,
+          })}
         />
       </>
     ) : null

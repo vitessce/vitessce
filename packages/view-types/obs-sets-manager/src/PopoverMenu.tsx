@@ -1,9 +1,20 @@
 import React, { useState, useEffect } from 'react';
 import { TwitterPicker } from 'react-color-with-lodash';
+import type { ColorResult } from 'react-color-with-lodash';
 import { colorArrayToString, callbackOnKeyPress } from '@vitessce/sets-utils';
 import { PALETTE } from '@vitessce/utils';
 import Popover from './Popover.js';
+import type { HelpTooltipProps } from './HelpTooltip.js';
 import { useHelpTooltipStyles } from './styles.js';
+
+/** A button of a popover menu. */
+export type MenuItem = {
+  title: string;
+  subtitle?: string;
+  handler: () => void;
+  handlerKey: string;
+  confirm?: boolean;
+};
 
 /**
  * Wrapper around a button element that supports asking for confirmation.
@@ -19,7 +30,7 @@ import { useHelpTooltipStyles } from './styles.js';
  * @param props.visible The visibility state from the parent popover,
  * so that on visibility change, the button can clear its confirmation state.
  */
-function PopoverMenuListButton(props: { title: string; subtitle: string; onClick: ((...args: unknown[]) => unknown); handler: ((...args: unknown[]) => unknown); handlerKey: string; confirm: boolean; visible: boolean; }) {
+function PopoverMenuListButton(props: MenuItem & { onClick: () => void; visible: boolean }) {
   const {
     title, subtitle, onClick, handler, handlerKey, confirm,
     visible,
@@ -71,7 +82,17 @@ function PopoverMenuListButton(props: { title: string; subtitle: string; onClick
  * @param props.visible The visibility state from the parent popover,
  * so that on visibility change, buttons can clear confirmation states.
  */
-function PopoverMenuList(props: { menuConfig: Record<string, unknown>[]; onClick: ((...args: unknown[]) => unknown); color: number[]; palette: string; setColor: boolean; visible: boolean; }) {
+type ColorProps = {
+  color?: number[] | null;
+  palette?: number[][] | null;
+  setColor?: ((color: number[]) => void) | null;
+};
+
+function PopoverMenuList(props: ColorProps & {
+  menuConfig: MenuItem[];
+  onClick: () => void;
+  visible: boolean;
+}) {
   const {
     menuConfig,
     onClick,
@@ -81,7 +102,7 @@ function PopoverMenuList(props: { menuConfig: Record<string, unknown>[]; onClick
     visible,
   } = props;
 
-  function handleColorChange({ rgb }) {
+  function handleColorChange({ rgb }: ColorResult) {
     if (rgb && setColor) {
       setColor([rgb.r, rgb.g, rgb.b]);
     }
@@ -108,7 +129,7 @@ function PopoverMenuList(props: { menuConfig: Record<string, unknown>[]; onClick
       )}
       <ul className={classes.popoverMenuList}>
         {menuConfig.map(item => (
-          <li key={item.title + item.subtitle}>
+          <li key={item.title + (item.subtitle ?? '')}>
             <PopoverMenuListButton
               {...item}
               onClick={onClick}
@@ -134,7 +155,11 @@ function PopoverMenuList(props: { menuConfig: Record<string, unknown>[]; onClick
  * @param props.children Children to render,
  * which will trigger the popover on click.
  */
-export default function PopoverMenu(props: { menuConfig: Record<string, unknown>[]; }) {
+export default function PopoverMenu(props: ColorProps & {
+  menuConfig: MenuItem[];
+  placement?: HelpTooltipProps['placement'];
+  children: HelpTooltipProps['children'];
+}) {
   const {
     menuConfig, placement, children,
     color = null, setColor = null, palette = null,

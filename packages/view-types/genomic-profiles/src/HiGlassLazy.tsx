@@ -8,7 +8,9 @@ import {
   useCoordination,
   useCoordinationScopes,
 } from '@vitessce/vit-s';
+import type { ViewProps } from '@vitessce/vit-s';
 import { COMPONENT_COORDINATION_TYPES } from '@vitessce/constants-internal';
+import type { HiGlassComponent } from 'higlass';
 import { useStyles } from './styles.js';
 
 // Register the zarr-multivec plugin data fetcher.
@@ -32,11 +34,20 @@ const LazyHiGlassComponent = React.lazy(async () => {
 const HG_SIZE = 800;
 
 // eslint-disable-next-line react-refresh/only-export-components
-export function setStoreRootForHiGlass(url, storeRoot) {
+export function setStoreRootForHiGlass(url: string, storeRoot: unknown) {
   // Store the storeRoot on the global to make it available to the HiGlass data fetcher.
   // Reference: https://github.com/higlass/higlass-zarr-datafetchers/blob/e6c29457d8617d85c8a2d61fb3fda79679d16898/src/ZarrMultivecDataFetcher.js#L68
   ZarrMultivecDataFetcher.urlToStoreRoot[url] = storeRoot;
 }
+
+type HiGlassLazyProps = {
+  coordinationScopes: ViewProps['coordinationScopes'];
+  theme: string | undefined;
+  hgViewConfig: Record<string, unknown>;
+  hgOptions?: Record<string, unknown>;
+  genomeSize?: number;
+  height: number | undefined;
+};
 
 /**
    * A wrapper around HiGlass (http://higlass.io/).
@@ -49,14 +60,14 @@ export function setStoreRootForHiGlass(url, storeRoot) {
    * to pass to the TitleInfo component.
    * @prop onReady A callback function to signal that the component is ready.
    */
-export default function HiGlassLazy(props) {
+export default function HiGlassLazy(props: HiGlassLazyProps) {
   const {
     coordinationScopes: coordinationScopesRaw,
     theme,
     hgViewConfig: hgViewConfigProp,
     hgOptions: hgOptionsProp,
     genomeSize = 3100000000,
-    height,
+    height: heightProp,
   } = props;
 
   const coordinationScopes = useCoordinationScopes(coordinationScopesRaw);
@@ -74,10 +85,12 @@ export default function HiGlassLazy(props) {
     setGenomicTargetY,
   }] = useCoordination(COMPONENT_COORDINATION_TYPES.higlass, coordinationScopes);
 
-  // eslint-disable-next-line no-unused-vars
-  const [width, computedHeight, containerRef] = useGridItemSize();
-  const [hgInstance, setHgInstance] = useState();
-  const isActiveRef = useRef();
+  const [measuredWidth, , containerRef] = useGridItemSize();
+  // Until the sizes are measured, assume the size used for zoom normalization.
+  const width = measuredWidth ?? HG_SIZE;
+  const height = heightProp ?? HG_SIZE;
+  const [hgInstance, setHgInstance] = useState<HiGlassComponent | null>(null);
+  const isActiveRef = useRef(false);
 
   const hgOptions = useMemo(() => ({
     bounded: true,
@@ -144,19 +157,22 @@ export default function HiGlassLazy(props) {
       isActiveRef.current = false;
     };
     const container = containerRef.current;
+    if (!container) {
+      return undefined;
+    }
     container.addEventListener('mouseenter', handleMouseEnter);
     container.addEventListener('mouseleave', handleMouseLeave);
     return () => {
       container.removeEventListener('mouseenter', handleMouseEnter);
-      container.removeEventListener('mouseenter', handleMouseLeave);
+      container.removeEventListener('mouseleave', handleMouseLeave);
     };
   }, [containerRef]);
 
   useEffect(() => {
     if (!hgInstance) {
-      return () => {};
+      return undefined;
     }
-    hgInstance.api.on('viewConfig', (viewConfigString) => {
+    const onViewConfig = (viewConfigString: string) => {
       // Only set if the user mouse is over this component ("is active").
       // Otherwise, this could be an initial on viewConfig change callback from a sibling,
       // which will cause an infinite loop.
@@ -179,8 +195,11 @@ export default function HiGlassLazy(props) {
       setGenomicZoomY(nextGenomicZoomY);
       setGenomicTargetX(nextGenomicTargetX);
       setGenomicTargetY(nextGenomicTargetY);
-    });
-    return () => hgInstance.api.off('viewConfig');
+    };
+    // HiGlass does not use the view and callback IDs for viewConfig listeners,
+    // and removes a viewConfig listener by its function.
+    hgInstance.api.on('viewConfig', onViewConfig, 'main', undefined);
+    return () => hgInstance.api.off('viewConfig', onViewConfig, 'main');
   }, [hgInstance, genomeSize, width, height, setGenomicZoomX, setGenomicZoomY,
     setGenomicTargetX, setGenomicTargetY]);
 

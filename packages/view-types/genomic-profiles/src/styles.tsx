@@ -55,7 +55,7 @@ const higlassGlobalStyles = {
   },
 };
 
-export function HiglassGlobalStyles(props) {
+export function HiglassGlobalStyles(props: { classes: { higlassWrapper: string } }) {
   const { classes } = props;
   return (
     <ScopedGlobalStyles

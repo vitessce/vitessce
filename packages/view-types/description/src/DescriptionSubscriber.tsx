@@ -6,26 +6,42 @@ import {
   useDescription, useImageData,
   useCoordinationScopes,
 } from '@vitessce/vit-s';
+import type { ViewProps } from '@vitessce/vit-s';
 import { ViewType, COMPONENT_COORDINATION_TYPES, ViewHelpMapping } from '@vitessce/constants-internal';
 import Description from './Description.js';
+import type { ImageLayerMetadata } from './Description.js';
+
+/** The image data of the legacy raster loaders, such as raster.json and image.ome-zarr. */
+type LegacyImageData = {
+  image?: {
+    loaders?: { metadata: { format?: () => Record<string, string | number> } }[];
+    meta?: { name: string }[];
+  } | null;
+};
+
+type DescriptionSubscriberProps = ViewProps & {
+  description?: string;
+  descriptionType?: string;
+  title?: string;
+  closeButtonVisible?: boolean;
+  helpText?: string;
+};
 
 /**
  * A subscriber component for a text description component.
  * Also renders a table containing image metadata.
- * @param props.theme The current theme name.
  * @param props.coordinationScopes The mapping from coordination types to coordination
  * scopes.
  * @param props.removeGridComponent The callback function to pass to TitleInfo,
  * to call when the component has been removed from the grid.
  * @param props.title The component title.
  */
-export function DescriptionSubscriber(props: { theme: string; coordinationScopes: Record<string, unknown>; removeGridComponent: ((...args: unknown[]) => unknown); title: string; }) {
+export function DescriptionSubscriber(props: DescriptionSubscriberProps) {
   const {
     coordinationScopes: coordinationScopesRaw,
     description: descriptionOverride,
     descriptionType,
     removeGridComponent,
-    theme,
     title = 'Description',
     closeButtonVisible,
     helpText = ViewHelpMapping.DESCRIPTION,
@@ -43,20 +59,21 @@ export function DescriptionSubscriber(props: { theme: string; coordinationScopes
 
   // Get data from loaders using the data hooks.
   const [description] = useDescription(loaders, dataset);
-  // eslint-disable-next-line no-unused-vars
-  const [{ image }, imageStatus, imageUrls, imageError] = useImageData(
+  const [imageData, imageStatus, , imageError] = useImageData(
     loaders, dataset, false, {}, {},
     {}, // TODO: which properties to match on. Revisit after #830.
   );
   const errors = [
     imageError,
   ];
+  // This view reads the image data of the legacy raster loaders.
+  const { image } = (imageData ?? {}) as LegacyImageData;
   const { loaders: imageLayerLoaders = [], meta: imageLayerMeta = [] } = image || {};
 
   const isReady = useReady([imageStatus]);
 
   const metadata = useMemo(() => {
-    const result = new Map();
+    const result = new Map<string, ImageLayerMetadata>();
     if (rasterLayers && rasterLayers.length > 0 && imageLayerMeta && imageLayerLoaders) {
       rasterLayers.forEach((layer) => {
         if (imageLayerMeta[layer.index]) {
@@ -78,7 +95,6 @@ export function DescriptionSubscriber(props: { theme: string; coordinationScopes
       closeButtonVisible={closeButtonVisible}
       removeGridComponent={removeGridComponent}
       isScroll
-      theme={theme}
       isReady={isReady}
       helpText={helpText}
       errors={errors}

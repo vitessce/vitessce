@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { makeStyles, MenuItem, Add as AddIcon } from '@vitessce/styles';
 import { PopperMenu } from '@vitessce/vit-s';
+import type { RasterLayerMeta } from '@vitessce/spatial-utils';
 
 const useStyles = makeStyles()(() => ({
   addButton: {
@@ -19,13 +20,16 @@ function ImageAddIcon() {
   );
 }
 
-function ImageAddButton({ imageOptions, handleImageAdd }) {
+function ImageAddButton({ imageOptions, handleImageAdd }: {
+  imageOptions: RasterLayerMeta[] | null | undefined;
+  handleImageAdd: (index: number) => void;
+}) {
   const [open, setOpen] = useState(false);
   const { classes } = useStyles();
 
-  const handleAdd = (imgData) => {
+  const handleAdd = (index: number) => {
     setOpen(prev => !prev);
-    handleImageAdd(imgData);
+    handleImageAdd(index);
   };
 
   if (!imageOptions) return null;

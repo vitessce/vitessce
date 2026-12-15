@@ -14,7 +14,9 @@ export const CHANNELS_SORT_ORDER_OPTIONS = [
    * @param channelNames The channel names, in original order.
    * @param channelsSortOrder Either 'original' or 'alphabetical'.
    */
-export function getSortedChannelOptions(channelNames: string[], channelsSortOrder: string): { channelName: string; channelIndex: number; }[] {
+export function getSortedChannelOptions(
+  channelNames: string[], channelsSortOrder: string,
+): { channelName: string; channelIndex: number }[] {
   if (!Array.isArray(channelNames)) return [];
   const options = channelNames
     .map((channelName, channelIndex) => ({ channelName, channelIndex }));

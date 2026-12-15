@@ -34,6 +34,7 @@
     "@vitessce/constants-internal": "workspace:*",
     "@vitessce/icons": "workspace:*",
     "@vitessce/sets-utils": "workspace:*",
+    "@vitessce/types": "workspace:*",
     "@vitessce/utils": "workspace:*",
     "@vitessce/vit-s": "workspace:*",
     "clsx": "catalog:",
