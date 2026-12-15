@@ -1,13 +1,12 @@
-import { ColorPalette3DExtensions } from '@hms-dbmi/viv';
-
 // Viv's 3D extensions ignore transparentColor, and its maximum and minimum
 // intensity projections always write an alpha of 1. VolumeLayer blends with
 // (SRC_ALPHA, ONE), so a black fragment adds no color but still makes the
 // canvas opaque: empty space in the volume's bounding box hides whatever is
-// behind the canvas, e.g. the light background. These subclasses give the
-// fragment an alpha of 0 when the projected color equals transparentColor,
-// which is what viv's 2D ColorPaletteExtension does with the same props.
-// The additive extension is not wrapped, since its alpha already follows
+// behind the canvas, e.g. the light background. withTransparentColor returns
+// a subclass that gives the fragment an alpha of 0 when the projected color
+// equals transparentColor, which is what viv's 2D ColorPaletteExtension does
+// with the same props.
+// The additive extension does not need it, since its alpha already follows
 // the intensity.
 const transparentColorModule = {
   name: 'transparentColor3D',
@@ -26,7 +25,7 @@ const APPLY_TRANSPARENT_COLOR = `
   }
 `;
 
-function withTransparentColor(Extension) {
+function createTransparentColorExtension(Extension) {
   const TransparentColorExtension = class extends Extension {
     constructor(...args) {
       super(...args);
@@ -63,11 +62,21 @@ function withTransparentColor(Extension) {
   return TransparentColorExtension;
 }
 
-export const TransparentColor3DExtensions = {
-  MaximumIntensityProjectionExtension: withTransparentColor(
-    ColorPalette3DExtensions.MaximumIntensityProjectionExtension,
-  ),
-  MinimumIntensityProjectionExtension: withTransparentColor(
-    ColorPalette3DExtensions.MinimumIntensityProjectionExtension,
-  ),
-};
+// deck.gl only keeps a layer's shaders when its extensions have the same
+// constructors as before, so each viv extension must always map to the same
+// subclass. Otherwise XR3DLayer would recompile its shaders on every render.
+const transparentColorExtensions = new WeakMap();
+
+/**
+ * Wrap one of viv's 3D projection extensions so that fragments whose
+ * projected color equals the layer's transparentColor get an alpha of 0.
+ * Returns the same subclass every time it is called with the same extension.
+ * @param {function} Extension A viv ColorPalette3DExtensions class.
+ * @returns {function} The wrapped extension class.
+ */
+export function withTransparentColor(Extension) {
+  if (!transparentColorExtensions.has(Extension)) {
+    transparentColorExtensions.set(Extension, createTransparentColorExtension(Extension));
+  }
+  return transparentColorExtensions.get(Extension);
+}

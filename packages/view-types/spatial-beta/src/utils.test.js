@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { Matrix4 } from 'math.gl';
-import { viv, TransparentColor3DExtensions } from '@vitessce/gl';
+import { viv, withTransparentColor } from '@vitessce/gl';
 import { getPhysicalSizeScalingMatrix } from '@vitessce/spatial-utils';
 import {
   getVolumeModelMatrix, isLayerVisible, getLayerLoaderTuple, getInitialSpatialTargets,
@@ -180,11 +180,14 @@ describe('view-types/spatial-beta/utils', () => {
     it('uses the transparent-color projections in 3D when zero is transparent', () => {
       const [mip] = getVivLayerExtensions(true, null, MIP, true);
       const [minip] = getVivLayerExtensions(true, null, MINIP, true);
-      const {
-        MaximumIntensityProjectionExtension, MinimumIntensityProjectionExtension,
-      } = TransparentColor3DExtensions;
-      expect(mip).toBeInstanceOf(MaximumIntensityProjectionExtension);
-      expect(minip).toBeInstanceOf(MinimumIntensityProjectionExtension);
+      const { ColorPalette3DExtensions } = viv;
+      expect(mip.constructor).toBe(
+        withTransparentColor(ColorPalette3DExtensions.MaximumIntensityProjectionExtension),
+      );
+      expect(minip.constructor).toBe(
+        withTransparentColor(ColorPalette3DExtensions.MinimumIntensityProjectionExtension),
+      );
+      expect(mip).toBeInstanceOf(ColorPalette3DExtensions.MaximumIntensityProjectionExtension);
       // The shader code still starts from viv's projection.
       const vivMip = new viv.ColorPalette3DExtensions.MaximumIntensityProjectionExtension();
       /* eslint-disable no-underscore-dangle */
@@ -192,6 +195,15 @@ describe('view-types/spatial-beta/utils', () => {
       expect(mip.rendering._AFTER_RENDER.startsWith(vivMip.rendering._AFTER_RENDER)).toBe(true);
       expect(mip.rendering._AFTER_RENDER).toContain('color.a = 0.0;');
       /* eslint-enable no-underscore-dangle */
+    });
+
+    it('returns extensions that deck.gl considers equal across renders', () => {
+      // A new class per call would make deck.gl rebuild the layer's shaders.
+      const [first] = getVivLayerExtensions(true, null, MIP, true);
+      const [second] = getVivLayerExtensions(true, null, MIP, true);
+      expect(first).not.toBe(second);
+      expect(first.constructor).toBe(second.constructor);
+      expect(first.equals(second)).toBe(true);
     });
 
     it('keeps viv\'s extensions when zero is not transparent', () => {

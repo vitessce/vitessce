@@ -1,7 +1,7 @@
 /* eslint-disable no-plusplus */
 import { Matrix4 } from 'math.gl';
 import {
-  viv, BitmaskLayerBeta as BitmaskLayer, TransparentColor3DExtensions,
+  viv, BitmaskLayerBeta as BitmaskLayer, withTransparentColor,
 } from '@vitessce/gl';
 import { getPhysicalSizeScalingMatrix } from '@vitessce/spatial-utils';
 import { extent } from 'd3-array';
@@ -66,15 +66,15 @@ export function getVivLayerExtensions(use3d, colormap, renderingMode, useTranspa
       return [new viv.AdditiveColormap3DExtensions.AdditiveBlendExtension()];
     }
     // No colormap: use ColorPalette extensions. The projections write an
-    // opaque alpha everywhere, so "Zero Transparent" needs its own variants.
-    const projectionExtensions = useTransparentColor
-      ? TransparentColor3DExtensions
-      : viv.ColorPalette3DExtensions;
+    // opaque alpha everywhere, so "Zero Transparent" needs wrapped variants.
+    const wrap = useTransparentColor ? withTransparentColor : (Extension => Extension);
     if (renderingMode === 'minimumIntensityProjection') {
-      return [new projectionExtensions.MinimumIntensityProjectionExtension()];
+      const Extension = wrap(viv.ColorPalette3DExtensions.MinimumIntensityProjectionExtension);
+      return [new Extension()];
     }
     if (renderingMode === 'maximumIntensityProjection') {
-      return [new projectionExtensions.MaximumIntensityProjectionExtension()];
+      const Extension = wrap(viv.ColorPalette3DExtensions.MaximumIntensityProjectionExtension);
+      return [new Extension()];
     }
     return [new viv.ColorPalette3DExtensions.AdditiveBlendExtension()];
   }
