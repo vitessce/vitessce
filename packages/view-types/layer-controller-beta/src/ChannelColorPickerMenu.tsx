@@ -11,7 +11,6 @@ import { colorArrayToString } from '@vitessce/sets-utils';
 import { PATHOLOGY_PALETTE, getDefaultColor } from '@vitessce/utils';
 import { getXlinkHref } from '@vitessce/legend';
 
-
 const useStyles = makeStyles()(() => ({
   colorPickerPaper: {
     overflow: 'hidden',

@@ -22,7 +22,7 @@ function getCheckboxColor(colormapOn, color, theme) {
 
 /**
  * Checkbox for toggling on/off of a channel.
- * @prop {number[]} color Current color for this channel.
+ * @prop color Current color for this channel.
  */
 export default function ChannelVisibilityCheckbox(props) {
   const {

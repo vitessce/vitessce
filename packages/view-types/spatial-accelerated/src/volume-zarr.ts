@@ -237,13 +237,11 @@ export function createChunkCache(
     stopWatchdogWhenIdle();
   }
   /**
-   * @param {string} key
-   * @param {(signal: AbortSignal) => Promise<{ data: ArrayLike<number> }>} loader
    * Reads the chunk; its signal aborts once all of the chunk's readers have,
    * or when the load stalls.
-   * @param {{ signal?: AbortSignal }} options The reader's signal.
+   * @param options The reader's signal.
    */
-  function load(key, loader, { signal } = {}) {
+  function load(key: string, loader: (signal: AbortSignal) => Promise<{ data: ArrayLike<number>; }>, { signal }: { signal?: AbortSignal; } = {}) {
     if (cache.has(key)) {
       const entry = cache.get(key);
       cache.delete(key);
@@ -376,19 +374,18 @@ export function createZarrRegionReader({ arrays, labels, cache }) {
 
 /**
  * Reads logical 32^3 bricks of the planned levels.
- * @param {object} options
- * @param {object[]} options.arrays Per source level, { shape, chunks, data }, as
+ * @param options.arrays Per source level, { shape, chunks, data }, as
  * ImageWrapper.getResolutionLevels gives them; data is what the region reader reads.
- * @param {object[]} options.levels From planVolumeLevels.
- * @param {string[]} options.labels Axis labels of the arrays.
- * @param {number} options.cacheBytes Budget of the decoded-chunk cache.
- * @param {function} options.createRegionReader Factory ({ arrays, labels, cache })
+ * @param options.levels From planVolumeLevels.
+ * @param options.labels Axis labels of the arrays.
+ * @param options.cacheBytes Budget of the decoded-chunk cache.
+ * @param options.createRegionReader Factory ({ arrays, labels, cache })
  * => readRegion; defaults to reading zarrita arrays.
  */
 export function createVolumeBrickSource({
   arrays, levels, labels, cacheBytes = DECODED_CHUNK_CACHE_BYTES,
   createRegionReader = createZarrRegionReader,
-}) {
+}: { arrays: Record<string, unknown>[]; levels: Record<string, unknown>[]; labels: string[]; cacheBytes: number; createRegionReader: ((...args: unknown[]) => unknown); }) {
   const cache = createChunkCache(cacheBytes);
   const readRegion = createRegionReader({ arrays, labels, cache });
 
@@ -449,11 +446,11 @@ export function createVolumeBrickSource({
   }
 
   /**
-   * @param {object} brick { level, t, c, bx, by, bz }
-   * @param {{ signal?: AbortSignal }} options Aborting rejects with the signal's
+   * @param brick { level, t, c, bx, by, bz }
+   * @param options Aborting rejects with the signal's
    * reason and aborts the reads of source chunks that no other brick waits for.
    */
-  async function readBrick(brick, { signal } = {}) {
+  async function readBrick(brick: Record<string, unknown>, { signal }: { signal?: AbortSignal; } = {}) {
     signal?.throwIfAborted();
     const { t = 0, c = 0 } = brick;
     const {

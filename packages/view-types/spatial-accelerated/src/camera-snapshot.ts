@@ -36,11 +36,11 @@ export const CAMERA_FAR = 15;
 
 /**
  * Rotate a vector by a unit quaternion.
- * @param {number[]} quaternion [x, y, z, w]
- * @param {number[]} vector [x, y, z]
- * @returns {number[]} The rotated vector.
+ * @param quaternion [x, y, z, w]
+ * @param vector [x, y, z]
+ * @returns The rotated vector.
  */
-function rotateByQuaternion([qx, qy, qz, qw], [vx, vy, vz]) {
+function rotateByQuaternion([qx, qy, qz, qw]: number[], [vx, vy, vz]: number[]): number[] {
   // t = 2 * cross(q.xyz, v); v' = v + w * t + cross(q.xyz, t)
   const tx = 2 * (qy * vz - qz * vy);
   const ty = 2 * (qz * vx - qx * vz);
@@ -58,18 +58,17 @@ function isFiniteArray(value, length) {
 
 /**
  * The relation between the volume view's scene and world units.
- * @param {object} params
- * @param {number[]} params.physicalSize Size (XYZ) of the volume in world units.
- * @param {number[]} params.boxExtent Size (XYZ) of the volume box in scene units.
- * @param {number[]} [params.origin] World position (XYZ) of the volume's corner.
- * @param {number|null} [params.metersPerUnit] Physical size of one world unit.
- * @returns {{
- *   worldPerScene: number, boxExtent: number[], origin: number[], metersPerUnit: number|null,
- * }|null} Null when the sizes are not usable.
+ * @param params.physicalSize Size (XYZ) of the volume in world units.
+ * @param params.boxExtent Size (XYZ) of the volume box in scene units.
+ * @param [params.origin] World position (XYZ) of the volume's corner.
+ * @param [params.metersPerUnit] Physical size of one world unit.
+ * @returns Null when the sizes are not usable.
  */
 export function getVolumeSceneFrame({
   physicalSize, boxExtent, origin = [0, 0, 0], metersPerUnit = null,
-}) {
+}: { physicalSize: number[]; boxExtent: number[]; origin?: number[]; metersPerUnit?: number | null; }): {
+  worldPerScene: number; boxExtent: number[]; origin: number[]; metersPerUnit: number | null;
+} | null {
   if (!isFiniteArray(physicalSize, 3) || !isFiniteArray(boxExtent, 3)) {
     return null;
   }
@@ -100,16 +99,16 @@ function sceneToWorld(point, { worldPerScene, boxExtent, origin }) {
 
 /**
  * Convert a camera snapshot to the volume view's camera.
- * @param {object} snapshot A spatialCameraSnapshot coordination value.
- * @param {object} frame The result of getVolumeSceneFrame.
- * @param {number} fovDegrees Vertical field of view of the volume view camera.
+ * @param snapshot A spatialCameraSnapshot coordination value.
+ * @param frame The result of getVolumeSceneFrame.
+ * @param fovDegrees Vertical field of view of the volume view camera.
  * The distance to the pivot is chosen so that the visible height at the pivot
  * matches the snapshot, also when its field of view differs.
- * @returns {{
- *   position: number[], target: number[], up: number[], distance: number,
- * }|null} In scene units. Null when the snapshot is not usable.
+ * @returns In scene units. Null when the snapshot is not usable.
  */
-export function snapshotToVolumeCamera(snapshot, frame, fovDegrees) {
+export function snapshotToVolumeCamera(snapshot: Record<string, unknown>, frame: Record<string, unknown>, fovDegrees: number): {
+  position: number[]; target: number[]; up: number[]; distance: number;
+} | null {
   if (!snapshot || !frame) return null;
   const { position, quaternion, projectionScale, metersPerUnit } = snapshot;
   if (!isFiniteArray(position, 3) || !isFiniteArray(quaternion, 4)) return null;
@@ -138,17 +137,17 @@ export function snapshotToVolumeCamera(snapshot, frame, fovDegrees) {
 
 /**
  * Convert the volume view's camera to a camera snapshot.
- * @param {object} camera In scene units.
- * @param {number[]} camera.position Camera position.
- * @param {number[]} camera.target OrbitControls target.
- * @param {number[]} camera.quaternion Camera orientation [x, y, z, w].
- * @param {number} camera.fovDegrees Vertical field of view.
- * @param {object} frame The result of getVolumeSceneFrame.
- * @returns {object} A spatialCameraSnapshot coordination value.
+ * @param camera In scene units.
+ * @param camera.position Camera position.
+ * @param camera.target OrbitControls target.
+ * @param camera.quaternion Camera orientation [x, y, z, w].
+ * @param camera.fovDegrees Vertical field of view.
+ * @param frame The result of getVolumeSceneFrame.
+ * @returns A spatialCameraSnapshot coordination value.
  */
 export function volumeCameraToSnapshot({
   position, target, quaternion, fovDegrees,
-}, frame) {
+}: { position: number[]; target: number[]; quaternion: number[]; fovDegrees: number; }, frame: Record<string, unknown>): Record<string, unknown> {
   const distance = Math.hypot(...position.map((value, axis) => value - target[axis]));
   const visibleHeight = distance * 2 * Math.tan((fovDegrees * DEG2RAD) / 2);
   return {
@@ -162,10 +161,10 @@ export function volumeCameraToSnapshot({
 
 /**
  * The snapshot rounded for reading and for pasting into a view config.
- * @param {object} snapshot A spatialCameraSnapshot coordination value.
- * @returns {object} The same keys, rounded.
+ * @param snapshot A spatialCameraSnapshot coordination value.
+ * @returns The same keys, rounded.
  */
-export function roundCameraSnapshot(snapshot) {
+export function roundCameraSnapshot(snapshot: Record<string, unknown>): Record<string, unknown> {
   // Adding 0 turns -0 into 0.
   const round = (value, digits) => Math.round(value * (10 ** digits)) / (10 ** digits) + 0;
   return {

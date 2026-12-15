@@ -16,9 +16,9 @@ const useStyles = makeStyles()(() => ({
 
 /**
  * Dropdown for selecting a channel.
- * @prop {boolean} disabled Whether or not the component is disabled.
- * @prop {string[]} featureIndex The feature index.
- * @prop {string} channelsSortOrder Either 'original' or 'alphabetical'.
+ * @prop disabled Whether or not the component is disabled.
+ * @prop featureIndex The feature index.
+ * @prop channelsSortOrder Either 'original' or 'alphabetical'.
  */
 export default function ChannelSelectionDropdown(props) {
   const {

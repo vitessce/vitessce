@@ -31,11 +31,11 @@ import { extent } from 'd3-array';
  * those same `meta.physicalSizes` values keeps the cancellation exact even when
  * the two disagree.
  *
- * @param {object|object[]} data PixelSource | PixelSource[]
- * @param {number[]|undefined} modelMatrix The image's physical model matrix.
- * @returns {Matrix4} The modelMatrix to pass to viv.VolumeLayer.
+ * @param data PixelSource | PixelSource[]
+ * @param modelMatrix The image's physical model matrix.
+ * @returns The modelMatrix to pass to viv.VolumeLayer.
  */
-export function getVolumeModelMatrix(data, modelMatrix) {
+export function getVolumeModelMatrix(data: Record<string, unknown> | Record<string, unknown>[], modelMatrix: number[] | undefined): Matrix4 {
   const source = Array.isArray(data) ? data[0] : data;
   const vivPhysicalSizeScalingMatrix = getPhysicalSizeScalingMatrix(source);
   const base = Array.isArray(modelMatrix) && modelMatrix.length === 16
@@ -103,7 +103,6 @@ export function getInitialSpatialTargets({
   let globalYMax = null;
   let globalZMin = null;
   let globalZMax = null;
-
 
   // Some backoff from completely filling the screen.
   const zoomBackoff = use3d ? 1.5 : 0.1;
@@ -284,19 +283,19 @@ export function getInitialSpatialTargets({
 /**
  * Whether a layer should be rendered, given its `spatialLayerVisible` coordination value.
  * An unset value counts as visible, matching the layer controller's own default.
- * @param {boolean|undefined|null} spatialLayerVisible The coordination value.
- * @returns {boolean} True if the layer should be rendered.
+ * @param spatialLayerVisible The coordination value.
+ * @returns True if the layer should be rendered.
  */
-export function isLayerVisible(spatialLayerVisible) {
+export function isLayerVisible(spatialLayerVisible: boolean | undefined | null): boolean {
   return spatialLayerVisible !== false;
 }
 
 /**
  * Make a subtitle for the spatial component.
- * @param {object} data PixelSource | PixelSource[]
- * @returns {Array} [Layer, PixelSource | PixelSource[]] tuple.
+ * @param data PixelSource | PixelSource[]
+ * @returns [Layer, PixelSource | PixelSource[]] tuple.
  */
-export function getLayerLoaderTuple(data, use3d) {
+export function getLayerLoaderTuple(data: Record<string, unknown>, use3d): unknown[] {
   const loader = ((Array.isArray(data) && data.length > 1) || !Array.isArray(data))
     ? data : data[0];
   if (use3d) {

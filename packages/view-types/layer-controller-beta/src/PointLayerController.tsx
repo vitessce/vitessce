@@ -378,7 +378,6 @@ export default function PointLayerController(props) {
     [setSpatialLayerOpacityUnselected],
   );
 
-
   const handleOpenChange = useCallback(() => setOpen(prev => !prev), []);
 
   const enableFeaturesAndSetsDropdown = false;

@@ -19,7 +19,6 @@ import {
   channelControlCellSx,
 } from './styles.js';
 
-
 export default function ImageChannelController(props) {
   const {
     theme,

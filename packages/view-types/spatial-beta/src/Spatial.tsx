@@ -77,36 +77,98 @@ const makeDefaultGetObsCoords = obsLocations => i => ([
 
 /**
  * React component which expresses the spatial relationships between cells and molecules.
- * @param {object} props
- * @param {string} props.uuid A unique identifier for this component,
+ * @param props.uuid A unique identifier for this component,
  * used to determine when to show tooltips vs. crosshairs.
- * @param {number} props.height Height of the DeckGL canvas, used when
+ * @param props.height Height of the DeckGL canvas, used when
  * rendering the scale bar layer.
- * @param {number} props.width Width of the DeckGL canvas, used when
+ * @param props.width Width of the DeckGL canvas, used when
  * rendering the scale bar layer.
- * @param {object} props.viewState The DeckGL viewState object.
- * @param {function} props.setViewState A handler for updating the DeckGL
+ * @param props.viewState The DeckGL viewState object.
+ * @param props.setViewState A handler for updating the DeckGL
  * viewState object.
- * @param {object} props.molecules Molecules data.
- * @param {object} props.cells Cells data.
- * @param {object} props.neighborhoods Neighborhoods data.
- * @param {number} props.lineWidthScale Width of cell border in view space (deck.gl).
- * @param {number} props.lineWidthMaxPixels Max width of the cell border in pixels (deck.gl).
- * @param {object} props.cellColors Map from cell IDs to colors [r, g, b].
- * @param {function} props.getCellCoords Getter function for cell coordinates
+ * @param props.molecules Molecules data.
+ * @param props.cells Cells data.
+ * @param props.neighborhoods Neighborhoods data.
+ * @param props.lineWidthScale Width of cell border in view space (deck.gl).
+ * @param props.lineWidthMaxPixels Max width of the cell border in pixels (deck.gl).
+ * @param props.cellColors Map from cell IDs to colors [r, g, b].
+ * @param props.getCellCoords Getter function for cell coordinates
  * (used by the selection layer).
- * @param {function} props.getCellColor Getter function for cell color as [r, g, b] array.
- * @param {function} props.getCellPolygon Getter function for cell polygons.
- * @param {function} props.getCellIsSelected Getter function for cell layer isSelected.
- * @param {function} props.getMoleculeColor
- * @param {function} props.getMoleculePosition
- * @param {function} props.getNeighborhoodPolygon
- * @param {function} props.updateViewInfo Handler for DeckGL viewport updates,
+ * @param props.getCellColor Getter function for cell color as [r, g, b] array.
+ * @param props.getCellPolygon Getter function for cell polygons.
+ * @param props.getCellIsSelected Getter function for cell layer isSelected.
+ * @param props.updateViewInfo Handler for DeckGL viewport updates,
  * used when rendering tooltips and crosshairs.
- * @param {function} props.onCellClick Getter function for cell layer onClick.
- * @param {string} props.theme "light" or "dark" for the vitessce theme
+ * @param props.onCellClick Getter function for cell layer onClick.
+ * @param props.theme "light" or "dark" for the vitessce theme
  */
 class Spatial extends AbstractSpatialOrScatterplot {
+  imageLayerLoaders: any;
+
+  expression: {
+    data: Uint8Array<ArrayBuffer>;
+    // This buffer should be able to hold colors for 2048 x 2048 ~ 4 million cells.
+    height: number; width: number;
+  };
+
+  color: any;
+
+  randomColorData: {
+    data: Uint8Array<ArrayBuffer>;
+    // This buffer should be able to hold colors for 2048 x 2048 ~ 4 million cells.
+    height: number; width: number;
+  };
+
+  segmentationLayerLoaderSelections: {};
+
+  imageLayerLoaderSelections: {};
+
+  prevSegmentationSetSelection: {};
+
+  prevSegmentationSetColor: {};
+
+  segmentationExpressionGetters: {};
+
+  segmentationColors: {};
+
+  segmentationToMatrixIndexArr: {};
+
+  segmentationToMatrixIndexMap: {};
+
+  prevSpotSetSelection: {};
+
+  prevSpotSetColor: {};
+
+  spotExpressionGetters: {};
+
+  spotColors: {};
+
+  spotToMatrixIndexMap: {};
+
+  obsPointsLabelsData: {};
+
+  annotationLayer: null;
+
+  obsPointsLayers: never[];
+
+  obsSpotsLayers: never[];
+
+  obsSegmentationsLayers: never[];
+
+  imageLayers: never[];
+
+  obsPointsLoadingStatus: {};
+
+  obsPointsQuadTree: {};
+
+  obsPointsData: {};
+
+  obsSpotsQuadTree: {};
+
+  obsSpotsData: {};
+
+  obsSegmentationsQuadTree: {};
+
   constructor(props) {
     super(props);
 
@@ -1133,7 +1195,6 @@ class Spatial extends AbstractSpatialOrScatterplot {
       this.segmentationLayerLoaderSelections[layerScope] = nextLoaderSelection;
     }
 
-
     return new viv.MultiscaleImageLayer({
       // `bitmask` is used by the AbstractSpatialOrScatterplot
       // https://github.com/vitessce/vitessce/pull/927/files#diff-9cab35a2ca0c5b6d9754b177810d25079a30ca91efa062d5795181360bc3ff2cR111
@@ -1632,10 +1693,9 @@ class Spatial extends AbstractSpatialOrScatterplot {
   /**
    * The quadtree over a spot layer's coordinates, for lasso/rectangle selection.
    * Built lazily on first use and invalidated when the layer's data changes.
-   * @param {string} layerScope
-   * @returns {object|undefined} The d3-quadtree, or undefined without data.
+   * @returns The d3-quadtree, or undefined without data.
    */
-  getObsSpotsQuadTree(layerScope) {
+  getObsSpotsQuadTree(layerScope: string): Record<string, unknown> | undefined {
     if (!this.obsSpotsQuadTree[layerScope]) {
       const { obsSpots } = this.props;
       const { obsSpots: layerObsSpots } = obsSpots?.[layerScope] || {};
@@ -1650,10 +1710,9 @@ class Spatial extends AbstractSpatialOrScatterplot {
 
   /**
    * The quadtree over a (non-tiled) point layer's coordinates.
-   * @param {string} layerScope
-   * @returns {object|undefined} The d3-quadtree, or undefined without data.
+   * @returns The d3-quadtree, or undefined without data.
    */
-  getObsPointsQuadTree(layerScope) {
+  getObsPointsQuadTree(layerScope: string): Record<string, unknown> | undefined {
     if (!this.obsPointsQuadTree[layerScope]) {
       const { obsPoints } = this.props;
       const {
@@ -1671,11 +1730,9 @@ class Spatial extends AbstractSpatialOrScatterplot {
 
   /**
    * The quadtree over a polygon segmentation channel's per-observation locations.
-   * @param {string} layerScope
-   * @param {string} channelScope
-   * @returns {object|undefined} The d3-quadtree, or undefined without locations.
+   * @returns The d3-quadtree, or undefined without locations.
    */
-  getObsSegmentationsQuadTree(layerScope, channelScope) {
+  getObsSegmentationsQuadTree(layerScope: string, channelScope: string): Record<string, unknown> | undefined {
     if (!this.obsSegmentationsQuadTree[layerScope]?.[channelScope]) {
       const { obsSegmentations, obsSegmentationsLocations } = this.props;
       const {
@@ -2098,9 +2155,9 @@ class Spatial extends AbstractSpatialOrScatterplot {
    * This function does not follow React conventions or paradigms,
    * it is only implemented this way to try to squeeze out
    * performance.
-   * @param {object} prevProps The previous props to diff against.
+   * @param prevProps The previous props to diff against.
    */
-  componentDidUpdate(prevProps) {
+  componentDidUpdate(prevProps: Record<string, unknown>) {
     this.viewInfoDidUpdate();
 
     const shallowDiff = propName => prevProps[propName] !== this.props[propName];
@@ -2211,7 +2268,6 @@ class Spatial extends AbstractSpatialOrScatterplot {
         });
       });
     }
-
 
     if (
       [

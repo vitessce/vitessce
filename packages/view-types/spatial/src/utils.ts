@@ -16,10 +16,10 @@ import {
  * Intended to be used with auto-initialized layer
  * definition arrays only, as a pre-defined layer array
  * should not be re-ordered.
- * @param {object[]} layers Array of layer definition objects.
+ * @param layers Array of layer definition objects.
  * Object must have a .type property.
  */
-export function sortLayers(layers) {
+export function sortLayers(layers: Record<string, unknown>[]) {
   return layers.sort((a, b) => (
     DEFAULT_LAYER_TYPE_ORDERING.indexOf(a.type) - DEFAULT_LAYER_TYPE_ORDERING.indexOf(b.type)
   ));
@@ -27,22 +27,14 @@ export function sortLayers(layers) {
 
 /**
  * Make a subtitle for the spatial component.
- * @param {object} params
- * @param {number} params.observationsCount
- * @param {string} params.observationsLabel
- * @param {string} params.observationsPluralLabel
- * @param {number} params.subobservationsCount
- * @param {string} params.subobservationsLabel
- * @param {string} params.subobservationsPluralLabel
- * @param {number} params.locationsCount
- * @returns {string} The subtitle string,
+ * @returns The subtitle string,
  * with info about items with zero counts omitted.
  */
 export function makeSpatialSubtitle({
   observationsCount, observationsLabel,
   subobservationsCount, subobservationsLabel,
   locationsCount,
-}) {
+}: { observationsCount: number; observationsLabel: string; observationsPluralLabel: string; subobservationsCount: number; subobservationsLabel: string; subobservationsPluralLabel: string; locationsCount: number; }): string {
   const parts = [];
   if (subobservationsCount > 0) {
     let part = `${commaNumber(subobservationsCount)} ${plur(subobservationsLabel, subobservationsCount)}`;
@@ -144,10 +136,10 @@ export function getInitialSpatialTargets({
 
 /**
  * Make a subtitle for the spatial component.
- * @param {object} data PixelSource | PixelSource[]
- * @returns {Array} [Layer, PixelSource | PixelSource[]] tuple.
+ * @param data PixelSource | PixelSource[]
+ * @returns [Layer, PixelSource | PixelSource[]] tuple.
  */
-export function getLayerLoaderTuple(data, use3d) {
+export function getLayerLoaderTuple(data: Record<string, unknown>, use3d): unknown[] {
   const loader = ((Array.isArray(data) && data.length > 1) || !Array.isArray(data))
     ? data : data[0];
   if (use3d) {

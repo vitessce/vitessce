@@ -110,12 +110,11 @@ function formatSpacing(spacing, unit) {
 /**
  * Size and shape of the volume, the levels it is rendered from, and the bricks
  * waiting to load. Collapsed to a summary; expanded to a table of levels.
- * @param {object} props
- * @param {object} props.dataManager An initialized VolumeDataManager.
- * @param {object} [props.cameraSnapshot] The camera, as the spatialCameraSnapshot
+ * @param props.dataManager An initialized VolumeDataManager.
+ * @param [props.cameraSnapshot] The camera, as the spatialCameraSnapshot
  * coordination value.
  */
-export function VolumeInfoPanel({ dataManager, cameraSnapshot }) {
+export function VolumeInfoPanel({ dataManager, cameraSnapshot }: { dataManager: Record<string, unknown>; cameraSnapshot?: Record<string, unknown>; }) {
   const { classes } = useStyles();
   const cellClass = classes.volumeInfoCell;
   const [isExpanded, setIsExpanded] = useState(false);

@@ -10,7 +10,6 @@ import {
   Replay,
 } from '@vitessce/styles';
 
-
 function useStatusChipProps(isLoading, stillRef, noNewRequests, initializing) {
   // Determine status
   let statusColor = 'default';
@@ -98,7 +97,6 @@ export default function LoadingStatusIndicator(props) {
   if (!is3dMode || !loadingProgress) {
     return null;
   }
-
 
   return (
     <Grid

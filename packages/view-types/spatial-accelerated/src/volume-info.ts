@@ -13,20 +13,20 @@ const UNIT_SYMBOLS = {
 };
 
 /**
- * @param {string} [unit] E.g. 'micrometer' (NGFF) or 'µm' (OME-XML).
- * @returns {string} The symbol, or '' without a unit.
+ * @param [unit] E.g. 'micrometer' (NGFF) or 'µm' (OME-XML).
+ * @returns The symbol, or '' without a unit.
  */
-export function formatUnit(unit) {
+export function formatUnit(unit: string): string {
   if (!unit) return '';
   return UNIT_SYMBOLS[String(unit).toLowerCase()] ?? String(unit);
 }
 
 /**
- * @param {string} dtype As ImageWrapper.getDtype gives it (viv's Uint16), or
+ * @param dtype As ImageWrapper.getDtype gives it (viv's Uint16), or
  * a zarrita (uint16) or Zarr v2 (<u2) dtype.
- * @returns {string} E.g. 'uint16', 'float32'.
+ * @returns E.g. 'uint16', 'float32'.
  */
-export function formatDtype(dtype) {
+export function formatDtype(dtype: string): string {
   const name = String(dtype).toLowerCase();
   const [, kind, bytes] = name.match(/^[<>|=]?([uif])(\d+)$/) ?? [];
   return kind ? `${DTYPE_KINDS[kind]}${Number(bytes) * 8}` : name;
@@ -35,11 +35,10 @@ export function formatDtype(dtype) {
 /**
  * How many times its own size one brick at full resolution of a source level
  * reads in source chunks, with bricks aligned to chunks.
- * @param {number[]} shape ZYX.
- * @param {number[]} chunks ZYX.
- * @returns {number}
+ * @param shape ZYX.
+ * @param chunks ZYX.
  */
-function getBrickReadFactor(shape, chunks) {
+function getBrickReadFactor(shape: number[], chunks: number[]): number {
   const brick = shape.map(size => Math.min(BRICK_SIZE, size));
   const read = brick.map((size, i) => Math.min(Math.ceil(size / chunks[i]) * chunks[i], shape[i]));
   const voxels = sizes => sizes.reduce((product, size) => product * size, 1);
@@ -47,16 +46,15 @@ function getBrickReadFactor(shape, chunks) {
 }
 
 /**
- * @param {object} options
- * @param {object[]} options.sourceArrays Every source level, with shape and chunks.
- * @param {string} options.dtype Data type of the image, e.g. viv's Uint16.
- * @param {string[]} options.labels Axis labels of the arrays.
- * @param {object[]} options.levels Render levels from _planLevelsWithinPageTable.
- * @param {number} options.firstSource The finest source level that is rendered.
- * @param {number[]} [options.maxShape] Largest loadable level, ZYX voxels.
- * @param {number[]} options.spacing Level-0 voxel size, ZYX.
- * @param {string} [options.spacingUnit] Unit of the voxel size, as in the metadata.
- * @returns {object} sourceLevels and renderLevels with ZYX shapes; render level
+ * @param options.sourceArrays Every source level, with shape and chunks.
+ * @param options.dtype Data type of the image, e.g. viv's Uint16.
+ * @param options.labels Axis labels of the arrays.
+ * @param options.levels Render levels from _planLevelsWithinPageTable.
+ * @param options.firstSource The finest source level that is rendered.
+ * @param [options.maxShape] Largest loadable level, ZYX voxels.
+ * @param options.spacing Level-0 voxel size, ZYX.
+ * @param [options.spacingUnit] Unit of the voxel size, as in the metadata.
+ * @returns sourceLevels and renderLevels with ZYX shapes; render level
  * sources index sourceLevels. Sizes in bytes are for the one timepoint the view
  * shows: channelBytes for one channel, bytes for all channels. A source level
  * isOverMaxXY (dropped) or isOverMaxZ (binned in Z) when larger than maxShape.
@@ -65,7 +63,7 @@ function getBrickReadFactor(shape, chunks) {
 export function getVolumeInfo({
   sourceArrays, dtype, labels, levels, firstSource, maxShape = [Infinity, Infinity, Infinity],
   spacing, spacingUnit,
-}) {
+}: { sourceArrays: Record<string, unknown>[]; dtype: string; labels: string[]; levels: Record<string, unknown>[]; firstSource: number; maxShape?: number[]; spacing: number[]; spacingUnit?: string; }): Record<string, unknown> {
   const zyx = values => ['z', 'y', 'x'].map(axis => (
     labels.includes(axis) ? values[labels.indexOf(axis)] : 1
   ));
@@ -106,10 +104,9 @@ export function getVolumeInfo({
 }
 
 /**
- * @param {number[]} zyx
- * @returns {string} X × Y × Z, the order people read image sizes in.
+ * @returns X × Y × Z, the order people read image sizes in.
  */
-export function formatExtent([z, y, x]) {
+export function formatExtent([z, y, x]: number[]): string {
   return `${x} × ${y} × ${z}`;
 }
 
@@ -117,11 +114,10 @@ export function formatExtent([z, y, x]) {
  * Warning for channels without a value range in the metadata (OMERO window or
  * min/max, or an OME-TIFF sample range), which the brick cache then stores over
  * a fallback range (see VolumeDataManager._loadBrick).
- * @param {number[]} channels Channel indices without a range.
- * @param {number} channelCount
- * @returns {string|null} Null when every channel has a range.
+ * @param channels Channel indices without a range.
+ * @returns Null when every channel has a range.
  */
-export function formatRangeWarning(channels, channelCount) {
+export function formatRangeWarning(channels: number[], channelCount: number): string | null {
   if (!channels?.length) return null;
   let which = `channel ${channels.join(', ')}`;
   if (channels.length === channelCount) which = channelCount === 1 ? 'the channel' : 'any channel';
@@ -132,10 +128,10 @@ export function formatRangeWarning(channels, channelCount) {
  * Hint for chunks outside the recommended sizes that make every brick read
  * more than it needs, e.g. one-plane chunks or TIFF tiles (32 planes of a whole
  * chunk each). Chunks are compared as clipped to the volume.
- * @param {object} sourceLevel From getVolumeInfo: the finest one rendered.
- * @returns {string|null} Null when the chunks are within the recommended sizes.
+ * @param sourceLevel From getVolumeInfo: the finest one rendered.
+ * @returns Null when the chunks are within the recommended sizes.
  */
-export function formatChunkWarning({ shape, chunks, brickReadFactor }) {
+export function formatChunkWarning({ shape, chunks, brickReadFactor }: Record<string, unknown>): string | null {
   const clipped = chunks.map((size, i) => Math.min(size, shape[i]));
   const isTooShallow = clipped[0] < Math.min(BRICK_SIZE, shape[0]);
   const isTooLarge = clipped.some(size => size > MAX_RECOMMENDED_CHUNK);

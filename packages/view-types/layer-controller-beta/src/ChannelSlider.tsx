@@ -14,15 +14,14 @@ const useStyles = makeStyles()(() => ({
   },
 }));
 
-
 /**
  * Slider for controlling current colormap.
- * @prop {ImageWrapper} image The image instance.
- * @prop {number[]} color Current color for this channel.
- * @prop {[number, number]} window Current value of the slider.
- * @prop {function} setWindow Callback for each slider change.
- * @prop {[number, number]} minMaxDomain Current max/min values for the channel.
- * @prop {boolean} showValueExtent Whether or not to use
+ * @prop image The image instance.
+ * @prop color Current color for this channel.
+ * @prop window Current value of the slider.
+ * @prop setWindow Callback for each slider change.
+ * @prop minMaxDomain Current max/min values for the channel.
+ * @prop showValueExtent Whether or not to use
  * minMaxDomain vs. fullDomain for the slider extent.
  */
 export default function ChannelSlider(props) {

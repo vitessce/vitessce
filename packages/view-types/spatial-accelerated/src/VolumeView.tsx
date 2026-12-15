@@ -383,7 +383,6 @@ export function VolumeView(props) {
   const isInteractingRef = useRef(false);
   const interactionTimeoutRef = useRef(null);
 
-
   // Track interaction-triggering props
   // const prevInteractionChannels = useRef();
 
@@ -507,7 +506,6 @@ export function VolumeView(props) {
     };
   }, [gl]);
 
-
   // INITIALIZATION (IMAGE-DEPENDENT)
   const firstImageLayerScope = imageLayerScopes?.[0];
   const firstImage = images?.[firstImageLayerScope];
@@ -528,7 +526,6 @@ export function VolumeView(props) {
       }
     });
   }, [imageChannelCoordination, firstImageLayerScope, firstImageLayerChannelCoordination]);
-
 
   useEffect(() => {
     logWithColor('useEffect INIT');
@@ -735,7 +732,6 @@ export function VolumeView(props) {
     }
   }, [dataManager, renderManager, images, imageLayerScopes, imageLayerCoordination, imageChannelScopesByLayer, imageChannelCoordination, spatialRenderingMode, dmInitComplete, startInteraction, endInteraction]);
 
-
   // Execute code on every rendered frame.
   // A numerical renderPriority value will cause React Three Fiber
   // to disable automatic rendering altogether.
@@ -900,7 +896,6 @@ export function VolumeView(props) {
     };
   }, [mainOrbitControlsRef.current, setIsInteracting]);
   */
-
 
   const onOrbitControlsStart = useEventCallback((e) => {
     startInteraction();

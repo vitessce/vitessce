@@ -2,7 +2,6 @@
 import React, { useMemo } from 'react';
 import SegmentationChannelController from './SegmentationChannelController.js';
 
-
 export default function SegmentationLayerController(props) {
   const {
     theme,
