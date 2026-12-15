@@ -1,62 +1,184 @@
-import React, { forwardRef } from 'react';
+import React from 'react';
+import type { RefObject } from 'react';
 import { isEqual } from 'lodash-es';
+import type {
+  Accessor, AccessorContext, AccessorFunction, Color, Layer, LayersList, PickingInfo,
+} from '@deck.gl/core';
 import {
   deck, viv, getSelectionLayer, ScaledExpressionExtension, AnnotationLayer, ScaleBarLayer,
 } from '@vitessce/gl';
+import type { ScaledExpressionExtensionProps } from '@vitessce/gl';
 import { ViewType } from '@vitessce/constants-internal';
 import { getSourceFromLoader, isInterleaved } from '@vitessce/spatial-utils';
 import { Matrix4 } from 'math.gl';
 import { PALETTE, getDefaultColor } from '@vitessce/utils';
+import type { Theme } from '@vitessce/utils';
+import type { CoordinationValueOf } from '@vitessce/schemas';
 import { AbstractSpatialOrScatterplot, createQuadTree, getOnHoverCallback } from '@vitessce/scatterplot';
-import { getLayerLoaderTuple, HOVER_MODE, renderSubBitmaskLayers } from './utils.js';
+import type { AbstractSpatialOrScatterplotProps, DeckRef } from '@vitessce/scatterplot';
+import { HOVER_MODE, renderSubBitmaskLayers } from './utils.js';
+import type { HoverMode } from './utils.js';
+import type {
+  ImageLayerDef, LayerCallback, MatrixResult, Neighborhoods, PolygonSegmentations,
+  SegmentationLayerDef, SpatialImageLoader, SpatialSegmentationsData,
+} from './types.js';
 
 const CELLS_LAYER_ID = 'cells-layer';
 const MOLECULES_LAYER_ID = 'molecules-layer';
 const NEIGHBORHOODS_LAYER_ID = 'neighborhoods-layer';
 
+/** The binary data of the cells layer. */
+type CellsData = {
+  src: {
+    obsSegmentations: SpatialSegmentationsData['obsSegmentations'];
+    obsCentroids: MatrixResult | null | undefined;
+  };
+  length: number;
+};
+
+/** The binary data of the molecules layer. */
+type MoleculesData = {
+  src: {
+    obsLabels: string[];
+    obsLocations: MatrixResult;
+    obsLabelsTypes: string[];
+    PALETTE: Color[];
+  };
+  length: number;
+};
+
+type NeighborhoodsEntry = [string, Neighborhoods[string]];
+
+type CellsLayerDef = Extract<SegmentationLayerDef, { stroked: boolean }>;
+type Channel = ImageLayerDef['channels'][number];
+type PointLayerDef = NonNullable<CoordinationValueOf<'spatialPointLayer'>>;
+type NeighborhoodLayerDef = NonNullable<CoordinationValueOf<'spatialNeighborhoodLayer'>>;
+
+/** A raster layer definition, with the viewport load callback of its layer. */
+type RasterLayerDef = ImageLayerDef & { callback?: LayerCallback };
+
+type RGBA = [number, number, number, number];
+
+/** A texture of RGB colors, or of expression values, indexed by bitmask cell ID. */
+type CellTexture = { data: Uint8Array; height: number; width: number };
+
+type CellsLayerExtraProps = ScaledExpressionExtensionProps & {
+  // The accessor of the SelectionExtension.
+  isSelected?: Accessor<unknown, number>;
+};
+
+export type SpatialProps = AbstractSpatialOrScatterplotProps & {
+  theme: Theme;
+  width?: number;
+  height?: number;
+  onSelectionBusy?: ((isBusy: boolean) => void) | null;
+  originalViewState?: { target: (number | null)[]; zoom: number | null } | null;
+  imageLayerDefs?: ImageLayerDef[] | null;
+  obsSegmentationsLayerDefs?: SegmentationLayerDef | null;
+  obsLocationsLayerDefs?: PointLayerDef | null;
+  neighborhoodLayerDefs?: NeighborhoodLayerDef | null;
+  obsLocationsIndex?: string[] | null;
+  obsSegmentationsIndex?: string[] | null;
+  obsLocations?: MatrixResult | null;
+  obsLocationsLabels?: string[] | null;
+  obsLocationsFeatureIndex?: string[] | null;
+  hasSegmentations?: boolean;
+  obsSegmentations?: SpatialSegmentationsData['obsSegmentations'];
+  obsSegmentationsType?: string | null;
+  obsCentroids?: MatrixResult | null;
+  obsCentroidsIndex?: string[] | null;
+  cellFilter?: string[] | null;
+  cellSelection: string[];
+  cellColors: Map<string, number[]>;
+  neighborhoods?: Neighborhoods | null;
+  imageLayerLoaders?: SpatialImageLoader[];
+  setCellFilter?: (obsIds: string[] | null) => void;
+  setCellSelection: (obsIds: string[]) => void;
+  setHoverInfo: (
+    hoverData: (string | number)[] | null,
+    coordinate: number[] | null,
+    hoverMode?: HoverMode,
+  ) => void;
+  setMoleculeHighlight?: (obsId: string | null) => void;
+  imageLayerCallbacks?: LayerCallback[];
+  segmentationLayerCallbacks?: LayerCallback[];
+  geneExpressionColormap?: string | null;
+  geneExpressionColormapRange?: number[];
+  expressionData?: Uint8Array[];
+  cellColorEncoding?: CoordinationValueOf<'obsColorEncoding'>;
+  getExpressionValue?: Accessor<unknown, number>;
+  useFullResolutionImage?: string[];
+  photometricInterpretation?: string | null;
+  annotationShapes?: CoordinationValueOf<'annotationShapes'>;
+  annotationOverlayVisible?: boolean;
+  annotationSemanticZoom?: boolean;
+  // Optional overrides of the default accessors.
+  getCellColor?: AccessorFunction<unknown, RGBA>;
+  getCellIsSelected?: Accessor<unknown, number>;
+  getNeighborhoodPolygon?: (neighborhoodsEntry: NeighborhoodsEntry) => number[][];
+  onCellClick?: (info: PickingInfo) => void;
+  lineWidthScale?: number;
+  lineWidthMaxPixels?: number;
+};
+
 // Default getter function props.
-const makeDefaultGetCellColors = (cellColors, obsIndex, theme) => (object, { index }) => {
+const makeDefaultGetCellColors = (
+  cellColors: Map<string, number[]> | null | undefined,
+  obsIndex: string[] | null | undefined,
+  theme: Theme,
+): AccessorFunction<unknown, RGBA> => (object, { index }) => {
   const [r, g, b, a] = (
     cellColors && obsIndex && cellColors.get(obsIndex[index])
   ) || getDefaultColor(theme);
   return [r, g, b, 255 * (a || 1)];
 };
-const makeDefaultGetCellIsSelected = (cellSelection) => {
+const makeDefaultGetCellIsSelected = (
+  cellSelection: string[] | null,
+): Accessor<unknown, number> => {
   if (cellSelection) {
     // For performance, convert the Array to a Set instance.
     // Set.has() is faster than Array.includes().
     const cellSelectionSet = new Set(cellSelection);
-    return cellEntry => (cellSelectionSet.has(cellEntry[0]) ? 1.0 : 0.0);
+    return (cellEntry: unknown) => (
+      Array.isArray(cellEntry) && cellSelectionSet.has(cellEntry[0]) ? 1.0 : 0.0
+    );
   }
   return () => 0.0;
 };
-const makeDefaultGetObsCoords = obsLocations => i => ([
+const makeDefaultGetObsCoords = (obsLocations: MatrixResult) => (i: number) => ([
   obsLocations.data[0][i],
   obsLocations.data[1][i],
   0,
 ]);
 
-function getVivLayerExtensions(use3d, colormap, renderingMode) {
+function getVivLayerExtensions(
+  use3d: boolean | undefined, colormap: string | null, renderingMode: string | undefined,
+) {
   if (use3d) {
     // Is 3d
     if (colormap) {
       // Colormap: use AdditiveColormap extensions
       if (renderingMode === 'Minimum Intensity Projection') {
-        return [new viv.AdditiveColormap3DExtensions.MinimumIntensityProjectionExtension()];
+        // Viv types the options of its extensions as a required argument.
+        return [
+          new viv.AdditiveColormap3DExtensions.MinimumIntensityProjectionExtension(undefined),
+        ];
       }
       if (renderingMode === 'Maximum Intensity Projection') {
-        return [new viv.AdditiveColormap3DExtensions.MaximumIntensityProjectionExtension()];
+        return [
+          new viv.AdditiveColormap3DExtensions.MaximumIntensityProjectionExtension(undefined),
+        ];
       }
-      return [new viv.AdditiveColormap3DExtensions.AdditiveBlendExtension()];
+      return [new viv.AdditiveColormap3DExtensions.AdditiveBlendExtension(undefined)];
     }
     // No colormap: use ColorPalette extensions
     if (renderingMode === 'Minimum Intensity Projection') {
-      return [new viv.ColorPalette3DExtensions.MinimumIntensityProjectionExtension()];
+      return [new viv.ColorPalette3DExtensions.MinimumIntensityProjectionExtension(undefined)];
     }
     if (renderingMode === 'Maximum Intensity Projection') {
-      return [new viv.ColorPalette3DExtensions.MaximumIntensityProjectionExtension()];
+      return [new viv.ColorPalette3DExtensions.MaximumIntensityProjectionExtension(undefined)];
     }
-    return [new viv.ColorPalette3DExtensions.AdditiveBlendExtension()];
+    return [new viv.ColorPalette3DExtensions.AdditiveBlendExtension(undefined)];
   }
   // Not 3d
   if (colormap) {
@@ -94,40 +216,39 @@ function getVivLayerExtensions(use3d, colormap, renderingMode) {
  * @param props.onCellClick Getter function for cell layer onClick.
  * @param props.theme "light" or "dark" for the vitessce theme
  */
-class Spatial extends AbstractSpatialOrScatterplot {
-  neighborhoodsEntries: [string, unknown][];
+// Exported for tests; the wrapper below is the component to render.
+// eslint-disable-next-line react-refresh/only-export-components
+export class Spatial extends AbstractSpatialOrScatterplot<SpatialProps> {
+  declare obsSegmentationsData: CellsData | null;
 
-  expression: {
-    data: Uint8Array<ArrayBuffer>;
-    // This buffer should be able to hold colors for 2048 x 2048 ~ 4 million cells.
-    height: number; width: number;
-  };
+  declare obsLocationsData: MoleculesData | null;
 
-  color: any;
+  neighborhoodsEntries: NeighborhoodsEntry[] = [];
 
-  randomColorData: {
-    data: Uint8Array<ArrayBuffer>;
-    // This buffer should be able to hold colors for 2048 x 2048 ~ 4 million cells.
-    height: number; width: number;
-  };
+  expression: CellTexture;
 
-  layerLoaderSelections: {};
+  color: CellTexture;
 
-  annotationLayer: null;
+  randomColorData: CellTexture;
 
-  neighborhoodsLayer: null;
+  // The channel selections of each image layer, by layer index.
+  layerLoaderSelections: Record<number, Record<string, number>[]>;
 
-  obsLocationsLayer: null;
+  annotationLayer: Layer | null;
 
-  obsSegmentationsPolygonLayer: null;
+  neighborhoodsLayer: Layer | null;
 
-  obsSegmentationsBitmaskLayers: never[];
+  obsLocationsLayer: Layer | null;
 
-  imageLayers: never[];
+  obsSegmentationsPolygonLayer: Layer | null;
 
-  obsSegmentationsQuadTree: null;
+  obsSegmentationsBitmaskLayers: (Layer | null)[];
 
-  constructor(props) {
+  imageLayers: (Layer | null)[];
+
+  obsSegmentationsQuadTree: ReturnType<typeof createQuadTree>;
+
+  constructor(props: SpatialProps) {
     super(props);
 
     // To avoid storing large arrays/objects
@@ -174,7 +295,7 @@ class Spatial extends AbstractSpatialOrScatterplot {
     this.onUpdateAnnotationLayer();
   }
 
-  createPolygonSegmentationsLayer(layerDef, hasExplicitPolygons) {
+  createPolygonSegmentationsLayer(layerDef: CellsLayerDef, hasExplicitPolygons: boolean) {
     const {
       stroked, visible, opacity, radius,
     } = layerDef;
@@ -191,28 +312,31 @@ class Spatial extends AbstractSpatialOrScatterplot {
       setComponentHover,
       setHoverInfo,
       getCellIsSelected = makeDefaultGetCellIsSelected(
-        obsIndex.length === cellSelection.length ? null : cellSelection,
+        obsIndex?.length === cellSelection.length ? null : cellSelection,
       ),
       cellColors,
       getCellColor = makeDefaultGetCellColors(cellColors, obsIndex, theme),
       onCellClick,
       lineWidthScale = 10,
       lineWidthMaxPixels = 2,
-      geneExpressionColormapRange,
+      geneExpressionColormapRange = [0.0, 1.0],
       cellColorEncoding,
       getExpressionValue,
       geneExpressionColormap,
     } = this.props;
     const getPolygon = hasExplicitPolygons
-      ? (object, { index, data }) => data.src.obsSegmentations.data[index]
-      : (object, { index, data }) => {
-        const x = data.src.obsCentroids.data[0][index];
-        const y = data.src.obsCentroids.data[1][index];
+      ? (object: unknown, { index, data }: AccessorContext<unknown>) => (
+        ((data as CellsData).src.obsSegmentations as PolygonSegmentations).data[index]
+      )
+      : (object: unknown, { index, data }: AccessorContext<unknown>) => {
+        const { obsCentroids } = (data as CellsData).src;
+        const x = obsCentroids?.data[0][index] ?? 0;
+        const y = obsCentroids?.data[1][index] ?? 0;
         const r = radius;
         return [[x, y + r], [x + r, y], [x, y - r], [x - r, y]];
       };
 
-    return new deck.PolygonLayer({
+    return new deck.PolygonLayer<unknown, CellsLayerExtraProps>({
       id: CELLS_LAYER_ID,
       data: this.obsSegmentationsData,
       coordinateSystem: deck.COORDINATE_SYSTEM.CARTESIAN,
@@ -220,7 +344,6 @@ class Spatial extends AbstractSpatialOrScatterplot {
       autoHighlight: true,
       filled: true,
       stroked: true,
-      backgroundColor: [0, 0, 0],
       isSelected: getCellIsSelected,
       getPolygon,
       updateTriggers: {
@@ -231,13 +354,13 @@ class Spatial extends AbstractSpatialOrScatterplot {
         getLineColor: [cellColorEncoding, cellSelection, cellColors],
         getPolygon: [radius],
       },
-      getFillColor: (object, { index }) => {
-        const color = getCellColor(object, { index });
+      getFillColor: (object, info) => {
+        const color = getCellColor(object, info);
         color[3] = opacity * 255;
         return color;
       },
-      getLineColor: (object, { index }) => {
-        const color = getCellColor(object, { index });
+      getLineColor: (object, info) => {
+        const color = getCellColor(object, info);
         color[3] = 255;
         return color;
       },
@@ -252,8 +375,8 @@ class Spatial extends AbstractSpatialOrScatterplot {
           setCellHighlight,
           setComponentHover,
         );
-        const obsId = obsIndex[info.index];
-        setHoverInfo([obsId], [info.x, info.y], HOVER_MODE.CELL_LAYER);
+        const obsId = obsIndex?.[info.index];
+        setHoverInfo(obsId ? [obsId] : null, [info.x, info.y], HOVER_MODE.CELL_LAYER);
         standardOnHoverCallback(info);
       },
       visible,
@@ -265,11 +388,11 @@ class Spatial extends AbstractSpatialOrScatterplot {
       colorScaleLo: geneExpressionColormapRange[0],
       colorScaleHi: geneExpressionColormapRange[1],
       isExpressionMode: cellColorEncoding === 'geneSelection',
-      colormap: geneExpressionColormap,
+      colormap: geneExpressionColormap ?? undefined,
     });
   }
 
-  createMoleculesLayer(layerDef) {
+  createMoleculesLayer(layerDef: PointLayerDef) {
     const {
       obsLocations,
       obsLocationsFeatureIndex: obsLabelsTypes,
@@ -278,9 +401,10 @@ class Spatial extends AbstractSpatialOrScatterplot {
       setComponentHover,
       obsLocationsIndex,
     } = this.props;
-    const getMoleculeColor = (object, { data, index }) => {
-      const i = data.src.obsLabelsTypes.indexOf(data.src.obsLabels[index]);
-      return data.src.PALETTE[i % data.src.PALETTE.length];
+    const getMoleculeColor = (object: unknown, { data, index }: AccessorContext<unknown>) => {
+      const { src } = data as MoleculesData;
+      const i = src.obsLabelsTypes.indexOf(src.obsLabels[index]);
+      return src.PALETTE[i % src.PALETTE.length];
     };
     return new deck.ScatterplotLayer({
       id: MOLECULES_LAYER_ID,
@@ -293,13 +417,14 @@ class Spatial extends AbstractSpatialOrScatterplot {
       visible: layerDef.visible,
       getRadius: layerDef.radius,
       getPosition: (object, { data, index, target }) => {
+        const { obsLocations: locations } = (data as MoleculesData).src;
         // eslint-disable-next-line no-param-reassign
-        target[0] = data.src.obsLocations.data[0][index];
+        target[0] = locations.data[0][index];
         // eslint-disable-next-line no-param-reassign
-        target[1] = data.src.obsLocations.data[1][index];
+        target[1] = locations.data[1][index];
         // eslint-disable-next-line no-param-reassign
         target[2] = 0;
-        return target;
+        return target as [number, number, number];
       },
       getLineColor: getMoleculeColor,
       getFillColor: getMoleculeColor,
@@ -309,8 +434,8 @@ class Spatial extends AbstractSpatialOrScatterplot {
           setMoleculeHighlight,
           setComponentHover,
         );
-        const obsId = obsLocationsIndex[info.index];
-        setHoverInfo([obsId], [info.x, info.y], HOVER_MODE.MOLECULE_LAYER);
+        const obsId = obsLocationsIndex?.[info.index];
+        setHoverInfo(obsId ? [obsId] : null, [info.x, info.y], HOVER_MODE.MOLECULE_LAYER);
         standardOnHoverCallback(info);
       },
       updateTriggers: {
@@ -322,16 +447,16 @@ class Spatial extends AbstractSpatialOrScatterplot {
     });
   }
 
-  createNeighborhoodsLayer(layerDef) {
+  createNeighborhoodsLayer(layerDef: NeighborhoodLayerDef) {
     const {
-      getNeighborhoodPolygon = (neighborhoodsEntry) => {
+      getNeighborhoodPolygon = (neighborhoodsEntry: NeighborhoodsEntry) => {
         const neighborhood = neighborhoodsEntry[1];
         return neighborhood.poly;
       },
     } = this.props;
     const { neighborhoodsEntries } = this;
 
-    return new deck.PolygonLayer({
+    return new deck.PolygonLayer<NeighborhoodsEntry>({
       id: NEIGHBORHOODS_LAYER_ID,
       getPolygon: getNeighborhoodPolygon,
       coordinateSystem: deck.COORDINATE_SYSTEM.CARTESIAN,
@@ -353,10 +478,12 @@ class Spatial extends AbstractSpatialOrScatterplot {
       setCellSelection,
     } = this.props;
     const { tool } = this.state;
+    if (!obsCentroids || !obsCentroidsIndex) return null;
     const getCellCoords = makeDefaultGetObsCoords(obsCentroids);
     return getSelectionLayer(
       tool,
-      viewState.zoom,
+      // Before the view state is initialized, the null zoom acts as zero.
+      viewState.zoom ?? 0,
       CELLS_LAYER_ID,
       [
         {
@@ -373,7 +500,7 @@ class Spatial extends AbstractSpatialOrScatterplot {
         },
       ],
       false,
-      this.props.onSelectionBusy,
+      this.props.onSelectionBusy ?? null,
     );
   }
 
@@ -382,7 +509,7 @@ class Spatial extends AbstractSpatialOrScatterplot {
       viewState,
       width,
       height,
-      imageLayerLoaders = {},
+      imageLayerLoaders = [],
       imageLayerDefs,
     } = this.props;
     const use3d = (imageLayerDefs || []).some(i => i.use3d);
@@ -395,17 +522,18 @@ class Spatial extends AbstractSpatialOrScatterplot {
     const source = getSourceFromLoader(loader);
     if (!source.meta) return null;
     const { physicalSizes } = source.meta;
-    if (physicalSizes && !use3d) {
-      const { x } = physicalSizes;
-      const { unit, size } = x;
-      if (unit && size) {
+    if (physicalSizes?.x && !use3d) {
+      const { unit, size } = physicalSizes.x;
+      const { target: [targetX, targetY], zoom } = viewState;
+      // No layers are rendered until the view state is initialized.
+      if (unit && size && typeof targetX === 'number' && typeof targetY === 'number' && zoom !== null) {
         return new ScaleBarLayer({
           id: 'scalebar-layer',
           unit,
           size,
           snap: true,
           // Drawn in screen pixels: see ScaleBarLayer in @vitessce/gl.
-          imageViewState: { ...viewState, width, height },
+          imageViewState: { ...viewState, target: [targetX, targetY], zoom, width, height },
           width,
           height,
         });
@@ -415,12 +543,16 @@ class Spatial extends AbstractSpatialOrScatterplot {
     return null;
   }
 
-  createRasterLayer(rawLayerDef, loader, i) {
+  createRasterLayer(
+    rawLayerDef: RasterLayerDef, loader: SpatialImageLoader | undefined, i: number,
+  ): Layer | null {
     const { photometricInterpretation } = this.props;
     const layerDef = {
       ...rawLayerDef,
       channels: rawLayerDef.channels.filter(
-        channel => channel.selection && channel.color && channel.slider,
+        (channel): channel is Channel & { color: number[]; slider: number[] } => Boolean(
+          channel.selection && channel.color && channel.slider,
+        ),
       ),
     };
 
@@ -428,7 +560,7 @@ class Spatial extends AbstractSpatialOrScatterplot {
     // otherwise the Viv layer will not be re-used as we want it to,
     // since selections is one of its `updateTriggers`.
     // Reference: https://github.com/hms-dbmi/viv/blob/ad86d0f/src/layers/MultiscaleImageLayer/MultiscaleImageLayer.js#L127
-    let selections;
+    let selections: Record<string, number>[];
     const nextLoaderSelection = layerDef.channels.map(c => c.selection);
     const prevLoaderSelection = this.layerLoaderSelections[layerDef.index];
     if (isEqual(prevLoaderSelection, nextLoaderSelection)) {
@@ -456,16 +588,15 @@ class Spatial extends AbstractSpatialOrScatterplot {
       callback: layerDef.callback,
       visibilities: layerDef.channels.map(c => (!layerDef.visible && typeof layerDef.visible === 'boolean'
         ? false
-        : c.visible)),
+        : Boolean(c.visible))),
       excludeBackground: useTransparentColor,
     };
     if (!loader || !layerProps) return null;
-    const {
-      metadata: { transform },
-      data,
-    } = loader;
-    let modelMatrix;
-    if (transform) {
+    const { metadata, data } = loader;
+    const firstSource = Array.isArray(data) ? data[0] : data;
+    const transform = metadata?.transform;
+    let modelMatrix: Matrix4 | undefined;
+    if (transform?.scale !== undefined && transform.translate) {
       const { scale, translate } = transform;
       modelMatrix = new Matrix4()
         .translate([translate.x, translate.y, 0])
@@ -480,7 +611,8 @@ class Spatial extends AbstractSpatialOrScatterplot {
         geneExpressionColormapRange = [0.0, 1.0],
         cellColorEncoding,
       } = this.props;
-      return new viv.MultiscaleImageLayer({
+      // The props after loader are passed on to the BitmaskLayer of each tile.
+      const bitmaskProps = {
         // `bitmask` is used by the AbstractSpatialOrScatterplot
         // https://github.com/vitessce/vitessce/pull/927/files#diff-9cab35a2ca0c5b6d9754b177810d25079a30ca91efa062d5795181360bc3ff2cR111
         id: `bitmask-layer-${layerDef.index}-${i}`,
@@ -489,8 +621,11 @@ class Spatial extends AbstractSpatialOrScatterplot {
         modelMatrix,
         hoveredCell: Number(this.props.cellHighlight),
         renderSubLayers: renderSubBitmaskLayers,
-        loader: data,
+        loader: Array.isArray(data) ? data : [data],
+        dtype: firstSource.dtype,
         selections,
+        // Viv's default; the BitmaskLayer does not use contrast limits.
+        contrastLimits: [],
         // For some reason, deck.gl doesn't recognize the prop diffing
         // unless these are separated out.  I don't think it's a bug, just
         // has to do with the fact that we don't have it in the `defaultProps`,
@@ -499,7 +634,7 @@ class Spatial extends AbstractSpatialOrScatterplot {
         cellTexHeight: this.color.height,
         cellTexWidth: this.color.width,
         excludeBackground: true,
-        onViewportLoad: layerProps.callback,
+        onViewportLoad: layerProps.callback ?? undefined,
         colorScaleLo: geneExpressionColormapRange[0],
         colorScaleHi: geneExpressionColormapRange[1],
         isExpressionMode: cellColorEncoding === 'geneSelection',
@@ -507,16 +642,15 @@ class Spatial extends AbstractSpatialOrScatterplot {
         expressionData: this.expression.data,
         // There is no onHover here,
         // see the onHover method of AbstractSpatialOrScatterplot.
-      });
+      };
+      return new viv.MultiscaleImageLayer(bitmaskProps);
     }
-    const [Layer, layerLoader] = getLayerLoaderTuple(data, layerDef.use3d);
-
     const extensions = getVivLayerExtensions(
       layerDef.use3d, layerProps.colormap, layerProps.renderingMode,
     );
     // Safer to only use this prop when we have an interleaved image i.e not multiple channels.
-    const rgbInterleavedProps = {};
-    if (isInterleaved((Array.isArray(data) ? data[0] : data).shape)) {
+    const rgbInterleavedProps: { visible?: boolean } = {};
+    if (isInterleaved(firstSource.shape)) {
       rgbInterleavedProps.visible = layerDef.visible;
     }
 
@@ -526,7 +660,11 @@ class Spatial extends AbstractSpatialOrScatterplot {
     // then we use the following props which will override
     // the values in the layerProps object (since we pass
     // them via object destructuring afterwards).
-    const rgbProps = photometricInterpretation === 'RGB' ? {
+    const rgbProps: {
+      colors?: number[][];
+      contrastLimits?: [number, number][];
+      channelsVisible?: boolean[];
+    } = photometricInterpretation === 'RGB' ? {
       colors: [
         [255, 0, 0],
         [0, 255, 0],
@@ -542,11 +680,12 @@ class Spatial extends AbstractSpatialOrScatterplot {
       ],
     } : {};
 
-    return new Layer({
-      loader: layerLoader,
+    const vivProps = {
       id: `${layerDef.use3d ? 'volume' : 'image'}-layer-${layerDef.index}-${i}`,
+      dtype: firstSource.dtype,
       colors: layerProps.colors,
-      contrastLimits: layerProps.sliders,
+      // The sliders are [low, high].
+      contrastLimits: layerProps.sliders as [number, number][],
       selections,
       channelsVisible: layerProps.visibilities,
       opacity: layerProps.opacity,
@@ -557,15 +696,22 @@ class Spatial extends AbstractSpatialOrScatterplot {
       resolution: layerProps.resolution,
       renderingMode: layerProps.renderingMode,
       pickable: false,
-      xSlice: layerProps.xSlice,
-      ySlice: layerProps.ySlice,
-      zSlice: layerProps.zSlice,
-      onViewportLoad: layerProps.callback,
+      xSlice: layerProps.xSlice ?? undefined,
+      ySlice: layerProps.ySlice ?? undefined,
+      zSlice: layerProps.zSlice ?? undefined,
+      onViewportLoad: layerProps.callback ?? undefined,
       excludeBackground: layerProps.excludeBackground,
       extensions,
       ...rgbInterleavedProps,
       ...rgbProps,
-    });
+    };
+    if (layerDef.use3d) {
+      return new viv.VolumeLayer({ ...vivProps, loader: Array.isArray(data) ? data : [data] });
+    }
+    if (Array.isArray(data) && data.length > 1) {
+      return new viv.MultiscaleImageLayer({ ...vivProps, loader: data });
+    }
+    return new viv.ImageLayer({ ...vivProps, loader: Array.isArray(data) ? data[0] : data });
   }
 
   use3d() {
@@ -578,7 +724,7 @@ class Spatial extends AbstractSpatialOrScatterplot {
   createImageLayers() {
     const {
       imageLayerDefs,
-      imageLayerLoaders = {},
+      imageLayerLoaders = [],
       imageLayerCallbacks = [],
     } = this.props;
     const use3d = this.use3d();
@@ -600,7 +746,7 @@ class Spatial extends AbstractSpatialOrScatterplot {
       segmentationLayerCallbacks = [],
     } = this.props;
     if (obsSegmentations && obsSegmentationsType === 'bitmask' && Array.isArray(obsSegmentationsLayerDefs)) {
-      const { loaders = [] } = obsSegmentations;
+      const loaders = ('loaders' in obsSegmentations && obsSegmentations.loaders) || [];
       const use3d = obsSegmentationsLayerDefs.some(i => i.use3d);
       const use3dIndex = obsSegmentationsLayerDefs.findIndex(i => i.use3d);
       return obsSegmentationsLayerDefs
@@ -614,7 +760,7 @@ class Spatial extends AbstractSpatialOrScatterplot {
     return [];
   }
 
-  getLayers() {
+  getLayers(): LayersList {
     const {
       imageLayers,
       obsSegmentationsPolygonLayer,
@@ -643,15 +789,14 @@ class Spatial extends AbstractSpatialOrScatterplot {
    * second, and most renders never select.
    * @returns The d3-quadtree, or null without centroid data.
    */
-  getObsSegmentationsQuadTree(): Record<string, unknown> | null {
+  getObsSegmentationsQuadTree(): ReturnType<typeof createQuadTree> {
     const {
       obsSegmentations,
       obsSegmentationsType,
       obsCentroids,
     } = this.props;
-    if (!this.obsSegmentationsQuadTree
-      && ((obsSegmentations && obsSegmentationsType === 'polygon')
-        || (!obsSegmentations && obsCentroids))
+    if (!this.obsSegmentationsQuadTree && obsCentroids
+      && ((obsSegmentations && obsSegmentationsType === 'polygon') || !obsSegmentations)
     ) {
       const getCellCoords = makeDefaultGetObsCoords(obsCentroids);
       this.obsSegmentationsQuadTree = createQuadTree(obsCentroids, getCellCoords);
@@ -670,19 +815,20 @@ class Spatial extends AbstractSpatialOrScatterplot {
     ) {
       // Invalidate the lazily built quadtree for the previous data.
       this.obsSegmentationsQuadTree = null;
+      const polygons = (obsSegmentations && 'data' in obsSegmentations) ? obsSegmentations : null;
       this.obsSegmentationsData = {
         src: {
           obsSegmentations,
           obsCentroids,
         },
-        length: obsSegmentations ? obsSegmentations.shape[0] : obsCentroids.shape[1],
+        length: polygons ? polygons.shape[0] : (obsCentroids?.shape[1] ?? 0),
       };
     }
   }
 
   onUpdateCellsLayer() {
     const {
-      obsSegmentationsLayerDefs: obsSegmentationsLayerDef,
+      obsSegmentationsLayerDefs,
       obsSegmentationsIndex,
       obsSegmentations,
       obsSegmentationsType,
@@ -690,11 +836,15 @@ class Spatial extends AbstractSpatialOrScatterplot {
       obsCentroidsIndex,
       hasSegmentations,
     } = this.props;
+    // One layer object for polygons, or an array of layers for bitmasks.
+    const obsSegmentationsLayerDef = Array.isArray(obsSegmentationsLayerDefs)
+      ? null
+      : obsSegmentationsLayerDefs;
     if (obsSegmentationsLayerDef && obsSegmentationsIndex && obsSegmentations && obsSegmentationsType === 'polygon') {
       this.obsSegmentationsPolygonLayer = this.createPolygonSegmentationsLayer(
         obsSegmentationsLayerDef, true,
       );
-    } else if (obsSegmentationsLayerDef && obsSegmentations && obsSegmentationsType === 'bitmask') {
+    } else if (obsSegmentationsLayerDefs && obsSegmentations && obsSegmentationsType === 'bitmask') {
       this.obsSegmentationsBitmaskLayers = this.createBitmaskLayers();
     } else if (!hasSegmentations
       && obsSegmentationsLayerDef && !obsSegmentations && !obsSegmentationsIndex
@@ -723,7 +873,7 @@ class Spatial extends AbstractSpatialOrScatterplot {
       color.data[2] = 0;
       // eslint-disable-next-line no-restricted-syntax
       for (const id of cellIds) {
-        if (id > 0) {
+        if (Number(id) > 0) {
           const cellColor = this.props.cellColors.get(id);
           if (cellColor) {
             color.data.set(cellColor.slice(0, 3), Number(id) * 3);
@@ -735,12 +885,12 @@ class Spatial extends AbstractSpatialOrScatterplot {
   }
 
   onUpdateExpressionData() {
-    const { expressionData } = this.props;
-    if (expressionData[0]?.length) {
+    const firstExpressionData = this.props.expressionData?.[0];
+    if (firstExpressionData?.length) {
       this.expression.data = new Uint8Array(
         this.expression.height * this.expression.width,
       );
-      this.expression.data.set(expressionData[0]);
+      this.expression.data.set(firstExpressionData);
     }
   }
 
@@ -756,7 +906,7 @@ class Spatial extends AbstractSpatialOrScatterplot {
           obsLabels,
           obsLocations,
           obsLabelsTypes,
-          PALETTE,
+          PALETTE: PALETTE.map(([r, g, b]) => [r, g, b] as const),
         },
         length: obsLocations.shape[1],
       };
@@ -783,8 +933,8 @@ class Spatial extends AbstractSpatialOrScatterplot {
   }
 
   onUpdateNeighborhoodsData() {
-    const { neighborhoods = {} } = this.props;
-    const neighborhoodsEntries = Object.entries(neighborhoods);
+    const { neighborhoods } = this.props;
+    const neighborhoodsEntries = Object.entries(neighborhoods ?? {});
     this.neighborhoodsEntries = neighborhoodsEntries;
   }
 
@@ -842,8 +992,10 @@ class Spatial extends AbstractSpatialOrScatterplot {
 
   recenter() {
     const { originalViewState, setViewState } = this.props;
-    if (Array.isArray(originalViewState?.target) && typeof originalViewState?.zoom === 'number') {
-      setViewState(originalViewState);
+    const [x, y, z] = originalViewState?.target ?? [];
+    if (typeof x === 'number' && typeof y === 'number' && typeof originalViewState?.zoom === 'number') {
+      // The spatial view sets a falsy target z to null.
+      setViewState({ target: [x, y, z ?? 0], zoom: originalViewState.zoom });
     }
   }
 
@@ -856,24 +1008,26 @@ class Spatial extends AbstractSpatialOrScatterplot {
    * performance.
    * @param prevProps The previous props to diff against.
    */
-  componentDidUpdate(prevProps: Record<string, unknown>) {
+  componentDidUpdate(prevProps: SpatialProps) {
     this.viewInfoDidUpdate();
 
-    const shallowDiff = propName => prevProps[propName] !== this.props[propName];
+    const shallowDiff = (propName: keyof SpatialProps) => (
+      prevProps[propName] !== this.props[propName]
+    );
     let forceUpdate = false;
     if (
-      [
+      ([
         'obsSegmentations',
         'obsSegmentationsType',
         'obsCentroids',
-      ].some(shallowDiff)
+      ] as const).some(shallowDiff)
     ) {
       // Cells data changed.
       this.onUpdateCellsData();
       forceUpdate = true;
     }
 
-    if (['cellColors'].some(shallowDiff)) {
+    if ((['cellColors'] as const).some(shallowDiff)) {
       // Cells Color layer props changed.
       // Must come before onUpdateCellsLayer
       // since the new layer may use the new processed color data.
@@ -881,7 +1035,7 @@ class Spatial extends AbstractSpatialOrScatterplot {
       forceUpdate = true;
     }
 
-    if (['expressionData'].some(shallowDiff)) {
+    if ((['expressionData'] as const).some(shallowDiff)) {
       // Expression data prop changed.
       // Must come before onUpdateCellsLayer
       // since the new layer may use the new processed expression data.
@@ -890,7 +1044,7 @@ class Spatial extends AbstractSpatialOrScatterplot {
     }
 
     if (
-      [
+      ([
         'obsSegmentationsLayerDefs',
         'obsSegmentations',
         'obsSegmentationsIndex',
@@ -906,7 +1060,7 @@ class Spatial extends AbstractSpatialOrScatterplot {
         'geneExpressionColormap',
         'segmentationLayerCallbacks',
         'getExpressionValue',
-      ].some(shallowDiff)
+      ] as const).some(shallowDiff)
     ) {
       // Cells layer props changed.
       this.onUpdateCellsLayer();
@@ -914,11 +1068,11 @@ class Spatial extends AbstractSpatialOrScatterplot {
     }
 
     if (
-      [
+      ([
         'obsLocations',
         'obsLocationsLabels',
         'obsLocationsFeatureIndex',
-      ].some(shallowDiff)
+      ] as const).some(shallowDiff)
     ) {
       // Molecules data props changed.
       this.onUpdateMoleculesData();
@@ -926,33 +1080,33 @@ class Spatial extends AbstractSpatialOrScatterplot {
     }
 
     if (
-      [
+      ([
         'obsLocationsLayerDefs',
         'obsLocations',
         'obsLocationsIndex',
         'obsLocationsLabels',
         'obsLocationsFeatureIndex',
-      ].some(shallowDiff)
+      ] as const).some(shallowDiff)
     ) {
       // Molecules layer props changed.
       this.onUpdateMoleculesLayer();
       forceUpdate = true;
     }
 
-    if (['neighborhoods'].some(shallowDiff)) {
+    if ((['neighborhoods'] as const).some(shallowDiff)) {
       // Neighborhoods data changed.
       this.onUpdateNeighborhoodsData();
       forceUpdate = true;
     }
 
-    if (['neighborhoodLayerDefsDefs', 'neighborhoods'].some(shallowDiff)) {
+    if ((['neighborhoodLayerDefs', 'neighborhoods'] as const).some(shallowDiff)) {
       // Neighborhoods layer props changed.
       this.onUpdateNeighborhoodsLayer();
       forceUpdate = true;
     }
 
     if (
-      [
+      ([
         'imageLayerDefs',
         'imageLayerLoaders',
         'cellColors',
@@ -962,18 +1116,18 @@ class Spatial extends AbstractSpatialOrScatterplot {
         'imageLayerCallbacks',
         'geneExpressionColormap',
         'photometricInterpretation',
-      ].some(shallowDiff)
+      ] as const).some(shallowDiff)
     ) {
       // Image layers changed.
       this.onUpdateImages();
       forceUpdate = true;
     }
 
-    if ([
+    if (([
       'annotationShapes', 'annotationOverlayVisible',
       'annotationSemanticZoom', 'annotationSelectedShapeUid',
       'annotationInProgressShape',
-    ].some(shallowDiff)) {
+    ] as const).some(shallowDiff)) {
       // Annotation info changed.
       this.onUpdateAnnotationLayer();
       forceUpdate = true;
@@ -989,13 +1143,19 @@ class Spatial extends AbstractSpatialOrScatterplot {
 
 /**
  * Need this wrapper function here,
- * since we want to pass a forwardRef
+ * since we want to pass a ref
  * so that outer components can
  * access the grandchild DeckGL ref,
  * but we are using a class component.
  */
-const SpatialWrapper = forwardRef((props, deckRef) => (
-  <Spatial {...props} deckRef={deckRef} />
-));
-SpatialWrapper.displayName = 'SpatialWrapper';
-export default SpatialWrapper;
+export default function SpatialWrapper(
+  props: Omit<SpatialProps, 'deckRef'> & { ref?: RefObject<DeckRef | null> },
+) {
+  const { ref, ...otherProps } = props;
+  return (
+    <Spatial
+      {...otherProps}
+      deckRef={ref}
+    />
+  );
+}

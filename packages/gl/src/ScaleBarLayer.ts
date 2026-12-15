@@ -1,9 +1,21 @@
 /* eslint-disable import/no-extraneous-dependencies */
 import { Matrix4 } from '@math.gl/core';
 import { ScaleBarLayer as VivScaleBarLayer } from '@hms-dbmi/viv';
-import type { Layer } from '@deck.gl/core';
+import type { CompositeLayer, Layer } from '@deck.gl/core';
 
-type ViewState = { target: number[]; zoom: number };
+type ViewState = {
+  target: number[];
+  zoom: number;
+  // The view size, from which Viv's ScaleBarLayer computes the bar length.
+  width?: number;
+  height?: number;
+};
+
+type ScaleBarLayerProps = ConstructorParameters<typeof VivScaleBarLayer>[0] & {
+  imageViewState: ViewState;
+  width: number;
+  height: number;
+};
 
 /**
  * Get the matrix that maps screen pixels to world coordinates
@@ -29,16 +41,20 @@ export function getScreenToWorldMatrix(
  * would become the viewport that deck.gl uses for pointer coordinates
  * (e.g., for empty picks and editable layers such as the lasso).
  */
-export default class ScaleBarLayer extends VivScaleBarLayer {
-  static layerName = 'VitessceScaleBarLayer';
+// Viv types its layers' props and instances as any.
+interface VivScaleBarLayerInstance extends CompositeLayer<ScaleBarLayerProps> {
+  renderLayers(): Layer[];
+}
+const VivScaleBarLayerBase: {
+  new (props: ScaleBarLayerProps): VivScaleBarLayerInstance;
+} = VivScaleBarLayer;
 
-  // Viv types its layers' props and instances as any.
-  declare props: { imageViewState: ViewState; width: number; height: number };
+export default class ScaleBarLayer extends VivScaleBarLayerBase {
+  static layerName = 'VitessceScaleBarLayer';
 
   renderLayers() {
     const { imageViewState, width, height } = this.props;
     const modelMatrix = getScreenToWorldMatrix(imageViewState, width, height);
-    const layers: Layer[] = super.renderLayers();
-    return layers.map(layer => layer.clone({ modelMatrix }));
+    return super.renderLayers().map(layer => layer.clone({ modelMatrix }));
   }
 }

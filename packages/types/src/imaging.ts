@@ -103,6 +103,8 @@ export interface AbstractImageWrapper {
 
   getDtype(): string | undefined;
 
+  getPhotometricInterpretation(): 'RGB' | 'BlackIsZero';
+
   hasZStack(): boolean;
 
   hasTStack(): boolean;

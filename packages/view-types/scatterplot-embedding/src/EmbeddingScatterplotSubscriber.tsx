@@ -46,7 +46,7 @@ import {
   getPointOpacity,
   useAnnotationFrameTransition,
 } from '@vitessce/scatterplot';
-import type { DeckRef } from '@vitessce/scatterplot';
+import type { DeckRef, ViewState } from '@vitessce/scatterplot';
 import { Legend } from '@vitessce/legend';
 import {
   ViewType, CoordinationType, COMPONENT_COORDINATION_TYPES, ViewHelpMapping,
@@ -678,7 +678,7 @@ export function EmbeddingScatterplotSubscriber(props: EmbeddingScatterplotSubscr
     annotationTransitionDuration,
   );
 
-  const setViewState = ({ zoom: newZoom, target }: { zoom: number; target: number[] }) => {
+  const setViewState = ({ zoom: newZoom, target }: ViewState) => {
     setZoom(newZoom);
     setTargetX(target[0]);
     setTargetY(target[1]);
@@ -749,12 +749,7 @@ export function EmbeddingScatterplotSubscriber(props: EmbeddingScatterplotSubscr
         uuid={uuid}
         onSelectionBusy={setIsSelectionPending}
         theme={theme}
-        // Before the view state is initialized, the null values act as zeros.
-        viewState={{
-          zoom: zoom ?? 0,
-          target: [targetX ?? 0, targetY ?? 0, targetZ ?? 0],
-          ...annotationTransitionProps,
-        }}
+        viewState={{ zoom, target: [targetX, targetY, targetZ], ...annotationTransitionProps }}
         setViewState={setViewState}
         originalViewState={originalViewState}
         obsEmbeddingIndex={obsEmbeddingIndex}

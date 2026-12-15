@@ -12,6 +12,8 @@ import { Matrix4 } from 'math.gl';
 import { OrbitControls, PerspectiveCamera } from '../vendor/index.js';
 import { RawView } from './rawView.js';
 import { getCursor, getCursorWithTool } from './cursor.js';
+import { getUseDevicePixels } from './device-pixels.js';
+import type { LayerData } from './device-pixels.js';
 
 const ROTATION_THRESHOLD = 1;
 const ZOOM_THRESHOLD = 0.01;
@@ -25,8 +27,9 @@ export type DeckTransitionProps = View extends View<infer ViewStateT> ? ViewStat
  * It can also hold the other view state values of deck.gl.
  */
 export type ViewState = DeckTransitionProps & {
-  target: number[];
-  zoom: number;
+  // Null until the view state is initialized, when no layers are rendered.
+  target: (number | null)[];
+  zoom: number | null;
   rotationX?: number;
   rotationOrbit?: number;
   [key: string]: unknown;
@@ -113,9 +116,9 @@ export default class AbstractSpatialOrScatterplot<
   P extends AbstractSpatialOrScatterplotProps = AbstractSpatialOrScatterplotProps,
 > extends PureComponent<P, AbstractSpatialOrScatterplotState> {
   // The data of the spatial view subclasses, which the toolbar and device pixels depend on.
-  declare obsLocationsData?: { shape?: number[] } | null;
+  declare obsLocationsData?: LayerData | null;
 
-  declare obsSegmentationsData?: { shape?: number[] } | null;
+  declare obsSegmentationsData?: LayerData | null;
 
   // The last view state that was emitted via setViewState.
   lastApplied: ViewState | null;
@@ -685,14 +688,8 @@ export default class AbstractSpatialOrScatterplot<
 
     const showCellSelectionTools = this.obsSegmentationsData !== null;
     const showPanTool = layers.length > 0;
-    // For large datasets or ray casting, the visual quality takes only a small
-    // hit in exchange for much better performance by setting this to false:
-    // https://deck.gl/docs/api-reference/core/deck#usedevicepixels
-    const useDevicePixels = (!use3d
-      && (
-        (this.obsSegmentationsData?.shape?.[0] ?? Infinity) < 100000
-        || (this.obsLocationsData?.shape?.[1] ?? Infinity) < 100000
-      )
+    const useDevicePixels = getUseDevicePixels(
+      use3d, this.obsSegmentationsData, this.obsLocationsData,
     );
 
     let controller: boolean | { dragPan: boolean };

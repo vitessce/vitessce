@@ -8,6 +8,33 @@ import {
   pluralize as plur,
   commaNumber,
 } from '@vitessce/utils';
+import type {
+  MatrixResult, PixelSource, SpatialImageLoader, SpatialSegmentationsData,
+} from './types.js';
+
+type SpatialTargets = {
+  initialTargetX: number | null;
+  initialTargetY: number | null;
+  initialTargetZ: number | null;
+  initialZoom: number | null;
+};
+
+/** The props of a tile of the bitmask MultiscaleImageLayer, as Viv passes them. */
+type BitmaskTileProps = {
+  tile: {
+    bbox: { left: number; top: number; right: number; bottom: number };
+    index: { x: number; y: number; z: number };
+  };
+  data: { data: ArrayLike<number>[]; width: number; height: number } | null;
+  id: string;
+  loader: PixelSource[];
+};
+
+/** The [min, max] of values, or [NaN, NaN] when there are none. */
+function extentOf(values: Iterable<number>): number[] {
+  const [min = NaN, max = NaN] = extent(values);
+  return [min, max];
+}
 
 /**
  * Sort spatial layer definition array,
@@ -19,7 +46,7 @@ import {
  * @param layers Array of layer definition objects.
  * Object must have a .type property.
  */
-export function sortLayers(layers: Record<string, unknown>[]) {
+export function sortLayers<L extends { type: string }>(layers: L[]) {
   return layers.sort((a, b) => (
     DEFAULT_LAYER_TYPE_ORDERING.indexOf(a.type) - DEFAULT_LAYER_TYPE_ORDERING.indexOf(b.type)
   ));
@@ -34,7 +61,13 @@ export function makeSpatialSubtitle({
   observationsCount, observationsLabel,
   subobservationsCount, subobservationsLabel,
   locationsCount,
-}: { observationsCount: number; observationsLabel: string; observationsPluralLabel: string; subobservationsCount: number; subobservationsLabel: string; subobservationsPluralLabel: string; locationsCount: number; }): string {
+}: {
+  observationsCount: number;
+  observationsLabel: string;
+  subobservationsCount: number;
+  subobservationsLabel: string;
+  locationsCount: number;
+}): string {
   const parts = [];
   if (subobservationsCount > 0) {
     let part = `${commaNumber(subobservationsCount)} ${plur(subobservationsLabel, subobservationsCount)}`;
@@ -59,16 +92,33 @@ export function getInitialSpatialTargets({
   useRaster,
   use3d,
   modelMatrices,
-}) {
+}: {
+  // Undefined until the canvas is measured.
+  width: number | undefined;
+  height: number | undefined;
+  obsCentroids: MatrixResult | null | undefined;
+  obsSegmentations: SpatialSegmentationsData['obsSegmentations'];
+  obsSegmentationsType: string | null | undefined;
+  imageLayerLoaders: SpatialImageLoader[];
+  useRaster: boolean;
+  use3d: boolean | undefined;
+  modelMatrices: (number[] | undefined)[];
+}): SpatialTargets {
   let initialTargetX = -Infinity;
   let initialTargetY = -Infinity;
-  let initialTargetZ = -Infinity;
+  let initialTargetZ: number | null = -Infinity;
   let initialZoom = -Infinity;
+  // NaN until the canvas is measured, as with undefined in the math below.
+  const viewWidth = width ?? NaN;
+  const viewHeight = height ?? NaN;
+  const polygons = (obsSegmentations && 'data' in obsSegmentations)
+    ? obsSegmentations.data
+    : null;
   // Some backoff from completely filling the screen.
   const zoomBackoff = use3d ? 1.5 : 0.1;
   if (imageLayerLoaders.length > 0 && useRaster) {
     for (let i = 0; i < imageLayerLoaders.length; i += 1) {
-      const viewSize = { height, width };
+      const viewSize = { height: viewHeight, width: viewWidth };
       const { target, zoom: newViewStateZoom } = viv.getDefaultInitialViewState(
         imageLayerLoaders[i].data,
         viewSize,
@@ -86,7 +136,7 @@ export function getInitialSpatialTargets({
         initialTargetY = target[1];
         initialZoom = newViewStateZoom;
       }
-      if (target[2] > initialTargetZ) {
+      if (initialTargetZ !== null && target[2] > initialTargetZ) {
         // eslint-disable-next-line prefer-destructuring
         initialTargetZ = target[2];
         initialZoom = newViewStateZoom;
@@ -98,32 +148,33 @@ export function getInitialSpatialTargets({
     (obsSegmentationsType === 'polygon' && obsSegmentations)
     || (!obsSegmentations && obsCentroids) // For backwards compatibility (diamond case).
   )) {
-    let xExtent;
-    let yExtent;
-    let xRange;
-    let yRange;
+    // Without data, NaN, as with undefined extents in the math below.
+    let xExtent = [NaN, NaN];
+    let yExtent = [NaN, NaN];
+    let xRange = NaN;
+    let yRange = NaN;
     if (obsCentroids) {
-      xExtent = extent(obsCentroids.data[0]);
-      yExtent = extent(obsCentroids.data[1]);
+      xExtent = extentOf(obsCentroids.data[0]);
+      yExtent = extentOf(obsCentroids.data[1]);
       xRange = xExtent[1] - xExtent[0];
       yRange = yExtent[1] - yExtent[0];
     }
-    if (!obsCentroids || xRange === 0) {
+    if (polygons && (!obsCentroids || xRange === 0)) {
       // The fall back is the cells' polygon coordinates, if the original range
       // is 0 i.e the centroids are all on the same axis.
-      xExtent = extent(obsSegmentations.data, poly => poly[0][0]);
+      xExtent = extentOf(polygons.map(poly => poly[0][0]));
       xRange = xExtent[1] - xExtent[0];
     }
-    if (!obsCentroids || yRange === 0) {
+    if (polygons && (!obsCentroids || yRange === 0)) {
       // The fall back is the first cells' polygon coordinates, if the original range
       // is 0 i.e the centroids are all on the same axis.
-      yExtent = extent(obsSegmentations.data, poly => poly[0][1]);
+      yExtent = extentOf(polygons.map(poly => poly[0][1]));
       yRange = yExtent[1] - yExtent[0];
     }
     initialTargetX = xExtent[0] + xRange / 2;
     initialTargetY = yExtent[0] + yRange / 2;
     initialTargetZ = null;
-    initialZoom = Math.log2(Math.min(width / xRange, height / yRange)) - zoomBackoff;
+    initialZoom = Math.log2(Math.min(viewWidth / xRange, viewHeight / yRange)) - zoomBackoff;
   } else {
     return {
       initialTargetX: null, initialTargetY: null, initialTargetZ: null, initialZoom: null,
@@ -134,24 +185,7 @@ export function getInitialSpatialTargets({
   };
 }
 
-/**
- * Make a subtitle for the spatial component.
- * @param data PixelSource | PixelSource[]
- * @returns [Layer, PixelSource | PixelSource[]] tuple.
- */
-export function getLayerLoaderTuple(data: Record<string, unknown>, use3d): unknown[] {
-  const loader = ((Array.isArray(data) && data.length > 1) || !Array.isArray(data))
-    ? data : data[0];
-  if (use3d) {
-    return [viv.VolumeLayer, Array.isArray(loader) ? loader : [loader]];
-  }
-  const Layer = (Array.isArray(data) && data.length > 1)
-    ? viv.MultiscaleImageLayer
-    : viv.ImageLayer;
-  return [Layer, loader];
-}
-
-export function renderSubBitmaskLayers(props) {
+export function renderSubBitmaskLayers(props: BitmaskTileProps) {
   const {
     bbox: {
       left, top, right, bottom,
@@ -196,4 +230,21 @@ export function renderSubBitmaskLayers(props) {
 export const HOVER_MODE = {
   CELL_LAYER: 'cell_layer_hover',
   MOLECULE_LAYER: 'molecule_layer_hover',
-};
+} as const;
+
+export type HoverMode = typeof HOVER_MODE[keyof typeof HOVER_MODE];
+
+/**
+ * Get the obs ID from the hover data of a layer.
+ * Polygon and molecule layers hover the obs ID, while bitmask layers hover
+ * the pixel value of each channel, which is the obs ID as a number
+ * (or zero for the background).
+ * @param hoverData The hovered values.
+ * @returns The obs ID, or null.
+ */
+export function getObsIdFromHoverData(hoverData: (string | number)[] | null): string | null {
+  // TODO: When there is support for multiple segmentation channels that may
+  // contain different obsTypes, then do not hard-code the zeroth channel.
+  const obsId = hoverData?.[0];
+  return obsId ? String(obsId) : null;
+}
