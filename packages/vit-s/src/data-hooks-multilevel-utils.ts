@@ -21,11 +21,11 @@ export type FeatureScopeInfo = ScopeInfo & { featureIndex: number; numFeatures: 
 
 /** [dataset, dataType, matchOn, featureId, isRequired, hookName] */
 export type FeatureSelectionQueryKey = [
-  string, string, Record<string, unknown>, string, boolean, string,
+  string | null, string, Record<string, unknown>, string, boolean, string,
 ];
 
 function getFeatureSelectionQueryKeyScopeTuplesAux(
-  allSelections: unknown, allMatchOnObj: unknown, depth: number, dataset: string,
+  allSelections: unknown, allMatchOnObj: unknown, depth: number, dataset: string | null,
   dataType: string, isRequired: boolean,
   prevLevelScopes: string[], currSelection: unknown, currMatchOn: unknown,
 ): [FeatureSelectionQueryKey, FeatureScopeInfo][] {
@@ -68,7 +68,7 @@ function getFeatureSelectionQueryKeyScopeTuplesAux(
  */
 export function getFeatureSelectionQueryKeyScopeTuples(
   selections: Record<string, unknown>, matchOnObj: Record<string, unknown>, depth: number,
-  dataset: string, dataType: string, isRequired: boolean,
+  dataset: string | null, dataType: string, isRequired: boolean,
 ) {
   // Begin recursion.
   return getFeatureSelectionQueryKeyScopeTuplesAux(
@@ -85,7 +85,8 @@ export function getFeatureSelectionQueryKeyScopeTuples(
 }
 
 function getMatrixIndicesQueryKeyScopeTuplesAux(
-  allMatchOnObj: unknown, depth: number, dataset: string, dataType: string, isRequired: boolean,
+  allMatchOnObj: unknown, depth: number, dataset: string | null,
+  dataType: string, isRequired: boolean,
   prevLevelScopes: string[], currMatchOn: unknown,
 ): [DataQueryKey, ScopeInfo][] {
   // Base case
@@ -122,7 +123,7 @@ function getMatrixIndicesQueryKeyScopeTuplesAux(
  */
 export function getMatrixIndicesQueryKeyScopeTuples(
   matchOnObj: Record<string, unknown>, depth: number,
-  dataset: string, dataType: string, isRequired: boolean,
+  dataset: string | null, dataType: string, isRequired: boolean,
 ) {
   // Begin recursion.
   return getMatrixIndicesQueryKeyScopeTuplesAux(
@@ -137,7 +138,8 @@ export function getMatrixIndicesQueryKeyScopeTuples(
 }
 
 function getQueryKeyScopeTuplesAux(
-  allMatchOnObj: unknown, depth: number, dataset: string, dataType: string, isRequired: boolean,
+  allMatchOnObj: unknown, depth: number, dataset: string | null,
+  dataType: string, isRequired: boolean,
   prevLevelScopes: string[], currMatchOn: unknown,
 ): [DataQueryKey, ScopeInfo][] {
   // Base case
@@ -175,7 +177,7 @@ function getQueryKeyScopeTuplesAux(
  */
 export function getQueryKeyScopeTuples(
   matchOnObj: Record<string, unknown>, depth: number,
-  dataset: string, dataType: string, isRequired: boolean,
+  dataset: string | null, dataType: string, isRequired: boolean,
 ) {
   // Begin recursion.
   return getQueryKeyScopeTuplesAux(
@@ -330,7 +332,8 @@ async function featureSelectionQueryFn(queryKey: FeatureSelectionQueryKey, loade
  * @returns [data, geneName, extents, normData, status, errors]
  */
 export function useFeatureSelectionMultiLevel(
-  loaders: Loaders, dataset: string, isRequired: boolean, matchOnObj: Record<string, unknown>,
+  loaders: Loaders, dataset: string | null, isRequired: boolean,
+  matchOnObj: Record<string, unknown>,
   selections: Record<string, unknown>, depth: number,
 ): [
   Record<string, unknown>, Record<string, unknown>,
@@ -423,7 +426,8 @@ async function matrixIndicesQueryFn(queryKey: DataQueryKey, loaders: Loaders) {
  * @returns [data, dataStatus, errors]
  */
 export function useObsFeatureMatrixIndicesMultiLevel(
-  loaders: Loaders, dataset: string, isRequired: boolean, matchOnObj: Record<string, unknown>,
+  loaders: Loaders, dataset: string | null, isRequired: boolean,
+  matchOnObj: Record<string, unknown>,
   depth: number,
 ): MultiLevelHookResult {
   // Create a flat list of tuples (queryKey, scopeInfo).
@@ -471,7 +475,8 @@ export function useObsFeatureMatrixIndicesMultiLevel(
  * @returns [data, status, errors]
  */
 function useDataTypeMultiLevel(
-  loaders: Loaders, dataset: string, isRequired: boolean, matchOnObj: Record<string, unknown>,
+  loaders: Loaders, dataset: string | null, isRequired: boolean,
+  matchOnObj: Record<string, unknown>,
   depth: number, dataType: string,
 ): MultiLevelHookResult {
   // Create a flat list of tuples (queryKey, scopeInfo).
@@ -517,7 +522,8 @@ function useDataTypeMultiLevel(
  * @returns [data, status, errors]
  */
 export function useObsLocationsMultiLevel(
-  loaders: Loaders, dataset: string, isRequired: boolean, matchOnObj: Record<string, unknown>,
+  loaders: Loaders, dataset: string | null, isRequired: boolean,
+  matchOnObj: Record<string, unknown>,
   depth: number,
 ): MultiLevelHookResult {
   return useDataTypeMultiLevel(
@@ -531,7 +537,8 @@ export function useObsLocationsMultiLevel(
  * @returns [data, status, errors]
  */
 export function useObsSetsMultiLevel(
-  loaders: Loaders, dataset: string, isRequired: boolean, matchOnObj: Record<string, unknown>,
+  loaders: Loaders, dataset: string | null, isRequired: boolean,
+  matchOnObj: Record<string, unknown>,
   depth: number,
 ): MultiLevelHookResult {
   return useDataTypeMultiLevel(
@@ -545,7 +552,8 @@ export function useObsSetsMultiLevel(
  * @returns [data, status, errors]
  */
 export function useObsLabelsMultiLevel(
-  loaders: Loaders, dataset: string, isRequired: boolean, matchOnObj: Record<string, unknown>,
+  loaders: Loaders, dataset: string | null, isRequired: boolean,
+  matchOnObj: Record<string, unknown>,
   depth: number,
 ): MultiLevelHookResult {
   return useDataTypeMultiLevel(
@@ -559,7 +567,8 @@ export function useObsLabelsMultiLevel(
  * @returns [data, status, errors]
  */
 export function useObsColorsMultiLevel(
-  loaders: Loaders, dataset: string, isRequired: boolean, matchOnObj: Record<string, unknown>,
+  loaders: Loaders, dataset: string | null, isRequired: boolean,
+  matchOnObj: Record<string, unknown>,
   depth: number,
 ): MultiLevelHookResult {
   return useDataTypeMultiLevel(

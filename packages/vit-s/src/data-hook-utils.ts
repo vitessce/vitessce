@@ -32,7 +32,7 @@ export type DataQueryResult = {
 };
 
 /** [dataset, dataType, matchOn, isRequired, hookName] */
-export type DataQueryKey = [string, string, Record<string, unknown>, boolean, string];
+export type DataQueryKey = [string | null, string, Record<string, unknown>, boolean, string];
 
 /** [data, status, urls, error] */
 export type DataHookResult = [unknown, string, DataUrl[] | undefined, Error | null];
@@ -64,7 +64,7 @@ export type ObsFeatureMatrixLoader = Omit<DataLoader, 'load'> & {
  * does not relate data types to their loader types, so this asserts it.
  */
 export function getMatchingMatrixLoader(
-  loaders: Loaders, dataset: string, dataType: string, matchOn: Record<string, unknown>,
+  loaders: Loaders, dataset: string | null, dataType: string, matchOn: Record<string, unknown>,
 ): ObsFeatureMatrixLoader | null | undefined {
   return getMatchingLoader(loaders, dataset, dataType, matchOn) as
     ObsFeatureMatrixLoader | null | undefined;
@@ -172,7 +172,7 @@ export async function dataQueryFn(
  * number of items in the cells object.
  */
 export function useDataType(
-  dataType: string, loaders: Loaders, dataset: string, isRequired: boolean,
+  dataType: string, loaders: Loaders, dataset: string | null, isRequired: boolean,
   coordinationSetters: CoordinationSetters, initialCoordinationValues: Record<string, unknown>,
   matchOn: Record<string, unknown>,
 ): DataHookResult {
@@ -233,7 +233,7 @@ export function useDataType(
  * @returns [data, status, urls, errors]
  */
 export function useDataTypeMulti(
-  dataType: string, loaders: Loaders, dataset: string, isRequired: boolean,
+  dataType: string, loaders: Loaders, dataset: string | null, isRequired: boolean,
   coordinationSetters: CoordinationSetters, initialCoordinationValues: Record<string, unknown>,
   matchOnObj: Record<string, Record<string, unknown>> | null | undefined,
   mergeCoordination?: ViewConfigStoreState['mergeCoordination'], viewUid?: string,
@@ -312,7 +312,7 @@ export function useDataTypeMulti(
 }
 
 export function useHasLoader(
-  loaders: Loaders, dataset: string, dataType: string, matchOn: Record<string, unknown>,
+  loaders: Loaders, dataset: string | null, dataType: string, matchOn: Record<string, unknown>,
 ) {
   const loader = useMatchingLoader(loaders, dataset, dataType, matchOn);
   return loader !== null;

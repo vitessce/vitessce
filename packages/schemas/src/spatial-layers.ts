@@ -9,7 +9,7 @@ export const imageLayerObj = z.array(
             'The color to use when rendering this channel under the null colormap.',
           )
           .optional(),
-        selection: z.record(z.string(), z.any())
+        selection: z.record(z.string(), z.unknown())
           .describe(
             'Determines the channel selection, e.g. some Z and time slice.',
           ),
@@ -49,7 +49,7 @@ export const imageLayerObj = z.array(
     resolution: z.number()
       .describe('Resolution of 3D volumetric rendering')
       .optional(),
-    xSlice: z.array(z.any())
+    xSlice: z.array(z.unknown())
       .length(2)
       .describe('Slice bounds')
       .nullable()
@@ -58,12 +58,12 @@ export const imageLayerObj = z.array(
       .string()
       .describe('Rendering mode of 3D volumetric rendering')
       .optional(),
-    ySlice: z.array(z.any())
+    ySlice: z.array(z.unknown())
       .length(2)
       .describe('Slice bounds')
       .nullable()
       .optional(),
-    zSlice: z.array(z.any())
+    zSlice: z.array(z.unknown())
       .length(2)
       .describe('Slice bounds')
       .nullable()
