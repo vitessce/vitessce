@@ -1966,13 +1966,14 @@ export function NeuroglancerSubscriber(props) {
       parts.push(`${commaNumber(shownMeshes)} ${pluralize('mesh', shownMeshes)} shown`);
     }
 
-    // Point layers (e.g. transcripts), labeled by their layer label or obsType,
-    // counted separately from the cells.
+    // Point layers (e.g. transcripts), labeled by their layer label or obsType are
+    // counted separately from the cells. The point data's own obsIndex is null
+    // and the annotations info file does not provide any counts yet.
     const pointTotals = new Map();
     (pointLayerScopes ?? []).forEach((layerScope) => {
       const values = pointLayerCoordination[0]?.[layerScope] ?? {};
       const pointLabel = values.spatialLayerLabel || values.obsType || 'point';
-      add(pointTotals, pointLabel, pointMultiIndicesData?.[layerScope]?.obsIndex?.length ?? 0);
+      add(pointTotals, pointLabel, obsPointsData?.[layerScope]?.obsIndex?.length ?? 0);
     });
     pointTotals.forEach((n, pointLabel) => {
       parts.push(`${commaNumber(n)} ${pluralize(pointLabel, n)}`);
@@ -1983,7 +1984,7 @@ export function NeuroglancerSubscriber(props) {
     segmentationLayerScopes, segmentationChannelScopesByLayer, segmentationChannelCoordination,
     obsSegmentationsSetsData, segmentationMultiIndicesData,
     meshLayerScopesKey, derivedViewerState, centroidLayerRoles,
-    pointLayerScopes, pointLayerCoordination, pointMultiIndicesData,
+    pointLayerScopes, pointLayerCoordination, obsPointsData,
   ]);
   const infoText = [countsSubtitle, subtitle].filter(Boolean).join(' | ');
   // Meshes are loaded on demand (viewport culling) for every segmentation layer
