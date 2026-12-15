@@ -2,6 +2,21 @@
 // is read through viv's TiffPixelSource, one tile of one plane at a time.
 // Level descriptors (with each level's own tile as its chunk) come from
 // ImageWrapper.getResolutionLevels.
+import type {
+  CreateRegionReader, NumericArray, ReadOptions, Region, RegionResult,
+} from './types.js';
+
+type Raster = { data: NumericArray; width: number; height: number };
+
+// The private members of viv's TiffPixelSource that the reader uses.
+type TiffPixelSource = {
+  _indexer: (selection: Record<string, number>) => Promise<unknown>;
+  _readRasters: (image: unknown, options: {
+    window: number[]; width: number; height: number; signal?: AbortSignal;
+  }) => Promise<Raster>;
+};
+
+type Tile = { z: number; tileY: number; tileX: number; key: string };
 
 /**
  * Region reader for OME-TIFF levels ({ shape, chunks, data }), whose data is a
@@ -11,18 +26,18 @@
  * tiles go through the shared chunk cache, since one tile serves many
  * neighboring bricks.
  */
-export function createTiffRegionReader({ arrays, labels, cache }) {
+export const createTiffRegionReader: CreateRegionReader = ({ arrays, labels, cache }) => {
   const planeLabels = labels.filter(axis => axis !== 'y' && axis !== 'x');
   const yIndex = labels.indexOf('y');
   const xIndex = labels.indexOf('x');
   // The tiles a region covers, each with its cache key.
-  function regionTiles(source, {
+  function regionTiles(source: number, {
     t, c, z: [z0, z1], y: [y0, y1], x: [x0, x1],
-  }) {
+  }: Region): Tile[] {
     const { chunks } = arrays[source];
     const tileHeight = chunks[yIndex];
     const tileWidth = chunks[xIndex];
-    const tiles = [];
+    const tiles: Tile[] = [];
     for (let z = z0; z < z1; z++) {
       for (let ty = Math.floor(y0 / tileHeight); ty * tileHeight < y1; ty++) {
         for (let tx = Math.floor(x0 / tileWidth); tx * tileWidth < x1; tx++) {
@@ -36,11 +51,14 @@ export function createTiffRegionReader({ arrays, labels, cache }) {
     }
     return tiles;
   }
-  async function readRegion(source, region, { signal } = {}) {
+  async function readRegion(
+    source: number, region: Region, { signal }: ReadOptions = {},
+  ): Promise<RegionResult> {
     const {
       t, c, z: [z0, z1], y: [y0, y1], x: [x0, x1],
     } = region;
-    const { data: pixelSource, shape, chunks } = arrays[source];
+    const { data, shape, chunks } = arrays[source];
+    const pixelSource = data as TiffPixelSource;
     const tileHeight = chunks[yIndex];
     const tileWidth = chunks[xIndex];
     const height = y1 - y0;
@@ -49,8 +67,9 @@ export function createTiffRegionReader({ arrays, labels, cache }) {
     const loaded = await Promise.all(tiles.map(({ z, tileY, tileX, key }) => cache.load(
       key,
       async (sharedSignal) => {
+        const planeIndices: Record<string, number> = { t, c, z };
         const selection = Object.fromEntries(planeLabels.map(
-          axis => [axis, { t, c, z }[axis] ?? 0],
+          axis => [axis, planeIndices[axis] ?? 0],
         ));
         // eslint-disable-next-line no-underscore-dangle
         const image = await pixelSource._indexer(selection);
@@ -70,7 +89,8 @@ export function createTiffRegionReader({ arrays, labels, cache }) {
       },
       { signal },
     )));
-    const data = new loaded[0].data.constructor((z1 - z0) * height * width);
+    const DataType = loaded[0].data.constructor as new (length: number) => NumericArray;
+    const regionData = new DataType((z1 - z0) * height * width);
     loaded.forEach((tile, i) => {
       const { z, tileY, tileX } = tiles[i];
       const rowStart = Math.max(y0, tileY);
@@ -79,14 +99,16 @@ export function createTiffRegionReader({ arrays, labels, cache }) {
       const columnEnd = Math.min(x1, tileX + tile.width);
       for (let row = rowStart; row < rowEnd; row++) {
         const from = (row - tileY) * tile.width + (columnStart - tileX);
-        data.set(
+        regionData.set(
           tile.data.subarray(from, from + columnEnd - columnStart),
           ((z - z0) * height + (row - y0)) * width + (columnStart - x0),
         );
       }
     });
-    return { data, stride: [height * width, width, 1] };
+    return { data: regionData, stride: [height * width, width, 1] };
   }
-  readRegion.chunkKeys = (source, region) => regionTiles(source, region).map(({ key }) => key);
-  return readRegion;
-}
+  const chunkKeys = (source: number, region: Region) => (
+    regionTiles(source, region).map(({ key }) => key)
+  );
+  return Object.assign(readRegion, { chunkKeys });
+};

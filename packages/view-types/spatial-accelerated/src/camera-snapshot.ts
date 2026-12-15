@@ -21,11 +21,30 @@
  * camera orientation is the same in both.
  */
 
+import type { Vec3 } from './types.js';
+
 const DEG2RAD = Math.PI / 180;
+
+/** A spatialCameraSnapshot coordination value. */
+export type CameraSnapshot = {
+  position: number[];
+  quaternion: number[];
+  projectionScale: number;
+  fovDegrees: number;
+  metersPerUnit?: number;
+};
+
+/** The relation between the volume view's scene and world units. */
+export type VolumeSceneFrame = {
+  worldPerScene: number;
+  boxExtent: number[];
+  origin: number[];
+  metersPerUnit: number | null;
+};
 
 // The camera of the volume view when there is no snapshot: in front of the
 // volume (on +Z), looking at its center, with +Y up.
-export const DEFAULT_VOLUME_CAMERA = {
+export const DEFAULT_VOLUME_CAMERA: { position: Vec3; target: Vec3; up: Vec3 } = {
   position: [0, 0, 4],
   target: [0, 0, 0],
   up: [0, 1, 0],
@@ -52,7 +71,7 @@ function rotateByQuaternion([qx, qy, qz, qw]: number[], [vx, vy, vz]: number[]):
   ];
 }
 
-function isFiniteArray(value, length) {
+function isFiniteArray(value: unknown, length: number): value is number[] {
   return Array.isArray(value) && value.length === length && value.every(Number.isFinite);
 }
 
@@ -66,9 +85,12 @@ function isFiniteArray(value, length) {
  */
 export function getVolumeSceneFrame({
   physicalSize, boxExtent, origin = [0, 0, 0], metersPerUnit = null,
-}: { physicalSize: number[]; boxExtent: number[]; origin?: number[]; metersPerUnit?: number | null; }): {
-  worldPerScene: number; boxExtent: number[]; origin: number[]; metersPerUnit: number | null;
-} | null {
+}: {
+  physicalSize: number[];
+  boxExtent: number[];
+  origin?: number[];
+  metersPerUnit?: number | null;
+}): VolumeSceneFrame | null {
   if (!isFiniteArray(physicalSize, 3) || !isFiniteArray(boxExtent, 3)) {
     return null;
   }
@@ -81,17 +103,21 @@ export function getVolumeSceneFrame({
     worldPerScene,
     boxExtent,
     origin: isFiniteArray(origin, 3) ? origin : [0, 0, 0],
-    metersPerUnit: metersPerUnit > 0 ? metersPerUnit : null,
+    metersPerUnit: metersPerUnit !== null && metersPerUnit > 0 ? metersPerUnit : null,
   };
 }
 
-function worldToScene(point, { worldPerScene, boxExtent, origin }) {
+function worldToScene(
+  point: number[], { worldPerScene, boxExtent, origin }: VolumeSceneFrame,
+): number[] {
   return point.map((value, axis) => (
     (value - origin[axis]) / worldPerScene - boxExtent[axis] / 2
   ));
 }
 
-function sceneToWorld(point, { worldPerScene, boxExtent, origin }) {
+function sceneToWorld(
+  point: number[], { worldPerScene, boxExtent, origin }: VolumeSceneFrame,
+): number[] {
   return point.map((value, axis) => (
     origin[axis] + (value + boxExtent[axis] / 2) * worldPerScene
   ));
@@ -106,7 +132,11 @@ function sceneToWorld(point, { worldPerScene, boxExtent, origin }) {
  * matches the snapshot, also when its field of view differs.
  * @returns In scene units. Null when the snapshot is not usable.
  */
-export function snapshotToVolumeCamera(snapshot: Record<string, unknown>, frame: Record<string, unknown>, fovDegrees: number): {
+export function snapshotToVolumeCamera(
+  snapshot: CameraSnapshot | null | undefined,
+  frame: VolumeSceneFrame | null | undefined,
+  fovDegrees: number,
+): {
   position: number[]; target: number[]; up: number[]; distance: number;
 } | null {
   if (!snapshot || !frame) return null;
@@ -119,7 +149,7 @@ export function snapshotToVolumeCamera(snapshot: Record<string, unknown>, frame:
 
   // Snapshots from views in other units (e.g. Neuroglancer in nm).
   // Taken as world units when either side's unit is unknown.
-  const unitFactor = (metersPerUnit > 0 && frame.metersPerUnit)
+  const unitFactor = (metersPerUnit && metersPerUnit > 0 && frame.metersPerUnit)
     ? metersPerUnit / frame.metersPerUnit
     : 1;
 
@@ -147,7 +177,9 @@ export function snapshotToVolumeCamera(snapshot: Record<string, unknown>, frame:
  */
 export function volumeCameraToSnapshot({
   position, target, quaternion, fovDegrees,
-}: { position: number[]; target: number[]; quaternion: number[]; fovDegrees: number; }, frame: Record<string, unknown>): Record<string, unknown> {
+}: {
+  position: number[]; target: number[]; quaternion: number[]; fovDegrees: number;
+}, frame: VolumeSceneFrame): CameraSnapshot {
   const distance = Math.hypot(...position.map((value, axis) => value - target[axis]));
   const visibleHeight = distance * 2 * Math.tan((fovDegrees * DEG2RAD) / 2);
   return {
@@ -164,9 +196,11 @@ export function volumeCameraToSnapshot({
  * @param snapshot A spatialCameraSnapshot coordination value.
  * @returns The same keys, rounded.
  */
-export function roundCameraSnapshot(snapshot: Record<string, unknown>): Record<string, unknown> {
+export function roundCameraSnapshot(snapshot: CameraSnapshot): CameraSnapshot {
   // Adding 0 turns -0 into 0.
-  const round = (value, digits) => Math.round(value * (10 ** digits)) / (10 ** digits) + 0;
+  const round = (value: number, digits: number) => (
+    Math.round(value * (10 ** digits)) / (10 ** digits) + 0
+  );
   return {
     ...snapshot,
     position: snapshot.position.map(value => round(value, 3)),

@@ -16,10 +16,13 @@ import { formatBytes as formatBytesWithDecimals } from '@vitessce/utils';
 import {
   formatExtent, formatRangeWarning, formatChunkWarning,
 } from './volume-info.js';
+import type { SourceLevelInfo } from './volume-info.js';
 import { roundCameraSnapshot } from './camera-snapshot.js';
+import type { CameraSnapshot } from './camera-snapshot.js';
+import type { VolumeDataManager } from './VolumeDataManager.js';
 
 // E.g. '512 Bytes', '1.5 MB', '7.5 GB'.
-const formatBytes = bytes => formatBytesWithDecimals(bytes, 1);
+const formatBytes = (bytes: number) => formatBytesWithDecimals(bytes, 1);
 
 const useStyles = makeStyles()(theme => ({
   volumeInfoPanel: {
@@ -101,7 +104,7 @@ const useStyles = makeStyles()(theme => ({
   },
 }));
 
-function formatSpacing(spacing, unit) {
+function formatSpacing(spacing: number[], unit: string) {
   // ZYX to XYZ, as the extents.
   const sizes = [...spacing].reverse().map(size => Number(size.toPrecision(3))).join(' × ');
   return unit ? `${sizes} ${unit}` : sizes;
@@ -114,11 +117,14 @@ function formatSpacing(spacing, unit) {
  * @param [props.cameraSnapshot] The camera, as the spatialCameraSnapshot
  * coordination value.
  */
-export function VolumeInfoPanel({ dataManager, cameraSnapshot }: { dataManager: Record<string, unknown>; cameraSnapshot?: Record<string, unknown>; }) {
+export function VolumeInfoPanel({ dataManager, cameraSnapshot }: {
+  dataManager: VolumeDataManager;
+  cameraSnapshot?: CameraSnapshot | null;
+}) {
   const { classes } = useStyles();
   const cellClass = classes.volumeInfoCell;
   const [isExpanded, setIsExpanded] = useState(false);
-  const [queueStatus, setQueueStatus] = useState(null);
+  const [queueStatus, setQueueStatus] = useState<{ queuedByLevel: number[] } | null>(null);
   const [loadedBytes, setLoadedBytes] = useState(0);
 
   // Data downloaded so far (decoded size), next to the data size in the summary.
@@ -157,13 +163,15 @@ export function VolumeInfoPanel({ dataManager, cameraSnapshot }: { dataManager: 
   const zWarningClass = `${cellClass} ${classes.volumeInfoZWarningCell}`;
   const finestLevel = renderLevels[0];
   const isZBinned = sourceLevels[finestLevel.source].isOverMaxZ && finestLevel.zFactor > 1;
-  const rangeWarning = formatRangeWarning(info.channelsWithoutRange, info.channelCount);
+  const rangeWarning = formatRangeWarning(info.channelsWithoutRange ?? [], info.channelCount);
   const chunkWarning = formatChunkWarning(sourceLevels[firstSource]);
   // The address limit only matters for data over it.
   const isOverMaxShape = sourceLevels[0].isOverMaxXY || sourceLevels[0].isOverMaxZ;
   // Hints about the data, shown when expanded; collapsed, a warning sign stands for them.
   const hints = [rangeWarning, chunkWarning].filter(Boolean);
-  const sizeCells = (sourceLevel, isShown, className = cellClass) => (hasChannels
+  const sizeCells = (
+    sourceLevel: SourceLevelInfo, isShown: boolean, className = cellClass,
+  ) => (hasChannels
     ? [sourceLevel.channelBytes, sourceLevel.bytes] : [sourceLevel.bytes]
   ).map((bytes, i) => (
     // eslint-disable-next-line react/no-array-index-key
@@ -172,7 +180,7 @@ export function VolumeInfoPanel({ dataManager, cameraSnapshot }: { dataManager: 
 
   // A source level's data size goes on its first render level only: logical
   // levels (Z reduced on the fly) and the overview read the same source.
-  const seenSources = new Set();
+  const seenSources = new Set<number>();
 
   return (
     <div className={classes.volumeInfoPanel}>

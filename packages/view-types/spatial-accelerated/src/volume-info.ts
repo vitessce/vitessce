@@ -1,14 +1,46 @@
 // Dataset description for the volume info panel: source levels as stored, the
 // render levels planned from them, and the source levels too large to render.
 import { getBytesPerElement } from '@vitessce/zarr-utils';
+import type { ResolutionLevel } from '@vitessce/types';
 import { BRICK_SIZE } from './brick-constants.js';
+import type { VolumeLevel, ZMode } from './types.js';
 
-const DTYPE_KINDS = { u: 'uint', i: 'int', f: 'float' };
+export type SourceLevelInfo = {
+  shape: number[];
+  chunks: number[];
+  brickReadFactor: number;
+  channelBytes: number;
+  bytes: number;
+  isRendered: boolean;
+  isOverMaxXY: boolean;
+  isOverMaxZ: boolean;
+};
+
+export type RenderLevelInfo = {
+  source: number;
+  shape: number[];
+  zFactor: number;
+  zMode: ZMode;
+  xyFactor: number;
+};
+
+export type VolumeInfo = {
+  dtype: string;
+  channelCount: number;
+  spacing: number[];
+  spacingUnit: string;
+  firstSource: number;
+  maxShape: number[];
+  sourceLevels: SourceLevelInfo[];
+  renderLevels: RenderLevelInfo[];
+};
+
+const DTYPE_KINDS: Record<string, string> = { u: 'uint', i: 'int', f: 'float' };
 // Chunk sizes recommended for loading bricks: at least a brick deep, and at
 // most this along every axis.
 const MAX_RECOMMENDED_CHUNK = 256;
 // NGFF units are spelled out; OME-XML ones are already symbols.
-const UNIT_SYMBOLS = {
+const UNIT_SYMBOLS: Record<string, string> = {
   nanometer: 'nm', micrometer: 'µm', millimeter: 'mm', centimeter: 'cm', meter: 'm',
 };
 
@@ -16,7 +48,7 @@ const UNIT_SYMBOLS = {
  * @param [unit] E.g. 'micrometer' (NGFF) or 'µm' (OME-XML).
  * @returns The symbol, or '' without a unit.
  */
-export function formatUnit(unit: string): string {
+export function formatUnit(unit: string | null | undefined): string {
   if (!unit) return '';
   return UNIT_SYMBOLS[String(unit).toLowerCase()] ?? String(unit);
 }
@@ -41,7 +73,7 @@ export function formatDtype(dtype: string): string {
 function getBrickReadFactor(shape: number[], chunks: number[]): number {
   const brick = shape.map(size => Math.min(BRICK_SIZE, size));
   const read = brick.map((size, i) => Math.min(Math.ceil(size / chunks[i]) * chunks[i], shape[i]));
-  const voxels = sizes => sizes.reduce((product, size) => product * size, 1);
+  const voxels = (sizes: number[]) => sizes.reduce((product, size) => product * size, 1);
   return voxels(read) / voxels(brick);
 }
 
@@ -63,8 +95,18 @@ function getBrickReadFactor(shape: number[], chunks: number[]): number {
 export function getVolumeInfo({
   sourceArrays, dtype, labels, levels, firstSource, maxShape = [Infinity, Infinity, Infinity],
   spacing, spacingUnit,
-}: { sourceArrays: Record<string, unknown>[]; dtype: string; labels: string[]; levels: Record<string, unknown>[]; firstSource: number; maxShape?: number[]; spacing: number[]; spacingUnit?: string; }): Record<string, unknown> {
-  const zyx = values => ['z', 'y', 'x'].map(axis => (
+}: {
+  sourceArrays: Pick<ResolutionLevel, 'shape' | 'chunks'>[];
+  dtype: string;
+  labels: string[];
+  levels: (Pick<VolumeLevel, 'source' | 'dataShape' | 'zFactor' | 'zMode'>
+    & Partial<Pick<VolumeLevel, 'yFactor' | 'xFactor'>>)[];
+  firstSource: number;
+  maxShape?: number[];
+  spacing: number[];
+  spacingUnit?: string | null;
+}): VolumeInfo {
+  const zyx = (values: number[]) => ['z', 'y', 'x'].map(axis => (
     labels.includes(axis) ? values[labels.indexOf(axis)] : 1
   ));
   const [array0] = sourceArrays;
@@ -131,7 +173,9 @@ export function formatRangeWarning(channels: number[], channelCount: number): st
  * @param sourceLevel From getVolumeInfo: the finest one rendered.
  * @returns Null when the chunks are within the recommended sizes.
  */
-export function formatChunkWarning({ shape, chunks, brickReadFactor }: Record<string, unknown>): string | null {
+export function formatChunkWarning({
+  shape, chunks, brickReadFactor,
+}: Pick<SourceLevelInfo, 'shape' | 'chunks' | 'brickReadFactor'>): string | null {
   const clipped = chunks.map((size, i) => Math.min(size, shape[i]));
   const isTooShallow = clipped[0] < Math.min(BRICK_SIZE, shape[0]);
   const isTooLarge = clipped.some(size => size > MAX_RECOMMENDED_CHUNK);

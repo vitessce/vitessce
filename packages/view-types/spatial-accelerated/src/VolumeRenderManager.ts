@@ -2,11 +2,55 @@
 import {
   UniformsUtils,
 } from 'three';
+import type { Data3DTexture } from 'three';
 import { CoordinationType } from '@vitessce/constants-internal';
 import { log, atLeastLogLevel, LogLevel } from '@vitessce/globals';
 import { VolumeShader } from './VolumeShader.js';
+import type { VolumeUniforms } from './VolumeShader.js';
+import type { ImageLayerProps, Vec3 } from './types.js';
+import type { PageTable, ZarrStore } from './VolumeDataManager.js';
 
-function logWithColor(message) {
+// Channel slots of the shader, and the levels it has uniforms for.
+const CHANNEL_SLOTS = [0, 1, 2, 3, 4, 5, 6] as const;
+const LEVEL_SLOTS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9] as const;
+
+/** The settings from props that change the rendered image. */
+export type ImageSettings = {
+  channelsVisible: boolean[];
+  channelTargetC: (number | boolean | null | undefined)[];
+  channelMaxResolutionIndex: (number | null | undefined)[];
+  colors: number[][];
+  contrastLimits: number[][];
+  layerTransparency: number;
+  xSlice: number[] | null;
+  ySlice: number[] | null;
+  zSlice: number[] | null;
+  lodFactor: number;
+};
+
+type RenderingSettings = ImageSettings & { clippingBounds: number[][] };
+
+/** What updateRendering needs from the volume data manager. */
+export type VolumeDataManagerProps = {
+  zarrStoreShapes: number[][];
+  originalScaleXYZ: number[];
+  physicalDimensionsXYZ: number[];
+  maxResolutionXYZ: number[];
+  boxDimensionsXYZ: Vec3;
+  normalizedScaleXYZ: number[];
+  bcTHREE: Data3DTexture | null;
+  ptTHREE: Data3DTexture | null;
+};
+
+export type RenderState = {
+  uniforms: VolumeUniforms;
+  shader: typeof VolumeShader;
+  meshScale: Vec3;
+  geometrySize: Vec3;
+  boxSize: Vec3;
+};
+
+function logWithColor(message: string) {
   if (atLeastLogLevel(LogLevel.DEBUG)) {
     console.warn(
       `%cRM: ${message}`,
@@ -33,7 +77,9 @@ export function srgbToLinear(value: number): number {
  * @param window [low, high] in data values.
  * @param storageRange [min, max] stored as 0-1.
  */
-export function windowToClim([low, high]: [number, number], [min, max]: [number, number]): [number, number] {
+export function windowToClim(
+  [low, high]: number[], [min, max]: [number, number],
+): [number, number] {
   const range = (max - min) || 1;
   return [(low - min) / range, (high - min) / range];
 }
@@ -48,7 +94,9 @@ export function windowToClim([low, high]: [number, number], [min, max]: [number,
  * @param heightPx Height of the rendered image, in screen (CSS) pixels.
  * @param shape Level-0 shape, TCZYX.
  */
-export function getScreenLodFactor(lodFactor: number, fov: number, heightPx: number, shape: number[]): number {
+export function getScreenLodFactor(
+  lodFactor: number, fov: number, heightPx: number, shape: number[],
+): number {
   const fovRadians = fov * Math.PI / 180;
   const shapeX = shape[4];
   const voxelEdge = Math.max(shape[2], shape[3], shape[4]);
@@ -65,8 +113,10 @@ export function getScreenLodFactor(lodFactor: number, fov: number, heightPx: num
  * @param modelMatrix The image's model matrix (column-major 4x4).
  * @returns [[0, xMax], [0, yMax], [0, zMax]]
  */
-export function getClippingBounds(shape: number[], labels: string[], modelMatrix: number[]): number[][] {
-  const axisSize = (axis) => {
+export function getClippingBounds(
+  shape: number[], labels: string[], modelMatrix: number[],
+): number[][] {
+  const axisSize = (axis: string) => {
     const index = labels.indexOf(axis);
     return shape[index === -1 ? labels.indexOf(axis.toUpperCase()) : index];
   };
@@ -87,10 +137,12 @@ export function getClippingBounds(shape: number[], labels: string[], modelMatrix
  * @returns [min, max] in box coordinates, or the shader's inactive
  * value (-1, 100000) without a slice or valid bounds.
  */
-export function sliceToClip(slice: number[] | null, bounds: number[], boxSize: number): number[] {
+export function sliceToClip(
+  slice: number[] | null, bounds: number[], boxSize: number,
+): [number, number] {
   const [min, max] = bounds;
   if (!Array.isArray(slice) || !(max > min)) return [-1, 100000];
-  const toBox = value => ((value - min) / (max - min)) * boxSize;
+  const toBox = (value: number) => ((value - min) / (max - min)) * boxSize;
   return [toBox(slice[0]), toBox(slice[1])];
 }
 
@@ -99,9 +151,7 @@ export function sliceToClip(slice: number[] | null, bounds: number[], boxSize: n
  * Serves as a replacement for many functions from three-utils.js
  */
 export class VolumeRenderManager {
-  normalizedScale: unknown;
-
-  renderingMode: unknown;
+  normalizedScale: number[] | undefined;
 
   lodFactor: number;
 
@@ -115,43 +165,43 @@ export class VolumeRenderManager {
 
   clippingBounds: number[][];
 
-  zSlice: null;
+  zSlice: number[] | null;
 
-  ySlice: null;
+  ySlice: number[] | null;
 
-  xSlice: null;
+  xSlice: number[] | null;
 
   layerTransparency: number;
 
-  contrastLimits: never[];
+  contrastLimits: number[][];
 
-  colors: never[];
+  colors: number[][];
 
-  channelMaxResolutionIndex: never[];
+  channelMaxResolutionIndex: (number | null | undefined)[];
 
-  zarrStoreNumResolutions: null;
+  zarrStoreNumResolutions: number;
 
-  channelTargetC: never[];
+  channelTargetC: (number | boolean | null | undefined)[];
 
-  channelsVisible: never[];
+  channelsVisible: boolean[];
 
   zarrInit: boolean;
 
-  boxSize: number[];
+  boxSize: Vec3;
 
-  geometrySize: number[];
+  geometrySize: Vec3;
 
-  meshScale: number[];
+  meshScale: Vec3;
 
-  shader: null;
+  shader: typeof VolumeShader;
 
-  uniforms: null;
+  uniforms: VolumeUniforms;
 
   constructor() {
     logWithColor('Initializing VolumeRenderManager');
     // Rendering settings
-    this.uniforms = null;
-    this.shader = null;
+    this.shader = VolumeShader;
+    this.uniforms = UniformsUtils.clone(this.shader.uniforms);
     this.meshScale = [1, 1, 1];
     this.geometrySize = [1, 1, 1];
     this.boxSize = [1, 1, 1];
@@ -160,7 +210,7 @@ export class VolumeRenderManager {
     // Channel and texture state
     this.channelsVisible = [];
     this.channelTargetC = [];
-    this.zarrStoreNumResolutions = null;
+    this.zarrStoreNumResolutions = 0;
     this.channelMaxResolutionIndex = [];
     this.colors = [];
     this.contrastLimits = [];
@@ -174,21 +224,6 @@ export class VolumeRenderManager {
     this.maxResolution = [1, 1, 1];
     this.finestRes = 0; // finest renderable level, set in setZarrUniforms
     this.lodFactor = 1.0; // spatialLodFactor; VolumeView sets the shader's factor from it
-
-    // Additional state
-    // this.mrt = null; // Single MRT reference
-
-    // Initialize shader
-    this.initializeShader();
-  }
-
-  /**
-   * Initialize shader and uniform objects
-   */
-  initializeShader() {
-    logWithColor('Initializing shader');
-    this.shader = VolumeShader;
-    this.uniforms = UniformsUtils.clone(this.shader.uniforms);
   }
 
   /**
@@ -197,14 +232,15 @@ export class VolumeRenderManager {
    * @returns Extracted rendering settings
    */
   // eslint-disable-next-line class-methods-use-this
-  extractRenderingSettingsFromProps(props: Record<string, unknown>): Record<string, unknown> {
+  extractRenderingSettingsFromProps(
+    props: ImageLayerProps,
+  ): ({ valid: true } & RenderingSettings) | { valid: false } {
     const {
       images = {},
       imageLayerScopes = [],
-      imageLayerCoordination = [{}],
+      imageLayerCoordination,
       imageChannelScopesByLayer = {},
-      imageChannelCoordination = [{}],
-      spatialRenderingMode,
+      imageChannelCoordination,
     } = props;
 
     const layerScope = imageLayerScopes[0];
@@ -215,19 +251,20 @@ export class VolumeRenderManager {
       };
     }
 
-    const channelScopes = imageChannelScopesByLayer[layerScope];
-    const layerCoordination = imageLayerCoordination[0][layerScope];
-    const channelCoordination = imageChannelCoordination[0][layerScope];
+    const channelScopes = imageChannelScopesByLayer[layerScope] ?? [];
+    const layerCoordination = imageLayerCoordination?.[0][layerScope] ?? {};
+    const channelCoordination = imageChannelCoordination?.[0][layerScope] ?? {};
 
-    const data = images[layerScope]?.image?.instance?.getData();
-    if (!data) {
+    const imageWrapperInstance = images[layerScope]?.image?.instance;
+    const data = imageWrapperInstance?.getData();
+    if (!imageWrapperInstance || !data) {
       logWithColor('Extracting rendering settings from props - no image data');
       return {
         valid: false,
       };
     }
 
-    if (!channelCoordination[channelScopes?.[0]][CoordinationType.SPATIAL_CHANNEL_WINDOW]) {
+    if (!channelCoordination[channelScopes[0]]?.[CoordinationType.SPATIAL_CHANNEL_WINDOW]) {
       // We don't want to initialize with a null spatialChannelWindow,
       // since down below we use the default value of [0, 255], but we may have a Uint16 image.
       // This will cause the sliders to not affect the contrast limits until below 255,
@@ -240,19 +277,18 @@ export class VolumeRenderManager {
       };
     }
 
-    const imageWrapperInstance = images[layerScope].image.instance;
-    const is3dMode = spatialRenderingMode === '3D';
     const isRgb = layerCoordination[CoordinationType.PHOTOMETRIC_INTERPRETATION] === 'RGB';
-    const visible = layerCoordination[CoordinationType.SPATIAL_LAYER_VISIBLE];
-    const layerTransparency = layerCoordination[CoordinationType.SPATIAL_LAYER_OPACITY];
+    const visible = layerCoordination[CoordinationType.SPATIAL_LAYER_VISIBLE] ?? false;
+    const layerTransparency = layerCoordination[CoordinationType.SPATIAL_LAYER_OPACITY] ?? 1.0;
+    const channelValues = channelScopes.map(cScope => channelCoordination[cScope] ?? {});
 
     // Extract colors
     const colors = isRgb ? ([
       [255, 0, 0],
       [0, 255, 0],
       [0, 0, 255],
-    ]) : channelScopes.map(cScope => (
-      channelCoordination[cScope][CoordinationType.SPATIAL_CHANNEL_COLOR]
+    ]) : channelValues.map(values => (
+      values[CoordinationType.SPATIAL_CHANNEL_COLOR] ?? [255, 255, 255]
     ));
 
     // Extract contrast limits
@@ -260,38 +296,39 @@ export class VolumeRenderManager {
       [0, 255],
       [0, 255],
       [0, 255],
-    ]) : channelScopes.map(cScope => (
-      channelCoordination[cScope][CoordinationType.SPATIAL_CHANNEL_WINDOW]
+    ]) : channelValues.map(values => (
+      values[CoordinationType.SPATIAL_CHANNEL_WINDOW]
          || ([0, 255])
     ));
 
     // Extract channel visibility
     const channelsVisible = isRgb ? ([
-      visible && true,
-      visible && true,
-      visible && true,
-    ]) : channelScopes.map(cScope => (
-      visible && channelCoordination[cScope][CoordinationType.SPATIAL_CHANNEL_VISIBLE]
+      visible,
+      visible,
+      visible,
+    ]) : channelValues.map(values => (
+      visible && values[CoordinationType.SPATIAL_CHANNEL_VISIBLE] === true
     ));
 
     // Extract channel target indices
     const channelTargetC = isRgb ? ([
-      visible && true,
-      visible && true,
-      visible && true,
-    ]) : channelScopes.map(cScope => (
-      visible && imageWrapperInstance.getChannelIndex(
-        channelCoordination[cScope][CoordinationType.SPATIAL_TARGET_C],
-      )
-    ));
+      visible,
+      visible,
+      visible,
+    ]) : channelValues.map((values) => {
+      const targetC = values[CoordinationType.SPATIAL_TARGET_C];
+      return visible && targetC !== null && targetC !== undefined
+        ? imageWrapperInstance.getChannelIndex(targetC)
+        : visible && undefined;
+    });
 
     // Get max resolution index
     const channelMaxResolutionIndex = isRgb ? ([
-      visible && null,
-      visible && null,
-      visible && null,
-    ]) : channelScopes.map(cScope => (
-      channelCoordination[cScope][CoordinationType.SPATIAL_MAX_RESOLUTION]
+      null,
+      null,
+      null,
+    ]) : channelValues.map(values => (
+      values[CoordinationType.SPATIAL_MAX_RESOLUTION]
     ));
 
     // Get slice planes (null when not set)
@@ -305,20 +342,15 @@ export class VolumeRenderManager {
       source.shape, source.labels, imageWrapperInstance.getModelMatrix(),
     );
 
-    const allChannels = images[layerScope].image.loaders[0].channels;
-
     logWithColor('Extracting rendering settings from props - success');
 
     return {
       valid: true,
       channelsVisible,
-      allChannels,
       channelTargetC,
       channelMaxResolutionIndex,
-      data,
       colors,
       contrastLimits,
-      is3dMode,
       layerTransparency,
       xSlice,
       ySlice,
@@ -333,7 +365,7 @@ export class VolumeRenderManager {
    * @param props - Component props
    * @returns True if settings were successfully updated
    */
-  updateFromProps(props: Record<string, unknown>): boolean {
+  updateFromProps(props: ImageLayerProps): boolean {
     const settings = this.extractRenderingSettingsFromProps(props);
     if (!settings.valid) {
       logWithColor('Updating from props - invalid settings');
@@ -347,7 +379,6 @@ export class VolumeRenderManager {
     this.channelMaxResolutionIndex = settings.channelMaxResolutionIndex;
     this.colors = settings.colors;
     this.contrastLimits = settings.contrastLimits;
-    this.renderingMode = settings.renderingMode;
     this.layerTransparency = settings.layerTransparency;
     this.xSlice = settings.xSlice;
     this.ySlice = settings.ySlice;
@@ -367,7 +398,7 @@ export class VolumeRenderManager {
    * The settings from props that change the rendered image. updateFromProps
    * replaces rather than mutates them, so a snapshot can be compared later.
    */
-  getImageSettings(): Record<string, unknown> {
+  getImageSettings(): ImageSettings {
     return {
       channelsVisible: this.channelsVisible,
       channelTargetC: this.channelTargetC,
@@ -396,7 +427,7 @@ export class VolumeRenderManager {
     normalizedScaleXYZ,
     bcTHREE,
     ptTHREE,
-  }: Record<string, unknown>): Record<string, unknown> | null {
+  }: VolumeDataManagerProps): RenderState | null {
     logWithColor('Updating rendering');
 
     // Check if we have at least one visible channel
@@ -424,8 +455,8 @@ export class VolumeRenderManager {
     };
 
     // Collect settings for active channels
-    const texturesList = [];
-    const colorsSave = [];
+    const texturesList: unknown[] = [];
+    const colorsSave: number[][] = [];
 
     // ', this);
 
@@ -484,7 +515,6 @@ export class VolumeRenderManager {
     this.updateUniforms(
       texturesList,
       dimensions, // Pass dimensions object instead of volume
-      this.renderingMode,
       colorsSave,
       this.layerTransparency,
       this.xSlice, this.ySlice, this.zSlice,
@@ -505,7 +535,6 @@ export class VolumeRenderManager {
    * Update shader uniforms with current rendering values
    * @param textures - List of 3D textures
    * @param dimensions - Dimensions object
-   * @param renderstyle - Rendering mode value
    * @param colors - List of colors for each channel
    * @param layerTransparency - Overall transparency value
    * @param xSlice - X clipping slider range
@@ -513,9 +542,12 @@ export class VolumeRenderManager {
    * @param zSlice - Z clipping slider range
    */
   updateUniforms(
-    textures: unknown[], dimensions: Record<string, unknown>, renderstyle: number, colors: unknown[], layerTransparency: number,
+    textures: unknown[],
+    dimensions: { xLength: number; yLength: number; zLength: number },
+    colors: number[][],
+    layerTransparency: number,
     xSlice: number[] | null, ySlice: number[] | null, zSlice: number[] | null,
-    brickCacheTexture, pageTableTexture,
+    brickCacheTexture: Data3DTexture | null, pageTableTexture: Data3DTexture | null,
   ) {
     logWithColor('Updating uniforms');
     // Set base uniforms
@@ -550,57 +582,21 @@ export class VolumeRenderManager {
     this.uniforms.zClip.value.set(...sliceToClip(zSlice, this.clippingBounds[2], this.boxSize[2]));
 
     // Set colors (up to 7 channels)
-    this.uniforms.color0.value.set(
-      colors.length > 0 ? colors[0][0] : null,
-      colors.length > 0 ? colors[0][1] : null,
-      colors.length > 0 ? colors[0][2] : null,
-      colors.length > 0 ? colors[0][3] : null,
-    );
-    this.uniforms.color1.value.set(
-      colors.length > 1 ? colors[1][0] : null,
-      colors.length > 1 ? colors[1][1] : null,
-      colors.length > 1 ? colors[1][2] : null,
-      colors.length > 1 ? colors[1][3] : null,
-    );
-    this.uniforms.color2.value.set(
-      colors.length > 2 ? colors[2][0] : null,
-      colors.length > 2 ? colors[2][1] : null,
-      colors.length > 2 ? colors[2][2] : null,
-      colors.length > 2 ? colors[2][3] : null,
-    );
-    this.uniforms.color3.value.set(
-      colors.length > 3 ? colors[3][0] : null,
-      colors.length > 3 ? colors[3][1] : null,
-      colors.length > 3 ? colors[3][2] : null,
-      colors.length > 3 ? colors[3][3] : null,
-    );
-    this.uniforms.color4.value.set(
-      colors.length > 4 ? colors[4][0] : null,
-      colors.length > 4 ? colors[4][1] : null,
-      colors.length > 4 ? colors[4][2] : null,
-      colors.length > 4 ? colors[4][3] : null,
-    );
-    this.uniforms.color5.value.set(
-      colors.length > 5 ? colors[5][0] : null,
-      colors.length > 5 ? colors[5][1] : null,
-      colors.length > 5 ? colors[5][2] : null,
-      colors.length > 5 ? colors[5][3] : null,
-    );
-    this.uniforms.color6.value.set(
-      colors.length > 6 ? colors[6][0] : null,
-      colors.length > 6 ? colors[6][1] : null,
-      colors.length > 6 ? colors[6][2] : null,
-      colors.length > 6 ? colors[6][3] : null,
-    );
-    for (let i = 0; i < 7; i++) {
-      if (typeof this.channelMaxResolutionIndex[i] === 'number') {
+    CHANNEL_SLOTS.forEach((i) => {
+      const [r, g, b, a] = colors[i] ?? [];
+      // Unset components are 0 in the shader.
+      this.uniforms[`color${i}`].value.set(r ?? 0, g ?? 0, b ?? 0, a ?? 0);
+    });
+    CHANNEL_SLOTS.forEach((i) => {
+      const maxResolutionIndex = this.channelMaxResolutionIndex[i];
+      if (typeof maxResolutionIndex === 'number') {
         // Never finer than finestRes.
         this.uniforms[`res${i}`].value.set(
-          Math.max(this.finestRes, this.channelMaxResolutionIndex[i]),
+          Math.max(this.finestRes, maxResolutionIndex),
           this.zarrStoreNumResolutions - 1,
         );
       }
-    }
+    });
   }
 
   /**
@@ -614,7 +610,7 @@ export class VolumeRenderManager {
   }
   */
 
-  setChannelMapping(channelMapping) {
+  setChannelMapping(channelMapping: number[]) {
     logWithColor('setting channel mapping');
     log.debug('channelMapping', channelMapping);
     this.uniforms.channelMapping.value = channelMapping;
@@ -623,12 +619,13 @@ export class VolumeRenderManager {
   // Only called on initialization of the
   // VolumeDataManager and VolumeRenderManager for a particular image.
   setZarrUniforms(
-    zarrStore, PT,
+    zarrStore: Pick<ZarrStore, 'scales' | 'brickLayout' | 'finestLevel' | 'shapes' | 'channelCount'>,
+    PT: Pick<PageTable, 'anchors'>,
   ) {
     logWithColor('setting zarr uniforms');
     log.debug('zarrStore', zarrStore);
     log.debug('PT', PT);
-    for (let i = 0; i <= 9; i++) {
+    LEVEL_SLOTS.forEach((i) => {
       if (PT.anchors && PT.anchors[i]) {
         this.uniforms[`anchor${i}`].value.set(
           PT.anchors[i][0] || 0,
@@ -649,17 +646,17 @@ export class VolumeRenderManager {
       } else {
         log.debug('scale', i, 'does not exist');
       }
-    }
+    });
     log.debug('zarrStore.brickLayout', zarrStore.brickLayout);
     this.zarrStoreNumResolutions = zarrStore.brickLayout.length;
     // The finest level rendered: level 0 (full resolution) unless restricted.
     this.finestRes = zarrStore.finestLevel ?? 0;
-    for (let i = 0; i < 7; i++) {
+    CHANNEL_SLOTS.forEach((i) => {
       this.uniforms[`res${i}`].value.set(
         // TODO(mark) make this dependent on the per-channel maxResolution slider value.
         this.finestRes, zarrStore.brickLayout.length - 1,
       );
-    }
+    });
     this.uniforms.resGlobal.value.set(
       this.finestRes, zarrStore.brickLayout.length - 1,
     );

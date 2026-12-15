@@ -5,10 +5,17 @@ import React, { Suspense, useState } from 'react';
 import { Canvas } from '@react-three/fiber';
 import { useViewConfigStore } from '@vitessce/vit-s';
 import { VolumeView } from './VolumeView.js';
+import type { VolumeViewProps } from './VolumeView.js';
 import { VolumeInfoPanel } from './VolumeInfoPanel.js';
 import { DEFAULT_VOLUME_CAMERA, CAMERA_FAR } from './camera-snapshot.js';
+import type { VolumeDataManager } from './VolumeDataManager.js';
 
-export function SpatialWrapper(props) {
+export type SpatialWrapperProps = VolumeViewProps & {
+  uuid?: string;
+  spatialBackgroundTheme?: string | null;
+};
+
+export function SpatialWrapper(props: SpatialWrapperProps) {
   const {
     spatialRenderingMode, spatialBackgroundTheme, spatialCameraSnapshot, uuid,
   } = props;
@@ -16,12 +23,12 @@ export function SpatialWrapper(props) {
   // SpatialSubscriber only passes on the props it knows.
   const {
     volumeProjection = 'perspective',
-    volumeColorByResolution = false,
+    volumeColorByResolution,
   } = useViewConfigStore(
     state => state.viewConfig?.layout?.find(view => view.uid === uuid)?.props,
   ) ?? {};
   // Set by VolumeView once the data manager is initialized.
-  const [dataManager, setDataManager] = useState(null);
+  const [dataManager, setDataManager] = useState<VolumeDataManager | null>(null);
 
   // const [renderingStats, setRenderingStats] = useState({ fps: 0 });
   // const [zarrStoreInfo, setZarrStoreInfo] = useState(null);
@@ -75,7 +82,7 @@ export function SpatialWrapper(props) {
           <VolumeView
             {...props}
             isOrthographic={volumeProjection === 'orthographic'}
-            isColoredByResolution={volumeColorByResolution}
+            isColoredByResolution={volumeColorByResolution === true}
             onDataManagerReady={setDataManager}
           />
         </Suspense>

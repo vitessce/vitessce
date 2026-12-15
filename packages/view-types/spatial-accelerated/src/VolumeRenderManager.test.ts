@@ -29,7 +29,9 @@ describe('clipping', () => {
 
 describe('getScreenLodFactor', () => {
   // The shader's target level: floor(log2(distance * factor * voxelEdge / 256)).
-  const shaderVoxelsPerPixel = (factor, distance, shape) => distance * factor
+  const shaderVoxelsPerPixel = (
+    factor: number, distance: number, shape: number[],
+  ) => distance * factor
     * Math.max(shape[2], shape[3], shape[4]) / 256;
 
   it('makes a factor of 1 target one level-0 voxel per pixel', () => {
@@ -63,7 +65,9 @@ describe('windowToClim', () => {
 
 describe('srgbToLinear', () => {
   // The shader's conversion of its result back to sRGB.
-  const linearToSrgb = x => (x <= 0.0031308 ? 12.92 * x : 1.055 * (x ** (1 / 2.4)) - 0.055);
+  const linearToSrgb = (x: number) => (
+    x <= 0.0031308 ? 12.92 * x : 1.055 * (x ** (1 / 2.4)) - 0.055
+  );
 
   it('keeps black and white', () => {
     expect(srgbToLinear(0)).toBe(0);

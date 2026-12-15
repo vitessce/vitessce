@@ -31,6 +31,7 @@
   },
   "dependencies": {
     "@vitessce/constants-internal": "workspace:*",
+    "@vitessce/schemas": "workspace:*",
     "@vitessce/gl": "workspace:*",
     "@vitessce/legend": "workspace:*",
     "@vitessce/sets-utils": "workspace:*",
@@ -46,7 +47,8 @@
     "lodash-es": "catalog:",
     "math.gl": "catalog:",
     "short-number": "^1.0.6",
-    "zarrita": "catalog:"
+    "zarrita": "catalog:",
+    "@vitessce/types": "workspace:*"
   },
   "devDependencies": {
     "@react-three/fiber": "catalog:",
