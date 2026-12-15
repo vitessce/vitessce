@@ -1,6 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import { isEqual } from 'lodash-es';
+import { Data3DTexture } from 'three';
+import type { AbstractImageWrapper } from '@vitessce/types';
 import { planVolumeLevels } from './volume-zarr.js';
+import type { BrickAddress, NumericArray, VolumeLevel } from './types.js';
 import {
   _initMRMCPT,
   _getPageTableLayout,
@@ -27,6 +30,41 @@ import {
   _getMaxChunkDownloads,
   VolumeDataManager,
 } from './VolumeDataManager.js';
+import type { BrickLoad, PtCoord } from './VolumeDataManager.js';
+
+type BrickSource = NonNullable<VolumeDataManager['brickSource']>;
+type ChunkKeysOf = Parameters<typeof _pickWarmUpLevel>[1];
+
+// A brick as readBrick gives it, with every voxel valid.
+const brickOf = (data: NumericArray) => ({ data, valid: [32, 32, 32] });
+
+// A brick source that reads empty bricks, from chunks that are never cached.
+function fakeBrickSource(overrides: Partial<BrickSource> = {}): BrickSource {
+  return {
+    readBrick: async () => brickOf(new Uint8Array(32 ** 3)),
+    brickChunkKeys: () => [],
+    isChunkCached: () => false,
+    cache: {
+      stats: () => ({ entries: 0, bytes: 0, loadedBytes: 0 }),
+      clear() { /* nothing is cached */ },
+    },
+    ...overrides,
+  };
+}
+
+// A brick load in flight, as _startBrickLoad records it.
+function fakeBrickLoad(ptCoord: PtCoord, isAbortable = true): BrickLoad {
+  return {
+    ptCoord,
+    chunkKeys: null,
+    controller: new AbortController(),
+    isAbortable,
+    missedRequests: 0,
+    batch: 0,
+    result: undefined,
+    promise: Promise.resolve(null),
+  };
+}
 
 // idr0062A logical levels: several bricks per level, and level 0 stacked along z.
 function createManager() {
@@ -36,19 +74,22 @@ function createManager() {
   const levels = planVolumeLevels({ arrays, labels: ['t', 'c', 'z', 'y', 'x'] });
   const brickLayout = levels.map(l => l.shape.map(n => Math.ceil(n / 32)));
   const { PT } = _initMRMCPT(brickLayout, 2);
-  const writes = [];
+  const writes: { x: number; y: number; z: number; w: number; h: number; d: number }[] = [];
+  // The few WebGL calls that page table updates make.
   const gl = {
     getParameter: () => 2048,
     TEXTURE_3D: 1,
     TEXTURE0: 0,
-    activeTexture() {},
-    bindTexture() {},
+    activeTexture() { /* one texture unit */ },
+    bindTexture() { /* no textures to bind */ },
     isContextLost: () => false,
-    texSubImage3D: (target, level, x, y, z, w, h, d) => writes.push({ x, y, z, w, h, d }),
+    texSubImage3D: (
+      target: number, level: number, x: number, y: number, z: number,
+      w: number, h: number, d: number,
+    ) => writes.push({ x, y, z, w, h, d }),
   };
-  const manager = new VolumeDataManager(gl);
-  manager.renderer = { properties: { get: () => ({}) } };
-  manager.ptTHREE = {};
+  const manager = new VolumeDataManager(gl as unknown as WebGL2RenderingContext);
+  manager.ptTHREE = new Data3DTexture();
   manager.PT = PT;
   manager.zarrStore.resolutions = brickLayout.length;
   manager.zarrStore.brickLayout = brickLayout;
@@ -191,8 +232,8 @@ describe('spatial-accelerated data utils', () => {
       const channelCount = 7;
       const { PT } = _initMRMCPT(layout, channelCount);
       const ptInfo = { PT_zExtent: PT.zExtent, PT_z0Extent: PT.z0Extent, PT_anchors: PT.anchors };
-      const seen = new Set();
-      const failures = [];
+      const seen = new Set<number>();
+      const failures: unknown[] = [];
       layout.forEach(([zBricks, yBricks, xBricks], resolution) => {
         for (let channel = 0; channel < channelCount; channel++) {
           for (let z = 0; z < zBricks; z++) {
@@ -237,11 +278,13 @@ describe('spatial-accelerated data utils', () => {
   describe('_planLevelsWithinPageTable', () => {
     const labels = ['c', 'z', 'y', 'x'];
     // XY-only halving pyramid with one-plane chunks, like idr0048A 9846152.
-    const pyramid = (depth, height, width, count) => Array.from({ length: count }, (_, i) => ({
+    const pyramid = (
+      depth: number, height: number, width: number, count: number,
+    ) => Array.from({ length: count }, (_, i) => ({
       shape: [3, depth, Math.ceil(height / (2 ** i)), Math.ceil(width / (2 ** i))],
       chunks: [1, 1, 1024, 1024],
     }));
-    const extentsOf = (levels) => {
+    const extentsOf = (levels: Pick<VolumeLevel, 'shape'>[]) => {
       const brickLayout = levels.map(l => l.shape.map(n => Math.ceil(n / 32)));
       const { xExtent, yExtent, zTotal } = _getPageTableLayout(brickLayout, 3);
       return [xExtent, yExtent, zTotal];
@@ -336,7 +379,7 @@ describe('spatial-accelerated data utils', () => {
       const { manager, writes, brickLayout, PT } = createManager();
       // eslint-disable-next-line no-underscore-dangle
       manager._purgeChannel(1);
-      const cleared = new Set();
+      const cleared = new Set<string>();
       writes.forEach(({ x, y, z, w, h, d }) => {
         for (let k = 0; k < d; k++) {
           for (let j = 0; j < h; j++) {
@@ -344,8 +387,10 @@ describe('spatial-accelerated data utils', () => {
           }
         }
       });
-      const slotEntries = slot => brickLayout.flatMap(([zBricks, yBricks, xBricks], r) => {
-        const keys = [];
+      const slotEntries = (slot: number) => brickLayout.flatMap((
+        [zBricks, yBricks, xBricks], r,
+      ) => {
+        const keys: string[] = [];
         for (let z = 0; z < zBricks; z++) {
           for (let y = 0; y < yBricks; y++) {
             for (let x = 0; x < xBricks; x++) {
@@ -364,11 +409,8 @@ describe('spatial-accelerated data utils', () => {
 
     it('ends the batch in flight for a new channel overview, aborting all but overview bricks', () => {
       const { manager } = createManager();
-      const load = isAbortable => ({
-        ptCoord: { x: 0, y: 0, z: 0 }, isAbortable, controller: new AbortController(),
-      });
-      const regular = load(true);
-      const overview = load(false);
+      const regular = fakeBrickLoad({ x: 0, y: 0, z: 0 }, true);
+      const overview = fakeBrickLoad({ x: 0, y: 0, z: 0 }, false);
       manager.brickLoads.set('regular', regular).set('overview', overview);
       manager.overviewAttempts.set(0, 3); // slot 0 is done with its overview
       manager.isBusy = true;
@@ -383,6 +425,22 @@ describe('spatial-accelerated data utils', () => {
       // Both slots are used; channel 5 replaces channel 1, which is no longer requested.
       manager.updateChannels({ A: { spatialTargetC: 0 }, B: { spatialTargetC: 5 } });
       expect(manager.channels.zarrMappings).toEqual([0, 5]);
+    });
+
+    it('maps channels given by name to their Zarr channels', () => {
+      const { manager } = createManager();
+      const channelNames = ['DAPI', 'CD31'];
+      // Only channel lookup is reached; the rest of the image wrapper is not.
+      const instance = {
+        getChannelIndex: (channel: string | number) => (
+          typeof channel === 'number' ? channel : channelNames.indexOf(channel)
+        ),
+      } as Partial<AbstractImageWrapper> as AbstractImageWrapper;
+      manager.initImages({ image: { image: { instance } } }, ['image']);
+      manager.updateChannels({ A: { spatialTargetC: 'CD31' }, B: { spatialTargetC: 'DAPI' } });
+      // Channels 0 and 1 are already in slots 0 and 1, so nothing is purged.
+      expect(manager.channels.zarrMappings).toEqual([0, 1]);
+      expect(manager.channels.colorMappings.slice(0, 2)).toEqual([1, 0]);
     });
   });
 
@@ -401,8 +459,10 @@ describe('spatial-accelerated data utils', () => {
     });
 
     it('_getStorageRange gives the channel window from the image metadata', () => {
-      // eslint-disable-next-line no-underscore-dangle
-      const storageRange = manager => VolumeDataManager.prototype._getStorageRange.call(manager, 1);
+      const storageRange = (
+        manager: Pick<VolumeDataManager, 'channelWindows'>,
+        // eslint-disable-next-line no-underscore-dangle
+      ) => VolumeDataManager.prototype._getStorageRange.call(manager, 1);
       expect(storageRange({ channelWindows: [undefined, [50, 800]] })).toEqual([50, 800]);
       expect(storageRange({ channelWindows: [[0, 66], undefined] })).toBeUndefined();
       expect(storageRange({ channelWindows: [] })).toBeUndefined();
@@ -415,7 +475,7 @@ describe('spatial-accelerated data utils', () => {
       manager.channels.downsampleMax = [undefined, undefined];
       // Values 200-900, as a camera offset under dim uint16 signal (WashU kidney).
       const data = Uint16Array.from({ length: 32 ** 3 }, (_, i) => 200 + (i % 701));
-      manager.brickSource = { readBrick: async () => ({ data }) };
+      manager.brickSource = fakeBrickSource({ readBrick: async () => brickOf(data) });
       // eslint-disable-next-line no-underscore-dangle
       expect(await manager._fetchBrick(_zarrToPt(1, 0, 0, 0, 0, PT))).toBeNull();
       // eslint-disable-next-line no-underscore-dangle
@@ -423,12 +483,36 @@ describe('spatial-accelerated data utils', () => {
       // 200-900 widened by 700 on each side, cut at 0.
       expect([manager.channels.downsampleMin[1], manager.channels.downsampleMax[1]])
         .toEqual([0, 1600]);
-      expect([brick.min, brick.max]).toEqual([31, 143]);
+      expect([brick?.min, brick?.max]).toEqual([31, 143]);
+    });
+
+    it('reads the restored channel when a brick finds its slot unmapped', async () => {
+      const { manager, PT } = createManager();
+      const readChannels: (number | undefined)[] = [];
+      manager.brickSource = fakeBrickSource({
+        async readBrick(brick) {
+          readChannels.push(brick.c);
+          return brickOf(new Uint8Array(32 ** 3));
+        },
+      });
+      // As after a context loss: the slots are unmapped, the last config is kept.
+      // eslint-disable-next-line no-underscore-dangle
+      manager._lastChannelConfig = {
+        zarrMappings: [0, 1], colorMappings: [0, 1], downsampleMin: [], downsampleMax: [],
+      };
+      manager.channels.zarrMappings = [undefined, undefined];
+      // eslint-disable-next-line no-underscore-dangle
+      const brick = await manager._fetchBrick(_zarrToPt(1, 0, 0, 0, 0, PT));
+      expect(readChannels).toEqual([1]);
+      expect(brick?.zarrChannel).toBe(1);
     });
 
     it('gives the storage range of each UI channel, uint8 as is', () => {
       // eslint-disable-next-line no-underscore-dangle
-      const storageRanges = manager => VolumeDataManager.prototype.getStorageRanges.call(manager);
+      const storageRanges = (manager: {
+        zarrStore: { dtype: string };
+        channels: Pick<VolumeDataManager['channels'], 'colorMappings' | 'downsampleMin' | 'downsampleMax'>;
+      }) => VolumeDataManager.prototype.getStorageRanges.call(manager);
       const channels = {
         colorMappings: [1, 0, -1], downsampleMin: [0, undefined], downsampleMax: [66, undefined],
       };
@@ -445,7 +529,7 @@ describe('spatial-accelerated data utils', () => {
       manager.channels.downsampleMax = [undefined, undefined];
       // Float values 0-66, as in LuCa-7color_3x3component_data.ome.tif.
       const data = Float32Array.from({ length: 32 ** 3 }, (_, i) => (i % 67));
-      manager.brickSource = { readBrick: async () => ({ data }) };
+      manager.brickSource = fakeBrickSource({ readBrick: async () => brickOf(data) });
       const overview = brickLayout.length - 1;
       // A finer brick of channel 1 waits for the channel's overview.
       // eslint-disable-next-line no-underscore-dangle
@@ -455,8 +539,8 @@ describe('spatial-accelerated data utils', () => {
       // Widened by the whole range on each side: finer levels reach further.
       expect(manager.channels.downsampleMin[1]).toBe(-66);
       expect(manager.channels.downsampleMax[1]).toBe(132);
-      expect(brick.chunk).toBeInstanceOf(Uint8Array);
-      expect([brick.min, brick.max]).toEqual([85, 170]);
+      expect(brick?.chunk).toBeInstanceOf(Uint8Array);
+      expect([brick?.min, brick?.max]).toEqual([85, 170]);
       // eslint-disable-next-line no-underscore-dangle
       expect(await manager._fetchBrick(_zarrToPt(1, 0, 0, 0, 0, PT))).not.toBeNull();
     });
@@ -490,8 +574,8 @@ describe('spatial-accelerated data utils', () => {
     });
 
     it('rounds the 7-bit min down and max up, so empty and full tests are conservative', () => {
-      const min7 = packed => Math.floor(packed / (2 ** 23)) % 128;
-      const max7 = packed => Math.floor(packed / (2 ** 16)) % 128;
+      const min7 = (packed: number) => Math.floor(packed / (2 ** 23)) % 128;
+      const max7 = (packed: number) => Math.floor(packed / (2 ** 16)) % 128;
       expect(max7(_packPT(0, 1, 0, 0, 0))).toBe(1);
       expect(min7(_packPT(255, 255, 0, 0, 0))).toBe(127);
       expect(min7(_packPT(3, 3, 0, 0, 0))).toBe(1);
@@ -562,7 +646,7 @@ describe('spatial-accelerated data utils', () => {
   describe('_forEachSampledPixel', () => {
     it('visits every pixel of a small buffer', () => {
       expect(_pixelStride(1024, 512)).toEqual(1);
-      const visited = [];
+      const visited: (number | undefined)[][] = [];
       _forEachSampledPixel(new Uint8Array(3 * 2 * 4), 3, (i, x, y) => visited.push([i, x, y]));
       expect(visited).toEqual([
         [0, 0, 0], [4, 1, 0], [8, 2, 0],
@@ -576,7 +660,8 @@ describe('spatial-accelerated data utils', () => {
       let count = 0;
       let mismatches = 0;
       _forEachSampledPixel(new Uint8Array(width * height * 4), width, (i, x, y) => {
-        if (i !== (y * width + x) * 4 || x % 4 !== 0 || y % 4 !== 0) mismatches += 1;
+        if (x === undefined || y === undefined
+          || i !== (y * width + x) * 4 || x % 4 !== 0 || y % 4 !== 0) mismatches += 1;
         count += 1;
       });
       expect(mismatches).toEqual(0);
@@ -591,22 +676,21 @@ describe('spatial-accelerated data utils', () => {
       manager.initStatus = 'complete';
       // No overview loads left to try, so the batch goes to the regular requests.
       manager.overviewAttempts.set(0, 3).set(1, 3);
-      const reads = [];
-      manager.brickSource = {
-        brickChunkKeys: () => null,
-        isChunkCached: () => false,
+      const reads: number[] = [];
+      const brickSource = fakeBrickSource({
         async readBrick(brick) {
           reads.push(brick.level);
-          return { data: new Uint8Array(32 ** 3) };
+          return brickOf(new Uint8Array(32 ** 3));
         },
-      };
+      });
+      manager.brickSource = brickSource;
       // eslint-disable-next-line no-underscore-dangle
       manager._writeBrick = (ptCoord, slot) => {
         manager.bc2pt[slot.bcIndex] = ptCoord;
         return true;
       };
       // Requests as the shader packs them: x:10 | y:10 | z:12, big-endian RGBA8.
-      const bufferOf = (pixels) => {
+      const bufferOf = (pixels: PtCoord[]) => {
         const buffer = new DataView(new ArrayBuffer(pixels.length * 4));
         pixels.forEach(({ x, y, z }, i) => {
           buffer.setUint32(i * 4, x * (2 ** 22) + y * (2 ** 12) + z);
@@ -614,7 +698,7 @@ describe('spatial-accelerated data utils', () => {
         return new Uint8Array(buffer.buffer);
       };
       return {
-        manager, PT, brickLayout, reads, bufferOf,
+        manager, PT, brickLayout, reads, bufferOf, brickSource,
       };
     }
 
@@ -669,7 +753,7 @@ describe('spatial-accelerated data utils', () => {
       manager.progressiveLevel = coarsest - 1;
       // A brick of the current level, still loading from a batch that bailed out.
       const ptCoord = _zarrToPt(0, coarsest - 1, 0, 0, 0, PT);
-      manager.brickLoads.set(`${ptCoord.x},${ptCoord.y},${ptCoord.z}`, { ptCoord });
+      manager.brickLoads.set(`${ptCoord.x},${ptCoord.y},${ptCoord.z}`, fakeBrickLoad(ptCoord));
       await manager.processRequestData(bufferOf([]), {});
       await manager.processRequestData(bufferOf([]), {});
       expect(manager.getMinRequestLevel()).toBe(coarsest - 1);
@@ -677,12 +761,12 @@ describe('spatial-accelerated data utils', () => {
 
     it('does not wait for a brick that keeps failing', async () => {
       const {
-        manager, PT, brickLayout, bufferOf,
+        manager, PT, brickLayout, bufferOf, brickSource,
       } = setUpRequests();
       const coarsest = brickLayout.length - 1;
       manager.setProgressiveLoading(true);
       manager.progressiveLevel = coarsest - 1;
-      manager.brickSource.readBrick = async () => { throw new Error('network'); };
+      brickSource.readBrick = async () => { throw new Error('network'); };
       const failing = bufferOf([_zarrToPt(0, coarsest - 1, 0, 0, 0, PT)]);
       for (let i = 0; i < 3; i++) {
         // eslint-disable-next-line no-await-in-loop
@@ -719,12 +803,13 @@ describe('spatial-accelerated data utils', () => {
   describe('loading bricks that share source chunks', () => {
     // Bricks of one level and z slab share their chunk, as with one-plane chunks
     // that cover the whole XY extent. Uncached reads take a moment.
-    function withBrickSource(manager, { cached = [] } = {}) {
+    function withBrickSource(
+      manager: VolumeDataManager, { cached = [] }: { cached?: string[] } = {},
+    ) {
       const ready = new Set(cached);
-      const reads = [];
-      const keyOf = ({ level, c, bz }) => `${level}:${c}:${bz}`;
-      // eslint-disable-next-line no-param-reassign
-      manager.brickSource = {
+      const reads: string[] = [];
+      const keyOf = ({ level, c, bz }: BrickAddress) => `${level}:${c}:${bz}`;
+      const brickSource = fakeBrickSource({
         brickChunkKeys: brick => [keyOf(brick)],
         isChunkCached: key => ready.has(key),
         async readBrick(brick) {
@@ -733,12 +818,14 @@ describe('spatial-accelerated data utils', () => {
             await new Promise((resolve) => { setTimeout(resolve, 1); });
             ready.add(keyOf(brick));
           }
-          return { data: new Uint8Array(32 ** 3).fill(9) };
+          return brickOf(new Uint8Array(32 ** 3).fill(9));
         },
-      };
+      });
+      // eslint-disable-next-line no-param-reassign
+      manager.brickSource = brickSource;
       // eslint-disable-next-line no-underscore-dangle, no-param-reassign
       manager._writeBrick = () => true;
-      return { reads };
+      return { reads, brickSource };
     }
 
     describe('_pickWarmUpLevel', () => {
@@ -747,20 +834,20 @@ describe('spatial-accelerated data utils', () => {
 
       it('picks the finest level within the chunk reads, short of the overview', () => {
         // One chunk per brick, as with 32^3 chunks: 4^3 = 64 bricks fit.
-        const perBrick = (level, x, y, z) => [`${level}:${x},${y},${z}`];
+        const perBrick: ChunkKeysOf = (level, x, y, z) => [`${level}:${x},${y},${z}`];
         expect(_pickWarmUpLevel(brickLayout, perBrick)).toBe(2);
         expect(_pickWarmUpLevel(brickLayout, perBrick, { maxChunkReads: 63 })).toBe(3);
       });
 
       it('counts chunks that bricks share once', () => {
         // One chunk per z slab of bricks, as with one-plane chunks spanning a coarse plane.
-        const perSlab = (level, x, y, z) => [`${level}:${z}`];
+        const perSlab: ChunkKeysOf = (level, x, y, z) => [`${level}:${z}`];
         expect(_pickWarmUpLevel(brickLayout, perSlab)).toBe(1); // 512 bricks, 8 chunks
         expect(_pickWarmUpLevel(brickLayout, perSlab, { maxBricks: 64 })).toBe(2);
       });
 
       it('returns null when no level fits', () => {
-        const manyChunks = (level, x, y, z) => Array.from({ length: 100 }, (_, i) => `${level}:${x},${y},${z}:${i}`);
+        const manyChunks: ChunkKeysOf = (level, x, y, z) => Array.from({ length: 100 }, (_, i) => `${level}:${x},${y},${z}:${i}`);
         expect(_pickWarmUpLevel(brickLayout, manyChunks)).toBe(null);
         expect(_pickWarmUpLevel([[1, 1, 1]], manyChunks)).toBe(null);
       });
@@ -790,7 +877,9 @@ describe('spatial-accelerated data utils', () => {
     });
 
     it('_groupBySourceChunk puts requests for the same chunk next to each other', () => {
-      const keys = { a: ['s0'], b: ['s1'], c: ['s0'], d: null, e: ['s1', 's2'] };
+      const keys: Record<string, string[] | null> = {
+        a: ['s0'], b: ['s1'], c: ['s0'], d: null, e: ['s1', 's2'],
+      };
       expect(_groupBySourceChunk(['a', 'b', 'c', 'd', 'e'], item => keys[item]))
         .toEqual(['a', 'c', 'b', 'e', 'd']);
     });
@@ -798,7 +887,7 @@ describe('spatial-accelerated data utils', () => {
     it('fetches cached bricks first, groups the rest by chunk, and skips resident ones', async () => {
       const { manager, PT } = createManager();
       const { reads } = withBrickSource(manager, { cached: ['0:0:2'] });
-      const pt = (bx, by, bz) => _zarrToPt(0, 0, bx, by, bz, PT);
+      const pt = (bx: number, by: number, bz: number) => _zarrToPt(0, 0, bx, by, bz, PT);
       // eslint-disable-next-line prefer-destructuring
       manager.bc2pt[3] = pt(5, 5, 5); // already resident
       const uploaded = await manager.handleBrickRequests([
@@ -812,18 +901,18 @@ describe('spatial-accelerated data utils', () => {
 
     it('loads overview bricks that failed again, up to three loads per channel', async () => {
       const { manager, brickLayout } = createManager();
-      const { reads } = withBrickSource(manager);
+      const { reads, brickSource } = withBrickSource(manager);
       // eslint-disable-next-line no-underscore-dangle
       manager._writeBrick = (ptCoord, slot) => {
         manager.bc2pt[slot.bcIndex] = ptCoord;
         return true;
       };
       const overview = brickLayout.length - 1;
-      const isFailing = brick => brick.level === overview && brick.c === 0
+      const isFailing = (brick: BrickAddress) => brick.level === overview && brick.c === 0
         && brick.bx === 0 && brick.by === 0 && brick.bz === 0;
-      const { readBrick } = manager.brickSource;
+      const { readBrick } = brickSource;
       let failedReads = 0;
-      manager.brickSource.readBrick = async (brick) => {
+      brickSource.readBrick = async (brick) => {
         if (isFailing(brick)) {
           failedReads += 1;
           throw new Error('network');
@@ -869,23 +958,20 @@ describe('spatial-accelerated data utils', () => {
         _zarrToPt(0, 0, 0, 0, 0, PT), _zarrToPt(0, 0, 0, 0, 1, PT), _zarrToPt(1, 1, 0, 0, 0, PT),
       ];
       const handled = manager.handleBrickRequests(requests);
-      const queued = manager.getQueueStatus().queuedByLevel;
-      expect(queued[0]).toBe(2);
-      expect(queued[1]).toBe(1);
+      expect(manager.getQueueStatus()?.queuedByLevel.slice(0, 2)).toEqual([2, 1]);
       await handled;
-      const { queuedByLevel } = manager.getQueueStatus();
-      expect(queuedByLevel.every(count => count === 0)).toBe(true);
+      expect(manager.getQueueStatus()?.queuedByLevel.every(count => count === 0)).toBe(true);
     });
 
     it('downloads one slab of one-plane chunks at a time, then its bricks from the cache', async () => {
       const { manager, PT } = createManager();
       // Each brick reads 32 one-plane chunks, shared by the bricks of its z slab.
-      const ready = new Set();
-      const inFlight = new Set();
+      const ready = new Set<string>();
+      const inFlight = new Set<string>();
       let maxInFlight = 0;
-      const reads = [];
-      const planesOf = ({ level, bz }) => Array.from({ length: 32 }, (_, z) => `${level}:${bz * 32 + z}`);
-      manager.brickSource = {
+      const reads: string[] = [];
+      const planesOf = ({ level, bz }: BrickAddress) => Array.from({ length: 32 }, (_, z) => `${level}:${bz * 32 + z}`);
+      manager.brickSource = fakeBrickSource({
         brickChunkKeys: planesOf,
         isChunkCached: key => ready.has(key),
         async readBrick(brick) {
@@ -895,9 +981,9 @@ describe('spatial-accelerated data utils', () => {
           maxInFlight = Math.max(maxInFlight, inFlight.size);
           if (missing.length > 0) await new Promise((resolve) => { setTimeout(resolve, 1); });
           missing.forEach((key) => { inFlight.delete(key); ready.add(key); });
-          return { data: new Uint8Array(32 ** 3).fill(9) };
+          return brickOf(new Uint8Array(32 ** 3).fill(9));
         },
-      };
+      });
       // eslint-disable-next-line no-underscore-dangle
       manager._writeBrick = () => true;
       const requests = [0, 1, 2].flatMap(bz => [0, 1, 2].map(bx => _zarrToPt(0, 0, bx, 0, bz, PT)));
@@ -910,20 +996,19 @@ describe('spatial-accelerated data utils', () => {
 
     it('counts the chunk downloads of bricks still loading from earlier batches', async () => {
       const { manager, PT } = createManager();
-      const planesOf = ({ level, bz }) => Array.from({ length: 32 }, (_, z) => `${level}:${bz * 32 + z}`);
-      const releases = new Map();
-      const started = [];
-      manager.brickSource = {
+      const planesOf = ({ level, bz }: BrickAddress) => Array.from({ length: 32 }, (_, z) => `${level}:${bz * 32 + z}`);
+      const releases = new Map<string, () => void>();
+      const started: string[] = [];
+      manager.brickSource = fakeBrickSource({
         brickChunkKeys: planesOf,
-        isChunkCached: () => false,
         readBrick: brick => new Promise((resolve) => {
           started.push(`${brick.bz}:${brick.bx}`);
-          releases.set(`${brick.bz}:${brick.bx}`, () => resolve({ data: new Uint8Array(32 ** 3) }));
+          releases.set(`${brick.bz}:${brick.bx}`, () => resolve(brickOf(new Uint8Array(32 ** 3))));
         }),
-      };
+      });
       // eslint-disable-next-line no-underscore-dangle
       manager._writeBrick = () => true;
-      const pt = (bx, bz) => _zarrToPt(0, 0, bx, 0, bz, PT);
+      const pt = (bx: number, bz: number) => _zarrToPt(0, 0, bx, 0, bz, PT);
       const tick = () => new Promise((resolve) => { setTimeout(resolve, 0); });
       const first = manager.handleBrickRequests([pt(0, 0)]);
       manager.requestBailout(); // as when the camera moves mid-batch
@@ -933,13 +1018,13 @@ describe('spatial-accelerated data utils', () => {
       const second = manager.handleBrickRequests([pt(0, 1), pt(1, 0)]);
       await tick();
       expect(started).toEqual(['0:0', '0:1']);
-      releases.get('0:0')();
+      releases.get('0:0')?.();
       await tick();
       expect(started).toEqual(['0:0', '0:1']);
-      releases.get('0:1')();
+      releases.get('0:1')?.();
       await tick();
       expect(started).toEqual(['0:0', '0:1', '1:0']);
-      releases.get('1:0')();
+      releases.get('1:0')?.();
       expect(await second).toHaveLength(2);
     });
 
@@ -965,24 +1050,28 @@ describe('spatial-accelerated data utils', () => {
 
     describe('aborting bricks that are no longer requested', () => {
       // Reads that wait until released or aborted.
-      function withPendingBrickSource(manager) {
-        const reads = new Map(); // brick bz -> { signal, release }
+      function withPendingBrickSource(manager: VolumeDataManager) {
+        // Brick bz -> its read.
+        const reads = new Map<number, { signal?: AbortSignal; release: () => void }>();
+        const read = (bz: number) => {
+          const pending = reads.get(bz);
+          if (!pending) throw new Error(`Brick ${bz} was not read`);
+          return pending;
+        };
         const counts = { started: 0 };
         // eslint-disable-next-line no-param-reassign
-        manager.brickSource = {
-          brickChunkKeys: () => null,
-          isChunkCached: () => false,
+        manager.brickSource = fakeBrickSource({
           readBrick(brick, { signal } = {}) {
             counts.started += 1;
             return new Promise((resolve, reject) => {
               reads.set(brick.bz, {
                 signal,
-                release: () => resolve({ data: new Uint8Array(32 ** 3) }),
+                release: () => resolve(brickOf(new Uint8Array(32 ** 3))),
               });
               signal?.addEventListener('abort', () => reject(signal.reason));
             });
           },
-        };
+        });
         // eslint-disable-next-line no-underscore-dangle, no-param-reassign
         manager._writeBrick = (ptCoord, slot) => {
           // eslint-disable-next-line no-param-reassign
@@ -992,13 +1081,15 @@ describe('spatial-accelerated data utils', () => {
         const settled = () => Promise.all(
           Array.from(manager.brickLoads.values(), ({ promise }) => promise),
         );
-        return { reads, counts, settled };
+        return {
+          reads, read, counts, settled,
+        };
       }
 
       it('aborts bricks of a bailed-out batch that the next request reads omit', async () => {
         const { manager, PT } = createManager();
-        const { reads, settled } = withPendingBrickSource(manager);
-        const pt = bz => _zarrToPt(0, 0, 0, 0, bz, PT);
+        const { read, settled } = withPendingBrickSource(manager);
+        const pt = (bz: number) => _zarrToPt(0, 0, 0, 0, bz, PT);
         const handled = manager.handleBrickRequests([pt(0), pt(1), pt(2)]);
         manager.requestBailout();
         expect(await handled).toEqual([]);
@@ -1007,17 +1098,17 @@ describe('spatial-accelerated data utils', () => {
         // so the first read that omits a brick does not abort it yet.
         // eslint-disable-next-line no-underscore-dangle
         manager._abortUnrequestedBrickLoads([pt(0)]);
-        expect([0, 1, 2].map(bz => reads.get(bz).signal.aborted)).toEqual([false, false, false]);
+        expect([0, 1, 2].map(bz => read(bz).signal?.aborted)).toEqual([false, false, false]);
         // eslint-disable-next-line no-underscore-dangle
         manager._abortUnrequestedBrickLoads([pt(0), pt(2)]);
-        expect([0, 1, 2].map(bz => reads.get(bz).signal.aborted)).toEqual([false, true, false]);
+        expect([0, 1, 2].map(bz => read(bz).signal?.aborted)).toEqual([false, true, false]);
         // The abort says why, and is still an AbortError.
-        expect(reads.get(1).signal.reason).toMatchObject({
+        expect(read(1).signal?.reason).toMatchObject({
           name: 'AbortError',
           message: expect.stringMatching(/no longer requests this brick/),
         });
-        reads.get(0).release();
-        reads.get(2).release();
+        read(0).release();
+        read(2).release();
         await settled();
         expect(manager.brickLoads.size).toBe(0);
         // The aborted brick took no cache slot and is not counted as loaded.
@@ -1027,25 +1118,25 @@ describe('spatial-accelerated data utils', () => {
 
       it('joins a brick still loading from a bailed-out batch instead of fetching it again', async () => {
         const { manager, PT } = createManager();
-        const { reads } = withPendingBrickSource(manager);
-        const pt = bz => _zarrToPt(0, 0, 0, 0, bz, PT);
+        const { read } = withPendingBrickSource(manager);
+        const pt = (bz: number) => _zarrToPt(0, 0, 0, 0, bz, PT);
         const first = manager.handleBrickRequests([pt(0)]);
         manager.requestBailout();
         await first;
-        const firstSignal = reads.get(0).signal;
+        const firstSignal = read(0).signal;
         const second = manager.handleBrickRequests([pt(0), pt(1)]);
         await new Promise(resolve => setTimeout(resolve, 0));
-        expect(reads.get(0).signal).toBe(firstSignal);
-        reads.get(0).release();
-        reads.get(1).release();
+        expect(read(0).signal).toBe(firstSignal);
+        read(0).release();
+        read(1).release();
         expect((await second).map(({ ptCoord }) => ptCoord)).toEqual([pt(0), pt(1)]);
         expect(manager.BCUnusedIndex).toBe(2);
       });
 
       it('keeps overview bricks loading, and stopLoading aborts the others', async () => {
         const { manager, PT } = createManager();
-        const { reads, settled } = withPendingBrickSource(manager);
-        const pt = bz => _zarrToPt(0, 0, 0, 0, bz, PT);
+        const { read, settled } = withPendingBrickSource(manager);
+        const pt = (bz: number) => _zarrToPt(0, 0, 0, 0, bz, PT);
         const overview = manager.handleBrickRequests([pt(0)], { canBailOut: false });
         const regular = manager.handleBrickRequests([pt(1)]);
         manager.stopLoading();
@@ -1054,21 +1145,21 @@ describe('spatial-accelerated data utils', () => {
         manager._abortUnrequestedBrickLoads([]);
         // eslint-disable-next-line no-underscore-dangle
         manager._abortUnrequestedBrickLoads([]);
-        expect(reads.get(0).signal.aborted).toBe(false);
-        expect(reads.get(1).signal.aborted).toBe(true);
-        expect(reads.get(1).signal.reason).toMatchObject({
+        expect(read(0).signal?.aborted).toBe(false);
+        expect(read(1).signal?.aborted).toBe(true);
+        expect(read(1).signal?.reason).toMatchObject({
           name: 'AbortError',
           message: expect.stringMatching(/loading was stopped/),
         });
-        reads.get(0).release();
+        read(0).release();
         await settled();
         expect(await overview).toEqual([{ ptCoord: pt(0), bcIndex: 0 }]);
       });
 
       it('starts no more fetches than the limit while bricks of earlier batches load', async () => {
         const { manager, PT } = createManager();
-        const { reads } = withPendingBrickSource(manager);
-        const pt = bz => _zarrToPt(0, 0, 0, 0, bz, PT);
+        const { reads, read } = withPendingBrickSource(manager);
+        const pt = (bz: number) => _zarrToPt(0, 0, 0, 0, bz, PT);
         const first = manager.handleBrickRequests([0, 1, 2, 3, 4, 5].map(pt));
         manager.requestBailout();
         await first;
@@ -1076,7 +1167,7 @@ describe('spatial-accelerated data utils', () => {
         await new Promise(resolve => setTimeout(resolve, 0));
         expect(reads.size).toBe(6);
         // A free fetch slot goes to the next batch.
-        reads.get(0).release();
+        read(0).release();
         await new Promise(resolve => setTimeout(resolve, 0));
         expect(reads.size).toBe(7);
         manager.requestBailout();
@@ -1109,8 +1200,10 @@ describe('spatial-accelerated data utils', () => {
 
       it('falls back to the default limit for unset or invalid values', () => {
         const { manager } = createManager();
-        [undefined, null, 0, -1, 2.5, Number.NaN, '8'].forEach((value) => {
+        const values: unknown[] = [undefined, null, 0, -1, 2.5, Number.NaN, '8'];
+        values.forEach((value) => {
           manager.setMaxConcurrentBrickRequests(32);
+          // @ts-expect-error: JavaScript callers can pass any value.
           manager.setMaxConcurrentBrickRequests(value);
           expect(manager.maxConcurrentBrickRequests).toBe(DEFAULT_MAX_CONCURRENT_BRICK_REQUESTS);
           expect(manager.k).toBe(MIN_BRICKS_PER_BATCH);

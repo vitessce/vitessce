@@ -6,13 +6,24 @@ import {
   createChunkCache,
   createVolumeBrickSource,
 } from './volume-zarr.js';
+import type {
+  BrickAddress, BrickLevel, CachedChunk, NumericArray, SourceArray, ZMode,
+} from './types.js';
+
+type CountingStore = {
+  reads: number;
+  get: (key: string, options?: { signal?: AbortSignal }) => Promise<Uint8Array | undefined>;
+  set: (key: string, value: Uint8Array) => Promise<void>;
+};
 
 const TCZYX = ['t', 'c', 'z', 'y', 'x'];
 // Hand-built levels whose logical shape equals the readable data.
-const withDataShape = level => ({ ...level, dataShape: level.shape });
+const withDataShape = (level: Omit<BrickLevel, 'dataShape'>): BrickLevel => (
+  { ...level, dataShape: level.shape }
+);
 
 // Shape-only stand-ins for planning, ZYX shapes with t = c = 1.
-function mockArrays(shapesZYX, chunksZYX) {
+function mockArrays(shapesZYX: number[][], chunksZYX?: number[][]): SourceArray[] {
   return shapesZYX.map((shape, i) => ({
     shape: [1, 1, ...shape],
     chunks: [1, 1, ...(chunksZYX?.[i] ?? [1, shape[1], shape[2]])],
@@ -21,9 +32,11 @@ function mockArrays(shapesZYX, chunksZYX) {
 }
 
 // Source levels with the scales of their OME-Zarr datasets, in label order.
-const withScales = (arrays, scales) => arrays.map((array, i) => ({ ...array, scale: scales[i] }));
+const withScales = (arrays: SourceArray[], scales: number[][]) => arrays.map(
+  (array, i) => ({ ...array, scale: scales[i] }),
+);
 
-function xyOnlyShapes(depth, height, width, levels) {
+function xyOnlyShapes(depth: number, height: number, width: number, levels: number) {
   return Array.from({ length: levels }, (_, k) => [
     depth, Math.ceil(height / (2 ** k)), Math.ceil(width / (2 ** k)),
   ]);
@@ -31,21 +44,24 @@ function xyOnlyShapes(depth, height, width, levels) {
 
 // Map-backed store that counts chunk reads.
 function createCountingStore() {
-  const map = new Map();
-  const store = {
+  const map = new Map<string, Uint8Array>();
+  const store: CountingStore = {
     reads: 0,
-    get(key) {
+    async get(key) {
       if (key.includes('/c/')) store.reads += 1;
       return map.get(key);
     },
-    set(key, value) { map.set(key, value); },
+    async set(key, value) { map.set(key, value); },
   };
   return store;
 }
 
-const value = (c, z, y, x) => (z * 7 + y * 3 + x + c * 100) % 4000;
+const value = (c: number, z: number, y: number, x: number) => (z * 7 + y * 3 + x + c * 100) % 4000;
 
-async function createTestArray(store, path, shape, chunkShape, dtype = 'uint16') {
+async function createTestArray(
+  store: CountingStore, path: string, shape: number[], chunkShape: number[],
+  dtype: 'uint8' | 'uint16' = 'uint16',
+): Promise<SourceArray> {
   const array = await zarr.create(zarr.root(store).resolve(path), { shape, chunkShape, dtype });
   const [nc, nz, ny, nx] = shape.slice(-4);
   const data = dtype === 'uint8'
@@ -65,11 +81,11 @@ async function createTestArray(store, path, shape, chunkShape, dtype = 'uint16')
   return { shape: array.shape, chunks: array.chunks, data: array };
 }
 
-function expectedValue(level, c, z, y, x) {
+function expectedValue(level: BrickLevel, c: number, z: number, y: number, x: number) {
   const { zFactor: f, zMode, sourceDepth: depth } = level;
   if (zMode === 'native') return value(c, z, y, x);
   if (zMode === 'sample') return value(c, Math.min(depth - 1, z * f + Math.floor(f / 2)), y, x);
-  const values = [];
+  const values: number[] = [];
   for (let s = z * f; s < Math.min(depth, (z + 1) * f); s++) values.push(value(c, s, y, x));
   if (zMode === 'max') return Math.max(...values);
   return Math.round(values.reduce((a, b) => a + b, 0) / values.length);
@@ -84,7 +100,7 @@ describe('volume-zarr', () => {
       let calls = 0;
       const hanging = () => {
         calls += 1;
-        return new Promise(() => {});
+        return new Promise<CachedChunk>(() => { /* never settles */ });
       };
       await expect(cache.load('a', hanging)).rejects.toThrow('No chunk loaded');
       expect(cache.isReady('a')).toBe(false);
@@ -95,10 +111,10 @@ describe('volume-zarr', () => {
 
     it('aborts the request of a stalled load, for all of its readers', async () => {
       const cache = createChunkCache(1024, { stallMs: 20 });
-      let loaderSignal;
-      const hanging = (signal) => {
+      let loaderSignal: AbortSignal | undefined;
+      const hanging = (signal: AbortSignal) => {
         loaderSignal = signal;
-        return new Promise(() => {});
+        return new Promise<CachedChunk>(() => { /* never settles */ });
       };
       const leaving = new AbortController();
       const left = cache.load('a', hanging, { signal: leaving.signal });
@@ -106,19 +122,23 @@ describe('volume-zarr', () => {
       // One reader aborting leaves the request to the other.
       leaving.abort();
       await expect(left).rejects.toMatchObject({ name: 'AbortError' });
-      expect(loaderSignal.aborted).toBe(false);
+      expect(loaderSignal?.aborted).toBe(false);
       await expect(staying).rejects.toThrow('No chunk loaded');
-      expect(loaderSignal.aborted).toBe(true);
+      expect(loaderSignal?.aborted).toBe(true);
     });
 
     it('does not count a load that all of its readers aborted as stalled', async () => {
       const cache = createChunkCache(1024, { stallMs: 20 });
       const reader = new AbortController();
-      const aborted = cache.load('a', () => new Promise(() => {}), { signal: reader.signal });
+      const aborted = cache.load(
+        'a', () => new Promise<CachedChunk>(() => { /* never settles */ }), { signal: reader.signal },
+      );
       reader.abort();
       await expect(aborted).rejects.toMatchObject({ name: 'AbortError' });
       // A slower load started later is timed from its own start.
-      const after = ms => new Promise((resolve) => { setTimeout(() => resolve(chunk), ms); });
+      const after = (ms: number) => new Promise<CachedChunk>((resolve) => {
+        setTimeout(() => resolve(chunk), ms);
+      });
       await new Promise((resolve) => { setTimeout(resolve, 15); });
       await expect(cache.load('b', () => after(10))).resolves.toBe(chunk);
     });
@@ -134,7 +154,9 @@ describe('volume-zarr', () => {
 
     it('does not fail slow loads while other chunks keep arriving', async () => {
       const cache = createChunkCache(1024, { stallMs: 30 });
-      const after = ms => new Promise((resolve) => { setTimeout(() => resolve(chunk), ms); });
+      const after = (ms: number) => new Promise<CachedChunk>((resolve) => {
+        setTimeout(() => resolve(chunk), ms);
+      });
       const slow = cache.load('slow', () => after(50));
       // A chunk arrives every 15 ms, within the stall time.
       await Promise.all([10, 25, 40].map(ms => cache.load(`fast-${ms}`, () => after(ms))));
@@ -167,7 +189,7 @@ describe('volume-zarr', () => {
       const shapes = [[194, 3181, 4045], [194, 1590, 2022], [194, 795, 1011], [194, 398, 506],
         [194, 199, 253], [97, 99, 126], [48, 50, 63], [24, 25, 32]];
       const arrays = mockArrays(shapes, shapes.map(() => [32, 32, 32]));
-      ['auto', 'none'].forEach((mode) => {
+      (['auto', 'none'] as const).forEach((mode) => {
         const levels = planVolumeLevels({ arrays, labels: TCZYX, mode });
         expect(levels.map(l => l.shape)).toEqual(shapes);
         expect(levels.every(l => l.zFactor === 1)).toBe(true);
@@ -193,7 +215,7 @@ describe('volume-zarr', () => {
     it('samples Z of virtual levels whatever the reduction, unless a chunk spans the bin', () => {
       // idr0048A: one-plane chunks, so a mean or max overview would read all 1402 planes.
       const shapes = xyOnlyShapes(1402, 5192, 2947, 6);
-      ['none', 'sample', 'mean', 'max'].forEach((mode) => {
+      (['none', 'sample', 'mean', 'max'] as const).forEach((mode) => {
         const levels = planVolumeLevels({ arrays: mockArrays(shapes), labels: TCZYX, mode });
         expect(levels.at(-1)).toMatchObject({ isOverview: true, zMode: 'sample' });
         expect(levels.filter(l => l.isVirtual).every(l => l.zMode === 'sample')).toBe(true);
@@ -216,7 +238,7 @@ describe('volume-zarr', () => {
         [2, 2, 2], [4, 4, 4], [8, 8, 8], [16, 8, 8],
       ]);
       expect(levels.slice(4).every(l => l.source === 3 && l.isVirtual)).toBe(true);
-      expect(levels.at(-1).isOverview).toBe(true);
+      expect(levels.at(-1)?.isOverview).toBe(true);
     });
 
     it('samples planes that nest across virtual levels', async () => {
@@ -224,8 +246,8 @@ describe('volume-zarr', () => {
       const levels = planVolumeLevels({ arrays: mockArrays(shapes), labels: TCZYX });
       const source = createVolumeBrickSource({ arrays: mockArrays(shapes), levels, labels: TCZYX });
       // Source planes read by the bricks of a level.
-      const planesOf = (level) => {
-        const planes = new Set();
+      const planesOf = (level: number) => {
+        const planes = new Set<string>();
         const [zBricks, yBricks, xBricks] = levels[level].shape.map(n => Math.ceil(n / 32));
         for (let bz = 0; bz < zBricks; bz++) {
           for (let by = 0; by < yBricks; by++) {
@@ -247,7 +269,7 @@ describe('volume-zarr', () => {
       const levels = planVolumeLevels({ arrays: mockArrays(shapes), labels: TCZYX, mode: 'none' });
       expect(levels).toHaveLength(10);
       expect(levels.at(-1)).toMatchObject({ isOverview: true });
-      expect(levels.at(-1).shape.every(size => size <= 32)).toBe(true);
+      expect(levels.at(-1)?.shape.every(size => size <= 32)).toBe(true);
     });
 
     it('appends a one-brick overview that covers the shader extent', () => {
@@ -295,6 +317,7 @@ describe('volume-zarr', () => {
     it('accepts czyx and zyx arrays, and rejects unknown modes', () => {
       const arrays = [{ shape: [2, 64, 64, 64], chunks: [1, 1, 64, 64] }];
       expect(planVolumeLevels({ arrays, labels: ['c', 'z', 'y', 'x'] })[0].shape).toEqual([64, 64, 64]);
+      // @ts-expect-error: the mode from a view config is not checked against the type.
       expect(() => planVolumeLevels({ arrays, labels: TCZYX, mode: 'median' })).toThrow();
       expect(() => planVolumeLevels({ arrays, labels: ['c', 'y', 'x'] })).toThrow();
     });
@@ -302,7 +325,9 @@ describe('volume-zarr', () => {
 
   describe('decodedBytesPerBrick', () => {
     it('counts the decoded source chunks one brick touches', () => {
-      const level = withDataShape({ zFactor: 1, zMode: 'native', shape: [1402, 5192, 2947] });
+      const level = withDataShape({
+        source: 0, sourceDepth: 1402, zFactor: 1, zMode: 'native', shape: [1402, 5192, 2947],
+      });
       const tiled = { shape: [1, 3, 1402, 5192, 2947], chunks: [1, 1, 1, 1024, 1024] };
       expect(decodedBytesPerBrick(level, tiled, TCZYX, 2)).toBe(32 * 1024 * 1024 * 2);
       const bricked = { shape: [1, 3, 1402, 5192, 2947], chunks: [1, 1, 32, 32, 32] };
@@ -315,16 +340,24 @@ describe('volume-zarr', () => {
     const chunkLayouts = [
       [1, 1, 1, 45, 50], [1, 1, 16, 16, 16], [1, 1, 64, 64, 64], [1, 2, 7, 20, 9],
     ];
-    const levels = [[1, 'native'], [2, 'sample'], [2, 'mean'], [3, 'sample'], [3, 'mean'], [3, 'max']]
+    const levelSpecs: [number, ZMode][] = [
+      [1, 'native'], [2, 'sample'], [2, 'mean'], [3, 'sample'], [3, 'mean'], [3, 'max'],
+    ];
+    const levels = levelSpecs
       .map(([zFactor, zMode]) => withDataShape({
         source: 0, sourceDepth: 70, zFactor, zMode, shape: [Math.ceil(70 / zFactor), 45, 50],
       }));
     // Interior and edge bricks of every level, for both channels.
-    const reads = levels.flatMap((level, levelIndex) => [
+    const reads: BrickAddress[] = levels.flatMap((level, levelIndex) => [
       [0, 0, 0], [Math.ceil(level.shape[0] / 32) - 1, 1, 1],
     ].flatMap(([bz, by, bx]) => [0, 1].map(c => ({ level: levelIndex, c, bx, by, bz }))));
 
-    function findMismatch({ data, valid }, { level: levelIndex, c, bx, by, bz }) {
+    function findMismatch(
+      { data, valid }: { data: NumericArray; valid: number[] },
+      {
+        level: levelIndex, c = 0, bx, by, bz,
+      }: BrickAddress,
+    ) {
       const level = levels[levelIndex];
       for (let z = 0; z < 32; z++) {
         for (let y = 0; y < 32; y++) {
@@ -359,7 +392,7 @@ describe('volume-zarr', () => {
       });
     });
 
-    it.each(['sample', 'mean', 'max'])('reads XY-reduced overview bricks matching brute force (%s)', async (zMode) => {
+    it.each<ZMode>(['sample', 'mean', 'max'])('reads XY-reduced overview bricks matching brute force (%s)', async (zMode) => {
       const array = await createTestArray(createCountingStore(), 'a', shape, [1, 1, 1, 45, 50]);
       // Factors 3 x 2 x 2 leave partial bins on every axis: 70 / 3, 45 / 2, 50 / 2.
       const level = withDataShape({
@@ -367,7 +400,7 @@ describe('volume-zarr', () => {
       });
       const source = createVolumeBrickSource({ arrays: [array], levels: [level], labels: TCZYX });
       const { data } = await source.readBrick({ level: 0, c: 1, bx: 0, by: 0, bz: 0 });
-      const mismatches = [];
+      const mismatches: number[][] = [];
       for (let z = 0; z < 24; z++) {
         for (let y = 0; y < 23; y++) {
           for (let x = 0; x < 25; x++) {
@@ -479,9 +512,9 @@ describe('volume-zarr', () => {
       const store = createCountingStore();
       // Bricks x = 0 and 1 share chunk 0; brick x = 2 alone reads chunk 1.
       const array = await createTestArray(store, 'a', [1, 1, 32, 32, 96], [1, 1, 32, 32, 64]);
-      const signals = new Map();
-      let release;
-      const gate = new Promise((resolve) => { release = resolve; });
+      const signals = new Map<string, AbortSignal | undefined>();
+      let release: (() => void) | undefined;
+      const gate = new Promise<void>((resolve) => { release = resolve; });
       const { get } = store;
       store.get = async (key, options) => {
         if (!key.includes('/c/')) return get(key);
@@ -497,7 +530,7 @@ describe('volume-zarr', () => {
         labels: TCZYX,
       });
       const controller = new AbortController();
-      const brick = bx => ({
+      const brick = (bx: number) => ({
         level: 0, bx, by: 0, bz: 0,
       });
       const aborted = [1, 2].map(bx => source.readBrick(brick(bx), { signal: controller.signal }));
@@ -508,12 +541,12 @@ describe('volume-zarr', () => {
       controller.abort(reason);
       // The aborted bricks stop waiting at once, without the gated reads.
       await Promise.all(aborted.map(read => expect(read).rejects.toBe(reason)));
-      expect(signals.get('0/0/0/0/1').aborted).toBe(true);
+      expect(signals.get('0/0/0/0/1')?.aborted).toBe(true);
       // The store request is aborted with the brick's reason.
-      expect(signals.get('0/0/0/0/1').reason).toBe(reason);
+      expect(signals.get('0/0/0/0/1')?.reason).toBe(reason);
       // Chunk 0 is still needed by brick x = 0.
-      expect(signals.get('0/0/0/0/0').aborted).toBe(false);
-      release();
+      expect(signals.get('0/0/0/0/0')?.aborted).toBe(false);
+      release?.();
       const { data } = await kept;
       expect(data[(5 * 32 + 7) * 32 + 3]).toBe(value(0, 5, 7, 3));
       // Only the completed chunk is retained; the aborted one is read again next time.

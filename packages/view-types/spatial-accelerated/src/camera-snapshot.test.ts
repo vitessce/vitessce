@@ -9,15 +9,20 @@ import {
 
 const FOV = 50;
 
+function defined<T>(value: T | null): T {
+  if (value === null) throw new Error('Expected a value, got null.');
+  return value;
+}
+
 // A 200 x 100 x 50 µm volume, its corner at (10, 20, 30) µm.
-const frame = getVolumeSceneFrame({
+const frame = defined(getVolumeSceneFrame({
   physicalSize: [200, 100, 50],
   boxExtent: [1, 0.5, 0.25],
   origin: [10, 20, 30],
   metersPerUnit: 1e-6,
-});
+}));
 
-const expectCloseArray = (actual, expected) => {
+const expectCloseArray = (actual: number[], expected: number[]) => {
   expect(actual).toHaveLength(expected.length);
   expected.forEach((value, i) => {
     expect(actual[i]).toBeCloseTo(value);
@@ -49,7 +54,7 @@ describe('camera snapshot', () => {
     const snapshot = {
       position: [50, 60, 40], quaternion, projectionScale: 80, fovDegrees: 45,
     };
-    const camera = snapshotToVolumeCamera(snapshot, frame, FOV);
+    const camera = defined(snapshotToVolumeCamera(snapshot, frame, FOV));
     expectCloseArray(camera.target, [0.2 - 0.5, 0.2 - 0.25, 0.05 - 0.125]);
     expectCloseArray(camera.up, [-1, 0, 0]);
     // Same visible height at the pivot, with the volume view's field of view.
@@ -66,13 +71,13 @@ describe('camera snapshot', () => {
 
   it('converts snapshots in other units', () => {
     // Neuroglancer in nm.
-    const camera = snapshotToVolumeCamera({
+    const camera = defined(snapshotToVolumeCamera({
       position: [110e3, 70e3, 55e3],
       quaternion: [0, 0, 0, 1],
       projectionScale: 200e3,
       fovDegrees: 45,
       metersPerUnit: 1e-9,
-    }, frame, FOV);
+    }, frame, FOV));
     expectCloseArray(camera.target, [0, 0, 0]);
     expect(camera.distance).toBeCloseTo(1 / (2 * Math.tan((FOV * Math.PI) / 360)));
   });

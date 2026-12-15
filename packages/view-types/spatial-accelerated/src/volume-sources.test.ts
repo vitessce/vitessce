@@ -1,10 +1,13 @@
 import { describe, it, expect } from 'vitest';
+import type { ImageType, ResolutionLevel } from '@vitessce/types';
 import { getVolumeSources } from './volume-sources.js';
 import { createZarrRegionReader } from './volume-zarr.js';
 import { createTiffRegionReader } from './volume-tiff.js';
 
 // Mimics an ImageWrapper, whose getResolutionLevels is tested in @vitessce/image-utils.
-function createMockWrapper(type, levels, { isInterleaved = false } = {}) {
+function createMockWrapper(
+  type: ImageType, levels: ResolutionLevel[], { isInterleaved = false } = {},
+) {
   return {
     getType: () => type,
     isInterleaved: () => isInterleaved,

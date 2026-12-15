@@ -101,8 +101,9 @@ describe('volume info', () => {
   });
 
   it('hints at chunks outside the recommended sizes', () => {
-    const levelOf = (shape, chunks, dtype = 'uint16') => getVolumeInfo({
-      sourceArrays: [{ shape, chunks, dtype }],
+    const levelOf = (shape: number[], chunks: number[]) => getVolumeInfo({
+      sourceArrays: [{ shape, chunks }],
+      dtype: 'uint16',
       labels: ['z', 'y', 'x'],
       levels: [{ source: 0, dataShape: shape, zFactor: 1, zMode: 'sample' }],
       firstSource: 0,

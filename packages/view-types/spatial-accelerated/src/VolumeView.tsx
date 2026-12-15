@@ -7,6 +7,7 @@
  */
 
 import React, { useRef, useState, useEffect, useMemo } from 'react';
+import type { RefObject, ComponentRef } from 'react';
 import { useThree, useFrame } from '@react-three/fiber';
 import { OrbitControls } from '@react-three/drei';
 import * as THREE from 'three';
@@ -21,7 +22,9 @@ import {
   DEFAULT_SIGMA_NORMALIZED,
   _hasBrickRequests,
 } from './VolumeDataManager.js';
+import type { LoadingProgress } from './VolumeDataManager.js';
 import { VolumeRenderManager, getScreenLodFactor, windowToClim } from './VolumeRenderManager.js';
+import type { VolumeShader, VolumeUniforms } from './VolumeShader.js';
 import {
   getVolumeSceneFrame,
   snapshotToVolumeCamera,
@@ -29,16 +32,78 @@ import {
   DEFAULT_VOLUME_CAMERA,
   CAMERA_FAR,
 } from './camera-snapshot.js';
+import type { CameraSnapshot } from './camera-snapshot.js';
+import type { ImageLayerProps, VolumeZReduction } from './types.js';
 
 import { gaussianVertexShader } from './shaders/GaussianVertexShader.js';
 import { gaussianFragmentShader } from './shaders/GaussianFragmentShader.js';
 
-function framebufferFor(renderer, rt) {
-  const p = renderer.properties?.get(rt);
-  return p?.framebuffer || p?.__webglFramebuffer || rt.__webglFramebuffer;
+type WebGLFramebufferProperties = {
+  framebuffer?: WebGLFramebuffer;
+  __webglFramebuffer?: WebGLFramebuffer;
+};
+
+function framebufferFor(
+  renderer: THREE.WebGLRenderer, rt: THREE.WebGLRenderTarget,
+): WebGLFramebuffer | null {
+  const p = renderer.properties?.get(rt) as WebGLFramebufferProperties | undefined;
+  return p?.framebuffer || p?.__webglFramebuffer
+    || (rt as WebGLFramebufferProperties).__webglFramebuffer || null;
 }
 
-function logWithColor(msg) {
+// The volume shaders need WebGL 2 (3D textures, fences).
+function getContext2(renderer: THREE.WebGLRenderer): WebGL2RenderingContext {
+  return renderer.getContext() as WebGL2RenderingContext;
+}
+
+type ScreenQuad = THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
+
+// The uniforms of the volume mesh's material: the render manager's (see the
+// shaderMaterial below), once the mesh is rendered.
+function getMeshUniforms(meshRef: RefObject<THREE.Mesh | null>): VolumeUniforms | undefined {
+  const material = meshRef.current?.material;
+  return material instanceof THREE.ShaderMaterial
+    ? material.uniforms as VolumeUniforms
+    : undefined;
+}
+
+// Uniform names of the contrast limits.
+const CLIM_SLOTS = [0, 1, 2, 3, 4, 5, 6, 7] as const;
+
+/** A batch's progress (see trackBatchEnd). */
+type BatchState = { isBusy: boolean; uploadsAtEnd: number };
+
+/** Render quality steps (see handleAdaptiveQuality). */
+type RampState = {
+  lastStep: number; lastStepFrame: number; floor: number; interactiveLevel: number | null;
+};
+
+/** The last frame drawn: the brick uploads it shows, and when it was drawn. */
+type DrawnFrame = { uploads: number | null; at: number };
+
+export type VolumeLoadingUpdate = {
+  loadingProgress: LoadingProgress | null;
+  stillRef: RefObject<boolean>;
+  onStopLoading: () => void;
+  onRestartLoading: () => void;
+};
+
+export type VolumeViewProps = ImageLayerProps & {
+  spatialRenderingModeChanging?: boolean;
+  onVolumeLoadingUpdate?: (update: VolumeLoadingUpdate) => void;
+  onDataManagerReady?: (dataManager: VolumeDataManager) => void;
+  volumeZReduction?: VolumeZReduction;
+  spatialCameraSnapshot?: CameraSnapshot | null;
+  setSpatialCameraSnapshot?: ((snapshot: CameraSnapshot) => void) | null;
+  isOrthographic?: boolean;
+  isColoredByResolution?: boolean;
+  volumeMaxConcurrentBrickRequests?: number | null;
+  volumeProgressiveLoading?: boolean;
+};
+
+type OrbitControlsInstance = ComponentRef<typeof OrbitControls>;
+
+function logWithColor(msg: string) {
   if (atLeastLogLevel(LogLevel.DEBUG)) {
     console.warn(
       `%cV: ${msg}`,
@@ -70,25 +135,33 @@ const INTERACTIVE_FINER_FPS = 58;
 const INTERACTIVE_READ_MS = 1000;
 
 // Functions called with useFrame
-function performGeometryPass(_gl, _camera, _scene, { mrtRef }) {
+function performGeometryPass(
+  _gl: THREE.WebGLRenderer, _camera: THREE.Camera, _scene: THREE.Scene,
+  { mrtRef }: { mrtRef: RefObject<THREE.WebGLRenderTarget | null> },
+) {
   // logWithColor('performGeometryPass', 'blue');
   _gl.setRenderTarget(mrtRef.current);
   _gl.clear(true, true, true);
   _gl.render(_scene, _camera);
 }
 
-function performBlitPass(_gl, { screenSceneRef, screenCameraRef }) {
+function performBlitPass(_gl: THREE.WebGLRenderer, { screenSceneRef, screenCameraRef }: {
+  screenSceneRef: RefObject<THREE.Scene | null>;
+  screenCameraRef: RefObject<THREE.OrthographicCamera | null>;
+}) {
   // logWithColor('performBlitPass', 'red');
   _gl.setRenderTarget(null);
   _gl.clear(true, true, true);
-  _gl.render(screenSceneRef.current, screenCameraRef.current);
+  if (screenSceneRef.current && screenCameraRef.current) {
+    _gl.render(screenSceneRef.current, screenCameraRef.current);
+  }
 }
 
 // Whether the GPU has run the commands before a fence (none: done). Reading
 // buffers back before then blocks until it has, e.g. for a best-quality frame.
-function isFenceDone(_gl, fenceRef) {
+function isFenceDone(_gl: THREE.WebGLRenderer, fenceRef: RefObject<WebGLSync | null>) {
   if (!fenceRef.current) return true;
-  const ctx = _gl.getContext();
+  const ctx = getContext2(_gl);
   if (ctx.getSyncParameter(fenceRef.current, ctx.SYNC_STATUS) !== ctx.SIGNALED) return false;
   ctx.deleteSync(fenceRef.current);
   // eslint-disable-next-line no-param-reassign
@@ -96,14 +169,30 @@ function isFenceDone(_gl, fenceRef) {
   return true;
 }
 
-function handleRequests(_gl, {
+function handleRequests(_gl: THREE.WebGLRenderer, {
   frameRef, dataManager, mrtRef, bufRequest, bufUsage, geometryPassRef, requestReadPassRef,
   canRead, canStartReadCycle, readCycleRef,
+}: {
+  frameRef: RefObject<number>;
+  dataManager: VolumeDataManager;
+  mrtRef: RefObject<THREE.WebGLRenderTarget | null>;
+  bufRequest: RefObject<Uint8Array | null>;
+  bufUsage: RefObject<Uint8Array | null>;
+  geometryPassRef: RefObject<number>;
+  requestReadPassRef: RefObject<number>;
+  canRead: boolean;
+  canStartReadCycle: boolean;
+  readCycleRef: RefObject<number>;
 }) {
   // logWithColor('handleRequests');
   // log.debug('handleRequests', frameRef.current);
-  const ctx = _gl.getContext();
+  const ctx = getContext2(_gl);
   const f = frameRef.current;
+  const mrt = mrtRef.current;
+  const requestBuffer = bufRequest.current;
+  const usageBuffer = bufUsage.current;
+  // Set together with the render target.
+  if (!mrt || !requestBuffer || !usageBuffer) return;
 
   // Only allow automatic restart if not manually stopped by user
   if (dataManager.noNewRequests === true && !dataManager.manuallyStopped && f % 100 === 0 && f < 500) {
@@ -119,10 +208,10 @@ function handleRequests(_gl, {
     return;
   }
   const readRequestBuffer = () => {
-    ctx.bindFramebuffer(ctx.READ_FRAMEBUFFER, framebufferFor(_gl, mrtRef.current));
+    ctx.bindFramebuffer(ctx.READ_FRAMEBUFFER, framebufferFor(_gl, mrt));
     ctx.readBuffer(ctx.COLOR_ATTACHMENT1);
-    ctx.readPixels(0, 0, mrtRef.current.width, mrtRef.current.height,
-      ctx.RGBA, ctx.UNSIGNED_BYTE, bufRequest.current);
+    ctx.readPixels(0, 0, mrt.width, mrt.height,
+      ctx.RGBA, ctx.UNSIGNED_BYTE, requestBuffer);
     // eslint-disable-next-line no-param-reassign
     requestReadPassRef.current = geometryPassRef.current;
   };
@@ -132,11 +221,9 @@ function handleRequests(_gl, {
     // Based on the request buffer contents, process the requests
     // (e.g., start loading the brick data and upload to the brick cache).
     // Pass width/height so the data manager can compute Gaussian weighting.
-    dataManager.processRequestData(bufRequest.current, {
-      // If width/height are not yet available,
-      // processRequestData will proceed without weighting.
-      width: mrtRef?.current?.width,
-      height: mrtRef?.current?.height,
+    dataManager.processRequestData(requestBuffer, {
+      width: mrt.width,
+      height: mrt.height,
       // Default sigmaNormalized = 0.25; can be tuned
       sigmaNormalized: DEFAULT_SIGMA_NORMALIZED,
     });
@@ -145,17 +232,17 @@ function handleRequests(_gl, {
     // eslint-disable-next-line no-param-reassign
     readCycleRef.current = performance.now();
     // Read the pixels of the usage buffer into the width*height*RGBA bufUsage.current array.
-    ctx.bindFramebuffer(ctx.READ_FRAMEBUFFER, framebufferFor(_gl, mrtRef.current));
+    ctx.bindFramebuffer(ctx.READ_FRAMEBUFFER, framebufferFor(_gl, mrt));
     ctx.readBuffer(ctx.COLOR_ATTACHMENT2);
-    ctx.readPixels(0, 0, mrtRef.current.width, mrtRef.current.height,
-      ctx.RGBA, ctx.UNSIGNED_BYTE, bufUsage.current);
+    ctx.readPixels(0, 0, mrt.width, mrt.height,
+      ctx.RGBA, ctx.UNSIGNED_BYTE, usageBuffer);
     // Based on the usage buffer contents, process the usage data.
     // This identifies used bricks and updates their timestamps.
     // Timestamps are used to determine which bricks are most/least recently used for cache eviction.
     // If the brick cache is full, it will create an LRU cache.
     // Finally, it will set triggerRequest to true.
-    dataManager.processUsageData(bufUsage.current, {
-      width: mrtRef?.current?.width,
+    dataManager.processUsageData(usageBuffer, {
+      width: mrt.width,
     });
   } else if (dataManager.noNewRequests === true && !dataManager.manuallyStopped
     && geometryPassRef.current !== requestReadPassRef.current) {
@@ -164,7 +251,7 @@ function handleRequests(_gl, {
     // read each once, and resume loading if it does. Resuming on a timer instead
     // would blur the still view (the interactive Gaussian) every time.
     readRequestBuffer();
-    if (_hasBrickRequests(bufRequest.current, mrtRef.current.width)) {
+    if (_hasBrickRequests(requestBuffer, mrt.width)) {
       // eslint-disable-next-line no-param-reassign
       dataManager.noNewRequests = false;
       // eslint-disable-next-line no-param-reassign
@@ -175,13 +262,13 @@ function handleRequests(_gl, {
 
 // Whether the last frame drawn predates bricks of the last batch, so that its
 // request buffer would ask for them again.
-function isHeldFrameBehindBatch(batch, drawn) {
+function isHeldFrameBehindBatch(batch: BatchState, drawn: DrawnFrame) {
   return (drawn.uploads ?? -1) < batch.uploadsAtEnd;
 }
 
 // Blur of the screen pass for frames drawn at a ray step level: none at best
 // quality, more the coarser the steps.
-function blurForLevel(level) {
+function blurForLevel(level: number) {
   return level === 0 ? 0 : Math.min(7, 1 + 2 * level);
 }
 
@@ -189,7 +276,9 @@ function blurForLevel(level) {
  * Record the brick uploads when a batch ends: the next buffer read waits for
  * a frame that shows them (see isHeldFrameBehindBatch).
  */
-function trackBatchEnd({ dataManager, batchRef }) {
+function trackBatchEnd({ dataManager, batchRef }: {
+  dataManager: VolumeDataManager; batchRef: RefObject<BatchState>;
+}) {
   const batch = batchRef.current;
   if (dataManager.isBusy) {
     batch.isBusy = true;
@@ -211,7 +300,19 @@ function trackBatchEnd({ dataManager, batchRef }) {
  * step. Otherwise frames are only drawn for those steps and for bricks that
  * arrived since, and held in between.
  */
-function handleAdaptiveQuality(params) {
+function handleAdaptiveQuality(params: {
+  isInteracting: boolean;
+  dataManager: VolumeDataManager;
+  spatialRenderingModeChanging: boolean | undefined;
+  meshRef: RefObject<THREE.Mesh | null>;
+  stillRef: RefObject<boolean>;
+  screenQuadRef: RefObject<ScreenQuad | null>;
+  frameRef: RefObject<number>;
+  batchRef: RefObject<BatchState>;
+  rampRef: RefObject<RampState>;
+  drawnRef: RefObject<DrawnFrame>;
+  now: number;
+}) {
   const {
     isInteracting,
     dataManager,
@@ -229,7 +330,7 @@ function handleAdaptiveQuality(params) {
 
   if (isInteracting) {
     // Checked every RAMP_STEP_MS; the ramp starts once the interaction has ended.
-    const uniforms = meshRef.current?.material?.uniforms;
+    const uniforms = getMeshUniforms(meshRef);
     if (uniforms?.renderRes && dataManager.PT && screenQuadRef.current
       && now - ramp.lastStep >= RAMP_STEP_MS) {
       const lowest = dataManager.PT.lowestDataRes;
@@ -270,7 +371,7 @@ function handleAdaptiveQuality(params) {
     }
     return;
   }
-  const uniforms = meshRef.current?.material?.uniforms;
+  const uniforms = getMeshUniforms(meshRef);
   if (spatialRenderingModeChanging || !uniforms?.renderRes || !dataManager.PT
     || !screenQuadRef.current) {
     return;
@@ -309,7 +410,7 @@ function handleAdaptiveQuality(params) {
 // before stepping up to high quality (one RAMP_STEP_MS, as each later step).
 const INTERACTION_SETTLE_MS = RAMP_STEP_MS;
 
-export function VolumeView(props) {
+export function VolumeView(props: VolumeViewProps) {
   const {
     images,
     imageLayerScopes,
@@ -342,24 +443,32 @@ export function VolumeView(props) {
   // Request a new render.
   const invalidate = useThree(state => state.invalidate);
 
-  const orbitRef = useRef(null);
+  // The Canvas camera is perspective (see its fov in SpatialWrapper).
+  const perspectiveCamera = camera as THREE.PerspectiveCamera;
+
+  const orbitRef = useRef<OrbitControlsInstance | null>(null);
   // OrbitControls of the volume, once rendered. State rather than a ref, so the
   // camera from the coordination space is applied as soon as they mount.
-  const [volumeOrbitControls, setVolumeOrbitControls] = useState(null);
+  const [volumeOrbitControls, setVolumeOrbitControls] = useState<OrbitControlsInstance | null>(null);
   // The camera snapshot last written to the coordination space or applied to
   // the camera, to tell it apart from changes made elsewhere (the view config,
   // linked views).
-  const lastCameraSnapshotRef = useRef(null);
+  const lastCameraSnapshotRef = useRef<CameraSnapshot | null | undefined>(null);
   // True while a snapshot is applied, so that the OrbitControls change it
   // causes is not written back.
   const isApplyingSnapshotRef = useRef(false);
-  const meshRef = useRef(null);
-  const bufRequest = useRef(null);
-  const bufUsage = useRef(null);
-  const mrtRef = useRef(null);
+  const meshRef = useRef<THREE.Mesh | null>(null);
+  const bufRequest = useRef<Uint8Array | null>(null);
+  const bufUsage = useRef<Uint8Array | null>(null);
+  const mrtRef = useRef<THREE.WebGLRenderTarget | null>(null);
 
   // const [managers, setManagers] = useState(null);
-  const [renderState, setRenderState] = useState({
+  const [renderState, setRenderState] = useState<{
+    uniforms: VolumeUniforms | null;
+    shader: typeof VolumeShader | null;
+    meshScale: [number, number, number];
+    geometrySize: [number, number, number];
+  }>({
     uniforms: null,
     shader: null,
     meshScale: [1, 1, 1],
@@ -372,16 +481,16 @@ export function VolumeView(props) {
   // const [loading, setLoading] = useState(false);
 
   // Add new refs for screen quad setup
-  const screenSceneRef = useRef(null);
-  const screenCameraRef = useRef(null);
-  const screenQuadRef = useRef(null);
+  const screenSceneRef = useRef<THREE.Scene | null>(null);
+  const screenCameraRef = useRef<THREE.OrthographicCamera | null>(null);
+  const screenQuadRef = useRef<ScreenQuad | null>(null);
 
   // Whether the user is interacting (orbiting, or editing channels or layer settings).
   // A ref rather than React state, so that the very next frame sees the change:
   // with state, useFrame ran with a stale `false` and switched back to best quality.
   // Updates should be done via `startInteraction` and `endInteraction`.
   const isInteractingRef = useRef(false);
-  const interactionTimeoutRef = useRef(null);
+  const interactionTimeoutRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   // Track interaction-triggering props
   // const prevInteractionChannels = useRef();
@@ -394,20 +503,20 @@ export function VolumeView(props) {
   const geometryPassRef = useRef(0);
   const requestReadPassRef = useRef(0);
   // Placed after a frame that is then held; buffers are read back once it is done.
-  const fenceRef = useRef(null);
+  const fenceRef = useRef<WebGLSync | null>(null);
   // When the last buffer read cycle started (see INTERACTIVE_READ_MS).
   const readCycleRef = useRef(0);
   // Whether a batch is loading, and the brick uploads when the last one ended
   // (see trackBatchEnd).
-  const batchRef = useRef({ isBusy: false, uploadsAtEnd: 0 });
+  const batchRef = useRef<BatchState>({ isBusy: false, uploadsAtEnd: 0 });
   // Render quality steps (see handleAdaptiveQuality): when the last step was
   // taken, the frame count then, the finest level that keeps up (within an
   // interaction), and the level interaction left off at.
-  const rampRef = useRef({
+  const rampRef = useRef<RampState>({
     lastStep: 0, lastStepFrame: 0, floor: 0, interactiveLevel: null,
   });
   // The last frame drawn: the brick uploads it shows, and when it was drawn.
-  const drawnRef = useRef({ uploads: null, at: 0 });
+  const drawnRef = useRef<DrawnFrame>({ uploads: null, at: 0 });
 
   // const mainOrbitControlsRef = useRef(null); // Added for main view OrbitControls
 
@@ -508,15 +617,18 @@ export function VolumeView(props) {
 
   // INITIALIZATION (IMAGE-DEPENDENT)
   const firstImageLayerScope = imageLayerScopes?.[0];
-  const firstImage = images?.[firstImageLayerScope];
-  const firstImageChannelScope = imageChannelScopesByLayer?.[firstImageLayerScope];
-  const firstImageLayerChannelCoordination = imageChannelCoordination?.[0]?.[firstImageLayerScope];
+  const firstImage = firstImageLayerScope ? images?.[firstImageLayerScope] : undefined;
+  const firstImageLayerChannelCoordination = firstImageLayerScope
+    ? imageChannelCoordination?.[0]?.[firstImageLayerScope]
+    : undefined;
 
   // In 3D, the layer controller seeds a missing channel window from quartile
   // stats that come out as NaN (getSingleSelectionStats3D in spatial-utils).
   // Replace non-finite bounds with 0 so the controls and the shader contrast stay valid.
   useEffect(() => {
-    const setters = imageChannelCoordination?.[1]?.[firstImageLayerScope];
+    const setters = firstImageLayerScope
+      ? imageChannelCoordination?.[1]?.[firstImageLayerScope]
+      : undefined;
     Object.entries(firstImageLayerChannelCoordination || {}).forEach(([channelScope, values]) => {
       const window = values?.[CoordinationType.SPATIAL_CHANNEL_WINDOW];
       if (Array.isArray(window) && window.some(bound => !Number.isFinite(bound))) {
@@ -641,7 +753,7 @@ export function VolumeView(props) {
     clearTimeout(interactionTimeoutRef.current);
     isInteractingRef.current = true;
     const ramp = rampRef.current;
-    const meshRefUniforms = meshRef.current?.material?.uniforms;
+    const meshRefUniforms = getMeshUniforms(meshRef);
     if (meshRefUniforms && dataManager.PT) {
       // One level coarser than where the last interaction left off, which kept
       // up with this view, so that the first frames have room to spare.
@@ -696,12 +808,15 @@ export function VolumeView(props) {
           // which (I anticipate) expects the textures to be initialized.
 
           // Initialize textures without warnings
-          dataManager.ptTHREE.needsUpdate = false;
-          dataManager.bcTHREE.needsUpdate = false;
+          const { ptTHREE, bcTHREE, renderer } = dataManager;
+          if (ptTHREE && bcTHREE) {
+            ptTHREE.needsUpdate = false;
+            bcTHREE.needsUpdate = false;
 
-          // Initialize textures if needed
-          dataManager.renderer.initTexture(dataManager.bcTHREE);
-          dataManager.renderer.initTexture(dataManager.ptTHREE);
+            // Initialize textures if needed
+            renderer?.initTexture(bcTHREE);
+            renderer?.initTexture(ptTHREE);
+          }
 
           // Handle the first brick request.
           dataManager.initTexture();
@@ -762,10 +877,11 @@ export function VolumeView(props) {
     // Pixels per voxel change with the view size and field of view.
     // Measured in screen (CSS) pixels: on high-DPI displays, device pixels
     // would ask for a level finer than the eye can tell apart.
-    const uniforms = meshRef.current?.material?.uniforms;
+    const uniforms = getMeshUniforms(meshRef);
     if (uniforms?.lodFactor && dataManager.zarrStore?.shapes?.length) {
       uniforms.lodFactor.value = getScreenLodFactor(
-        renderManager.lodFactor, frameCamera.fov, mrtRef.current.height / frameGl.getPixelRatio(),
+        renderManager.lodFactor, (frameCamera as THREE.PerspectiveCamera).fov,
+        mrtRef.current.height / frameGl.getPixelRatio(),
         dataManager.zarrStore.shapes[0],
       );
     }
@@ -775,9 +891,10 @@ export function VolumeView(props) {
     // known once that brick loads, so this follows it every frame.
     if (uniforms && dataManager.zarrStore) {
       const storageRanges = dataManager.getStorageRanges();
-      renderManager.contrastLimits.forEach((window, id) => {
+      CLIM_SLOTS.forEach((id) => {
+        const window = renderManager.contrastLimits[id];
         const storageRange = storageRanges[id];
-        if (window && storageRange && uniforms[`clim${id}`]) {
+        if (window && storageRange) {
           uniforms[`clim${id}`].value.set(...windowToClim(window, storageRange));
         }
       });
@@ -798,7 +915,7 @@ export function VolumeView(props) {
       // frames drawn continuously while interacting, which would each push the
       // reads back.
       if (!isInteractingRef.current) {
-        const ctx = frameGl.getContext();
+        const ctx = getContext2(frameGl);
         if (fenceRef.current) ctx.deleteSync(fenceRef.current);
         fenceRef.current = ctx.fenceSync(ctx.SYNC_GPU_COMMANDS_COMPLETE, 0);
       }
@@ -897,7 +1014,7 @@ export function VolumeView(props) {
   }, [mainOrbitControlsRef.current, setIsInteracting]);
   */
 
-  const onOrbitControlsStart = useEventCallback((e) => {
+  const onOrbitControlsStart = useEventCallback(() => {
     startInteraction();
   });
 
@@ -921,14 +1038,14 @@ export function VolumeView(props) {
   // Write the camera to the coordination space on every change, so that
   // linked 3D views follow. Each write re-renders this view and the linked
   // views, so a camera equal to the last one written or applied is skipped.
-  const onOrbitControlsChange = useEventCallback((e) => {
+  const onOrbitControlsChange = useEventCallback(() => {
     if (isApplyingSnapshotRef.current) return;
     if (!volumeOrbitControls || !sceneFrame || !setSpatialCameraSnapshot) return;
     const snapshot = volumeCameraToSnapshot({
       position: camera.position.toArray(),
       target: volumeOrbitControls.target.toArray(),
       quaternion: camera.quaternion.toArray(),
-      fovDegrees: camera.fov,
+      fovDegrees: perspectiveCamera.fov,
     }, sceneFrame);
     if (isEqual(snapshot, lastCameraSnapshotRef.current)) return;
     lastCameraSnapshotRef.current = snapshot;
@@ -936,7 +1053,7 @@ export function VolumeView(props) {
   });
 
   // OrbitControls also sends start and end for each wheel event.
-  const onOrbitControlsEnd = useEventCallback((e) => {
+  const onOrbitControlsEnd = useEventCallback(() => {
     endInteraction();
   });
 
@@ -948,7 +1065,7 @@ export function VolumeView(props) {
     if (isEqual(spatialCameraSnapshot, lastCameraSnapshotRef.current)) return;
     // No snapshot (e.g. cleared to recenter): the initial camera.
     const nextCamera = spatialCameraSnapshot
-      ? snapshotToVolumeCamera(spatialCameraSnapshot, sceneFrame, camera.fov)
+      ? snapshotToVolumeCamera(spatialCameraSnapshot, sceneFrame, perspectiveCamera.fov)
       : { ...DEFAULT_VOLUME_CAMERA, distance: DEFAULT_VOLUME_CAMERA.position[2] };
     if (!nextCamera) {
       log.warn('Ignoring a spatialCameraSnapshot that is not usable', spatialCameraSnapshot);
@@ -964,12 +1081,12 @@ export function VolumeView(props) {
     // orientation from camera.up, so setting it keeps the roll of the snapshot.
     // OrbitControls keep orbiting around the axis that was up when they were
     // created (Y), as in the spatialBeta Deck.gl view.
-    camera.up.set(...up);
-    camera.position.set(...position);
+    camera.up.fromArray(up);
+    camera.position.fromArray(position);
     // Keep the volume within the far plane when the camera is further away.
-    camera.far = Math.max(CAMERA_FAR, distance + 2 * Math.max(...sceneFrame.boxExtent));
-    camera.updateProjectionMatrix();
-    volumeOrbitControls.target.set(...target);
+    perspectiveCamera.far = Math.max(CAMERA_FAR, distance + 2 * Math.max(...sceneFrame.boxExtent));
+    perspectiveCamera.updateProjectionMatrix();
+    volumeOrbitControls.target.fromArray(target);
     isApplyingSnapshotRef.current = true;
     volumeOrbitControls.update();
     isApplyingSnapshotRef.current = false;
@@ -982,7 +1099,7 @@ export function VolumeView(props) {
   // Interact while the user is sliding the channel slider
   // for smooth updates.
   useEffect(() => {
-    if (!dmInitComplete) return;
+    if (!dmInitComplete || !firstImageLayerChannelCoordination) return;
     logWithColor('useEffect firstImageLayerChannelCoordination');
     startInteraction();
     log.debug('something about channels changed');
@@ -1050,7 +1167,7 @@ export function VolumeView(props) {
   // Render nothing during initialization.
   if (!is3D || !dataManager || !renderManager) return null;
 
-  if (!renderState.shader) {
+  if (!renderState.shader || !renderState.uniforms) {
     return (
       <group>
         <mesh>

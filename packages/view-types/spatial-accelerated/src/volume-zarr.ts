@@ -1,6 +1,14 @@
 import { get, slice } from 'zarrita';
+import type * as zarr from 'zarrita';
 import { createSharedAbort, raceAbortSignal } from '@vitessce/zarr-utils';
+import type { SharedAbort } from '@vitessce/zarr-utils';
+import type { ResolutionLevel } from '@vitessce/types';
 import { BRICK_SIZE } from './brick-constants.js';
+import type {
+  BrickAddress, BrickLevel, CachedChunk, ChunkCache, CreateRegionReader, NumericArray,
+  ReadOptions, Region, RegionResult, SourceArray, VolumeLevel, VolumeZReduction,
+  ZMode,
+} from './types.js';
 
 const SPATIAL_AXES = ['z', 'y', 'x'];
 
@@ -16,13 +24,15 @@ const SPATIAL_AXES = ['z', 'y', 'x'];
 // already spans each bin. Sampled planes nest: each level reads the plane of the
 // first coarsest-level voxel of its bins, so finer levels reuse what coarser ones
 // downloaded (planes 0, 16, 32 are among 0, 8, 16, which are among 0, 4, 8).
-function planVirtualLevels(coarsest, shape0, chunkZ) {
+function planVirtualLevels(
+  coarsest: VolumeLevel, shape0: number[], chunkZ: number,
+): VolumeLevel[] {
   const sourceShape = [coarsest.sourceDepth, coarsest.dataShape[1], coarsest.dataShape[2]];
   const sourceFactors = [coarsest.zFactor, coarsest.yFactor ?? 1, coarsest.xFactor ?? 1];
   // The source plane of the first coarsest-level voxel in a bin.
   const zSampleOffset = coarsest.zMode === 'sample' ? Math.floor(coarsest.zFactor / 2) : 0;
   const halvings = [0, 0, 0];
-  const levels = [];
+  const levels: VolumeLevel[] = [];
   let { shape } = coarsest;
   while (shape.some(size => size > BRICK_SIZE)) {
     shape.forEach((size, axis) => {
@@ -37,7 +47,7 @@ function planVirtualLevels(coarsest, shape0, chunkZ) {
     shape = dataShape.map((size, axis) => Math.max(
       size, Math.ceil(shape0[axis] / ratio[axis] - 1e-6),
     ));
-    let zMode = chunkZ >= zFactor ? 'mean' : 'sample';
+    let zMode: ZMode = chunkZ >= zFactor ? 'mean' : 'sample';
     if (zFactor === 1) zMode = 'native';
     levels.push({
       source: coarsest.source,
@@ -67,7 +77,15 @@ function planVirtualLevels(coarsest, shape0, chunkZ) {
 export function planVolumeLevels({
   arrays, labels, spacing = [1, 1, 1], mode = 'auto', maxLevels = 10,
   minZFactor = 1,
-}) {
+}: {
+  arrays: Pick<ResolutionLevel, 'shape' | 'chunks' | 'scale'>[];
+  labels: string[];
+  spacing?: number[];
+  mode?: VolumeZReduction;
+  maxLevels?: number;
+  minZFactor?: number;
+}): VolumeLevel[] {
+  // The mode comes from the view config, which is not checked against these values.
   if (!['auto', 'none', 'sample', 'mean', 'max'].includes(mode)) {
     throw new Error(`Unknown volumeZReduction: ${mode}`);
   }
@@ -76,8 +94,9 @@ export function planVolumeLevels({
     throw new Error('Expected Zarr axes z, y, x, with optional t and c');
   }
   const shapes = arrays.map(array => SPATIAL_AXES.map(axis => array.shape[labels.indexOf(axis)]));
+  // NaN for a level without a scale, so that the shapes give the ratios.
   const scales = arrays.map(array => SPATIAL_AXES.map(
-    axis => array.scale?.[labels.indexOf(axis)],
+    axis => array.scale?.[labels.indexOf(axis)] ?? NaN,
   ));
   const hasScales = scales.every(scale => scale.every(
     value => Number.isFinite(value) && value > 0,
@@ -85,7 +104,7 @@ export function planVolumeLevels({
   const isXYOnly = shapes.every(shape => shape[0] === shapes[0][0]);
   const isReducingZ = mode !== 'none' && (mode !== 'auto' || isXYOnly);
   let previousRatioZ = 1;
-  const levels = shapes.slice(0, maxLevels).map((shape, source) => {
+  const levels = shapes.slice(0, maxLevels).map((shape, source): VolumeLevel => {
     // Relative to source 0 voxels, unbinned.
     const ratio = shape.map((size, axis) => (hasScales
       ? scales[source][axis] / scales[0][axis] : shapes[0][axis] / size));
@@ -109,10 +128,12 @@ export function planVolumeLevels({
     }
     // Auto filters with mean only when the source chunk already spans the bin.
     // Without Z reduction, only a binned level 0 (and coarser) bins, the same way.
-    let zMode = mode;
+    let zMode: ZMode;
     if (zFactor === 1) zMode = 'native';
     else if (mode === 'auto' || mode === 'none') {
       zMode = arrays[source].chunks[labels.indexOf('z')] >= zFactor ? 'mean' : 'sample';
+    } else {
+      zMode = mode;
     }
     ratio[0] *= zFactor;
     [previousRatioZ] = ratio;
@@ -152,7 +173,13 @@ export function planVolumeLevels({
 }
 
 // Conservative maximum for any brick, including unaligned source chunks.
-export function decodedBytesPerBrick(level, array, labels, bytesPerElement) {
+export function decodedBytesPerBrick(
+  level: Pick<VolumeLevel, 'zFactor' | 'zMode' | 'dataShape'>
+    & Partial<Pick<VolumeLevel, 'yFactor' | 'xFactor' | 'zSampleOffset'>>,
+  array: Pick<ResolutionLevel, 'shape' | 'chunks'>,
+  labels: string[],
+  bytesPerElement: number,
+): number {
   const counts = SPATIAL_AXES.map((axis, dimension) => {
     const chunkSize = array.chunks[labels.indexOf(axis)];
     const factor = [level.zFactor, level.yFactor ?? 1, level.xFactor ?? 1][dimension];
@@ -160,9 +187,9 @@ export function decodedBytesPerBrick(level, array, labels, bytesPerElement) {
     let maximum = 0;
     for (let start = 0; start < level.dataShape[dimension]; start += BRICK_SIZE) {
       const end = Math.min(start + BRICK_SIZE, level.dataShape[dimension]);
-      let count;
+      let count: number;
       if (axis === 'z' && level.zMode === 'sample') {
-        const chunks = new Set();
+        const chunks = new Set<number>();
         for (let z = start; z < end; z++) {
           const plane = Math.min(
             sourceSize - 1, z * factor + (level.zSampleOffset ?? Math.floor(factor / 2)),
@@ -201,18 +228,25 @@ const CHUNK_STALL_MS = 30000;
 // stallMs while some are loading, the server is taken to have stopped answering:
 // the loads in flight fail and their requests are aborted, so that their bricks
 // fail and free their fetch slots instead of holding them indefinitely.
+type CacheEntry = {
+  bytes: number;
+  isReady: boolean;
+  shared: SharedAbort;
+  promise: Promise<CachedChunk>;
+};
+
 export function createChunkCache(
   maxBytes = DECODED_CHUNK_CACHE_BYTES, { stallMs = CHUNK_STALL_MS } = {},
-) {
-  const cache = new Map();
+): ChunkCache {
+  const cache = new Map<string, CacheEntry>();
   let bytes = 0;
   // Decoded bytes of every chunk loaded so far, including chunks loaded again
   // after eviction: what the view has read from the source.
   let loadedBytes = 0;
   // Entries loading, with a function that fails them.
-  const loading = new Map();
+  const loading = new Map<CacheEntry, (error: Error) => void>();
   let lastLoadTime = Date.now();
-  let watchdog = null;
+  let watchdog: ReturnType<typeof setTimeout> | null = null;
   function stopWatchdogWhenIdle() {
     if (loading.size === 0 && watchdog) {
       clearTimeout(watchdog);
@@ -231,7 +265,7 @@ export function createChunkCache(
     Array.from(loading.values()).forEach(fail => fail(error));
   }
   // A chunk finished loading, or failed: either way, the server answered.
-  function loaded(entry) {
+  function loaded(entry: CacheEntry) {
     loading.delete(entry);
     lastLoadTime = Date.now();
     stopWatchdogWhenIdle();
@@ -241,15 +275,19 @@ export function createChunkCache(
    * or when the load stalls.
    * @param options The reader's signal.
    */
-  function load(key: string, loader: (signal: AbortSignal) => Promise<{ data: ArrayLike<number>; }>, { signal }: { signal?: AbortSignal; } = {}) {
-    if (cache.has(key)) {
-      const entry = cache.get(key);
+  // A key always names the same chunk, so its entry holds the loader's type.
+  function load<T extends CachedChunk>(
+    key: string, loader: (signal: AbortSignal) => Promise<T>, { signal }: ReadOptions = {},
+  ): Promise<T> {
+    const cached = cache.get(key);
+    if (cached) {
       cache.delete(key);
-      cache.set(key, entry);
-      if (!entry.isReady) entry.shared.attach(signal);
-      return raceAbortSignal(entry.promise, signal);
+      cache.set(key, cached);
+      if (!cached.isReady) cached.shared.attach(signal);
+      return raceAbortSignal(cached.promise as Promise<T>, signal);
     }
-    const entry = { bytes: 0, isReady: false };
+    // The shared abort and the promise are set below, before the entry is used.
+    const entry = { bytes: 0, isReady: false } as CacheEntry;
     // Forget the entry when it fails or is aborted, so the next read starts anew.
     const forget = () => {
       if (cache.get(key) === entry) cache.delete(key);
@@ -267,7 +305,7 @@ export function createChunkCache(
     );
     // Idle time before this load is not a stall.
     if (loading.size === 0) lastLoadTime = Date.now();
-    const stalled = new Promise((_, reject) => {
+    const stalled = new Promise<never>((_, reject) => {
       loading.set(entry, (error) => {
         loading.delete(entry);
         forget();
@@ -276,7 +314,7 @@ export function createChunkCache(
       });
     });
     if (!watchdog) watchdog = setTimeout(checkStalled, stallMs);
-    entry.promise = Promise.race([loader(controller.signal), stalled]).then((chunk) => {
+    const promise = Promise.race([loader(controller.signal), stalled]).then((chunk) => {
       entry.shared.release();
       loaded(entry);
       loadedBytes += chunk.data.byteLength;
@@ -296,15 +334,16 @@ export function createChunkCache(
         });
       }
       return chunk;
-    }, (error) => {
+    }, (error: unknown) => {
       entry.shared.release();
       if (loading.has(entry)) loaded(entry);
       forget();
       throw error;
     });
+    entry.promise = promise;
     cache.set(key, entry);
     entry.shared.attach(signal);
-    return raceAbortSignal(entry.promise, signal);
+    return raceAbortSignal(promise, signal);
   }
   return {
     load,
@@ -316,7 +355,7 @@ export function createChunkCache(
 }
 
 // Chunk indices along one axis covering an index or a [start, end) range.
-function chunkIndices(selection, chunkSize) {
+function chunkIndices(selection: number | [number, number], chunkSize: number): number[] {
   const [start, end] = Array.isArray(selection) ? selection : [selection, selection + 1];
   const first = Math.floor(start / chunkSize);
   return Array.from({ length: Math.floor((end - 1) / chunkSize) - first + 1 }, (_, i) => first + i);
@@ -330,47 +369,60 @@ function chunkIndices(selection, chunkSize) {
  * the signal aborts the store requests of chunks that no other read waits for.
  * readRegion.chunkKeys(source, region) lists the cache keys of the chunks it reads.
  */
-export function createZarrRegionReader({ arrays, labels, cache }) {
+type ZarrArray = zarr.Array<zarr.DataType>;
+// Volumes have numeric data types.
+type NumericChunk = zarr.Chunk<zarr.NumberDataType>;
+
+export const createZarrRegionReader: CreateRegionReader = ({ arrays, labels, cache }) => {
   // Zarrita assembles selections through getChunk, so caching getChunk lets
   // neighboring bricks reuse decoded chunks. Zarrita passes the signal of get
   // in the store options of getChunk; the store request gets the shared one.
-  const cachedArrays = arrays.map(({ data: array }, source) => new Proxy(array, {
+  const cachedArrays = arrays.map(({ data }, source) => new Proxy(data as ZarrArray, {
     get(target, property) {
       if (property !== 'getChunk') return Reflect.get(target, property);
-      return (coordinates, storeOptions, ...options) => cache.load(
+      return (
+        coordinates: number[],
+        storeOptions?: Parameters<ZarrArray['getChunk']>[1],
+        ...options: unknown[]
+      ) => cache.load(
         `${source}:${coordinates.join(',')}`,
-        signal => target.getChunk(coordinates, { ...storeOptions, signal }, ...options),
+        signal => target.getChunk(
+          coordinates, { ...storeOptions, signal },
+          ...options as [Parameters<ZarrArray['getChunk']>[2]],
+        ) as Promise<NumericChunk>,
         { signal: storeOptions?.signal },
       );
     },
   }));
   const spatialLabels = labels.filter(axis => SPATIAL_AXES.includes(axis));
-  async function readRegion(source, {
+  async function readRegion(source: number, {
     t, c, z, y, x,
-  }, { signal } = {}) {
-    const selections = {
+  }: Region, { signal }: ReadOptions = {}): Promise<RegionResult> {
+    const selections: Record<string, number | zarr.Slice> = {
       t, c, z: slice(...z), y: slice(...y), x: slice(...x),
     };
     const result = await get(
       cachedArrays[source], labels.map(axis => selections[axis]), { signal },
     );
     return {
-      data: result.data,
+      data: result.data as NumericArray,
       stride: SPATIAL_AXES.map(axis => result.stride[spatialLabels.indexOf(axis)]),
     };
   }
-  readRegion.chunkKeys = (source, region) => {
+  const chunkKeys = (source: number, region: Region) => {
     const { chunks } = arrays[source];
     // Same coordinates as zarrita's getChunk calls, so the same keys as load().
-    const perAxis = labels.map((axis, i) => chunkIndices(region[axis] ?? 0, chunks[i]));
+    const perAxis = labels.map((axis, i) => chunkIndices(
+      region[axis as keyof Region] ?? 0, chunks[i],
+    ));
     return perAxis
-      .reduce((products, indices) => products.flatMap(
+      .reduce<number[][]>((products, indices) => products.flatMap(
         prefix => indices.map(index => [...prefix, index]),
       ), [[]])
       .map(coordinates => `${source}:${coordinates.join(',')}`);
   };
-  return readRegion;
-}
+  return Object.assign(readRegion, { chunkKeys });
+};
 
 /**
  * Reads logical 32^3 bricks of the planned levels.
@@ -385,12 +437,18 @@ export function createZarrRegionReader({ arrays, labels, cache }) {
 export function createVolumeBrickSource({
   arrays, levels, labels, cacheBytes = DECODED_CHUNK_CACHE_BYTES,
   createRegionReader = createZarrRegionReader,
-}: { arrays: Record<string, unknown>[]; levels: Record<string, unknown>[]; labels: string[]; cacheBytes: number; createRegionReader: ((...args: unknown[]) => unknown); }) {
+}: {
+  arrays: SourceArray[];
+  levels: BrickLevel[];
+  labels: string[];
+  cacheBytes?: number;
+  createRegionReader?: CreateRegionReader;
+}) {
   const cache = createChunkCache(cacheBytes);
   const readRegion = createRegionReader({ arrays, labels, cache });
 
   // The source regions one logical brick reads, and where they land.
-  function planBrickReads({ level: levelIndex, bx, by, bz }) {
+  function planBrickReads({ level: levelIndex, bx, by, bz }: BrickAddress) {
     const level = levels[levelIndex];
     const origin = [bz, by, bx].map(value => value * BRICK_SIZE);
     if (origin.some((start, axis) => !Number.isInteger(start) || start < 0
@@ -410,13 +468,13 @@ export function createVolumeBrickSource({
     const [sourceHeight, sourceWidth] = ['y', 'x'].map(
       axis => arrays[level.source].shape[labels.indexOf(axis)],
     );
-    const yRange = [y0 * yFactor, Math.min(sourceHeight, (y0 + ny) * yFactor)];
-    const xRange = [x0 * xFactor, Math.min(sourceWidth, (x0 + nx) * xFactor)];
+    const yRange: [number, number] = [y0 * yFactor, Math.min(sourceHeight, (y0 + ny) * yFactor)];
+    const xRange: [number, number] = [x0 * xFactor, Math.min(sourceWidth, (x0 + nx) * xFactor)];
     // Sample one plane per bin; stepped slices in zarrita also read skipped chunks.
     // At most one brick depth of source planes is in flight: 32 single-plane
     // samples, or one 32-plane slab at a time for native and filtered reads.
     const step = isSample ? zFactor : BRICK_SIZE;
-    const ranges = [];
+    const ranges: [number, number][] = [];
     for (let start = z0 * zFactor; start < sourceEnd; start += step) {
       const readStart = isSample
         ? Math.min(sourceDepth - 1, start + (level.zSampleOffset ?? Math.floor(zFactor / 2)))
@@ -437,7 +495,7 @@ export function createVolumeBrickSource({
   }
 
   // Cache keys of every source chunk a brick reads.
-  function brickChunkKeys(brick) {
+  function brickChunkKeys(brick: BrickAddress) {
     const { level, yRange, xRange, ranges } = planBrickReads(brick);
     const { t = 0, c = 0 } = brick;
     return ranges.flatMap(z => readRegion.chunkKeys(level.source, {
@@ -450,7 +508,7 @@ export function createVolumeBrickSource({
    * @param options Aborting rejects with the signal's
    * reason and aborts the reads of source chunks that no other brick waits for.
    */
-  async function readBrick(brick: Record<string, unknown>, { signal }: { signal?: AbortSignal; } = {}) {
+  async function readBrick(brick: BrickAddress, { signal }: ReadOptions = {}) {
     signal?.throwIfAborted();
     const { t = 0, c = 0 } = brick;
     const {
@@ -471,10 +529,10 @@ export function createVolumeBrickSource({
       (_, i) => Math.floor((yRange[0] + i) / yFactor) - y0);
     const xOut = Array.from({ length: xRange[1] - xRange[0] },
       (_, i) => Math.floor((xRange[0] + i) / xFactor) - x0);
-    let DataType = null;
+    let DataType: (new (length: number) => NumericArray) | null = null;
     // Fold each result into values as it arrives, so results are not retained.
-    const accumulate = (result, [readStart, readEnd]) => {
-      DataType = result.data.constructor;
+    const accumulate = (result: RegionResult, [readStart, readEnd]: [number, number]) => {
+      DataType = result.data.constructor as new (length: number) => NumericArray;
       const [sz, sy, sx] = result.stride;
       for (let z = 0; z < readEnd - readStart; z++) {
         const outputZ = Math.floor((readStart + z) / zFactor) - z0;
@@ -509,10 +567,13 @@ export function createVolumeBrickSource({
       throw error;
     }
     signal?.throwIfAborted();
-    const data = new DataType(BRICK_SIZE ** 3);
+    // At least one range is read, which sets the data type.
+    const data = new (DataType as unknown as new (length: number) => NumericArray)(BRICK_SIZE ** 3);
     const isInteger = !(data instanceof Float32Array || data instanceof Float64Array);
     // Source voxels per logical voxel; edge bins may be partial.
-    const binSize = (start, factor, size) => Math.min(factor, size - start * factor);
+    const binSize = (start: number, factor: number, size: number) => Math.min(
+      factor, size - start * factor,
+    );
     for (let z = 0; z < nz; z++) {
       const zCount = isMean ? binSize(z0 + z, zFactor, sourceDepth) : 1;
       for (let y = 0; y < ny; y++) {

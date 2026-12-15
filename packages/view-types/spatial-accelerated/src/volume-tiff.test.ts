@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import * as zarr from 'zarrita';
+import type { ImageType } from '@vitessce/types';
 import { getBytesPerElement } from '@vitessce/zarr-utils';
 import {
   createVolumeBrickSource,
@@ -8,17 +9,37 @@ import {
 } from './volume-zarr.js';
 import { createTiffRegionReader } from './volume-tiff.js';
 import { getVolumeSources } from './volume-sources.js';
+import type {
+  BrickAddress, SourceArray, VolumeLevel, ZMode,
+} from './types.js';
 
-const value = (c, z, y, x) => (z * 7 + y * 3 + x + c * 100) % 4000;
+type Selection = Record<string, number>;
+
+type MockPixelSource = {
+  labels: string[];
+  shape: number[];
+  tileSize: number;
+  tileShape: number[];
+  dtype: string;
+  tileReads: number;
+  windows: number[][];
+  _indexer: (selection: Selection) => Promise<{ selection: Selection }>;
+  _readRasters: (
+    image: { selection: Selection },
+    options: { window: number[]; width: number; height: number },
+  ) => Promise<{ data: Uint16Array; width: number; height: number }>;
+};
+
+const value = (c: number, z: number, y: number, x: number) => (z * 7 + y * 3 + x + c * 100) % 4000;
 
 // Mimics viv's TiffPixelSource: _indexer gives the TIFF directory of one plane,
 // and _readRasters decodes a window of it. tileSize is what viv reports (level
 // 0's for every level); tileShape [height, width] is the level's real TIFF tile.
 function createMockPixelSource({
   labels, shape, tileSize, tileShape = [tileSize, tileSize],
-}) {
-  const size = axis => shape[labels.indexOf(axis)];
-  const pixelSource = {
+}: { labels: string[]; shape: number[]; tileSize: number; tileShape?: number[] }) {
+  const size = (axis: string) => shape[labels.indexOf(axis)];
+  const pixelSource: MockPixelSource = {
     labels,
     shape,
     tileSize,
@@ -54,7 +75,7 @@ function createMockPixelSource({
 }
 
 // The same voxels as a zarrita array (TCZYX), as an OME-Zarr source level.
-async function createZarrArray(shape, chunkShape) {
+async function createZarrArray(shape: number[], chunkShape: number[]): Promise<SourceArray> {
   const array = await zarr.create(zarr.root(new Map()).resolve('a'), { shape, chunkShape, dtype: 'uint16' });
   const [, nc, nz, ny, nx] = shape;
   const data = new Uint16Array(nc * nz * ny * nx);
@@ -71,28 +92,38 @@ async function createZarrArray(shape, chunkShape) {
   return { shape: array.shape, chunks: array.chunks, data: array };
 }
 
-const withDataShape = level => ({ ...level, dataShape: level.shape });
+// A planned level, from its shape and Z, Y and X factors.
+const toVolumeLevel = (
+  level: Omit<VolumeLevel, 'dataShape' | 'ratio'>,
+): VolumeLevel => ({
+  ...level,
+  dataShape: level.shape,
+  ratio: [level.zFactor, level.yFactor, level.xFactor],
+});
 
 // Mimics an ImageWrapper of an OME-TIFF, whose getResolutionLevels gives each
 // level's own tile as its chunk (tested in @vitessce/image-utils).
-function createMockTiffWrapper(pixelSources) {
+function createMockTiffWrapper(pixelSources: MockPixelSource[]) {
   return {
-    getType: () => 'ome-tiff',
+    getType: (): ImageType => 'ome-tiff',
     isInterleaved: () => pixelSources[0].labels.at(-1) !== 'x',
     getResolutionLevels: async () => pixelSources.map(pixelSource => ({
       shape: pixelSource.shape,
       labels: pixelSource.labels,
       dtype: pixelSource.dtype,
-      chunks: pixelSource.labels.map(axis => (
-        { y: pixelSource.tileShape[0], x: pixelSource.tileShape[1] }[axis] ?? 1
-      )),
+      chunks: pixelSource.labels.map((axis) => {
+        const tileSizes: Record<string, number> = {
+          y: pixelSource.tileShape[0], x: pixelSource.tileShape[1],
+        };
+        return tileSizes[axis] ?? 1;
+      }),
       data: pixelSource,
     })),
   };
 }
 
 // Source levels as getVolumeSources gives them for OME-TIFF.
-async function getTiffLevelArrays(pixelSources) {
+async function getTiffLevelArrays(pixelSources: MockPixelSource[]) {
   const { arrays } = await getVolumeSources(createMockTiffWrapper(pixelSources));
   return arrays;
 }
@@ -152,7 +183,7 @@ describe('volume-tiff', () => {
         const pixelSources = createPixelSources();
         const arrays = await getTiffLevelArrays(pixelSources);
         const readRegion = createTiffRegionReader({
-          arrays, labels, cache: { load: (key, loader) => loader() },
+          arrays, labels, cache: { load: (key, loader) => loader(new AbortController().signal) },
         });
         // Level 1: y [10, 60) and x [40, 50) cross the 48-voxel tile edges.
         const region = await readRegion(1, {
@@ -183,13 +214,16 @@ describe('volume-tiff', () => {
   });
 
   describe('bricks from TIFF tiles', () => {
-    const levels = [
+    const levelSpecs: { zFactor: number; zMode: ZMode; yFactor?: number; xFactor?: number }[] = [
       { zFactor: 1, zMode: 'native' },
       { zFactor: 3, zMode: 'sample' },
       { zFactor: 3, zMode: 'mean' },
       { zFactor: 3, zMode: 'max' },
       { zFactor: 3, zMode: 'mean', yFactor: 2, xFactor: 2 }, // overview-style XY reduction
-    ].map(({ zFactor, yFactor = 1, xFactor = 1, ...level }) => withDataShape({
+    ];
+    const levels = levelSpecs.map(({
+      zFactor, yFactor = 1, xFactor = 1, ...level
+    }) => toVolumeLevel({
       ...level,
       source: 0,
       sourceDepth: 70,
@@ -199,13 +233,13 @@ describe('volume-tiff', () => {
       shape: [Math.ceil(70 / zFactor), Math.ceil(45 / yFactor), Math.ceil(50 / xFactor)],
     }));
     // Interior and edge bricks of every level, for both channels.
-    const reads = levels.flatMap((level, levelIndex) => [
+    const reads: BrickAddress[] = levels.flatMap((level, levelIndex) => [
       [0, 0, 0], level.shape.map(size => Math.ceil(size / 32) - 1),
     ].flatMap(([bz, by, bx]) => [0, 1].map(c => ({
       level: levelIndex, c, bx, by, bz,
     }))));
 
-    it.each([
+    it.each<[string, string[], number[]]>([
       ['tczyx', ['t', 'c', 'z', 'y', 'x'], [1, 2, 70, 45, 50]],
       ['tzcyx (XYCZT)', ['t', 'z', 'c', 'y', 'x'], [1, 70, 2, 45, 50]],
     ])('match bricks read from the same voxels as Zarr (%s)', async (name, labels, shape) => {
@@ -242,8 +276,14 @@ describe('volume-tiff', () => {
       });
       const source = createVolumeBrickSource({
         arrays: await getTiffLevelArrays([pixelSource]),
-        levels: [withDataShape({
-          source: 0, sourceDepth: 32, zFactor: 1, zMode: 'native', shape: [32, 64, 64],
+        levels: [toVolumeLevel({
+          source: 0,
+          sourceDepth: 32,
+          zFactor: 1,
+          yFactor: 1,
+          xFactor: 1,
+          zMode: 'native',
+          shape: [32, 64, 64],
         })],
         labels,
         createRegionReader: createTiffRegionReader,
@@ -300,7 +340,7 @@ describe('volume-tiff', () => {
       const levels = planVolumeLevels({ arrays, labels, spacing: [2.58, 4.47, 4.47] });
       expect(levels.map(l => l.zFactor)).toEqual([1, 3, 6, 13, 26, 52, 104]);
       expect(levels.at(-1)).toMatchObject({ isOverview: true });
-      expect(levels.at(-1).shape.every(size => size <= 32)).toBe(true);
+      expect(levels.at(-1)?.shape.every(size => size <= 32)).toBe(true);
       const bytesPerElement = getBytesPerElement(pixelSources[0].dtype);
       // 32 planes of one 256 x 256 uint16 tile.
       expect(decodedBytesPerBrick(levels[0], arrays[0], labels, bytesPerElement))

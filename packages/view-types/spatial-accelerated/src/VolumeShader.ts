@@ -1,4 +1,5 @@
 import { Vector2, Vector3, Vector4 } from 'three';
+import type { Data3DTexture } from 'three';
 import { volumeVertexShader } from './shaders/VolumeVertexShader.js';
 import { volumeFragmentShader } from './shaders/VolumeFragmentShader.js';
 
@@ -22,8 +23,8 @@ export const VolumeShader = {
     u_renderstyle: { value: 2 },
     // Parallel rays and no foreshortening (see VolumeVertexShader)
     u_orthographic: { value: false },
-    brickCacheTex: { type: 'sampler3D', value: null },
-    pageTableTex: { type: 'usampler3D', value: null },
+    brickCacheTex: { type: 'sampler3D', value: null as Data3DTexture | null },
+    pageTableTex: { type: 'usampler3D', value: null as Data3DTexture | null },
     color0: { value: new Vector4(0, 0, 0) },
     color1: { value: new Vector4(0, 0, 0) },
     color2: { value: new Vector4(0, 0, 0) },
@@ -32,7 +33,7 @@ export const VolumeShader = {
     color5: { value: new Vector4(0, 0, 0) },
     color6: { value: new Vector4(0, 0, 0) },
     channelMapping: {
-      value: [-1, -1, -1, -1, -1, -1, -1],
+      value: [-1, -1, -1, -1, -1, -1, -1] as number[],
     },
     resGlobal: { value: new Vector2(0, 9) },
     res0: { value: new Vector2(0, 9) },
@@ -76,3 +77,5 @@ export const VolumeShader = {
   vertexShader: volumeVertexShader,
   fragmentShader: volumeFragmentShader,
 };
+
+export type VolumeUniforms = typeof VolumeShader.uniforms;

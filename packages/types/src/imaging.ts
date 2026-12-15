@@ -99,6 +99,8 @@ export interface AbstractImageWrapper {
 
   getChannelObjects(): ChannelObject[];
 
+  getChannelIndex(channelSpecifier: string | number): number;
+
   getDtype(): string | undefined;
 
   hasZStack(): boolean;
