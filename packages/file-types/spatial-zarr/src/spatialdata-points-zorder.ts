@@ -16,7 +16,9 @@ const MORTON_CODE_VALUE_MAX = (2 ** (MORTON_CODE_NUM_BITS / 2)) - 1;
  * @param origYMax The maximum original Y coordinate.
  * @returns The coordinate in the original space.
  */
-export function normCoordToOrigCoord(normCoord: number[], origXMin: number, origXMax: number, origYMin: number, origYMax: number): number[] {
+export function normCoordToOrigCoord(
+  normCoord: number[], origXMin: number, origXMax: number, origYMin: number, origYMax: number,
+): [number, number] {
   const [normX, normY] = normCoord;
   const origXRange = origXMax - origXMin;
   const origYRange = origYMax - origYMin;
@@ -35,7 +37,9 @@ export function normCoordToOrigCoord(normCoord: number[], origXMin: number, orig
  * @param origYMax The maximum original Y coordinate.
  * @returns The coordinate in the normalized space.
  */
-export function origCoordToNormCoord(origCoord: number[], origXMin: number, origXMax: number, origYMin: number, origYMax: number): number[] {
+export function origCoordToNormCoord(
+  origCoord: number[], origXMin: number, origXMax: number, origYMin: number, origYMax: number,
+): [number, number] {
   const [origX, origY] = origCoord;
   const origXRange = origXMax - origXMin;
   const origYRange = origYMax - origYMin;
@@ -51,21 +55,29 @@ export function origCoordToNormCoord(origCoord: number[], origXMin: number, orig
 /**
  * Axis-aligned box intersection (inclusive integer bounds).
  */
-function intersects(ax0, ay0, ax1, ay1, bx0, by0, bx1, by1) {
+function intersects(
+  ax0: number, ay0: number, ax1: number, ay1: number,
+  bx0: number, by0: number, bx1: number, by1: number,
+): boolean {
   return !(ax1 < bx0 || bx1 < ax0 || ay1 < by0 || by1 < ay0);
 }
 
 /**
  * Is inner box entirely inside outer box? (inclusive integer bounds)
  */
-function contained(ix0, iy0, ix1, iy1, ox0, oy0, ox1, oy1) {
+function contained(
+  ix0: number, iy0: number, ix1: number, iy1: number,
+  ox0: number, oy0: number, ox1: number, oy1: number,
+): boolean {
   return (ox0 <= ix0 && ix0 <= ix1 && ix1 <= ox1) && (oy0 <= iy0 && iy0 <= iy1 && iy1 <= oy1);
 }
 
 /**
  * Check if point is inside rectangle.
  */
-function pointInside(x, y, rx0, ry0, rx1, ry1) {
+function pointInside(
+  x: number, y: number, rx0: number, ry0: number, rx1: number, ry1: number,
+): boolean {
   return (rx0 <= x && x <= rx1) && (ry0 <= y && y <= ry1);
 }
 
@@ -74,7 +86,7 @@ function pointInside(x, y, rx0, ry0, rx1, ry1) {
  * Fill the remaining lower bits with 0s (lo) or 1s (hi).
  * @returns [lo, hi]
  */
-function cellRange(prefix, level, bits): number[] {
+function cellRange(prefix: number, level: number, bits: number): [number, number] {
   // This is slightly modified compared to the python implementation,
   // since JS bitwise operators convert operands to signed 32-bit integers,
   // causing wraparound issues when shifting by 32 or more,
@@ -122,7 +134,7 @@ export function mergeAdjacent(intervals: Array<[number, number]>): Array<[number
  *
  */
 export function zcoverRectangle(
-  unclampedRx0, unclampedRy0, unclampedRx1, unclampedRy1,
+  unclampedRx0: number, unclampedRy0: number, unclampedRx1: number, unclampedRy1: number,
   bits: number, stopLevel: number | null = null, merge = true,
 ): Array<[number, number]> {
   const maxCoord = (1 << bits) - 1;
@@ -144,13 +156,19 @@ export function zcoverRectangle(
   const rx1 = Math.min(unclampedRx1, maxCoord);
   const ry1 = Math.min(unclampedRy1, maxCoord);
 
-  const intervals = [];
+  const intervals: Array<[number, number]> = [];
 
   // stack entries: [prefix, level, xmin, ymin, xmax, ymax]
-  const stack = [[0, 0, 0, 0, maxCoord, maxCoord]];
+  const stack: Array<[number, number, number, number, number, number]> = [
+    [0, 0, 0, 0, maxCoord, maxCoord],
+  ];
 
   while (stack.length > 0) {
-    const [prefix, level, xmin, ymin, xmax, ymax] = stack.pop();
+    const entry = stack.pop();
+    if (!entry) {
+      break;
+    }
+    const [prefix, level, xmin, ymin, xmax, ymax] = entry;
 
     if (!intersects(xmin, ymin, xmax, ymax, rx0, ry0, rx1, ry1)) {
       // eslint-disable-next-line no-continue
@@ -197,13 +215,23 @@ export function zcoverRectangle(
   return merge ? mergeAdjacent(intervals) : intervals;
 }
 
+/** The bounding box of all points, as stored in the points element attributes. */
+export type PointsBoundingBox = {
+  x_min: number;
+  x_max: number;
+  y_min: number;
+  y_max: number;
+};
+
 /**
  * Helper function to get Morton intervals for a rectangle query.
  * @param boundingBox - Bounding box with x_min, x_max, y_min, y_max
  * @param origRect - Rectangle coordinates [[x0, y0], [x1, y1]]
  * @returns Morton code intervals
  */
-export function sdataMortonQueryRectAux(boundingBox: Record<string, unknown>, origRect: Array<number[]>): Array<[number, number]> {
+export function sdataMortonQueryRectAux(
+  boundingBox: PointsBoundingBox, origRect: Array<number[]>,
+): Array<[number, number]> {
   const xMin = boundingBox.x_min;
   const xMax = boundingBox.x_max;
   const yMin = boundingBox.y_min;

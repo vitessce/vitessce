@@ -1,32 +1,28 @@
 import { LoaderResult } from '@vitessce/abstract';
+import type { z } from '@vitessce/schemas';
 import { cellsSchema } from './schemas/cells.js';
 import JsonLoader from '../json-loaders/JsonLoader.js';
 
-export default class CellsJsonAsObsLabelsLoader extends JsonLoader {
-  coordinationValues: { obsLabelsType: any; };
+type CellsJsonObsLabelsData = { obsIndex: string[]; obsLabels: (string | undefined)[] };
 
-  cachedResult: any;
+export default class CellsJsonAsObsLabelsLoader extends JsonLoader<typeof cellsSchema> {
+  schema = cellsSchema;
 
-  constructor(dataSource, params) {
-    super(dataSource, params);
+  cachedResult: CellsJsonObsLabelsData | undefined;
 
-    this.schema = cellsSchema;
-  }
-
-  loadFromCache(data) {
+  loadFromCache(data: z.input<typeof cellsSchema>): CellsJsonObsLabelsData {
     if (this.cachedResult) {
       return this.cachedResult;
     }
-    const { obsLabelsType } = this.coordinationValues;
+    const obsLabelsType = String(this.coordinationValues?.obsLabelsType);
     const obsIndex = Object.keys(data);
-    const obsLabels = Object.values(data).map(cellObj => cellObj.factors[obsLabelsType]);
+    const obsLabels = Object.values(data).map(cellObj => cellObj.factors?.[obsLabelsType]);
     this.cachedResult = { obsIndex, obsLabels };
     return this.cachedResult;
   }
 
-  async load() {
-    const payload = await super.load();
-    const { data, url } = payload;
+  async load(): Promise<LoaderResult<CellsJsonObsLabelsData>> {
+    const { data, url } = await this.getSourceData();
     const result = this.loadFromCache(data);
     return new LoaderResult(result, url);
   }

@@ -326,21 +326,23 @@ describe('src/app/joint-file-types-legacy.js', () => {
         {
           fileType: 'obsSets.anndata.zarr',
           url: 'http://localhost:8000/anndata.zarr',
-          options: [
-            {
-              name: 'Leiden clustering',
-              path: 'obs/leiden',
-            },
-            {
-              name: 'Predicted cell types',
-              path: 'obs/pred_types',
-              scorePath: 'obs/pred_scores',
-            },
-            {
-              name: 'Cell type annotations',
-              path: ['obs/l1', 'obs/l2', 'obs/l3'],
-            },
-          ],
+          options: {
+            obsSets: [
+              {
+                name: 'Leiden clustering',
+                path: 'obs/leiden',
+              },
+              {
+                name: 'Predicted cell types',
+                path: 'obs/pred_types',
+                scorePath: 'obs/pred_scores',
+              },
+              {
+                name: 'Cell type annotations',
+                path: ['obs/l1', 'obs/l2', 'obs/l3'],
+              },
+            ],
+          },
           coordinationValues: {
             obsType: 'cell',
           },

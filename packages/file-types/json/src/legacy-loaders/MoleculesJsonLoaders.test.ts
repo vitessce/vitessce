@@ -1,12 +1,18 @@
 import { describe, it, expect } from 'vitest';
 import { LoaderResult } from '@vitessce/abstract';
+import type { LoaderParams } from '@vitessce/types';
 import MoleculesJsonAsObsLocationsLoader from './MoleculesJsonAsObsLocations.js';
 import MoleculesJsonAsObsLabelsLoader from './MoleculesJsonAsObsLabels.js';
 import JsonSource from '../JsonSource.js';
 
-const createLoader = (ClassDef, config, url) => {
+const createLoader = <Loader>(
+  ClassDef: new (source: JsonSource, params: LoaderParams) => Loader,
+  config: Omit<LoaderParams, 'type' | 'url'>,
+  url: string,
+) => {
   const configWithUrl = {
     ...config,
+    type: '',
     url,
   };
   const source = new JsonSource(configWithUrl);
@@ -24,8 +30,10 @@ describe('loaders/molecules-json-loaders', () => {
       const payload = result.data;
       expect(Object.keys(payload)).toEqual(['obsIndex', 'obsLocations']);
       expect(payload.obsIndex).toEqual(['0', '1', '2']);
-      expect(Array.from(payload.obsLocations.data[0])).toEqual([27008.0, 8315.0, 18683.0]);
-      expect(Array.from(payload.obsLocations.data[1])).toEqual([949.0, 22747.0, 19476.0]);
+      expect(payload.obsLocations.data).toEqual([
+        new Float32Array([27008.0, 8315.0, 18683.0]),
+        new Float32Array([949.0, 22747.0, 19476.0]),
+      ]);
     });
   });
   describe('MoleculesJsonAsObsLabelsLoader', () => {

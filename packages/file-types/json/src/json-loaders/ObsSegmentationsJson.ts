@@ -1,13 +1,27 @@
 import { LoaderResult } from '@vitessce/abstract';
 import { CoordinationLevel as CL } from '@vitessce/config';
+import { z } from '@vitessce/schemas';
+import type { ObsSegmentationsPolygons } from '@vitessce/types';
 import JsonLoader from './JsonLoader.js';
 
-export default class ObsSegmentationsJsonLoader extends JsonLoader {
-  coordinationValues: any;
+// Maps each observation ID to its polygon, as a list of vertices.
+// Checks only that each polygon is an array: a full check of every vertex
+// would be slow for large files.
+const obsSegmentationsJsonSchema = z.record(
+  z.string(),
+  z.custom<number[][]>(polygon => Array.isArray(polygon)),
+);
 
-  cachedResult: any;
+type ObsSegmentationsJsonData = ObsSegmentationsPolygons & { obsIndex: string[] };
 
-  loadFromCache(data) {
+export default class ObsSegmentationsJsonLoader extends JsonLoader<
+  typeof obsSegmentationsJsonSchema
+> {
+  schema = obsSegmentationsJsonSchema;
+
+  cachedResult: ObsSegmentationsJsonData | undefined;
+
+  loadFromCache(data: z.input<typeof obsSegmentationsJsonSchema>): ObsSegmentationsJsonData {
     if (this.cachedResult) {
       return this.cachedResult;
     }
@@ -21,8 +35,8 @@ export default class ObsSegmentationsJsonLoader extends JsonLoader {
     return this.cachedResult;
   }
 
-  async load() {
-    const payload = await super.load();
+  async load(): Promise<LoaderResult<ObsSegmentationsJsonData>> {
+    const payload = await this.getSourceData();
 
     const channelCoordination = [{
       // obsType: null,

@@ -3,34 +3,35 @@ import {
   initializeCellSetColor,
   lazyTreeToMembershipMap,
   dataToCellSetsTree,
+  parseScore,
   codesToCellSetsTree,
   membershipFromCodes,
 } from '@vitessce/sets-utils';
+import type { z, obsSetsAnndataSchema } from '@vitessce/schemas';
+import type { ObsSetsColumns, ObsSetsData, SetsTree } from '@vitessce/types';
+import type AnnDataSource from '../AnnDataSource.js';
 
 /**
  * Loader for converting zarr into the cell sets json schema.
  */
-export default class ObsSetsAnndataLoader extends AbstractTwoStepLoader {
-  cachedResult: any;
+export default class ObsSetsAnndataLoader<
+  DataSourceType extends AnnDataSource = AnnDataSource,
+> extends AbstractTwoStepLoader<DataSourceType> {
+  declare options: z.infer<typeof obsSetsAnndataSchema>;
 
-  dataSource: any;
+  cachedResult: Promise<[string[], SetsTree, ObsSetsColumns | null]> | undefined;
 
-  tablePath: null;
+  // These are set by the subclass SpatialDataObsSetsLoader.
+  // null means that this is not that subclass.
+  tablePath: string | null | undefined = null;
 
-  region: null;
+  region: string | null | undefined = null;
 
-  constructor(dataSource, params) {
-    super(dataSource, params);
-    // These are used by the subclass SpatialDataObsSetsLoader.
-    this.region = null;
-    this.tablePath = null;
-  }
-
-  loadObsIndices() {
+  loadObsIndices(): Promise<string[][]> {
     const { options } = this;
     const obsIndexPromises = options
       .obsSets
-      ?.map(({ path }) => path)
+      .map(({ path }) => path)
       .map((pathOrPaths) => {
         if (Array.isArray(pathOrPaths)) {
           // The multi-level case, try using the first item to get the obsIndex.
@@ -46,16 +47,23 @@ export default class ObsSetsAnndataLoader extends AbstractTwoStepLoader {
     return Promise.all(obsIndexPromises);
   }
 
-  loadCellSetIds() {
+  async loadCellSetIds(): Promise<(string[] | string[][])[]> {
     const { options } = this;
-    const cellSetZarrLocation = options.obsSets?.map(({ path }) => path);
-    return this.dataSource.loadObsColumns(cellSetZarrLocation);
+    const cellSetZarrLocation = options.obsSets.map(({ path }) => path);
+    const columns = await this.dataSource.loadObsColumns(cellSetZarrLocation);
+    // Every entry has a path, so no column is undefined.
+    return columns.map(column => column ?? []);
   }
 
-  loadCellSetScores() {
+  async loadCellSetScores(): Promise<((number | null)[] | undefined)[]> {
     const { options } = this;
-    const cellSetScoreZarrLocation = options.obsSets?.map(option => option.scorePath || undefined);
-    return this.dataSource.loadObsColumns(cellSetScoreZarrLocation);
+    const columns = await this.dataSource.loadObsColumns(
+      options.obsSets.map(({ scorePath }) => scorePath),
+    );
+    // Columns load as strings, so parse the scores.
+    return columns.map(column => column?.map(
+      value => parseScore(typeof value === 'string' ? value : undefined),
+    ));
   }
 
   /**
@@ -67,21 +75,23 @@ export default class ObsSetsAnndataLoader extends AbstractTwoStepLoader {
    * `{ name, path, codes, categories }` per entry, or null to fall back to the
    * string-based route.
    */
-  async loadCodesColumns(): Promise<Record<string, unknown> | null> {
+  async loadCodesColumns(): Promise<ObsSetsColumns | null> {
     const { options } = this;
-    const entries = options.obsSets || [];
+    const entries = options.obsSets;
+    const paths = entries.map(entry => entry.path);
     const eligible = entries.length > 0
       && this.tablePath === null
       && this.region === null
       && typeof this.dataSource.loadObsColumnCodes === 'function'
-      && entries.every(entry => typeof entry.path === 'string' && !entry.scorePath);
-    if (!eligible) {
+      && entries.every(entry => !entry.scorePath);
+    if (!eligible || !paths.every(path => typeof path === 'string')) {
       return null;
     }
-    const codesResults = await Promise.all(
-      entries.map(entry => this.dataSource.loadObsColumnCodes(entry.path)),
+    const maybeCodesResults = await Promise.all(
+      paths.map(path => this.dataSource.loadObsColumnCodes(path)),
     );
-    if (codesResults.some(result => !result)) {
+    const codesResults = maybeCodesResults.filter(result => result !== null);
+    if (codesResults.length !== maybeCodesResults.length) {
       // At least one column is not categorical.
       return null;
     }
@@ -89,7 +99,7 @@ export default class ObsSetsAnndataLoader extends AbstractTwoStepLoader {
     // be interpreted together when every column shares one observation index.
     // loadObsIndex caches per obs path, so reference equality is the right check.
     const columnObsIndices = await Promise.all(
-      entries.map(entry => this.dataSource.loadObsIndex(entry.path)),
+      paths.map(path => this.dataSource.loadObsIndex(path)),
     );
     const columnObsIndex = columnObsIndices[0];
     if (
@@ -109,11 +119,11 @@ export default class ObsSetsAnndataLoader extends AbstractTwoStepLoader {
     };
   }
 
-  async load() {
+  async load(): Promise<LoaderResult<ObsSetsData>> {
     if (!this.cachedResult) {
       const { options } = this;
-      this.cachedResult = (async () => {
-        const obsIndex = await this.dataSource.loadObsIndex(this.tablePath);
+      this.cachedResult = (async (): Promise<[string[], SetsTree, ObsSetsColumns | null]> => {
+        const obsIndex = await this.dataSource.loadObsIndex(this.tablePath ?? undefined);
         const codesData = await this.loadCodesColumns();
         if (codesData) {
           return [obsIndex, codesToCellSetsTree(codesData, options.obsSets), codesData];
@@ -136,7 +146,6 @@ export default class ObsSetsAnndataLoader extends AbstractTwoStepLoader {
     const obsSetsMembership = codesData
       ? membershipFromCodes(codesData.obsIndex, codesData.columns)
       : lazyTreeToMembershipMap(obsSets, obsIndex);
-    const coordinationValues = {};
     const { tree } = obsSets;
     const newAutoSetSelectionParentName = tree[0].name;
     // Create a list of set paths to initally select.
@@ -146,8 +155,10 @@ export default class ObsSetsAnndataLoader extends AbstractTwoStepLoader {
     ]);
     // Create a list of cell set objects with color mappings.
     const newAutoSetColors = initializeCellSetColor(obsSets, []);
-    coordinationValues.obsSetSelection = newAutoSetSelections;
-    coordinationValues.obsSetColor = newAutoSetColors;
+    const coordinationValues = {
+      obsSetSelection: newAutoSetSelections,
+      obsSetColor: newAutoSetColors,
+    };
     return new LoaderResult({
       obsIndex,
       obsSets,

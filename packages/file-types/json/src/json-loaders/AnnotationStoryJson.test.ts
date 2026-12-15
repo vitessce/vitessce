@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { LoaderResult } from '@vitessce/abstract';
 import { JsonLoaderValidationError } from '@vitessce/error';
 import AnnotationStoryJsonLoader from './AnnotationStoryJson.js';
+import JsonSource from '../JsonSource.js';
 
 const storyFixture = {
   uid: 'story-1',
@@ -9,12 +10,17 @@ const storyFixture = {
   frames: [],
 };
 
-function createLoader(data) {
-  const dataSource = { loadJson: async () => data };
-  return new AnnotationStoryJsonLoader(dataSource, {
+function createLoader(data: unknown) {
+  const params = {
+    type: 'annotationStory',
     fileType: 'annotationStory.json',
     url: 'http://example.com/story.json',
-  });
+  };
+  const dataSource = new JsonSource(params);
+  // Skip the fetch: the loader only reads the parsed JSON.
+  // eslint-disable-next-line no-underscore-dangle
+  dataSource._data = data;
+  return new AnnotationStoryJsonLoader(dataSource, params);
 }
 
 describe('loaders/json-loaders/AnnotationStoryJson', () => {

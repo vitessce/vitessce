@@ -1,8 +1,9 @@
 import { AbstractTwoStepLoader, LoaderResult } from '@vitessce/abstract';
 import { fetchNeuroglancerInfo } from './utils.js';
+import type NgPassthroughSource from './NgPassthroughSource.js';
 
-export default class PrecomputedMeshDataLoader extends AbstractTwoStepLoader {
-  neuroglancerInfo: any;
+export default class PrecomputedMeshDataLoader extends AbstractTwoStepLoader<NgPassthroughSource> {
+  neuroglancerInfo: Promise<Record<string, unknown> | null> | undefined;
 
   async load() {
     const { url, requestInit, options } = this;

@@ -1,7 +1,9 @@
 /* eslint-disable no-underscore-dangle */
 import { open as zarrOpen, get as zarrGet, slice } from 'zarrita';
 import { createZarrArrayAdapter, UNCACHED_READ, getBytesPerElement } from '@vitessce/zarr-utils';
+import type { ReadOptions } from '@vitessce/zarr-utils';
 import { LoaderResult, AbstractTwoStepLoader } from '@vitessce/abstract';
+import type { z, obsFeatureMatrixAnndataSchema } from '@vitessce/schemas';
 import { MatrixTooLargeError } from '@vitessce/error';
 import { log } from '@vitessce/globals';
 import {
@@ -10,13 +12,17 @@ import {
   exceedsAllocationBudget,
   getAllocationBudgetBytes,
 } from '@vitessce/utils';
+import type AnnDataSource from '../AnnDataSource.js';
+import type { ZarrSourceArray } from '../ZarrDataSource.js';
 import {
   maybeDowncastInt64,
   concatenateColumnVectors,
   bigInt64ToNumberArray,
   extractCsrColumns,
   createLimiter,
+  toNumericArray,
 } from './utils.js';
+import type { NumberTypedArray } from './utils.js';
 
 const SPARSE_DOCS_URL = 'https://vitessce.io/docs/data-troubleshooting/#anndata-zarr-obsfeaturematrix-with-sparse-matrices';
 const TOO_LARGE_DOCS_URL = 'https://vitessce.io/docs/data-troubleshooting/#my-obsfeaturematrix-is-too-large-to-render-everything';
@@ -30,27 +36,31 @@ const CSR_SCAN_PREFETCH = 4;
 const CSC_READ_CONCURRENCY = 8;
 // A scan visits each chunk once, so its reads bypass the store-level cache rather
 // than pinning the whole array in it.
-const SCAN_READ_OPTS = { [UNCACHED_READ]: true };
+const SCAN_READ_OPTS: ReadOptions = { [UNCACHED_READ]: true };
 
 // Put array of data into an object,
 // to match the expected format of the
 // value returned from the load function.
-const toObject = data => ({ data });
+const toObject = <T>(data: T): { data: T } => ({ data });
 
 // Matches paths to elements within the raw attribute of an AnnData object,
 // like "raw/X", "raw/layers/counts", or "mod/rna/raw/X".
 const RAW_PATH_REGEX = /(^|\/)raw\//;
 
-const describeShape = shape => `[${shape.join(', ')}]`;
-const describeBytes = bytes => (
+const describeShape = (shape: number[]) => `[${shape.join(', ')}]`;
+const describeBytes = (bytes: number) => (
   Number.isFinite(bytes) ? formatBytes(bytes) : 'more memory than can be addressed'
 );
 
-function fullMatrixMessage({ path, shape, description, bytes }) {
+function fullMatrixMessage({
+  path, shape, description, bytes,
+}: { path: string; shape: number[]; description: string; bytes: number }): string {
   return `Loading the full observation-by-feature matrix at "${path}" (shape ${describeShape(shape)}, ${description}) needs about ${describeBytes(bytes)} of memory, more than this browser's ~${formatBytes(getAllocationBudgetBytes())} budget. Load a subset of features with the "initialFeatureFilterPath" option (or a smaller subset, if one is already set), or point "path" at a smaller matrix, for example in obsm, together with "featureFilterPath". See ${TOO_LARGE_DOCS_URL}`;
 }
 
-function csrScanMessage({ path, shape, nnz, bytes }) {
+function csrScanMessage({
+  path, shape, nnz, bytes,
+}: { path: string; shape: number[]; nnz: number; bytes: number }): string {
   return `Selecting features from the csr_matrix at "${path}" (shape ${describeShape(shape)}, ${commaNumber(nnz)} stored values) requires scanning about ${describeBytes(bytes)} of "indices" and "data" per selection, more than this browser's ~${formatBytes(getAllocationBudgetBytes())} budget. Store the matrix as csc_matrix (adata.X = scipy.sparse.csc_matrix(adata.X)) so that individual features can be read without scanning the whole matrix. See ${SPARSE_DOCS_URL}`;
 }
 
@@ -61,8 +71,10 @@ function csrScanMessage({ path, shape, nnz, bytes }) {
  * @param e A caught error.
  * @returns True for an allocation failure.
  */
-function isAllocationFailure(e: unknown): boolean {
-  return e instanceof RangeError || e?.name === 'RangeError';
+function isAllocationFailure(e: unknown): e is Error {
+  // Not instanceof Object, which is false for an object from another realm.
+  return e instanceof RangeError
+    || (typeof e === 'object' && e !== null && 'name' in e && e.name === 'RangeError');
 }
 
 /**
@@ -73,7 +85,7 @@ function isAllocationFailure(e: unknown): boolean {
  * @param message The descriptive message to use on failure.
  * @returns The allocation result.
  */
-function allocateOrThrow(allocate: ((...args: unknown[]) => unknown), message: string): unknown {
+function allocateOrThrow<T>(allocate: () => T, message: string): T {
   try {
     return allocate();
   } catch (e) {
@@ -85,24 +97,67 @@ function allocateOrThrow(allocate: ((...args: unknown[]) => unknown), message: s
 }
 
 /**
+ * Get a two-dimensional shape.
+ * @param value A shape from zarr attributes or an array.
+ * @returns The shape, or undefined when the value is not a 2D shape.
+ */
+function toMatrixShape(value: unknown): [number, number] | undefined {
+  if (Array.isArray(value) && value.length === 2) {
+    const [numRows, numCols] = value;
+    if (typeof numRows === 'number' && typeof numCols === 'number') {
+      return [numRows, numCols];
+    }
+  }
+  return undefined;
+}
+
+type MatrixZattrs = {
+  encodingType: string | undefined;
+  /** From the attributes of a sparse matrix group. */
+  shape: [number, number] | undefined;
+};
+
+type SparseArrays = [indptr: ZarrSourceArray, indices: ZarrSourceArray, data: ZarrSourceArray];
+
+/** The values that ObsFeatureMatrixAnndataLoader memoizes, by key. */
+type MemoValues = {
+  filteredGeneNames: string[];
+  obsIndex: string[];
+  matrixZattrs: MatrixZattrs;
+  sparseArrays: SparseArrays;
+  denseArray: ZarrSourceArray;
+  indptr: ArrayLike<number>;
+  sparseMatrix: Float32Array;
+  denseMatrix: NumberTypedArray;
+  cellXGene: { data: NumberTypedArray };
+};
+
+type CsrRequest = {
+  promise: Promise<Float32Array>;
+  resolve: (column: Float32Array) => void;
+  reject: (reason: unknown) => void;
+};
+
+/**
  * Loader for converting zarr into the a cell x gene matrix for use in Genes/Heatmap components.
  */
-export default class ObsFeatureMatrixAnndataLoader extends AbstractTwoStepLoader {
-  _csrScanning: any;
+export default class ObsFeatureMatrixAnndataLoader extends AbstractTwoStepLoader<AnnDataSource> {
+  // geneAlias is not in the schema. It is read for configs that skip validation.
+  declare options: z.infer<typeof obsFeatureMatrixAnndataSchema> & { geneAlias?: string };
 
-  _csrFlushScheduled: any;
+  memos: { [K in keyof MemoValues]?: Promise<MemoValues[K]> } = {};
 
-  _csrPending: Set<unknown>;
+  _csrScanning = false;
 
-  _csrInflight: any;
+  _csrFlushScheduled = false;
 
-  dataSource: any;
+  _csrPending = new Set<number>();
 
-  _warned: any;
+  _csrInflight = new Map<number, CsrRequest>();
 
-  options: any;
+  _warned = new Set<string>();
 
-  getOptions() {
+  getOptions(): ObsFeatureMatrixAnndataLoader['options'] {
     return this.options;
   }
 
@@ -110,18 +165,25 @@ export default class ObsFeatureMatrixAnndataLoader extends AbstractTwoStepLoader
    * Memoize the promise returned by `factory` on this loader under `key`. A
    * rejected promise is dropped again, so that a later call (for example a
    * react-query retry) re-runs the work instead of re-awaiting a dead promise.
-   * @param key The property name to store the promise under.
+   * @param key The key to store the promise under.
    * @param factory Creates the promise on first use.
    * @returns The memoized promise.
    */
-  _memoized(key: string, factory: () => Promise<unknown>): Promise<unknown> {
-    if (!this[key]) {
-      this[key] = Promise.resolve().then(factory).catch((err) => {
-        delete this[key];
-        throw err;
-      });
+  _memoized<K extends keyof MemoValues>(
+    key: K, factory: () => Promise<MemoValues[K]>,
+  ): Promise<MemoValues[K]> {
+    const memo = this.memos[key];
+    if (memo) {
+      return memo;
     }
-    return this[key];
+    const promise = Promise.resolve().then(factory).catch((err) => {
+      delete this.memos[key];
+      throw err;
+    });
+    // A mapped type over K lets TypeScript relate memos[key] to MemoValues[K].
+    const { memos }: { memos: { [P in K]?: Promise<MemoValues[P]> } } = this;
+    memos[key] = promise;
+    return promise;
   }
 
   /**
@@ -129,10 +191,7 @@ export default class ObsFeatureMatrixAnndataLoader extends AbstractTwoStepLoader
    * @param topic A key identifying the warning.
    * @param message The warning message.
    */
-  _warnOnce(topic: string, message: string) {
-    if (!this._warned) {
-      this._warned = new Set();
-    }
+  _warnOnce(topic: string, message: string): void {
     if (!this._warned.has(topic)) {
       this._warned.add(topic);
       log.warn(message);
@@ -144,7 +203,7 @@ export default class ObsFeatureMatrixAnndataLoader extends AbstractTwoStepLoader
    * filtered if a there is a `geneFilterZarr` present in the view config.
    * @returns A promise for the zarr array contianing the gene names.
    */
-  loadFilteredGeneNames(): Promise<unknown> {
+  loadFilteredGeneNames(): Promise<string[]> {
     return this._memoized('filteredGeneNames', async () => {
       const { path, featureFilterPath: geneFilterZarr, geneAlias } = this.getOptions();
       const [geneNames, geneFilter] = await Promise.all([
@@ -194,9 +253,16 @@ export default class ObsFeatureMatrixAnndataLoader extends AbstractTwoStepLoader
    * or from the dense array itself.
    * @returns The shape.
    */
-  async _loadMatrixShape(): Promise<number[]> {
-    const { shape, h5sparse_shape: h5sparseShape } = await this._loadMatrixZattrs();
-    return shape ?? h5sparseShape ?? (await this._openDenseArray()).shape;
+  async _loadMatrixShape(): Promise<[number, number]> {
+    const { shape } = await this._loadMatrixZattrs();
+    if (shape) {
+      return shape;
+    }
+    const denseShape = toMatrixShape((await this._openDenseArray()).shape);
+    if (!denseShape) {
+      throw new Error(`Expected a two-dimensional matrix at "${this.getOptions().path}".`);
+    }
+    return denseShape;
   }
 
   /**
@@ -204,7 +270,7 @@ export default class ObsFeatureMatrixAnndataLoader extends AbstractTwoStepLoader
    * @param filterZarr A location in the zarr store to fetch a boolean array from.
    * @returns A list of filtered genes.
    */
-  async _getFilteredGenes(filterZarr: string): unknown[] {
+  async _getFilteredGenes(filterZarr: string): Promise<string[]> {
     const filter = await this.dataSource.getFlatArrDecompressed(filterZarr);
     const geneNames = await this.loadFilteredGeneNames();
     const genes = geneNames.filter((_, i) => filter[i]);
@@ -216,7 +282,7 @@ export default class ObsFeatureMatrixAnndataLoader extends AbstractTwoStepLoader
    * @param selection A list of gene names.
    * @returns A list of integer indices (-1 for genes that are not present).
    */
-  async _getGeneIndices(selection: unknown[]): unknown[] {
+  async _getGeneIndices(selection: string[]): Promise<number[]> {
     const geneNames = await this.loadFilteredGeneNames();
     return selection.map(gene => geneNames.indexOf(gene));
   }
@@ -225,7 +291,7 @@ export default class ObsFeatureMatrixAnndataLoader extends AbstractTwoStepLoader
    * Class method for getting the number of cells i.e entries in `obs`.
    * @returns The number of cells.
    */
-  async _getNumCells(): number {
+  async _getNumCells(): Promise<number> {
     const cells = await this.loadObsIndex();
     return cells.length;
   }
@@ -235,10 +301,19 @@ export default class ObsFeatureMatrixAnndataLoader extends AbstractTwoStepLoader
    * shape for sparse encodings).
    * @returns The attributes.
    */
-  _loadMatrixZattrs(): Promise<Record<string, unknown>> {
-    return this._memoized('matrixZattrs', () => {
+  _loadMatrixZattrs(): Promise<MatrixZattrs> {
+    return this._memoized('matrixZattrs', async () => {
       const { path: matrix } = this.getOptions();
-      return this.dataSource.getJson(`${matrix}/.zattrs`);
+      const {
+        'encoding-type': encodingType,
+        shape,
+        h5sparse_shape: h5sparseShape,
+      } = await this.dataSource.getJson(`${matrix}/.zattrs`);
+      return {
+        encodingType: typeof encodingType === 'string' ? encodingType : undefined,
+        // AnnData 0.8+ uses "shape", 0.7 uses "h5sparse_shape".
+        shape: toMatrixShape(shape) ?? toMatrixShape(h5sparseShape),
+      };
     });
   }
 
@@ -246,15 +321,16 @@ export default class ObsFeatureMatrixAnndataLoader extends AbstractTwoStepLoader
    * Class method for opening the sparse matrix arrays in zarr.
    * @returns The opened indptr, indices, and data arrays.
    */
-  _openSparseArrays(): Promise<unknown[]> {
-    return this._memoized('sparseArrays', () => {
+  _openSparseArrays(): Promise<SparseArrays> {
+    return this._memoized('sparseArrays', async () => {
       const { path: matrix } = this.getOptions();
       const { storeRoot } = this.dataSource;
-      return Promise.all(
+      const [indptr, indices, data] = await Promise.all(
         ['indptr', 'indices', 'data'].map(name => zarrOpen(
           storeRoot.resolve(`${matrix}/${name}`), { kind: 'array' },
         )),
       );
+      return [indptr, indices, data];
     });
   }
 
@@ -262,7 +338,7 @@ export default class ObsFeatureMatrixAnndataLoader extends AbstractTwoStepLoader
    * Open the dense matrix array in zarr.
    * @returns The opened zarr array.
    */
-  _openDenseArray(): Promise<Record<string, unknown>> {
+  _openDenseArray(): Promise<ZarrSourceArray> {
     return this._memoized('denseArray', () => {
       const { path: matrix } = this.getOptions();
       const { storeRoot } = this.dataSource;
@@ -279,7 +355,7 @@ export default class ObsFeatureMatrixAnndataLoader extends AbstractTwoStepLoader
     return this._memoized('indptr', async () => {
       const [indptrArr] = await this._openSparseArrays();
       const { data } = await zarrGet(indptrArr);
-      return bigInt64ToNumberArray(data);
+      return bigInt64ToNumberArray(toNumericArray(data, indptrArr.path));
     });
   }
 
@@ -302,12 +378,12 @@ export default class ObsFeatureMatrixAnndataLoader extends AbstractTwoStepLoader
    * @param selection A list of gene names whose data should be fetched.
    * @returns A Promise.all array of promises containing Float32Arrays, one per selection.
    */
-  async _loadCSCGeneSelection(selection: unknown[]): Promise<unknown> {
+  async _loadCSCGeneSelection(selection: string[]): Promise<Float32Array[]> {
     const indices = await this._getGeneIndices(selection);
     const [, indexArr, dataArr] = await this._openSparseArrays();
-    const [indptr, { shape }] = await Promise.all([
+    const [indptr, shape] = await Promise.all([
       this._loadIndptr(),
-      this._loadMatrixZattrs(),
+      this._loadMatrixShape(),
     ]);
     const numRows = shape[0];
     const limit = createLimiter(CSC_READ_CONCURRENCY);
@@ -327,8 +403,8 @@ export default class ObsFeatureMatrixAnndataLoader extends AbstractTwoStepLoader
           limit(() => zarrGet(indexArr, [slice(start, end)])),
           limit(() => zarrGet(dataArr, [slice(start, end)])),
         ]);
-        const rows = bigInt64ToNumberArray(rowIndices);
-        const vals = bigInt64ToNumberArray(values);
+        const rows = bigInt64ToNumberArray(toNumericArray(rowIndices, indexArr.path));
+        const vals = bigInt64ToNumberArray(toNumericArray(values, dataArr.path));
         for (let r = 0; r < rows.length; r += 1) {
           geneData[rows[r]] = vals[r];
         }
@@ -346,10 +422,10 @@ export default class ObsFeatureMatrixAnndataLoader extends AbstractTwoStepLoader
    * @param selection A list of gene names whose data should be fetched.
    * @returns A Promise.all array of promises containing Float32Arrays, one per selection.
    */
-  async _loadCSRGeneSelection(selection: unknown[]): Promise<unknown> {
+  async _loadCSRGeneSelection(selection: string[]): Promise<Float32Array[]> {
     const indices = await this._getGeneIndices(selection);
     const [, indexArr, dataArr] = await this._openSparseArrays();
-    const { shape } = await this._loadMatrixZattrs();
+    const shape = await this._loadMatrixShape();
     const { path } = this.getOptions();
     const nnz = indexArr.shape[0];
     const bytesPerEntry = getBytesPerElement(indexArr.dtype) + getBytesPerElement(dataArr.dtype);
@@ -392,25 +468,18 @@ export default class ObsFeatureMatrixAnndataLoader extends AbstractTwoStepLoader
    * @returns The column.
    */
   _requestCsrColumn(col: number): Promise<Float32Array> {
-    if (!this._csrInflight) {
-      this._csrInflight = new Map();
-      this._csrPending = new Set();
+    const existing = this._csrInflight.get(col);
+    if (existing) {
+      return existing.promise;
     }
-    let entry = this._csrInflight.get(col);
-    if (!entry) {
-      entry = {};
-      entry.promise = new Promise((resolve, reject) => {
-        entry.resolve = resolve;
-        entry.reject = reject;
-      });
-      this._csrInflight.set(col, entry);
-      this._csrPending.add(col);
-      this._scheduleCsrFlush();
-    }
-    return entry.promise;
+    const { promise, resolve, reject } = Promise.withResolvers<Float32Array>();
+    this._csrInflight.set(col, { promise, resolve, reject });
+    this._csrPending.add(col);
+    this._scheduleCsrFlush();
+    return promise;
   }
 
-  _scheduleCsrFlush() {
+  _scheduleCsrFlush(): void {
     if (this._csrFlushScheduled || this._csrScanning) {
       return;
     }
@@ -423,7 +492,7 @@ export default class ObsFeatureMatrixAnndataLoader extends AbstractTwoStepLoader
     }, 0);
   }
 
-  async _flushCsrScan() {
+  async _flushCsrScan(): Promise<void> {
     if (this._csrScanning || this._csrPending.size === 0) {
       return;
     }
@@ -432,9 +501,9 @@ export default class ObsFeatureMatrixAnndataLoader extends AbstractTwoStepLoader
     this._csrScanning = true;
     try {
       const columns = await this._scanCsrColumns(cols);
-      cols.forEach((col, i) => this._csrInflight.get(col).resolve(columns[i]));
+      cols.forEach((col, i) => this._csrInflight.get(col)?.resolve(columns[i]));
     } catch (err) {
-      cols.forEach(col => this._csrInflight.get(col).reject(err));
+      cols.forEach(col => this._csrInflight.get(col)?.reject(err));
     } finally {
       cols.forEach(col => this._csrInflight.delete(col));
       this._csrScanning = false;
@@ -452,22 +521,24 @@ export default class ObsFeatureMatrixAnndataLoader extends AbstractTwoStepLoader
    */
   async _scanCsrColumns(cols: number[]): Promise<Float32Array[]> {
     const [, indexArr, dataArr] = await this._openSparseArrays();
-    const [indptr, { shape }] = await Promise.all([
+    const [indptr, shape] = await Promise.all([
       this._loadIndptr(),
-      this._loadMatrixZattrs(),
+      this._loadMatrixShape(),
     ]);
     const nnz = indexArr.shape[0];
     const chunkSize = indexArr.chunks[0];
-    const getIndicesChunk = c => indexArr.getChunk([c], SCAN_READ_OPTS).then(chunk => chunk.data);
+    const getIndicesChunk = (c: number) => indexArr.getChunk([c], SCAN_READ_OPTS)
+      .then(chunk => toNumericArray(chunk.data, indexArr.path));
     // AnnData writes `data` with the same chunks as `indices`; if a store does not,
     // read the matching element range instead of a chunk.
     const getDataChunk = dataArr.chunks[0] === chunkSize
-      ? c => dataArr.getChunk([c], SCAN_READ_OPTS).then(chunk => chunk.data)
-      : c => zarrGet(
+      ? (c: number) => dataArr.getChunk([c], SCAN_READ_OPTS)
+        .then(chunk => toNumericArray(chunk.data, dataArr.path))
+      : (c: number) => zarrGet(
         dataArr,
         [slice(c * chunkSize, Math.min(nnz, (c + 1) * chunkSize))],
         { opts: SCAN_READ_OPTS },
-      ).then(chunk => chunk.data);
+      ).then(chunk => toNumericArray(chunk.data, dataArr.path));
     return extractCsrColumns({
       indptr,
       numRows: shape[0],
@@ -490,9 +561,9 @@ export default class ObsFeatureMatrixAnndataLoader extends AbstractTwoStepLoader
   _loadSparseCellXGene(encodingType: string): Promise<Float32Array> {
     return this._memoized('sparseMatrix', async () => {
       const { path } = this.getOptions();
-      const [[indptrArr, indexArr, dataArr], { shape }] = await Promise.all([
+      const [[indptrArr, indexArr, dataArr], shape] = await Promise.all([
         this._openSparseArrays(),
-        this._loadMatrixZattrs(),
+        this._loadMatrixShape(),
       ]);
       const nnz = indexArr.shape[0];
       const bytes = 4 * shape[0] * shape[1]
@@ -512,8 +583,10 @@ export default class ObsFeatureMatrixAnndataLoader extends AbstractTwoStepLoader
       const matrix = allocateOrThrow(() => new Float32Array(shape[0] * numCols), message);
       const [indptr, indices, values] = await Promise.all([
         this._loadIndptr(),
-        zarrGet(indexArr).then(({ data }) => bigInt64ToNumberArray(data)),
-        zarrGet(dataArr).then(({ data }) => bigInt64ToNumberArray(data)),
+        zarrGet(indexArr)
+          .then(({ data }) => bigInt64ToNumberArray(toNumericArray(data, indexArr.path))),
+        zarrGet(dataArr)
+          .then(({ data }) => bigInt64ToNumberArray(toNumericArray(data, dataArr.path))),
       ]);
       const numPointers = indptr.length - 1;
       if (encodingType === 'csr_matrix') {
@@ -540,7 +613,7 @@ export default class ObsFeatureMatrixAnndataLoader extends AbstractTwoStepLoader
    * @returns The matrix, in the array's own dtype
    * (int64 downcast to int32).
    */
-  _loadDenseCellXGene(): Promise<TypedArray> {
+  _loadDenseCellXGene(): Promise<NumberTypedArray> {
     return this._memoized('denseMatrix', async () => {
       const { path } = this.getOptions();
       const z = await this._openDenseArray();
@@ -551,7 +624,7 @@ export default class ObsFeatureMatrixAnndataLoader extends AbstractTwoStepLoader
       if (exceedsAllocationBudget(bytes)) {
         this._warnOnce('fullMatrix', message);
       }
-      let data;
+      let data: unknown;
       try {
         // zarrita allocates the whole selection up front.
         ({ data } = await createZarrArrayAdapter(z).getRaw(null));
@@ -561,7 +634,7 @@ export default class ObsFeatureMatrixAnndataLoader extends AbstractTwoStepLoader
         }
         throw e;
       }
-      return maybeDowncastInt64(data);
+      return bigInt64ToNumberArray(maybeDowncastInt64(toNumericArray(data, path)));
     });
   }
 
@@ -569,13 +642,13 @@ export default class ObsFeatureMatrixAnndataLoader extends AbstractTwoStepLoader
    * Class method for loading the cell x gene matrix.
    * @returns A promise for the zarr array contianing the cell x gene data.
    */
-  loadCellXGene(): Promise<unknown> {
+  loadCellXGene(): Promise<{ data: NumberTypedArray }> {
     return this._memoized('cellXGene', () => this._loadCellXGeneUncached());
   }
 
-  async _loadCellXGeneUncached() {
+  async _loadCellXGeneUncached(): Promise<{ data: NumberTypedArray }> {
     const { path, initialFeatureFilterPath: matrixGeneFilter } = this.getOptions();
-    const { 'encoding-type': encodingType } = await this._loadMatrixZattrs();
+    const { encodingType } = await this._loadMatrixZattrs();
     if (matrixGeneFilter) {
       // Only the filtered features are needed, so read them as columns whatever
       // the encoding; this never densifies the full matrix.
@@ -607,11 +680,13 @@ export default class ObsFeatureMatrixAnndataLoader extends AbstractTwoStepLoader
   /**
    * Class method for loading a gene selection.
    * @param args.selection A list of gene names whose data should be fetched.
-   * @returns { data } containing an array of gene expression data.
+   * @returns An object whose data is an array of gene expression data.
    */
-  async loadGeneSelection({ selection }: { selection: unknown[]; }): Record<string, unknown> {
-    const { 'encoding-type': encodingType } = await this._loadMatrixZattrs();
-    let genes;
+  async loadGeneSelection(
+    { selection }: { selection: string[]; },
+  ): Promise<{ data: NumberTypedArray[]; url: null }> {
+    const { encodingType } = await this._loadMatrixZattrs();
+    let genes: NumberTypedArray[];
     if (encodingType === 'csc_matrix') {
       genes = await this._loadCSCGeneSelection(selection);
     } else if (encodingType === 'csr_matrix') {
@@ -628,7 +703,7 @@ export default class ObsFeatureMatrixAnndataLoader extends AbstractTwoStepLoader
             return this._missingFeatureColumn(selection[i], z.shape[0]);
           }
           const { data } = await zarrGet(z, [null, index]);
-          return maybeDowncastInt64(data);
+          return bigInt64ToNumberArray(maybeDowncastInt64(toNumericArray(data, z.path)));
         }),
       );
     }
@@ -638,9 +713,9 @@ export default class ObsFeatureMatrixAnndataLoader extends AbstractTwoStepLoader
   /**
    * Class method for loading only attributes i.e rows and columns
    * @param selection A list of gene names whose data should be fetched.
-   * @returns { data: { rows, cols }, url } containing row and col labels for the matrix.
+   * @returns A result whose data contains the row and col labels for the matrix.
    */
-  loadAttrs(): Record<string, unknown> {
+  loadAttrs(): Promise<{ data: { rows: string[]; cols: string[] }; url: null }> {
     return Promise.all([this.loadObsIndex(), this.loadFilteredGeneNames()])
       .then((d) => {
         const [cellNames, geneNames] = d;
@@ -652,7 +727,7 @@ export default class ObsFeatureMatrixAnndataLoader extends AbstractTwoStepLoader
       });
   }
 
-  async loadInitialFilteredGeneNames() {
+  async loadInitialFilteredGeneNames(): Promise<string[]> {
     const filteredGeneNames = await this.loadFilteredGeneNames();
     const {
       initialFeatureFilterPath: matrixGeneFilterZarr,
@@ -668,7 +743,11 @@ export default class ObsFeatureMatrixAnndataLoader extends AbstractTwoStepLoader
     return filteredGeneNames;
   }
 
-  async load() {
+  async load(): Promise<LoaderResult<{
+    obsIndex: string[];
+    featureIndex: string[];
+    obsFeatureMatrix: { data: NumberTypedArray };
+  }>> {
     const [obsIndex, featureIndex, obsFeatureMatrix] = await Promise.all([
       this.loadObsIndex(),
       this.loadInitialFilteredGeneNames(),

@@ -1,11 +1,11 @@
-// @ts-ignore
 /* eslint-disable no-underscore-dangle */
-/* eslint-disable no-undef */
-import { basename } from '@vitessce/zarr';
+import { bigInt64ToNumberArray, toNumericArray } from '@vitessce/zarr';
+import type { NumberTypedArray } from '@vitessce/zarr';
 import { normalizeAxes } from '@vitessce/spatial-utils';
-import type { TypedArray as ZarrTypedArray, Chunk } from 'zarrita';
+import type { Table } from 'apache-arrow';
 import SpatialDataTableSource from './SpatialDataTableSource.js';
-import { downcastIfBigIntArray } from './utils.js';
+import type { TileBbox } from './parquet-query-utils.js';
+import { getElementNgffMetadata, getSpatialDataAttrs } from './utils.js';
 
 
 /*
@@ -51,6 +51,22 @@ function getPointsElementPath(arrPath: string | undefined) {
   return ''; // TODO: throw an error?
 }
 
+function getColumnArray(arrowTable: Table, name: string): unknown {
+  const column = arrowTable.getChild(name);
+  if (!column) {
+    throw new Error(`Column "${name}" not found in the arrow table.`);
+  }
+  return column.toArray();
+}
+
+function getFeatureKey(zattrs: Record<string, unknown>): string {
+  const { feature_key: featureKey } = getSpatialDataAttrs(zattrs);
+  if (typeof featureKey !== 'string') {
+    throw new Error('Expected spatialdata_attrs.feature_key to be a string for points.');
+  }
+  return featureKey;
+}
+
 function getParquetPath(arrPath: string | undefined) {
   const elementPrefix = getPointsElementPath(arrPath);
   if (elementPrefix.startsWith('points/')) {
@@ -65,9 +81,9 @@ export default class SpatialDataPointsSource extends SpatialDataTableSource {
    * @param path A path to within shapes.
    * @returns The format version.
    */
-  async getPointsFormatVersion(path: string): Promise<'0.1'> {
+  async getPointsFormatVersion(path: string): Promise<unknown> {
     const zattrs = await this.loadSpatialDataElementAttrs(path);
-    const formatVersion = zattrs.spatialdata_attrs.version;
+    const { version: formatVersion } = getSpatialDataAttrs(zattrs);
     const encodingType = zattrs['encoding-type'];
     if (encodingType === 'ngff:points' && !(formatVersion === '0.1' || formatVersion === '0.2')) {
       throw new Error(
@@ -77,26 +93,7 @@ export default class SpatialDataPointsSource extends SpatialDataTableSource {
     return formatVersion;
   }
 
-  /**
-   * Class method for loading general numeric arrays.
-   * @param path A string like obsm.X_pca.
-   * @returns A promise for a zarr array containing the data.
-   */
-  async loadNumeric(path: string): Promise<Chunk<unknown>> {
-    const parquetPath = getParquetPath(path);
-    const columnName = basename(path);
-    const columns = [columnName];
-    const arrowTable = await this.loadParquetTable(parquetPath, columns);
-    const columnArr = arrowTable.getChild(columnName)?.toArray();
-    return {
-      shape: [columnArr.length],
-      // TODO: support other kinds of TypedArrays via @vitessce/arrow-utils.
-      data: columnArr,
-      stride: [1],
-    };
-  }
-
-  async loadPointsIndex(elementPath: string): Promise<Array<unknown> | null> {
+  async loadPointsIndex(elementPath: string): Promise<ArrayLike<unknown> | null> {
     const parquetPath = getParquetPath(elementPath);
     const indexColumn = await this.loadParquetTableIndex(parquetPath);
     if (indexColumn) {
@@ -112,15 +109,18 @@ export default class SpatialDataPointsSource extends SpatialDataTableSource {
    * @returns A promise for a zarr array containing the data.
    */
   async loadPoints(elementPath: string): Promise<{
-    data: [ZarrTypedArray<unknown>, ZarrTypedArray<unknown>];
+    data: NumberTypedArray[];
     shape: [number, number];
   }> {
     const parquetPath = getParquetPath(elementPath);
 
     const zattrs = await this.loadSpatialDataElementAttrs(elementPath);
-    const { axes } = zattrs;
+    const { axes } = getElementNgffMetadata(zattrs);
+    if (!axes) {
+      throw new Error(`Expected axes for the points element ${elementPath}.`);
+    }
     const normAxes = normalizeAxes(axes);
-    const axisNames = normAxes.map((/** @type */ axis: { name: string; }) => axis.name);
+    const axisNames = normAxes.map(axis => axis.name);
 
     const columnNames = axisNames.filter(Boolean);
     const arrowTable = await this.loadParquetTable(parquetPath, columnNames);
@@ -128,13 +128,9 @@ export default class SpatialDataPointsSource extends SpatialDataTableSource {
     // TODO: this table will also contain the index column, and potentially the featureKey column.
     // Do something with these here, otherwise they will need to be loaded redundantly.
 
-    const axisColumnArrs = axisNames.map((/** @type */ name: string) => {
-      const column = arrowTable.getChild(name);
-      if (!column) {
-        throw new Error(`Column "${name}" not found in the arrow table.`);
-      }
-      return downcastIfBigIntArray(column.toArray());
-    });
+    const axisColumnArrs = axisNames.map(name => bigInt64ToNumberArray(
+      toNumericArray(getColumnArray(arrowTable, name), `${parquetPath}/${name}`),
+    ));
 
     return {
       shape: [axisColumnArrs.length, arrowTable.numRows],
@@ -150,32 +146,24 @@ export default class SpatialDataPointsSource extends SpatialDataTableSource {
    * of the feature index column specified in the file definition options, if any.
    * @returns A promise for a zarr array containing the data.
    */
-  async loadPointsFeatureIds(elementPath: string): Promise<number[]> {
+  async loadPointsFeatureIds(elementPath: string): Promise<ArrayLike<unknown>> {
     const parquetPath = getParquetPath(elementPath);
 
     const zattrs = await this.loadSpatialDataElementAttrs(elementPath);
-    const { spatialdata_attrs: spatialDataAttrs } = zattrs;
-
-    const { feature_key: featureKey } = spatialDataAttrs;
+    const featureKey = getFeatureKey(zattrs);
 
     // In the non-tiled case, we can load the string/categorical feature IDs directly,
     // since we are not loading an individual row group (using my forked parquet-wasm which
     // fails to load dictionary columns when loading individual row groups for some reason).
-    const columnNames = [featureKey];
-    const arrowTable = await this.loadParquetTable(parquetPath, columnNames);
-
-    const axisColumnArrs = columnNames.map((/** @type */ name: string) => {
-      const column = arrowTable.getChild(name);
-      if (!column) {
-        throw new Error(`Column "${name}" not found in the arrow table.`);
-      }
-      // This .toArray should convert a categorical column to an array of
-      // string values if necessary.
-      return column.toArray();
-    });
-
+    const arrowTable = await this.loadParquetTable(parquetPath, [featureKey]);
+    const column = arrowTable.getChild(featureKey);
+    if (!column) {
+      throw new Error(`Column "${featureKey}" not found in the arrow table.`);
+    }
+    // This .toArray should convert a categorical column to an array of
+    // string values if necessary.
     // Just return the column of feature indices directly.
-    return axisColumnArrs[0];
+    return column.toArray();
   }
 
   /**
@@ -183,31 +171,21 @@ export default class SpatialDataPointsSource extends SpatialDataTableSource {
    * @returns A promise for a zarr array containing the data.
    */
   async loadPointsInRect(
-    elementPath: string, tileBbox: { left: number; top: number; right: number; bottom: number; }, signal,
-    featureIndexColumnNameFromOptions, mortonCodeColumn,
-  ): Promise<{
-    data: [ZarrTypedArray<unknown>, ZarrTypedArray<unknown>];
-    shape: [number, number];
-  }> {
+    elementPath: string,
+    tileBbox: TileBbox,
+    signal: AbortSignal | undefined,
+    featureIndexColumnNameFromOptions: string | undefined,
+    mortonCodeColumn: string | undefined,
+  ): ReturnType<SpatialDataTableSource['loadParquetTableInRect']> {
     // Morton code rect querying functionality.
     // Reference: https://github.com/vitessce/vitessce-python/pull/476
     const parquetPath = getParquetPath(elementPath);
     const zattrs = await this.loadSpatialDataElementAttrs(elementPath);
-    const {
-      // axes,
-      spatialdata_attrs: spatialDataAttrs,
-    } = zattrs;
-    // const normAxes = normalizeAxes(axes);
-    // const axisNames = normAxes.map((/** @type */ axis) => axis.name);
-    // const { feature_key: featureKey } = spatialDataAttrs;
-    // const columnNames = [...axisNames, featureKey].filter(Boolean);
-
-    const { feature_key: featureKey } = spatialDataAttrs;
 
     // Reference: https://github.com/vitessce/vitessce-python/blob/adb066c088307b658a45ca9cf2ab2d63effaa5ef/src/vitessce/data_utils/spatialdata_points_zorder.py#L458C15-L458C35
     const featureIndexColumnName = (
       featureIndexColumnNameFromOptions
-      ?? `${featureKey}_codes`
+      ?? `${getFeatureKey(zattrs)}_codes`
     );
 
     return this.loadParquetTableInRect(
@@ -216,7 +194,9 @@ export default class SpatialDataPointsSource extends SpatialDataTableSource {
     );
   }
 
-  async supportsLoadPointsInRect(elementPath, featureIndexColumnName, mortonCodeColumn) {
+  async supportsLoadPointsInRect(
+    elementPath: string, featureIndexColumnName: string, mortonCodeColumn: string | undefined,
+  ): Promise<boolean> {
     const parquetPath = getParquetPath(elementPath);
     return this._supportsTiledPoints(parquetPath, featureIndexColumnName, mortonCodeColumn);
   }

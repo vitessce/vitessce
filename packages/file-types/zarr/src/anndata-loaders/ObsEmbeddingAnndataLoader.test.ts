@@ -9,10 +9,11 @@ import anndata_0_7_DenseFixture from '../json-fixtures/anndata-0.7/anndata-dense
 import mudata_0_2_DenseFixture from '../json-fixtures/mudata-0.2/mudata-dense.json';
 import mudata_0_2_DenseUpdatedFixture from '../json-fixtures/mudata-0.2/mudata-dense-updated.json';
 
-const createAnndataLoader = (url, mapContents) => {
+const createAnndataLoader = (url: string, mapContents: string[][]) => {
   const store = createStoreFromMapContents(mapContents);
   const config = {
     url,
+    type: 'obsEmbedding',
     fileType: 'obsEmbedding.anndata.zarr',
     options: {
       path: 'obsm/X_umap',
@@ -25,10 +26,11 @@ const createAnndataLoader = (url, mapContents) => {
   return new ObsEmbeddingAnndataLoader(source, config);
 };
 
-const createMudataLoader = (url, mapContents) => {
+const createMudataLoader = (url: string, mapContents: string[][]) => {
   const store = createStoreFromMapContents(mapContents);
   const config = {
     url,
+    type: 'obsEmbedding',
     fileType: 'obsEmbedding.mudata.zarr',
     options: {
       path: 'mod/rna/obsm/X_umap',

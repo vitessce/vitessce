@@ -1,42 +1,42 @@
 import { LoaderResult, AbstractTwoStepLoader } from '@vitessce/abstract';
 import { DEFAULT_CELLS_LAYER } from '@vitessce/constants-internal';
 import { CoordinationLevel as CL } from '@vitessce/config';
+import type { z, obsSegmentationsAnndataSchema } from '@vitessce/schemas';
+import type { ObsSegmentationsPolygons } from '@vitessce/types';
+import type AnnDataSource from '../AnnDataSource.js';
+import { toNumericArray } from './utils.js';
+
+type Segmentations = ObsSegmentationsPolygons['obsSegmentations'];
 
 /**
  * Loader for embedding arrays located in anndata.zarr stores.
  */
-export default class ObsSegmentationsAnndataLoader extends AbstractTwoStepLoader {
-  coordinationValues: any;
+export default class ObsSegmentationsAnndataLoader extends AbstractTwoStepLoader<AnnDataSource> {
+  declare options: z.infer<typeof obsSegmentationsAnndataSchema>;
 
-  dataSource: any;
-
-  segmentations: any;
-
-  options: { path: any; };
+  segmentations: Segmentations | undefined;
 
   /**
    * Class method for loading embedding coordinates, such as those from UMAP or t-SNE.
    * @returns A promise for an array of columns.
    */
-  async loadSegmentations(): Promise<unknown> {
+  async loadSegmentations(): Promise<Segmentations> {
     const { path } = this.options;
-    if (this.segmentations) {
-      return this.segmentations;
-    }
     if (!this.segmentations) {
       const arr = await this.dataSource.loadNumeric(path);
       // Zarrita returns a strided array; here
       // we convert it to a nested array of polygons and polygon vertices.
       // TODO: use the strided format directly, since more efficient
       // to pass to DeckGL.
-      const { stride, shape, data } = arr;
-      const result = [];
+      const { stride, shape } = arr;
+      const data = toNumericArray(arr.data, path);
+      const result: number[][][] = [];
       let i = 0;
       for (let polyI = 0; polyI < shape[0]; polyI++) {
-        const poly = [];
+        const poly: number[][] = [];
         for (let vertexI = 0; vertexI < shape[1]; vertexI++) {
           i = polyI * stride[0] + vertexI * stride[1];
-          poly.push([data[i], data[i + 1]]);
+          poly.push([Number(data[i]), Number(data[i + 1])]);
         }
         result.push(poly);
       }
@@ -47,13 +47,11 @@ export default class ObsSegmentationsAnndataLoader extends AbstractTwoStepLoader
         // For now, a workaround is to cast each vertex to a plain Array.
         data: result,
       };
-      return this.segmentations;
     }
-    this.segmentations = Promise.resolve(null);
     return this.segmentations;
   }
 
-  async load() {
+  async load(): Promise<LoaderResult<ObsSegmentationsPolygons & { obsIndex: string[] }>> {
     const { path } = this.options;
     const channelCoordination = [{
       // obsType: null,
@@ -92,7 +90,7 @@ export default class ObsSegmentationsAnndataLoader extends AbstractTwoStepLoader
     ]);
 
     return new LoaderResult(
-      { obsIndex, obsSegmentations, obsSegmentationsType: 'polygon' },
+      { obsIndex, obsSegmentations, obsSegmentationsType: 'polygon' as const },
       null,
       coordinationValues,
     );

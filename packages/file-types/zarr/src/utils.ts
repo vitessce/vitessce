@@ -67,5 +67,6 @@ export function getNonRawDataFramePath(dfPath: string): string | null {
  * may have re-thrown it as a ZarrNodeNotFoundError.
  */
 export function isNodeNotFoundError(e: unknown): boolean {
-  return ['NotFoundError', 'NodeNotFoundError', 'ZarrNodeNotFoundError'].includes(e?.name);
+  return e instanceof Error
+    && ['NotFoundError', 'NodeNotFoundError', 'ZarrNodeNotFoundError'].includes(e.name);
 }

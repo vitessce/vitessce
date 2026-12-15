@@ -1,19 +1,17 @@
 import { range, sum } from 'lodash-es';
 import { LoaderResult } from '@vitessce/abstract';
 import { DEFAULT_MOLECULES_LAYER } from '@vitessce/spatial-utils';
+import type { z } from '@vitessce/schemas';
+import type { ObsLocationsData } from '@vitessce/types';
 import { moleculesSchema } from './schemas/molecules.js';
 import JsonLoader from '../json-loaders/JsonLoader.js';
 
-export default class MoleculesJsonAsObsLocationsLoader extends JsonLoader {
-  cachedResult: any;
+export default class MoleculesJsonAsObsLocationsLoader extends JsonLoader<typeof moleculesSchema> {
+  schema = moleculesSchema;
 
-  constructor(dataSource, params) {
-    super(dataSource, params);
+  cachedResult: ObsLocationsData | undefined;
 
-    this.schema = moleculesSchema;
-  }
-
-  loadFromCache(data) {
+  loadFromCache(data: z.input<typeof moleculesSchema>): ObsLocationsData {
     if (this.cachedResult) {
       return this.cachedResult;
     }
@@ -35,9 +33,8 @@ export default class MoleculesJsonAsObsLocationsLoader extends JsonLoader {
     return this.cachedResult;
   }
 
-  async load() {
-    const payload = await super.load();
-    const { data, url } = payload;
+  async load(): Promise<LoaderResult<ObsLocationsData>> {
+    const { data, url } = await this.getSourceData();
     const result = this.loadFromCache(data);
     const coordinationValues = {
       // TODO: do this for anndata segmentation loader

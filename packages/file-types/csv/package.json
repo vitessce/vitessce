@@ -35,6 +35,7 @@
     "@vitessce/abstract": "workspace:*",
     "@vitessce/error": "workspace:*",
     "@vitessce/config": "workspace:*",
+    "@vitessce/schemas": "workspace:*",
     "d3-array": "catalog:",
     "d3-dsv": "catalog:"
   },

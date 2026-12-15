@@ -1,31 +1,34 @@
 import { LoaderResult, AbstractTwoStepLoader, allocateDenseMatrix } from '@vitessce/abstract';
+import type { z, obsFeatureColumnsAnndataSchema } from '@vitessce/schemas';
+import type AnnDataSource from '../AnnDataSource.js';
 import { basename } from '../utils.js';
+import { bigInt64ToNumberArray, toNumericArray } from './utils.js';
+
+type ObsFeatureColumnsData = {
+  obsIndex: string[];
+  featureIndex: string[];
+  obsFeatureMatrix: { data: Float32Array };
+};
 
 /**
  * Loader for embedding arrays located in anndata.zarr stores.
  */
-export default class ObsFeatureColumnsAnndataLoader extends AbstractTwoStepLoader {
-  url: any;
+export default class ObsFeatureColumnsAnndataLoader extends AbstractTwoStepLoader<AnnDataSource> {
+  declare options: z.infer<typeof obsFeatureColumnsAnndataSchema>;
 
-  dataSource: any;
-
-  obsFeatureColumns: any;
+  obsFeatureColumns: ObsFeatureColumnsData | undefined;
 
   /**
    * Class method for loading embedding coordinates, such as those from UMAP or t-SNE.
    * @returns A promise for an array of columns.
    */
-  async loadObsFeatureColumns(): Promise<unknown> {
-    const { options } = this;
-    if (this.obsFeatureColumns) {
-      return this.obsFeatureColumns;
-    }
+  async loadObsFeatureColumns(): Promise<ObsFeatureColumnsData> {
     if (!this.obsFeatureColumns) {
-      const colPaths = options.obsFeatureColumns?.map(({ path }) => path);
+      const colPaths = this.options.obsFeatureColumns.map(({ path }) => path);
       const firstPath = colPaths[0];
       const obsIndex = await this.dataSource.loadObsIndex(firstPath);
       const featureIndex = colPaths.map(colPath => basename(colPath));
-      const shape = [obsIndex.length, featureIndex.length];
+      const shape: [number, number] = [obsIndex.length, featureIndex.length];
       const out = allocateDenseMatrix({
         source: `the "obsFeatureColumns" of "${this.url?.split('?')[0]}"`,
         shape,
@@ -33,26 +36,23 @@ export default class ObsFeatureColumnsAnndataLoader extends AbstractTwoStepLoade
       });
 
       const data = await Promise.all(
-        colPaths.map(colPath => this.dataSource.loadNumeric(colPath)),
+        colPaths.map(async (colPath) => {
+          const { data: colData } = await this.dataSource.loadNumeric(colPath);
+          return bigInt64ToNumberArray(toNumericArray(colData, colPath));
+        }),
       );
       data.forEach((colData, featureI) => {
-        obsIndex.forEach((obsId, obsI) => {
-          out[obsI * shape[1] + featureI] = colData.data[obsI];
-        });
+        for (let obsI = 0; obsI < shape[0]; obsI += 1) {
+          out[obsI * shape[1] + featureI] = colData[obsI];
+        }
       });
-      const obsFeatureMatrix = { data: out };
-      this.obsFeatureColumns = { obsIndex, featureIndex, obsFeatureMatrix };
-
-      return this.obsFeatureColumns;
+      this.obsFeatureColumns = { obsIndex, featureIndex, obsFeatureMatrix: { data: out } };
     }
-    this.obsFeatureColumns = Promise.resolve(null);
     return this.obsFeatureColumns;
   }
 
-  async load() {
-    const [{ obsIndex, obsFeatureMatrix, featureIndex }] = await Promise.all([
-      this.loadObsFeatureColumns(),
-    ]);
+  async load(): Promise<LoaderResult<ObsFeatureColumnsData>> {
+    const { obsIndex, obsFeatureMatrix, featureIndex } = await this.loadObsFeatureColumns();
     return new LoaderResult(
       { obsIndex, obsFeatureMatrix, featureIndex },
       null,

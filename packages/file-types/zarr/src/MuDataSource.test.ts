@@ -9,6 +9,7 @@ describe('sources/MuDataSource', () => {
   it('loadObsColumns returns ids for location in store, with joint-modality path', async () => {
     const dataSource = new MuDataSource({
       url: '@fixtures/zarr/mudata-0.2/mudata-dense.zarr',
+      fileType: 'obsFeatureMatrix.mudata.zarr',
       store: createStoreFromMapContents(mudata_0_2_DenseFixture),
     });
     const ids = await dataSource.loadObsColumns(['obs/leiden']);
@@ -18,6 +19,7 @@ describe('sources/MuDataSource', () => {
   it('loadObsColumns returns ids for location in store, with modality-specific path', async () => {
     const dataSource = new MuDataSource({
       url: '@fixtures/zarr/mudata-0.2/mudata-dense.zarr',
+      fileType: 'obsFeatureMatrix.mudata.zarr',
       store: createStoreFromMapContents(mudata_0_2_DenseFixture),
     });
     const ids = await dataSource.loadObsColumns(['mod/rna/obs/leiden']);
@@ -27,6 +29,7 @@ describe('sources/MuDataSource', () => {
   it('loadVarIndex supports modality-specific paths', async () => {
     const dataSource = new MuDataSource({
       url: '@fixtures/zarr/mudata-0.2/mudata-dense.zarr',
+      fileType: 'obsFeatureMatrix.mudata.zarr',
       store: createStoreFromMapContents(mudata_0_2_DenseFixture),
     });
     const names = await dataSource.loadVarIndex('mod/atac/X');
@@ -36,6 +39,7 @@ describe('sources/MuDataSource', () => {
   it('loadObsIndex returns names', async () => {
     const dataSource = new MuDataSource({
       url: '@fixtures/zarr/mudata-0.2/mudata-dense.zarr',
+      fileType: 'obsFeatureMatrix.mudata.zarr',
       store: createStoreFromMapContents(mudata_0_2_DenseFixture),
     });
     const names = await dataSource.loadObsIndex('mod/atac/X');

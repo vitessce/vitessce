@@ -3,51 +3,56 @@
 import { LoaderResult, AbstractTwoStepLoader } from '@vitessce/abstract';
 import { getDebugMode, log } from '@vitessce/globals';
 import { isEqual } from 'lodash-es';
-import type { FeatureStatsData } from '@vitessce/types';
-import { isEqualPathPair, loadComparisonMetadata } from './comparative-utils.js';
-
-/** @import AnnDataSource from '../AnnDataSource.js' */
+import type { z, featureStatsAnndataSchema } from '@vitessce/schemas';
+import type { ComparisonMetadataJson, ComparisonResult, FeatureStatsData } from '@vitessce/types';
+import type AnnDataSource from '../AnnDataSource.js';
+import {
+  getSetSelections, isEqualPathPair, loadComparisonMetadata,
+} from './comparative-utils.js';
+import { loadNumericColumn } from './utils.js';
 
 /**
  * Loader for string arrays located in anndata.zarr stores.
  */
-export default class FeatureStatsAnndataLoader<DataSourceType extends AnnDataSource> extends AbstractTwoStepLoader<DataSourceType> {
-  metadata: any;
+export default class FeatureStatsAnndataLoader extends AbstractTwoStepLoader<AnnDataSource> {
+  declare options: z.infer<typeof featureStatsAnndataSchema>;
+
+  metadata: ComparisonMetadataJson | undefined;
 
   /**
    * Class method for loading feature string labels.
    * @returns A promise for the array.
    */
-  async loadSignificances(dfPath): Promise<unknown> {
+  async loadSignificances(dfPath: string): Promise<Float64Array> {
     const { pValueColumn, pValueTransformation } = this.options;
     // Check the options to determine whether the significance values are pre-transformed
     // or if we still need to compute minus log10 here.
-    const values = await this.dataSource.loadNumeric(`${dfPath}/${pValueColumn}`);
+    const values = await loadNumericColumn(this.dataSource, `${dfPath}/${pValueColumn}`);
     if (pValueTransformation === 'minuslog10') {
       // Invert the transformation, to return the plain p-values.
       // The view will do the -Math.log10 transformation if needed.
-      values.data = values.data.map(val => (10 ** -val));
+      return values.map(val => (10 ** -val));
     }
-    return values.data;
+    return values;
   }
 
   /**
    * Class method for loading feature string labels.
    * @returns A promise for the array.
    */
-  async loadFoldChanges(dfPath): Promise<unknown> {
+  async loadFoldChanges(dfPath: string): Promise<Float64Array> {
     const { foldChangeColumn, foldChangeTransformation } = this.options;
     // Check the options to determine whether the significance values are pre-transformed
     // or if we still need to compute log2 here.
-    const values = await this.dataSource.loadNumeric(`${dfPath}/${foldChangeColumn}`);
+    const values = await loadNumericColumn(this.dataSource, `${dfPath}/${foldChangeColumn}`);
     // Invert the transformation
     if (foldChangeTransformation === 'log2') {
-      values.data = values.data.map(val => (2 ** val));
+      return values.map(val => (2 ** val));
     }
-    return values.data;
+    return values;
   }
 
-  async loadFeatureNames(dfPath) {
+  async loadFeatureNames(dfPath: string): Promise<string[]> {
     const { indexColumn } = this.options;
     if (indexColumn) {
       return this.dataSource._loadColumn(`${dfPath}/${indexColumn}`);
@@ -56,7 +61,7 @@ export default class FeatureStatsAnndataLoader<DataSourceType extends AnnDataSou
     return this.dataSource.loadDataFrameIndex(dfPath);
   }
 
-  async loadDataFrame(dfPath) {
+  async loadDataFrame(dfPath: string): Promise<FeatureStatsData['featureStats'][number]['df']> {
     try {
       const [
         featureId,
@@ -76,20 +81,15 @@ export default class FeatureStatsAnndataLoader<DataSourceType extends AnnDataSou
       log.warn('Dataframe not found at', dfPath);
       return {
         featureId: [],
-        featureFoldChange: [],
-        featureSignificance: [],
+        featureFoldChange: new Float64Array(),
+        featureSignificance: new Float64Array(),
       };
     }
   }
 
-  async loadMetadata(): Promise<StatsMeta[]> {
-    const { metadataPath } = this.options;
-    if (this.metadata) {
-      return this.metadata;
-    }
+  async loadMetadata(): Promise<ComparisonMetadataJson> {
     if (!this.metadata) {
-      this.metadata = await loadComparisonMetadata(this.dataSource, metadataPath);
-      return this.metadata;
+      this.metadata = await loadComparisonMetadata(this.dataSource, this.options.metadataPath);
     }
     return this.metadata;
   }
@@ -97,16 +97,16 @@ export default class FeatureStatsAnndataLoader<DataSourceType extends AnnDataSou
   /**
    * Load data from multiple dataframes, merged.
    */
-  async loadMulti(volcanoOptions: Record<string, unknown>): Promise<LoaderResult<FeatureStatsData>> {
+  async loadMulti(
+    volcanoOptions: Record<string, unknown> | undefined,
+  ): Promise<LoaderResult<FeatureStatsData> | null> {
     const { analysisType: targetAnalysisType = 'pydeseq2' } = this.options;
-    const { sampleSetSelection, obsSetSelection } = volcanoOptions || {};
+    const { sampleSetSelection, obsSetSelection } = getSetSelections(volcanoOptions);
 
     // We expect these set paths to have already been transformed
     // to use the "raw" column names,
     // according to the mappings defined in obsSets and sampleSets loader options.
     // The values in the comparison_metadata have the "raw" column names.
-    const rawObsSetSelection = obsSetSelection;
-    const rawSampleSetSelection = sampleSetSelection;
 
     if (sampleSetSelection) {
       if (sampleSetSelection.length !== 2) {
@@ -127,7 +127,7 @@ export default class FeatureStatsAnndataLoader<DataSourceType extends AnnDataSou
     const metadata = await this.loadMetadata();
 
     // Match metadata against to get paths to dataframe(s) of interest.
-    const matchingComparisons = [];
+    const matchingComparisons: ComparisonResult[] = [];
     Object.values(metadata.comparisons).forEach((comparisonGroupObject) => {
       const { results } = comparisonGroupObject;
       results.forEach((resultObject) => {
@@ -141,18 +141,18 @@ export default class FeatureStatsAnndataLoader<DataSourceType extends AnnDataSou
           // This is a diff. exp. result.
           if (sampleSetSelection) {
             // Comparing two sample groups.
-            rawObsSetSelection.forEach((obsSetPath) => {
+            obsSetSelection.forEach((obsSetPath) => {
               if (isEqual([obsSetPath], coordination_values.obsSetFilter)) {
                 // The obsSetSelection matches.
                 // Now check whether the sampleSetSelection matches.
-                if (isEqualPathPair(rawSampleSetSelection, coordination_values.sampleSetFilter)) {
+                if (isEqualPathPair(sampleSetSelection, coordination_values.sampleSetFilter)) {
                   matchingComparisons.push(resultObject);
                 }
               }
             });
           } else if (obsSetSelection) {
             // Comparing no sample groups but have selected cell type(s) of interest.
-            rawObsSetSelection.forEach((obsSetPath) => {
+            obsSetSelection.forEach((obsSetPath) => {
               if (isEqual([obsSetPath], coordination_values.obsSetSelection)) {
                 matchingComparisons.push(resultObject);
               }
@@ -175,7 +175,7 @@ export default class FeatureStatsAnndataLoader<DataSourceType extends AnnDataSou
   }
 
   // eslint-disable-next-line class-methods-use-this
-  load() {
+  load(): Promise<never> {
     return Promise.reject(new Error('The load() method is not implemented for FeatureStatsAnndataLoader.'));
   }
 }

@@ -1,36 +1,29 @@
 import { range, sum } from 'lodash-es';
 import { LoaderResult } from '@vitessce/abstract';
+import type { z } from '@vitessce/schemas';
 import { moleculesSchema } from './schemas/molecules.js';
 import JsonLoader from '../json-loaders/JsonLoader.js';
 
-export default class MoleculesJsonAsObsLabelsLoader extends JsonLoader {
-  cachedResult: any;
+type MoleculesJsonObsLabelsData = { obsIndex: string[]; obsLabels: string[] };
 
-  constructor(dataSource, params) {
-    super(dataSource, params);
+export default class MoleculesJsonAsObsLabelsLoader extends JsonLoader<typeof moleculesSchema> {
+  schema = moleculesSchema;
 
-    this.schema = moleculesSchema;
-  }
+  cachedResult: MoleculesJsonObsLabelsData | undefined;
 
-  loadFromCache(data) {
+  loadFromCache(data: z.input<typeof moleculesSchema>): MoleculesJsonObsLabelsData {
     if (this.cachedResult) {
       return this.cachedResult;
     }
     const obsIndex = range(sum(Object.values(data).map(v => v.length))).map(i => String(i));
-    let obsLabels = [];
-    Object.entries(data).forEach(([gene, locations]) => {
-      obsLabels = [
-        ...obsLabels,
-        ...range(locations.length).map(() => gene),
-      ];
-    });
+    const obsLabels = Object.entries(data)
+      .flatMap(([gene, locations]) => locations.map(() => gene));
     this.cachedResult = { obsIndex, obsLabels };
     return this.cachedResult;
   }
 
-  async load() {
-    const payload = await super.load();
-    const { data, url } = payload;
+  async load(): Promise<LoaderResult<MoleculesJsonObsLabelsData>> {
+    const { data, url } = await this.getSourceData();
     const result = this.loadFromCache(data);
     return new LoaderResult(result, url);
   }

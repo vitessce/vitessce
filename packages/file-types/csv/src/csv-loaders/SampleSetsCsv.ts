@@ -1,56 +1,41 @@
 import { LoaderResult } from '@vitessce/abstract';
-import { initializeCellSetColor, lazyTreeToMembershipMap, dataToCellSetsTree } from '@vitessce/sets-utils';
+import { initializeCellSetColor } from '@vitessce/sets-utils';
+import type { z, sampleSetsCsvSchema } from '@vitessce/schemas';
+import type { ObsSetsMembership, SetsTree } from '@vitessce/types';
+import type { DSVRowArray } from 'd3-dsv';
 import CsvLoader from './CsvLoader.js';
+import { rowsToSets } from './sets.js';
 
-export default class SampleSetsCsvLoader extends CsvLoader {
-  options: { sampleIndex: any; sampleSets: any; };
+type SampleSetsCsvData = {
+  sampleIndex: string[];
+  sampleSets: SetsTree;
+  sampleSetsMembership: ObsSetsMembership;
+};
 
-  cachedResult: any;
-
-  loadFromCache(data) {
+export default class SampleSetsCsvLoader extends CsvLoader<
+  z.infer<typeof sampleSetsCsvSchema>, SampleSetsCsvData
+> {
+  loadFromCache(data: DSVRowArray): SampleSetsCsvData {
     if (this.cachedResult) {
       return this.cachedResult;
     }
     const { sampleIndex: indexCol, sampleSets: setsArr } = this.options;
-    const obsIndex = data.map(d => String(d[indexCol]));
-
-    const setsCols = setsArr.map(({ column }) => column);
-    const cellSetIds = setsCols.map(setCol => (Array.isArray(setCol)
-      ? setCol.map(subCol => data.map(d => d[subCol]))
-      : data.map(d => d[setCol])
-    ));
-    const scoresCols = setsArr.map(option => option.scorePath || undefined);
-    const cellSetScores = scoresCols.map(scoreCol => (
-      scoreCol ? data.map(d => d[scoreCol]) : undefined
-    ));
-    const obsIndices = cellSetIds.map(() => obsIndex);
-    const cellSetsTree = dataToCellSetsTree([
-      obsIndices,
-      cellSetIds,
-      cellSetScores,
-    ], setsArr);
-    const obsSetsMembership = lazyTreeToMembershipMap(cellSetsTree, obsIndex);
-
-    const coordinationValues = {};
-    // Create a list of sample set objects with color mappings.
-    const newAutoSetColors = initializeCellSetColor(cellSetsTree, []);
-    coordinationValues.sampleSetColor = newAutoSetColors;
-    return [obsIndex, cellSetsTree, obsSetsMembership, coordinationValues];
+    const { index, sets, membership } = rowsToSets(data, indexCol, setsArr);
+    this.cachedResult = {
+      sampleIndex: index,
+      sampleSets: sets,
+      sampleSetsMembership: membership,
+    };
+    return this.cachedResult;
   }
 
-  async load() {
-    const payload = await this.getSourceData();
-    const { data, url } = payload;
-    const [
-      obsIndex,
-      cellSetsTree,
-      obsSetsMembership,
-      coordinationValues,
-    ] = this.loadFromCache(data);
-    return new LoaderResult({
-      sampleIndex: obsIndex,
-      sampleSets: cellSetsTree,
-      sampleSetsMembership: obsSetsMembership,
-    }, url, coordinationValues);
+  async load(): Promise<LoaderResult<SampleSetsCsvData>> {
+    const { data, url } = await this.getSourceData();
+    const result = this.loadFromCache(data);
+    const coordinationValues = {
+      // Create a list of sample set objects with color mappings.
+      sampleSetColor: initializeCellSetColor(result.sampleSets, []),
+    };
+    return new LoaderResult(result, url, coordinationValues);
   }
 }

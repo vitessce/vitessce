@@ -1,10 +1,15 @@
 import { AbstractTwoStepLoader, LoaderResult } from '@vitessce/abstract';
-// Lets TypeScript name the inherited constructor parameter type in the declaration file.
-import type { LoaderParams } from '@vitessce/types';
+import type { ObsSegmentationsMesh } from '@vitessce/types';
+import type GlbSource from './GlbSource.js';
 
-export default class GlbDataLoader extends AbstractTwoStepLoader {
-  async load() {
+type GlbData = ObsSegmentationsMesh & { obsIndex: null };
+
+export default class GlbDataLoader extends AbstractTwoStepLoader<GlbSource> {
+  async load(): Promise<LoaderResult<GlbData>> {
     const { url, options } = this;
+    if (!url) {
+      throw new Error('The .glb file type requires a url.');
+    }
     // Loaded dynamically so three stays out of the eager bundle: consumers that
     // never load .glb meshes do not need three installed.
     const [{ GLTFLoader }, { DRACOLoader }] = await Promise.all([
@@ -17,7 +22,7 @@ export default class GlbDataLoader extends AbstractTwoStepLoader {
     const dracoLoader = new DRACOLoader();
     dracoLoader.setDecoderPath('https://www.gstatic.com/draco/versioned/decoders/1.5.6/');
     loader.setDRACOLoader(dracoLoader);
-    return new Promise((resolve, reject) => {
+    return new Promise<LoaderResult<GlbData>>((resolve, reject) => {
       loader.load(
         url,
         // onLoad
@@ -33,7 +38,7 @@ export default class GlbDataLoader extends AbstractTwoStepLoader {
           ));
         },
         // onProgress
-        () => {},
+        () => undefined,
         // onError
         error => reject(error),
       );

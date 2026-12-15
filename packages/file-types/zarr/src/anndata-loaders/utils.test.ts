@@ -6,14 +6,13 @@ import {
   extractCsrColumns,
 } from './utils.js';
 
-const toArray = typedArr => Array.from(typedArr).map(Number);
-const toBigInt = value => BigInt(value); // eslint-disable-line no-undef
+const toArray = (typedArr: Iterable<number | bigint>) => Array.from(typedArr, Number);
 
 // Build CSR arrays from a dense row-major matrix, for testing the column scan.
-function denseToCsr(matrix) {
+function denseToCsr(matrix: number[][]) {
   const indptr = [0];
-  const indices = [];
-  const data = [];
+  const indices: number[] = [];
+  const data: number[] = [];
   matrix.forEach((rowValues) => {
     rowValues.forEach((value, col) => {
       if (value !== 0) {
@@ -36,26 +35,33 @@ const DENSE = Array.from({ length: NUM_ROWS }, (_, i) => Array.from(
 ));
 const CSR = denseToCsr(DENSE);
 
-function makeChunkReaders(csr, chunkSize, { Indices = Int32Array, Data = Float32Array } = {}) {
+type ExtractOptions = {
+  /** Store indices and data as 64-bit integers. */
+  isBigInt?: boolean;
+  prefetch?: number;
+};
+
+function makeChunkReaders(
+  csr: ReturnType<typeof denseToCsr>, chunkSize: number, { isBigInt = false }: ExtractOptions = {},
+) {
   // Chunks are padded to chunkSize with zeros, as zarr chunks are.
-  const padded = (arr, c) => {
+  const padded = (arr: number[], c: number) => {
     const slice = arr.slice(c * chunkSize, (c + 1) * chunkSize);
-    const chunk = new Array(chunkSize).fill(0);
+    const chunk: number[] = new Array(chunkSize).fill(0);
     slice.forEach((v, i) => { chunk[i] = v; });
     return chunk;
   };
-  const asTyped = (Ctor, values) => (
-    Ctor === BigInt64Array // eslint-disable-line no-undef
-      ? Ctor.from(values.map(toBigInt))
-      : Ctor.from(values)
-  );
   return {
-    getIndicesChunk: vi.fn(async c => asTyped(Indices, padded(csr.indices, c))),
-    getDataChunk: vi.fn(async c => asTyped(Data, padded(csr.data, c))),
+    getIndicesChunk: vi.fn(async (c: number) => (isBigInt
+      ? BigInt64Array.from(padded(csr.indices, c), BigInt)
+      : Int32Array.from(padded(csr.indices, c)))),
+    getDataChunk: vi.fn(async (c: number) => (isBigInt
+      ? BigInt64Array.from(padded(csr.data, c), BigInt)
+      : Float32Array.from(padded(csr.data, c)))),
   };
 }
 
-async function extract(colIndices, chunkSize, options = {}) {
+async function extract(colIndices: number[], chunkSize: number, options: ExtractOptions = {}) {
   const { getIndicesChunk, getDataChunk } = makeChunkReaders(CSR, chunkSize, options);
   const columns = await extractCsrColumns({
     indptr: CSR.indptr,
@@ -71,13 +77,13 @@ async function extract(colIndices, chunkSize, options = {}) {
   return { columns, getIndicesChunk, getDataChunk };
 }
 
-const expectedColumn = j => DENSE.map(rowValues => rowValues[j]);
+const expectedColumn = (j: number) => DENSE.map(rowValues => rowValues[j]);
 
 describe('loaders/utils', () => {
   describe('convertBigInt64ArrayToInt32Array', () => {
     it('check data equality', async () => {
       const data = [1n, 2n, 3n, 4n, 5n];
-      const bigIntArray = new BigInt64Array(data); // eslint-disable-line no-undef
+      const bigIntArray = new BigInt64Array(data);
       expect(new Int32Array(toArray(bigIntArray)))
         .toEqual(convertBigInt64ArrayToInt32Array(bigIntArray));
     });
@@ -92,7 +98,6 @@ describe('loaders/utils', () => {
   describe('bigInt64ToNumberArray', () => {
     it('keeps values above 2^31, unlike the int32 downcast', () => {
       const big = (2n ** 33n) + 5n;
-      // eslint-disable-next-line no-undef
       const converted = bigInt64ToNumberArray(new BigInt64Array([big, 5n, 0n]));
       expect(converted).toBeInstanceOf(Float64Array);
       expect(Array.from(converted)).toEqual([(2 ** 33) + 5, 5, 0]);
@@ -132,7 +137,7 @@ describe('loaders/utils', () => {
       const chunkSize = 2;
       const { columns, getIndicesChunk, getDataChunk } = await extract([14], chunkSize);
       expect(toArray(columns[0])).toEqual(expectedColumn(14));
-      const chunksWithHits = new Set();
+      const chunksWithHits = new Set<number>();
       CSR.indices.forEach((col, k) => {
         if (col === 14) {
           chunksWithHits.add(Math.floor(k / chunkSize));
@@ -157,10 +162,7 @@ describe('loaders/utils', () => {
     });
 
     it('accepts 64-bit integer indices and data', async () => {
-      const { columns } = await extract([1, 7], 6, {
-        Indices: BigInt64Array, // eslint-disable-line no-undef
-        Data: BigInt64Array, // eslint-disable-line no-undef
-      });
+      const { columns } = await extract([1, 7], 6, { isBigInt: true });
       expect(columns.map(toArray)).toEqual([1, 7].map(expectedColumn));
     });
   });

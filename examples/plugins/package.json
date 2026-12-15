@@ -27,6 +27,7 @@
     "lodash-es": "catalog:"
   },
   "devDependencies": {
+    "@vitessce/types": "workspace:*",
     "react": "catalog:",
     "@types/react": "catalog:",
     "@types/lodash-es": "catalog:"

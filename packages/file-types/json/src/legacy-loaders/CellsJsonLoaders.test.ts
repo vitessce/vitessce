@@ -1,13 +1,21 @@
-import { describe, it, expect } from 'vitest';
+import {
+  describe, it, expect, assert,
+} from 'vitest';
 import { LoaderResult } from '@vitessce/abstract';
+import type { LoaderParams } from '@vitessce/types';
 import CellsJsonAsObsEmbeddingLoader from './CellsJsonAsObsEmbedding.js';
 import CellsJsonAsObsLabelsLoader from './CellsJsonAsObsLabels.js';
 import CellsJsonAsObsSegmentationsLoader, { square } from './CellsJsonAsObsSegmentations.js';
 import JsonSource from '../JsonSource.js';
 
-const createLoader = (ClassDef, config, url) => {
+const createLoader = <Loader>(
+  ClassDef: new (source: JsonSource, params: LoaderParams) => Loader,
+  config: Omit<LoaderParams, 'type' | 'url'>,
+  url: string,
+) => {
   const configWithUrl = {
     ...config,
+    type: '',
     url,
   };
   const source = new JsonSource(configWithUrl);
@@ -32,10 +40,10 @@ describe('loaders/cells-json-loaders', () => {
       const result = await loader.load();
       expect(result).toBeInstanceOf(LoaderResult);
       const payload = result.data;
+      assert(payload);
       expect(Object.keys(payload)).toEqual(['obsIndex', 'obsEmbedding']);
       expect(payload.obsIndex).toEqual(['778']);
-      expect(Array.from(payload.obsEmbedding.data[0])).toEqual([1]);
-      expect(Array.from(payload.obsEmbedding.data[1])).toEqual([2]);
+      expect(payload.obsEmbedding.data).toEqual([new Float32Array([1]), new Float32Array([2])]);
     });
   });
   describe('CellsJsonAsObsLabelsLoader', () => {
@@ -62,6 +70,7 @@ describe('loaders/cells-json-loaders', () => {
       const result = await loader.load();
       expect(result).toBeInstanceOf(LoaderResult);
       const payload = result.data;
+      assert('obsSegmentations' in payload);
       expect(Object.keys(payload)).toEqual(['obsIndex', 'obsSegmentations', 'obsSegmentationsType']);
       expect(payload.obsIndex).toEqual(['778']);
       expect(payload.obsSegmentationsType).toEqual('polygon');

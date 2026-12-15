@@ -10,8 +10,10 @@ function base64Decode(encoded: string) {
 
 // This is intended to be used for unit testing purposes.
 // It goes along with scripts/directory-to-memory-store.mjs
-export function createStoreFromMapContents(mapContents: [string, string][]): AsyncReadable {
-  const map = new Map(mapContents);
+// mapContents holds [key, base64Value] pairs. The type is string[][]
+// so that the JSON fixtures can be passed directly.
+export function createStoreFromMapContents(mapContents: string[][]): AsyncReadable {
+  const map = new Map(mapContents.map(([key, value]): [string, string] => [key, value]));
   return {
     get: async (key: string) => {
       const encodedVal = map.get(key);

@@ -1,30 +1,25 @@
 import { LoaderResult, AbstractTwoStepLoader } from '@vitessce/abstract';
+import type { z, sampleEdgesAnndataSchema } from '@vitessce/schemas';
+import type AnnDataSource from '../AnnDataSource.js';
 
 /**
    * Loader for string arrays located in anndata.zarr stores.
    */
-export default class SampleEdgesAnndataLoader extends AbstractTwoStepLoader {
-  dataSource: any;
+export default class SampleEdgesAnndataLoader extends AbstractTwoStepLoader<AnnDataSource> {
+  declare options: z.infer<typeof sampleEdgesAnndataSchema>;
 
-  labels: any;
-
-  options: { path: any; };
+  labels: string[] | undefined;
 
   /**
      * Class method for loading observation string labels.
      * @returns A promise for the array.
      */
-  async loadLabels(): Promise<unknown> {
+  async loadLabels(): Promise<string[]> {
     const { path } = this.options;
-    if (this.labels) {
-      return this.labels;
-    }
     if (!this.labels) {
       // eslint-disable-next-line no-underscore-dangle
       this.labels = await this.dataSource._loadColumn(path);
-      return this.labels;
     }
-    this.labels = Promise.resolve(null);
     return this.labels;
   }
 

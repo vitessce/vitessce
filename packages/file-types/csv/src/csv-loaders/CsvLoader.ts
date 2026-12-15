@@ -1,17 +1,24 @@
 import { AbstractTwoStepLoader, LoaderResult } from '@vitessce/abstract';
-// Lets TypeScript name the inherited constructor parameter type in the declaration file.
-import type { LoaderParams } from '@vitessce/types';
+import type { DSVRowArray } from 'd3-dsv';
+import type CsvSource from '../CsvSource.js';
 
-export default class CsvLoader extends AbstractTwoStepLoader {
-  url: LoaderResultUrl | undefined;
+/**
+ * A loader of one data type from a CSV file.
+ * Subclasses convert the parsed rows in loadFromCache.
+ */
+export default abstract class CsvLoader<Options, Data> extends AbstractTwoStepLoader<CsvSource> {
+  /** The options of the file definition, validated by the file type's schema. */
+  declare options: Options;
 
-  dataSource: any;
+  cachedResult: Data | undefined;
 
-  async getSourceData() {
+  abstract loadFromCache(data: DSVRowArray): Data;
+
+  async getSourceData(): Promise<LoaderResult<DSVRowArray>> {
     return new LoaderResult(await this.dataSource.loadCsv(), this.url);
   }
 
-  async load() {
+  async load(): Promise<LoaderResult<Data>> {
     const { data, url } = await this.getSourceData();
     const result = this.loadFromCache(data);
     return new LoaderResult(

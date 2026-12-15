@@ -1,11 +1,13 @@
+import type { z, featureLabelsCsvSchema } from '@vitessce/schemas';
+import type { DSVRowArray } from 'd3-dsv';
 import CsvLoader from './CsvLoader.js';
 
-export default class FeatureLabelsCsvLoader extends CsvLoader {
-  options: { featureIndex: any; featureLabels: any; };
+type FeatureLabelsCsvData = { featureIndex: string[]; featureLabels: string[] };
 
-  cachedResult: any;
-
-  loadFromCache(data) {
+export default class FeatureLabelsCsvLoader extends CsvLoader<
+  z.infer<typeof featureLabelsCsvSchema>, FeatureLabelsCsvData
+> {
+  loadFromCache(data: DSVRowArray): FeatureLabelsCsvData {
     if (this.cachedResult) {
       return this.cachedResult;
     }

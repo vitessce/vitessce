@@ -6,36 +6,51 @@ import {
   coordinateTransformationsToMatrixForSpatialData,
 } from '@vitessce/spatial-utils';
 import { GLSL_COLORMAP_DEFAULT, math } from '@vitessce/gl';
+import type { z, obsSegmentationsSpatialdataSchema } from '@vitessce/schemas';
+import type SpatialDataShapesSource from '../SpatialDataShapesSource.js';
+import { getElementNgffMetadata } from '../utils.js';
 import {
   OLD_SHAPES_DEFAULT_AXES,
   OLD_SHAPES_DEFAULT_COORDINATE_TRANSFORMATIONS,
 } from './old-defaults.js';
 
-function getGeometryPath(path) {
+type ModelMatrix = ReturnType<typeof coordinateTransformationsToMatrixForSpatialData>;
+
+type PolygonShapes = {
+  data: number[][][];
+  // This is a ragged array, so the second dimension is not fixed
+  shape: [number, null];
+};
+
+type ObsSegmentationsSpatialData = {
+  obsIndex: string[] | null;
+  obsSegmentations: PolygonShapes;
+  obsSegmentationsType: 'polygon';
+};
+
+function getGeometryPath(path: string) {
   return `${path}/geometry`;
 }
 
 /**
    * Loader for embedding arrays located in anndata.zarr stores.
    */
-export default class SpatialDataObsSegmentationsLoader extends AbstractTwoStepLoader {
-  coordinationValues: any;
+export default class SpatialDataObsSegmentationsLoader
+  extends AbstractTwoStepLoader<SpatialDataShapesSource> {
+  declare options: z.infer<typeof obsSegmentationsSpatialdataSchema>;
 
-  locations: any;
+  locations: PolygonShapes | undefined;
 
-  dataSource: any;
+  modelMatrix: ModelMatrix | undefined;
 
-  modelMatrix: any;
-
-  options: { path: any; coordinateSystem?: 'global' | undefined; };
-
-  async loadModelMatrix() {
+  async loadModelMatrix(): Promise<ModelMatrix> {
     const { path, coordinateSystem = 'global' } = this.options;
     if (this.modelMatrix) {
       return this.modelMatrix;
     }
     // Load the transformations from the .zattrs for the shapes
     const zattrs = await this.dataSource.loadSpatialDataElementAttrs(path);
+    const ngffMetadata = getElementNgffMetadata(zattrs);
 
     // Convert the coordinate transformations to a modelMatrix.
     // For attrsVersion === "0.1", we can assume that there is always a
@@ -45,9 +60,9 @@ export default class SpatialDataObsSegmentationsLoader extends AbstractTwoStepLo
     // These should only not-be-present for very old objects
     // (zattrs.spatialdata_attrs.version == "0.1").
     const coordinateTransformations = (
-      zattrs?.coordinateTransformations ?? OLD_SHAPES_DEFAULT_COORDINATE_TRANSFORMATIONS
+      ngffMetadata.coordinateTransformations ?? OLD_SHAPES_DEFAULT_COORDINATE_TRANSFORMATIONS
     );
-    const axes = zattrs?.axes ?? OLD_SHAPES_DEFAULT_AXES;
+    const axes = ngffMetadata.axes ?? OLD_SHAPES_DEFAULT_AXES;
 
     this.modelMatrix = coordinateTransformationsToMatrixForSpatialData(
       { axes, coordinateTransformations },
@@ -60,43 +75,38 @@ export default class SpatialDataObsSegmentationsLoader extends AbstractTwoStepLo
      * Class method for loading embedding coordinates, such as those from UMAP or t-SNE.
      * @returns A promise for an array of columns.
      */
-  async loadPolygons(): Promise<unknown> {
+  async loadPolygons(): Promise<PolygonShapes> {
     const { path } = this.options;
 
     if (this.locations) {
       return this.locations;
     }
-    if (!this.locations) {
-      const modelMatrix = await this.loadModelMatrix();
-      const { data: polygons } = await this.dataSource.loadPolygonShapes(getGeometryPath(path));
+    const modelMatrix = await this.loadModelMatrix();
+    const { data: polygons } = await this.dataSource.loadPolygonShapes(getGeometryPath(path));
 
-      // Apply transformation matrix to the coordinates
-      const transformedCoords = polygons.map(polygon => polygon.map((coord) => {
-        const transformed = new math.Vector2(coord[0], coord[1])
-          .transformAsPoint(modelMatrix);
-        return [transformed[0], transformed[1]];
-      }));
+    // Apply transformation matrix to the coordinates
+    const transformedCoords = polygons.map(polygon => polygon.map((coord) => {
+      const transformed = new math.Vector2(coord[0], coord[1])
+        .transformAsPoint(modelMatrix);
+      return [transformed[0], transformed[1]];
+    }));
 
-      this.locations = {
-        // This is a ragged array, so the second dimension is not fixed
-        shape: [polygons.length, null],
-        data: transformedCoords,
-      };
+    this.locations = {
+      shape: [polygons.length, null],
+      data: transformedCoords,
+    };
 
-      return this.locations;
-    }
-    this.locations = Promise.resolve(null);
     return this.locations;
   }
 
-  async loadObsIndex() {
+  async loadObsIndex(): Promise<string[] | null> {
     const { tablePath, path } = this.options;
     if (tablePath) {
       return this.dataSource.loadObsIndex(tablePath);
     }
     const indexColumn = await this.dataSource.loadShapesIndex(path);
     if (indexColumn) {
-      const obsIds = Array.from(indexColumn).map(i => String(i));
+      const obsIds = Array.from(indexColumn, i => String(i));
       return obsIds;
     }
     // TODO: if still no index column
@@ -105,7 +115,7 @@ export default class SpatialDataObsSegmentationsLoader extends AbstractTwoStepLo
     return null;
   }
 
-  async load() {
+  async load(): Promise<LoaderResult<ObsSegmentationsSpatialData>> {
     const [obsIndex, obsSegmentations] = await Promise.all([
       this.loadObsIndex(),
       this.loadPolygons(),
@@ -149,7 +159,7 @@ export default class SpatialDataObsSegmentationsLoader extends AbstractTwoStepLo
     };
 
     return new LoaderResult(
-      { obsIndex, obsSegmentations, obsSegmentationsType: 'polygon' },
+      { obsIndex, obsSegmentations, obsSegmentationsType: 'polygon' as const },
       null,
       coordinationValues,
     );
