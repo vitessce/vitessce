@@ -13,9 +13,9 @@ import { useHelpTooltipStyles } from './styles.js';
  * https://github.com/vitessce/vitessce/pull/494#discussion_r395957914
  * The tooltip styles are global styles, rendered once by SetsManager
  * (see TooltipGlobalStyles), not once per tooltip.
- * @param {object} props Props are passed through to the <RcTooltip/> from the library.
+ * @param props Props are passed through to the <RcTooltip/> from the library.
  */
-export default function HelpTooltip(props) {
+export default function HelpTooltip(props: Record<string, unknown>) {
   const {
     title,
     content,

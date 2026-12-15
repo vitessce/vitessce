@@ -6,11 +6,11 @@ import { getSortedChannelOptions } from './channel-sort-utils.js';
 
 /**
  * Dropdown for selecting a channel.
- * @prop {function} handleChange Callback for each new selection.
- * @prop {array} channelOptions List of available selections, like ['DAPI', 'FITC', ...].
- * @prop {boolean} disabled Whether or not the component is disabled.
- * @prop {number} selectionIndex Current numeric index of a selection.
- * @prop {string} channelsSortOrder Either 'original' or 'alphabetical'.
+ * @prop handleChange Callback for each new selection.
+ * @prop channelOptions List of available selections, like ['DAPI', 'FITC', ...].
+ * @prop disabled Whether or not the component is disabled.
+ * @prop selectionIndex Current numeric index of a selection.
+ * @prop channelsSortOrder Either 'original' or 'alphabetical'.
  */
 export function ChannelSelectionDropdown({
   handleChange,
@@ -42,10 +42,10 @@ export function ChannelSelectionDropdown({
 
 /**
  * Checkbox for toggling on/off of a channel.
- * @prop {string} color Current color for this channel.
- * @prop {boolean} checked Whether or not this channel is "on".
- * @prop {boolean} disabled Whether or not the component is disabled.
- * @prop {function} toggle Callback for toggling on/off.
+ * @prop color Current color for this channel.
+ * @prop checked Whether or not this channel is "on".
+ * @prop disabled Whether or not the component is disabled.
+ * @prop toggle Callback for toggling on/off.
  */
 export function ChannelVisibilityCheckbox({
   color, checked, toggle, disabled,

@@ -25,9 +25,9 @@ function MuiSpan(props) {
 
 /**
  * Dropdown for options for a channel on the three dots button.
- * @prop {function} handlePropertyChange Callback for changing property (color, IQR of sliders).
- * @prop {function} handleChannelRemove Callback for channel removal.
- * @prop {function} handleIQRUpdate Callback for IQR slider update.
+ * @prop handlePropertyChange Callback for changing property (color, IQR of sliders).
+ * @prop handleChannelRemove Callback for channel removal.
+ * @prop handleIQRUpdate Callback for IQR slider update.
  */
 function ChannelOptions({ handlePropertyChange, handleChannelRemove, handleIQRUpdate }) {
   const [open, setOpen] = useState(false);

@@ -65,7 +65,6 @@ export default function FeatureList(props) {
         key => searchResults.includes(key),
       );
 
-
       const newSelection = enableMultiSelect ? (
         [...selectedHiddenKeys, ...selectedVisibleKeys]
           .filter(Boolean)

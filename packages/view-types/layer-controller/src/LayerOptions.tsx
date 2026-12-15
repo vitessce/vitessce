@@ -26,18 +26,18 @@ const DOMAIN_OPTIONS = ['Full', 'Min/Max'];
 
 /**
  * Wrapper for the dropdown that selects a colormap (None, viridis, magma, etc.).
- * @prop {Object} loader Loader object with metadata.
- * @prop {function} handleMultiPropertyChange Function to propgate multiple layer changes at once.
+ * @prop loader Loader object with metadata.
+ * @prop handleMultiPropertyChange Function to propgate multiple layer changes at once.
  * This prevents updates from overridding each other.
- * @prop {number} resolution Current 3D resolution.
- * @prop {boolean} disable3d Whether or not to enable 3D selection
- * @prop {function} setRasterLayerCallback Setter for callbacks that fire after raster/volume loads.
- * @prop {function} setAreAllChannelsLoading Setter for whether or not a given channel is loading.
- * @prop {Object} setViewState Setter for the current view state.
- * @prop {number} spatialHeight Height of the spatial component.
- * @prop {number} spatialWidth Width of the spatial component.
- * @prop {object} channels Channels object.
- * @prop {boolean} use3d Whether or not 3D is enabled for this layer.
+ * @prop resolution Current 3D resolution.
+ * @prop disable3d Whether or not to enable 3D selection
+ * @prop setRasterLayerCallback Setter for callbacks that fire after raster/volume loads.
+ * @prop setAreAllChannelsLoading Setter for whether or not a given channel is loading.
+ * @prop setViewState Setter for the current view state.
+ * @prop spatialHeight Height of the spatial component.
+ * @prop spatialWidth Width of the spatial component.
+ * @prop channels Channels object.
+ * @prop use3d Whether or not 3D is enabled for this layer.
  */
 function VolumeDropdown({
   loader: loaderWithMeta,
@@ -172,12 +172,11 @@ function VolumeDropdown({
   );
 }
 
-
 /**
  * Wrapper for the dropdown that selects a colormap (None, viridis, magma, etc.).
- * @prop {string} value Currently selected value for the colormap.
- * @prop {string} inputId Css id.
- * @prop {function} handleChange Callback for every change in colormap.
+ * @prop value Currently selected value for the colormap.
+ * @prop inputId Css id.
+ * @prop handleChange Callback for every change in colormap.
  */
 function ColormapSelect({ value, inputId, handleChange }) {
   const { classes } = useSelectStyles();
@@ -220,8 +219,8 @@ function TransparentColorCheckbox({ value, inputId, handleChange }) {
 
 /**
  * Wrapper for the slider that updates opacity.
- * @prop {string} value Currently selected value between 0 and 1.
- * @prop {function} handleChange Callback for every change in opacity.
+ * @prop value Currently selected value between 0 and 1.
+ * @prop handleChange Callback for every change in opacity.
  */
 function OpacitySlider({ value, inputId, handleChange }) {
   const { classes } = useChannelSliderStyles();
@@ -244,9 +243,9 @@ function OpacitySlider({ value, inputId, handleChange }) {
 
 /**
  * Wrapper for the dropdown that chooses the channel dropdown sort order.
- * @prop {string} value Currently selected value ('original' or 'alphabetical').
- * @prop {string} inputId Css id.
- * @prop {function} handleChange Callback for every change in sort order.
+ * @prop value Currently selected value ('original' or 'alphabetical').
+ * @prop inputId Css id.
+ * @prop handleChange Callback for every change in sort order.
  */
 function ChannelsSortOrderSelect({ value, inputId, handleChange }) {
   const { classes } = useSelectStyles();
@@ -270,9 +269,9 @@ function ChannelsSortOrderSelect({ value, inputId, handleChange }) {
 
 /**
  * Wrapper for the dropdown that chooses the domain type.
- * @prop {string} value Currently selected value (i.e 'Max/Min').
- * @prop {string} inputId Css id.
- * @prop {function} handleChange Callback for every change in domain.
+ * @prop value Currently selected value (i.e 'Max/Min').
+ * @prop inputId Css id.
+ * @prop handleChange Callback for every change in domain.
  */
 function SliderDomainSelector({ value, inputId, handleChange }) {
   const { classes } = useSelectStyles();
@@ -296,10 +295,10 @@ function SliderDomainSelector({ value, inputId, handleChange }) {
 
 /**
  * Wrapper for the slider that chooses global selections (z, t etc.).
- * @prop {string} field The dimension this selects for (z, t etc.).
- * @prop {number} value Currently selected index (1, 4, etc.).
- * @prop {function} handleChange Callback for every change in selection.
- * @prop {function} possibleValues All available values for the field.
+ * @prop field The dimension this selects for (z, t etc.).
+ * @prop value Currently selected index (1, 4, etc.).
+ * @prop handleChange Callback for every change in selection.
+ * @prop possibleValues All available values for the field.
  */
 function GlobalSelectionSlider({
   field,
@@ -339,10 +338,10 @@ function GlobalSelectionSlider({
 
 /**
  * Wrapper for each of the options to show its name and then its UI component.
- * @prop {string} name Display name for option.
- * @prop {number} opacity Current opacity value.
- * @prop {string} inputId An id for css.
- * @prop {object} children Components to be rendered next to the name (slider, dropdown etc.).
+ * @prop name Display name for option.
+ * @prop opacity Current opacity value.
+ * @prop inputId An id for css.
+ * @prop children Components to be rendered next to the name (slider, dropdown etc.).
  */
 function LayerOption({ name, inputId, children }) {
   return (
@@ -366,19 +365,19 @@ function LayerOption({ name, inputId, children }) {
 
 /**
  * Gloabl options for all channels (opacity, colormap, etc.).
- * @prop {string} colormap What colormap is currently selected (None, viridis etc.).
- * @prop {number} opacity Current opacity value.
- * @prop {function} handleColormapChange Callback for when colormap changes.
- * @prop {function} handleOpacityChange Callback for when opacity changes.
- * @prop {object} globalControlLabels All available options for global control (z and t).
- * @prop {function} handleGlobalChannelsSelectionChange Callback for global selection changes.
- * @prop {function} handleDomainChange Callback for domain type changes (full or min/max).
- * @prop {array} channels Current channel object for inferring the current global selection.
- * @prop {array} dimensions Currently available dimensions (channel, z, t etc.).
- * @prop {string} domainType One of Max/Min or Full (soon presets as well).
- * @prop {boolean} disableChannelsIfRgbDetected Whether or not we need colormap controllers if RGB.
- * @prop {string} channelsSortOrder Channel dropdown sort order ('original' or 'alphabetical').
- + @prop {function} handleChannelsSortOrderChange Callback for sort order changes.
+ * @prop colormap What colormap is currently selected (None, viridis etc.).
+ * @prop opacity Current opacity value.
+ * @prop handleColormapChange Callback for when colormap changes.
+ * @prop handleOpacityChange Callback for when opacity changes.
+ * @prop globalControlLabels All available options for global control (z and t).
+ * @prop handleGlobalChannelsSelectionChange Callback for global selection changes.
+ * @prop handleDomainChange Callback for domain type changes (full or min/max).
+ * @prop channels Current channel object for inferring the current global selection.
+ * @prop dimensions Currently available dimensions (channel, z, t etc.).
+ * @prop domainType One of Max/Min or Full (soon presets as well).
+ * @prop disableChannelsIfRgbDetected Whether or not we need colormap controllers if RGB.
+ * @prop channelsSortOrder Channel dropdown sort order ('original' or 'alphabetical').
+ + @prop handleChannelsSortOrderChange Callback for sort order changes.
  */
 function LayerOptions({
   colormap,

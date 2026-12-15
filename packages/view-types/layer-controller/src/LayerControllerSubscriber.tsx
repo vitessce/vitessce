@@ -308,21 +308,20 @@ const LayerControllerMemoized = React.memo(
 
 /**
  * A subscriber component for the spatial layer controller.
- * @param {object} props
- * @param {string} props.theme The current theme name.
- * @param {object} props.coordinationScopes The mapping from coordination types to coordination
+ * @param props.theme The current theme name.
+ * @param props.coordinationScopes The mapping from coordination types to coordination
  * scopes.
- * @param {function} props.removeGridComponent The callback function to pass to TitleInfo,
+ * @param props.removeGridComponent The callback function to pass to TitleInfo,
  * to call when the component has been removed from the grid.
- * @param {string} props.title The component title.
- * @param {Object} props.disable3d Which layers should have 3D disabled (from `raster.json` names).
- * @param {boolean} props.globalDisable3d Disable 3D for all layers. Overrides the `disable3d` prop.
- * @param {boolean} props.disableChannelsIfRgbDetected Disable channel controls if an
+ * @param props.title The component title.
+ * @param props.disable3d Which layers should have 3D disabled (from `raster.json` names).
+ * @param props.globalDisable3d Disable 3D for all layers. Overrides the `disable3d` prop.
+ * @param props.disableChannelsIfRgbDetected Disable channel controls if an
  * RGB image is detected i.e 3 channel 8 bit.
- * @param {boolean} props.enableLayerButtonsWithOneLayer If there is only one layer,
+ * @param props.enableLayerButtonsWithOneLayer If there is only one layer,
  * show the the layer add/remove buttons.
  */
-export function LayerControllerSubscriber(props) {
+export function LayerControllerSubscriber(props: { theme: string; coordinationScopes: Record<string, unknown>; removeGridComponent: ((...args: unknown[]) => unknown); title: string; disable3d: Record<string, unknown>; globalDisable3d: boolean; disableChannelsIfRgbDetected: boolean; enableLayerButtonsWithOneLayer: boolean; }) {
   const {
     coordinationScopes,
     closeButtonVisible,

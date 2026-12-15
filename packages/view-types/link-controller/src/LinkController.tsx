@@ -111,7 +111,6 @@ export default function LinkController(props) {
     { equalityFn: shallow },
   ), [viewConfigStoreApi, onConfigChange]);
 
-
   useEffect(() => {
     if (linkID !== null) {
       const ws = new WebSocket(websocketEndpoint, ['Authorization', authToken, linkID]);

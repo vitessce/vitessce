@@ -10,15 +10,14 @@ import Status from './Status.js';
  * A subscriber component for the status component,
  * which renders hovered cell/gene/molecule information
  * as well as schema validation and data loading errors.
- * @param {object} props
- * @param {string} props.theme The current theme name.
- * @param {object} props.coordinationScopes The mapping from coordination types to coordination
+ * @param props.theme The current theme name.
+ * @param props.coordinationScopes The mapping from coordination types to coordination
  * scopes.
- * @param {function} props.removeGridComponent The callback function to pass to TitleInfo,
+ * @param props.removeGridComponent The callback function to pass to TitleInfo,
  * to call when the component has been removed from the grid.
- * @param {string} props.title The component title.
+ * @param props.title The component title.
  */
-export function StatusSubscriber(props) {
+export function StatusSubscriber(props: { theme: string; coordinationScopes: Record<string, unknown>; removeGridComponent: ((...args: unknown[]) => unknown); title: string; }) {
   const {
     coordinationScopes: coordinationScopesRaw,
     closeButtonVisible,

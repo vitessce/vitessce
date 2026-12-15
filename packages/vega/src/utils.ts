@@ -35,13 +35,13 @@ export const VEGA_THEMES = {
 export const DATASET_NAME = 'table';
 
 /**
- * @param {object} tooltipText Map of tooltip row labels to values.
- * @param {(value: any) => string} sanitize Escapes a value for use in HTML
+ * @param tooltipText Map of tooltip row labels to values.
+ * @param sanitize Escapes a value for use in HTML
  * (vega-tooltip's `sanitize` option). Keys and values can come from data,
  * such as cell set names.
- * @returns {string} HTML string.
+ * @returns HTML string.
  */
-export function renderTooltipContents(tooltipText, sanitize) {
+export function renderTooltipContents(tooltipText: Record<string, unknown>, sanitize: (value: unknown) => string): string {
   const tableRows = Object.entries(tooltipText)
     .map(([key, value]) => (
       `<tr>

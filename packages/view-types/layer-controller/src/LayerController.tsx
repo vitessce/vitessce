@@ -28,7 +28,6 @@ import {
   useAccordionStyles,
 } from './styles.js';
 
-
 function TabPanel(props) {
   const {
     children, value, index, ...other
@@ -75,11 +74,11 @@ const buttonStyles = {
 
 /**
  * Controller for the various imaging options (color, opactiy, sliders etc.)
- * @prop {object} imageData Image config object, one of the `images` in the raster schema.
- * @prop {object} layerId Randomly generated id for the image layer that this controller handles.
- * @prop {function} handleLayerRemove Callback for handling the removal of a layer.
- * @prop {object} loader Loader object for the current imaging layer.
- * @prop {function} handleLayerChange Callback for handling the changing of layer properties.
+ * @prop imageData Image config object, one of the `images` in the raster schema.
+ * @prop layerId Randomly generated id for the image layer that this controller handles.
+ * @prop handleLayerRemove Callback for handling the removal of a layer.
+ * @prop loader Loader object for the current imaging layer.
+ * @prop handleLayerChange Callback for handling the changing of layer properties.
  */
 export default function LayerController(props) {
   const {

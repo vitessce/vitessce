@@ -11,11 +11,10 @@ export const CHANNELS_SORT_ORDER_OPTIONS = [
    * Get channel dropdown options in the requested display order.
    * The returned channelIndex always refers to the position in the
    * original channel list, so selections are unaffected by sorting.
-   * @param {string[]} channelNames The channel names, in original order.
-   * @param {string} channelsSortOrder Either 'original' or 'alphabetical'.
-   * @returns {{ channelName: string, channelIndex: number }[]}
+   * @param channelNames The channel names, in original order.
+   * @param channelsSortOrder Either 'original' or 'alphabetical'.
    */
-export function getSortedChannelOptions(channelNames, channelsSortOrder) {
+export function getSortedChannelOptions(channelNames: string[], channelsSortOrder: string): { channelName: string; channelIndex: number; }[] {
   if (!Array.isArray(channelNames)) return [];
   const options = channelNames
     .map((channelName, channelIndex) => ({ channelName, channelIndex }));

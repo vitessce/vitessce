@@ -4,7 +4,6 @@ import { render, screen } from '@testing-library/react';
 
 import Description from './Description.js';
 
-
 describe('Description.js', () => {
   describe('<Description />', () => {
     it('shows text', async () => {
