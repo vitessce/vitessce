@@ -280,6 +280,8 @@ function addComparativeFiles(dataset, baseUrl) {
       // pValueTransformation: 'minuslog10',
       pValueAdjusted: true,
       foldChangeTransformation: 'log2',
+      percentExpressing: 'pct_expressing',
+      meanExpression: 'mean_expression',
     },
     coordinationValues: {
       obsType: 'cell',
@@ -883,7 +885,9 @@ export function ComparativePageComponent() {
             <>
               <div className={clsx('view-row', 'view-row-tall')}>
                 <div className="view-row-left">
-                  <p>This view displays differential expression test results in tabular form. Click a row in the table to select the corresponding gene.</p>
+                  <p>This view displays differential expression test results in tabular form. Click a row in the table to select the corresponding gene.
+                    <br /><br /> By default, rows are filtered to those whose percent-expressing value is above 15.
+                  </p>
                 </div>
                 <div className="view-row-center">
                   <VolcanoPlotTable />

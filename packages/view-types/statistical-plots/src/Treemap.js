@@ -131,9 +131,12 @@ export default function Treemap(props) {
     leaf.append('title')
         .text((d) => {
           const cellCount = d.data?.[1];
-          const primaryPathString = JSON.stringify(d.data[0]);
-          const secondaryPathString = JSON.stringify(d.parent.data[0]);
-          return `${cellCount.toLocaleString()} ${plur(obsType, cellCount)} in ${primaryPathString} and ${secondaryPathString}`;
+          // One of the paths may be null when there is no sample set selection
+          // (e.g., for datasets without sampleSets).
+          const pathStrings = [d.data[0], d.parent.data[0]]
+            .filter(path => path !== null && path !== undefined)
+            .map(path => JSON.stringify(path));
+          return `${cellCount.toLocaleString()} ${plur(obsType, cellCount)} in ${pathStrings.join(' and ')}`;
         });
 
     const getLeafUid = uidGenerator('leaf');
