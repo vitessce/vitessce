@@ -1,5 +1,7 @@
 import { quadtree } from 'd3-quadtree';
+import type { Quadtree } from 'd3-quadtree';
 import { range } from 'lodash-es';
+import type { MatrixResult } from '@vitessce/types';
 
 /**
  * Create a d3-quadtree object for cells data points.
@@ -9,7 +11,10 @@ import { range } from 'lodash-es';
  * spatial/scatterplot coordinates [x, y].
  * @returns Quadtree instance.
  */
-export function createQuadTree(obsEmbedding, getCellCoords: ((...args: unknown[]) => unknown)): Record<string, unknown> {
+export function createQuadTree(
+  obsEmbedding: Pick<MatrixResult, 'shape'> | null | undefined,
+  getCellCoords: (obsI: number) => ArrayLike<number>,
+): Quadtree<number> | null {
   // Use the cellsEntries variable since it is already
   // an array, converted by Object.entries().
   // Only use cellsEntries in quadtree calculation if there is
@@ -19,7 +24,7 @@ export function createQuadTree(obsEmbedding, getCellCoords: ((...args: unknown[]
     // Abort if the cells data is not yet available.
     return null;
   }
-  const tree = quadtree()
+  const tree = quadtree<number>()
     .x(i => getCellCoords(i)[0])
     .y(i => getCellCoords(i)[1])
     .addAll(range(obsEmbedding.shape[1]));

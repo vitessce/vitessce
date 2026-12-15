@@ -23,6 +23,7 @@ import {
   useSetComponentViewInfo,
   useCoordinationScopes,
 } from '@vitessce/vit-s';
+import type { ViewProps } from '@vitessce/vit-s';
 import {
   getCellSetPolygons, mergeObsSets, setObsSelection, treeToColorIndicesArray,
   colorIndicesFromCodes,
@@ -33,8 +34,24 @@ import {
   getPointOpacity,
   EmptyMessage,
 } from '@vitessce/scatterplot';
+import type { DeckRef } from '@vitessce/scatterplot';
 import { ViewType, COMPONENT_COORDINATION_TYPES, ViewHelpMapping } from '@vitessce/constants-internal';
 import GatingScatterplotOptions from './GatingScatterplotOptions.js';
+
+type CellSetPolygon = ReturnType<typeof getCellSetPolygons>[number];
+
+/** The view state that the recenter button restores. */
+type OriginalViewState = { target: number[]; zoom: number | null };
+
+type GatingSubscriberProps = Omit<ViewProps, 'uuid'> & {
+  uuid: string;
+  title?: string;
+  closeButtonVisible?: boolean;
+  downloadButtonVisible?: boolean;
+  disableTooltip?: boolean;
+  helpText?: string;
+  averageFillDensity?: number;
+};
 
 /**
    * A subscriber component for the gating scatterplot.
@@ -48,7 +65,7 @@ import GatingScatterplotOptions from './GatingScatterplotOptions.js';
    * @param props.averageFillDensity Override the average fill density calculation
    * when using dynamic opacity mode.
    */
-export function GatingSubscriber(props: { uuid: number; theme: string; coordinationScopes: Record<string, unknown>; disableTooltip: boolean; removeGridComponent: ((...args: unknown[]) => unknown); averageFillDensity: number; }) {
+export function GatingSubscriber(props: GatingSubscriberProps) {
   const {
     uuid,
     coordinationScopes: coordinationScopesRaw,
@@ -104,7 +121,6 @@ export function GatingSubscriber(props: { uuid: number; theme: string; coordinat
     setEmbeddingTargetX: setTargetX,
     setEmbeddingTargetY: setTargetY,
     setEmbeddingTargetZ: setTargetZ,
-    setObsFilter: setCellFilter,
     setObsSetSelection: setCellSetSelection,
     setObsHighlight: setCellHighlight,
     setObsSetColor: setCellSetColor,
@@ -136,7 +152,7 @@ export function GatingSubscriber(props: { uuid: number; theme: string; coordinat
     COMPONENT_COORDINATION_TYPES[ViewType.GATING], coordinationScopes,
   );
 
-  const [width, height, deckRef] = useDeckCanvasSize();
+  const [width, height, deckRef] = useDeckCanvasSize<DeckRef>();
 
   const title = useMemo(() => {
     if (titleOverride) {
@@ -256,13 +272,13 @@ export function GatingSubscriber(props: { uuid: number; theme: string; coordinat
   const [isSelectionPending, setIsSelectionPending] = useState(false);
   const [dynamicCellOpacity, setDynamicCellOpacity] = useState(cellOpacityFixed);
 
-  const [originalViewState, setOriginalViewState] = useState(null);
+  const [originalViewState, setOriginalViewState] = useState<OriginalViewState | null>(null);
 
   const mergedCellSets = useMemo(() => mergeObsSets(
     cellSets, additionalCellSets,
   ), [cellSets, additionalCellSets]);
 
-  const setCellSelectionProp = useCallback((v) => {
+  const setCellSelectionProp = useCallback((v: string[]) => {
     setObsSelection(
       v, additionalCellSets, cellSetColor,
       setCellSetSelection, setAdditionalCellSets, setCellSetColor,
@@ -299,16 +315,23 @@ export function GatingSubscriber(props: { uuid: number; theme: string; coordinat
         theme,
       }))
     || treeToColorIndicesArray(
-      mergedCellSets, deferredCellSetSelection, deferredCellSetColor, obsIndex, theme,
+      mergedCellSets, deferredCellSetSelection, deferredCellSetColor, obsIndex ?? null, theme,
     )
   ), [mergedCellSets, deferredCellSetSelection, deferredCellSetColor, obsIndex, theme,
     obsSetsColumns]);
 
   // cellSetPolygonCache is an array of tuples like [(key0, val0), (key1, val1), ...],
   // where the keys are cellSetSelection arrays.
-  const [cellSetPolygonCache, setCellSetPolygonCache] = useState([]);
-  const cacheHas = (cache, key) => cache.findIndex(el => isEqual(el[0], key)) !== -1;
-  const cacheGet = (cache, key) => cache.find(el => isEqual(el[0], key))?.[1];
+  const [cellSetPolygonCache, setCellSetPolygonCache] = useState<
+    [string[][] | null, CellSetPolygon[]][]
+  >([]);
+  type PolygonCache = typeof cellSetPolygonCache;
+  const cacheHas = (cache: PolygonCache, key: string[][] | null) => (
+    cache.findIndex(el => isEqual(el[0], key)) !== -1
+  );
+  const cacheGet = (cache: PolygonCache, key: string[][] | null) => (
+    cache.find(el => isEqual(el[0], key))?.[1]
+  );
   const cellSetPolygons = useMemo(() => {
     if ((cellSetLabelsVisible || cellSetPolygonsVisible)
       && !cacheHas(cellSetPolygonCache, deferredCellSetSelection)
@@ -338,9 +361,11 @@ export function GatingSubscriber(props: { uuid: number; theme: string; coordinat
       const cellCount = obsXY.shape[1];
       const xE = extent(obsXY.data[0]);
       const yE = extent(obsXY.data[1]);
-      const xR = xE[1] - xE[0];
-      const yR = yE[1] - yE[0];
-      return [xR, yR, xE, yE, cellCount];
+      if (xE[0] !== undefined && yE[0] !== undefined) {
+        const xR = xE[1] - xE[0];
+        const yR = yE[1] - yE[0];
+        return [xR, yR, xE, yE, cellCount];
+      }
     }
     return [null, null, null, null, null];
   }, [obsXY]);
@@ -349,7 +374,8 @@ export function GatingSubscriber(props: { uuid: number; theme: string; coordinat
   // compute the cell radius scale based on the
   // extents of the cell coordinates on the x/y axes.
   useEffect(() => {
-    if (xRange && yRange) {
+    // Wait for the canvas size, which the initial view state depends on.
+    if (xRange && yRange && xExtent && yExtent && numCells !== null && width && height) {
       const pointSizeDevicePixels = getPointSizeDevicePixels(
         window.devicePixelRatio, zoom, xRange, yRange, width, height, numCells,
       );
@@ -386,7 +412,7 @@ export function GatingSubscriber(props: { uuid: number; theme: string; coordinat
   // With no set selection every observation counts as selected, matching the
   // behavior of the ID-keyed color map this replaced.
   const allCellsSelected = !(deferredCellSetSelection && mergedCellSets);
-  const getCellIsSelected = useCallback((object, { index }) => (
+  const getCellIsSelected = useCallback((object: unknown, { index }: { index: number }) => (
     (allCellsSelected || obsColorIndices.colorIndices[index] !== 0) ? 1.0 : 0.0
   ), [allCellsSelected, obsColorIndices]);
 
@@ -404,14 +430,15 @@ export function GatingSubscriber(props: { uuid: number; theme: string; coordinat
   });
 
   // Puts the mapping values in the cell info tooltip.
-  const getObsInfo = useCallback((obsId) => {
+  const getObsInfo = useCallback((obsId: string) => {
     const selectedTransformName = VALUE_TRANSFORM_OPTIONS.find(
       o => o.value === featureValueTransform,
     )?.name;
     const genePrefix = featureValueTransform ? `${selectedTransformName} ` : '';
     const obsIdx = obsIndex?.indexOf(obsId);
-    const obsInfo = { [`${capitalize(obsType)} ID`]: obsId };
-    if (gatingFeatureSelectionX && gatingFeatureSelectionY) {
+    const obsInfo: Record<string, string | number> = { [`${capitalize(obsType)} ID`]: obsId };
+    // The obs may be highlighted in another view before the gating features have loaded.
+    if (gatingFeatureSelectionX && gatingFeatureSelectionY && obsXY && obsIdx !== undefined) {
       obsInfo[genePrefix + gatingFeatureSelectionX] = obsXY.data[0][obsIdx];
       obsInfo[genePrefix + gatingFeatureSelectionY] = obsXY.data[1][obsIdx];
     }
@@ -420,7 +447,7 @@ export function GatingSubscriber(props: { uuid: number; theme: string; coordinat
     gatingFeatureSelectionX, gatingFeatureSelectionY, obsType,
   ]);
 
-  const setViewState = ({ zoom: newZoom, target }) => {
+  const setViewState = ({ zoom: newZoom, target }: { zoom: number; target: number[] }) => {
     setZoom(newZoom);
     setTargetX(target[0]);
     setTargetY(target[1]);
@@ -435,7 +462,6 @@ export function GatingSubscriber(props: { uuid: number; theme: string; coordinat
       downloadButtonVisible={downloadButtonVisible}
       removeGridComponent={removeGridComponent}
       urls={urls}
-      theme={theme}
       isReady={isReady && !isSelectionPending}
       helpText={helpText}
       errors={errors}
@@ -472,7 +498,7 @@ export function GatingSubscriber(props: { uuid: number; theme: string; coordinat
             gatingFeatureSelectionY={gatingFeatureSelectionY}
             setGatingFeatureSelectionY={setGatingFeatureSelectionY}
             gatingFeatureValueTransform={featureValueTransform}
-            setGatingFeatureValueTransform={(newValue) => {
+            setGatingFeatureValueTransform={(newValue: typeof featureValueTransform) => {
               setFeatureValueTransform(newValue);
               setTargetX(null);
               setTargetY(null);
@@ -480,7 +506,7 @@ export function GatingSubscriber(props: { uuid: number; theme: string; coordinat
             }}
             gatingFeatureValueTransformCoefficient={featureValueTransformCoefficient}
             setGatingFeatureValueTransformCoefficient={setFeatureValueTransformCoefficient}
-            geneSelectOptions={featureIndex}
+            geneSelectOptions={featureIndex ?? []}
             transformOptions={VALUE_TRANSFORM_OPTIONS}
           />
         </ScatterplotOptions>
@@ -497,7 +523,8 @@ export function GatingSubscriber(props: { uuid: number; theme: string; coordinat
         theme={theme}
         hideTools={!(gatingFeatureSelectionX && gatingFeatureSelectionY)}
         hideRecenter={!(gatingFeatureSelectionX && gatingFeatureSelectionY)}
-        viewState={{ zoom, target: [targetX, targetY, targetZ] }}
+        // Before the view state is initialized, the null values act as zeros.
+        viewState={{ zoom: zoom ?? 0, target: [targetX ?? 0, targetY ?? 0, targetZ ?? 0] }}
         setViewState={setViewState}
         originalViewState={originalViewState}
         obsEmbeddingIndex={obsIndex}
@@ -509,7 +536,6 @@ export function GatingSubscriber(props: { uuid: number; theme: string; coordinat
         cellSetLabelSize={cellSetLabelSize}
         cellSetLabelsVisible={cellSetLabelsVisible}
         cellSetPolygonsVisible={cellSetPolygonsVisible}
-        setCellFilter={setCellFilter}
         setCellSelection={setCellSelectionProp}
         setCellHighlight={setCellHighlight}
         cellRadius={cellRadius}
@@ -527,15 +553,15 @@ export function GatingSubscriber(props: { uuid: number; theme: string; coordinat
         embeddingPointsVisible
 
       />
-      {!disableTooltip && (
-      <ScatterplotTooltipSubscriber
-        parentUuid={uuid}
-        obsHighlight={cellHighlight}
-        width={width}
-        height={height}
-        getObsInfo={getObsInfo}
-      />
-      )}
+      {!disableTooltip && width && height ? (
+        <ScatterplotTooltipSubscriber
+          parentUuid={uuid}
+          obsHighlight={cellHighlight}
+          width={width}
+          height={height}
+          getObsInfo={getObsInfo}
+        />
+      ) : null}
     </TitleInfo>
   );
 }

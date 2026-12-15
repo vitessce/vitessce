@@ -21,7 +21,7 @@ const DEFAULT_THRESHOLD = 1;
 type LeveledContour = NonNullable<ContourLayerProps['contours']>[number] & { i?: number };
 type ContourPolygon = { vertices: number[][]; contour: LeveledContour };
 
-type CircleInfo = {
+export type CircleInfo = {
   center: number[];
   // The number of vertices of the circle polygon.
   steps: number;

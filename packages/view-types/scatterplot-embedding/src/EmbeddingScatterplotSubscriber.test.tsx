@@ -1,14 +1,20 @@
 import React from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 import { it, expect, vi } from 'vitest';
 import { render, act } from '@testing-library/react';
 import { Scatterplot } from '@vitessce/scatterplot';
+import type { MatrixResult } from '@vitessce/types';
 import { EmbeddingScatterplotSubscriber } from './EmbeddingScatterplotSubscriber.js';
 
 const state = vi.hoisted(() => ({
-  values: {}, setters: {}, index: [], embedding: null, sets: null,
+  values: {} as Record<string, unknown>,
+  setters: {} as Record<string, (value: unknown) => void>,
+  index: [] as string[],
+  embedding: null as MatrixResult | null,
+  sets: null as unknown,
 }));
 vi.mock('@vitessce/vit-s', () => ({
-  TitleInfo: ({ children }) => children,
+  TitleInfo: ({ children }: { children: ReactNode }) => children,
   useReady: () => true,
   useUrls: () => [],
   useDeckCanvasSize: () => [0, 0, null],
@@ -18,7 +24,7 @@ vi.mock('@vitessce/vit-s', () => ({
   useObsEmbeddingData: () => [{ obsIndex: state.index, obsEmbedding: state.embedding }, 'success', [], null],
   useObsSetsData: () => [{ obsSets: state.sets }, 'success', [], null],
   useAnnotationStoryData: () => [{}, 'success', [], null],
-  useAnnotationFrameCoordination: () => {},
+  useAnnotationFrameCoordination: vi.fn(),
   useAnnotationEditingForView: () => ({}),
   useFeatureSelection: () => [null, [], 'success', []],
   useObsFeatureMatrixIndices: () => [{ obsIndex: state.index }, 'success', [], null],
@@ -28,8 +34,8 @@ vi.mock('@vitessce/vit-s', () => ({
   useSampleEdgesData: () => [{}, 'success', [], null],
   useCoordination: () => [state.values, state.setters],
   useLoaders: () => ({}),
-  useSetComponentHover: () => () => {},
-  useSetComponentViewInfo: () => () => {},
+  useSetComponentHover: () => vi.fn(),
+  useSetComponentViewInfo: () => vi.fn(),
   useInitialCoordination: () => ({ embeddingZoom: 0, embeddingTargetX: 0, embeddingTargetY: 0 }),
   useExpandedFeatureLabelsMap: () => [null, 'success'],
   useViewMapping: () => [{}, {}, {}],
@@ -77,14 +83,29 @@ it('switches from feature value coloring to a lasso selection without showing th
   };
   state.setters = Object.fromEntries([
     'AdditionalObsSets', 'ObsSetSelection', 'ObsSetColor', 'ObsColorEncoding',
-  ].map(name => [`set${name}`, (value) => {
+  ].map(name => [`set${name}`, (value: unknown) => {
     state.values = { ...state.values, [name[0].toLowerCase() + name.slice(1)]: value };
   }]));
-  const props = { uuid: 'umap', theme: 'dark' };
+  const props: ComponentProps<typeof EmbeddingScatterplotSubscriber> = {
+    uuid: 'umap',
+    coordinationScopes: {},
+    coordinationScopesBy: {},
+    theme: 'dark',
+    removeGridComponent: null,
+    viewTypes: undefined,
+    fileTypes: undefined,
+    coordinationTypes: undefined,
+    stores: undefined,
+    areAnnotationsEditable: undefined,
+    helpViewTypes: undefined,
+  };
+  const MockScatterplot = vi.mocked(Scatterplot);
   const { rerender } = render(<EmbeddingScatterplotSubscriber {...props} />);
-  const initialColorIndices = Scatterplot.mock.lastCall[0].obsColorIndices;
-  const currentSelect = Scatterplot.mock.lastCall[0].setCellSelection;
-  Scatterplot.mockClear();
+  const initialPlot = MockScatterplot.mock.lastCall?.[0];
+  if (!initialPlot) throw new Error('Scatterplot was not rendered');
+  const initialColorIndices = initialPlot.obsColorIndices;
+  const currentSelect = initialPlot.setCellSelection;
+  MockScatterplot.mockClear();
 
   act(() => {
     // The same callback the selection layer calls after its hit test.
@@ -92,14 +113,14 @@ it('switches from feature value coloring to a lasso selection without showing th
     rerender(<EmbeddingScatterplotSubscriber {...props} />);
   });
 
-  const lastPlot = Scatterplot.mock.lastCall[0];
-  expect(lastPlot.cellColorEncoding).toEqual('cellSetSelection');
-  expect(lastPlot.obsColorIndices).not.toBe(initialColorIndices);
+  const lastPlot = MockScatterplot.mock.lastCall?.[0];
+  expect(lastPlot?.cellColorEncoding).toEqual('cellSetSelection');
+  expect(lastPlot?.obsColorIndices).not.toBe(initialColorIndices);
   // Set selection coloring is only shown together with the new colors. Showing
   // it with the previous colors would color every cell by the previous selection.
-  Scatterplot.mock.calls.forEach(([plot]) => {
+  MockScatterplot.mock.calls.forEach(([plot]) => {
     if (plot.cellColorEncoding === 'cellSetSelection') {
-      expect(plot.obsSetSelection).toEqual(state.values.obsSetSelection);
+      expect(plot.obsColorIndices).toBe(lastPlot?.obsColorIndices);
     }
   });
 });

@@ -1,16 +1,30 @@
 /* eslint-disable no-param-reassign */
-import React, { forwardRef } from 'react';
+import React from 'react';
+import type { RefObject } from 'react';
 import { forceSimulation } from 'd3-force';
+import type { SimulationNodeDatum } from 'd3-force';
+import type { Quadtree } from 'd3-quadtree';
 import { isEqual } from 'lodash-es';
+import type {
+  Accessor, AccessorContext, AccessorFunction, Color, Layer, LayersList, PickingInfo,
+} from '@deck.gl/core';
 import {
   deck, getSelectionLayer, ScaledExpressionExtension, SelectionExtension,
   ContourLayerWithText, AnnotationLayer,
 } from '@vitessce/gl';
+import type { CircleInfo, ScaledExpressionExtensionProps } from '@vitessce/gl';
 import { getDefaultColor } from '@vitessce/utils';
+import type { Theme } from '@vitessce/utils';
+import type { CoordinationValueOf } from '@vitessce/schemas';
+import type { MatrixResult } from '@vitessce/types';
 import { ViewType } from '@vitessce/constants-internal';
 import {
   AbstractSpatialOrScatterplot, createQuadTree, forceCollideRects, getOnHoverCallback,
 } from './shared-spatial-scatterplot/index.js';
+import type {
+  AbstractSpatialOrScatterplotProps, DeckRef, ForceCollideRects, ViewState,
+} from './shared-spatial-scatterplot/index.js';
+import { getContours } from './contours.js';
 
 const CELLS_LAYER_ID = 'scatterplot';
 const LABEL_FONT_FAMILY = "-apple-system, 'Helvetica Neue', Arial, sans-serif";
@@ -31,8 +45,63 @@ const POINT_LAYER_Z_INDEX = 0;
 // mixing color used by treeToCellColorsBySetNames in @vitessce/sets-utils.
 const UNCERTAINTY_MIXING_COLOR = 128;
 
+/** Positional set colors, as returned by treeToColorIndicesArray (@vitessce/sets-utils). */
+type ObsColorIndices = {
+  colorIndices: ArrayLike<number>;
+  colorProbs: ArrayLike<number> | null;
+  colors: number[][];
+};
+
+/** The binary data of the cells layer. */
+type CellsData = { src: { obsEmbedding: MatrixResult }; length: number };
+
+/**
+ * The arrays of each stratum, keyed by obsSet path, then by sampleSet path,
+ * as returned by stratifyArrays (@vitessce/sets-utils).
+ */
+type StratifiedData = Map<
+  string[] | null,
+  Map<string[] | null, Map<string, ArrayLike<number | undefined> | string[]>>
+>;
+
+/** The binary data of the contour layer of a stratum. */
+type ContourData = {
+  src: {
+    embeddingX: ArrayLike<number | undefined>;
+    embeddingY: ArrayLike<number | undefined>;
+    featureValues: ArrayLike<number | undefined> | undefined;
+  };
+  length: number;
+};
+
+type ContourStratum = {
+  obsSetKey: string[] | null;
+  sampleSetKey: string[] | null;
+  deckData: ContourData;
+};
+
+type SetColor = { path: string[]; color: number[] };
+
+type CellSetPolygon = {
+  name: string;
+  hull: number[][];
+  color: number[];
+  centroid: number[];
+};
+
+type LabelNode = SimulationNodeDatum & { x: number; y: number; label: string };
+
+type CellsLayerExtraProps = ScaledExpressionExtensionProps & {
+  // The accessor of the SelectionExtension.
+  getCellIsSelected?: Accessor<unknown, number>;
+};
+
 // Default getter function props.
-const makeDefaultGetCellColors = (cellColors, obsIndex, theme) => (object, { index }) => {
+const makeDefaultGetCellColors = (
+  cellColors: Map<string, number[]> | null | undefined,
+  obsIndex: string[] | null | undefined,
+  theme: Theme,
+): AccessorFunction<unknown, Color> => (object, { index }) => {
   const [r, g, b, a] = (cellColors && obsIndex && cellColors.get(obsIndex[index]))
     || getDefaultColor(theme);
   return [r, g, b, 255 * (a || 1)];
@@ -40,7 +109,10 @@ const makeDefaultGetCellColors = (cellColors, obsIndex, theme) => (object, { ind
 // Positional equivalent of makeDefaultGetCellColors, for callers that supply
 // obsColorIndices. Reads a typed array by index rather than hashing an
 // observation ID string on every point.
-const makeColorIndicesGetCellColors = (obsColorIndices, theme) => {
+const makeColorIndicesGetCellColors = (
+  obsColorIndices: ObsColorIndices,
+  theme: Theme,
+): AccessorFunction<unknown, Color> => {
   const { colorIndices, colorProbs, colors } = obsColorIndices;
   const defaultColor = getDefaultColor(theme);
   return (object, { index }) => {
@@ -61,30 +133,79 @@ const makeColorIndicesGetCellColors = (obsColorIndices, theme) => {
     return [color[0], color[1], color[2], 255];
   };
 };
-const makeDefaultGetObsCoords = obsEmbedding => i => ([
+const makeDefaultGetObsCoords = (obsEmbedding: MatrixResult) => (i: number) => ([
   obsEmbedding.data[0][i],
   obsEmbedding.data[1][i],
   0,
 ]);
-const makeFlippedGetObsCoords = obsEmbedding => i => ([
+const makeFlippedGetObsCoords = (obsEmbedding: MatrixResult) => (i: number) => ([
   obsEmbedding.data[0][i],
   -obsEmbedding.data[1][i],
   0,
 ]);
-const getPosition = (object, { index, data, target }) => {
-  target[0] = data.src.obsEmbedding.data[0][index];
-  target[1] = -data.src.obsEmbedding.data[1][index];
+// The accessors below fill the [x, y, z] target array that deck.gl pre-allocates,
+// and read the binary data object that is passed to the layer.
+const getPosition = (object: unknown, { index, data, target }: AccessorContext<unknown>) => {
+  const { obsEmbedding } = (data as CellsData).src;
+  target[0] = obsEmbedding.data[0][index];
+  target[1] = -obsEmbedding.data[1][index];
   target[2] = POINT_LAYER_Z_INDEX;
-  return target;
+  return target as [number, number, number];
 };
 
-const contourGetWeight = (object, { index, data }) => data.src.featureValues?.[index];
+const contourGetWeight = (object: unknown, { index, data }: AccessorContext<unknown>) => (
+  (data as ContourData).src.featureValues?.[index] ?? 0
+);
 
-const contourGetPosition = (object, { index, data, target }) => {
-  target[0] = data.src.embeddingX[index];
-  target[1] = -data.src.embeddingY[index];
+const contourGetPosition = (object: unknown, { index, data, target }: AccessorContext<unknown>) => {
+  const { embeddingX, embeddingY } = (data as ContourData).src;
+  target[0] = embeddingX[index] as number;
+  target[1] = -(embeddingY[index] as number);
   target[2] = 0;
-  return target;
+  return target as [number, number, number];
+};
+
+export type ScatterplotProps = AbstractSpatialOrScatterplotProps & {
+  theme: Theme;
+  obsEmbeddingIndex?: string[] | null;
+  obsEmbedding?: MatrixResult | null;
+  cellFilter?: string[] | null;
+  cellRadius?: number;
+  cellOpacity?: number;
+  cellColors?: Map<string, number[]> | null;
+  obsColorIndices?: ObsColorIndices | null;
+  getCellColor?: AccessorFunction<unknown, Color>;
+  getCellIsSelected?: Accessor<unknown, number>;
+  getExpressionValue?: Accessor<unknown, number>;
+  onCellClick?: (info: PickingInfo) => void;
+  geneExpressionColormap?: string | null;
+  geneExpressionColormapRange?: number[];
+  cellColorEncoding?: CoordinationValueOf<'obsColorEncoding'>;
+  cellSetPolygons?: CellSetPolygon[] | null;
+  cellSetPolygonsVisible?: boolean;
+  cellSetLabelsVisible?: boolean;
+  cellSetLabelSize: number;
+  setCellSelection: (obsIds: string[]) => void;
+  onSelectionBusy?: ((isBusy: boolean) => void) | null;
+  originalViewState?: { target: number[]; zoom: number | null } | null;
+  // Contours.
+  embeddingPointsVisible?: boolean;
+  embeddingContoursVisible?: boolean;
+  contoursFilled?: boolean;
+  stratifiedData?: StratifiedData | null;
+  contourThresholds?: number[] | null;
+  contourColorEncoding?: CoordinationValueOf<'contourColorEncoding'>;
+  contourColor?: number[] | null;
+  obsSetColor?: SetColor[] | null;
+  sampleSetColor?: SetColor[] | null;
+  circleInfo?: CircleInfo | null;
+  featureSelection?: string[] | null;
+  // Annotations.
+  annotationShapes?: CoordinationValueOf<'annotationShapes'>;
+  annotationOverlayVisible?: boolean;
+  annotationSemanticZoom?: boolean;
+  annotationTransitionDuration?: number;
+  annotationEditable?: boolean;
 };
 
 /**
@@ -117,26 +238,26 @@ const contourGetPosition = (object, { index, data, target }) => {
  * @param props.originalViewState A viewState object to pass to
  * setViewState upon clicking the recenter button.
  */
-class Scatterplot extends AbstractSpatialOrScatterplot {
-  annotationLayer: null;
+class Scatterplot extends AbstractSpatialOrScatterplot<ScatterplotProps> {
+  annotationLayer: Layer | null;
 
-  contourLayers: never[];
+  contourLayers: Layer[];
 
-  cellSetsLayers: never[];
+  cellSetsLayers: Layer[];
 
-  cellSetsLabelPrevZoom: null;
+  cellSetsLabelPrevZoom: number | null;
 
-  cellSetsForceSimulation: { (): void; initialize(v: any): void; iterations(...v: any[]): number | /* elided */ any; strength(...v: any[]): number | /* elided */ any; size(...v: any[]): () => any; };
+  cellSetsForceSimulation: ForceCollideRects<LabelNode>;
 
-  stratifiedData: null;
+  contourStrata: ContourStratum[];
 
-  cellsData: null;
+  cellsData: CellsData | null;
 
-  cellsLayer: null;
+  cellsLayer: Layer | null;
 
-  cellsQuadTree: null;
+  cellsQuadTree: Quadtree<number> | null;
 
-  constructor(props) {
+  constructor(props: ScatterplotProps) {
     super(props);
 
     // To avoid storing large arrays/objects
@@ -146,8 +267,8 @@ class Scatterplot extends AbstractSpatialOrScatterplot {
     this.cellsQuadTree = null;
     this.cellsLayer = null;
     this.cellsData = null;
-    this.stratifiedData = null;
-    this.cellSetsForceSimulation = forceCollideRects();
+    this.contourStrata = [];
+    this.cellSetsForceSimulation = forceCollideRects<LabelNode>();
     this.cellSetsLabelPrevZoom = null;
     this.cellSetsLayers = [];
     this.contourLayers = [];
@@ -156,7 +277,7 @@ class Scatterplot extends AbstractSpatialOrScatterplot {
     // Initialize data and layers.
     this.onUpdateCellsData();
     this.onUpdateCellsLayer();
-    this.onUpdateCellSetsLayers();
+    this.onUpdateCellSetsLayers(false);
     this.onUpdateStratifiedData();
     this.onUpdateContourLayers();
     this.onUpdateAnnotationLayer();
@@ -167,14 +288,13 @@ class Scatterplot extends AbstractSpatialOrScatterplot {
   // - Array of per-selected-obsSet layers (filter to obsSet members)
   // - Array of per-selected-sampleSet layers (filter to sampleSet members)
   // - Array of per-sampleSet, per-obsSet layers (filter to sampleSet and obsSet members)
-  createContourLayers() {
+  createContourLayers(contourThresholds: number[]) {
     const {
       theme,
       obsSetColor,
       sampleSetColor,
       contourColorEncoding,
-      contourThresholds,
-      contoursFilled,
+      contoursFilled = false,
       contourColor: contourColorProp,
       circleInfo,
       cellSetLabelsVisible,
@@ -182,83 +302,64 @@ class Scatterplot extends AbstractSpatialOrScatterplot {
       featureSelection,
     } = this.props;
 
-    const circlePointSet = new Set();
-    const [getWeight, aggregation] = Array.isArray(featureSelection) && featureSelection.length > 0
-      ? ([contourGetWeight, 'MEAN'])
-      : ([1, 'COUNT']);
+    const circlePointSet = new Set<number>();
+    const hasFeatureSelection = Array.isArray(featureSelection) && featureSelection.length > 0;
+    const getWeight = hasFeatureSelection ? contourGetWeight : 1;
+    const aggregation = hasFeatureSelection ? 'MEAN' : 'COUNT';
 
-    const layers = Array.from(this.stratifiedData.entries())
-      .flatMap(([obsSetKey, sampleSetMap]) => Array.from(sampleSetMap.entries())
-        .map(([sampleSetKey, arrs]) => {
-          const deckData = arrs.get('deckData');
+    const layers = this.contourStrata
+      .map(({ obsSetKey, sampleSetKey, deckData }) => {
+        // The thresholds are computed based on the entire dataset,
+        // as opposed to just the subsets for each layer.
+        // This way, the contours will be comparable among different layers.
 
-          // The thresholds are computed based on the entire dataset,
-          // as opposed to just the subsets for each layer.
-          // This way, the contours will be comparable among different layers.
-
-          // TODO: Also support a user-defined static color.
-          // Fall back to default color based on the current theme.
-          let contourColor = contourColorProp || getDefaultColor(theme);
-          if (contourColorEncoding === 'cellSetSelection') {
-            contourColor = (
-              obsSetColor?.find(d => isEqual(obsSetKey, d.path))?.color
+        // TODO: Also support a user-defined static color.
+        // Fall back to default color based on the current theme.
+        let contourColor: number[] = contourColorProp || getDefaultColor(theme);
+        if (contourColorEncoding === 'cellSetSelection') {
+          contourColor = (
+            obsSetColor?.find(d => isEqual(obsSetKey, d.path))?.color
               || contourColor
-            );
-          } else if (contourColorEncoding === 'sampleSetSelection') {
-            contourColor = (
-              sampleSetColor?.find(d => isEqual(sampleSetKey, d.path))?.color
+          );
+        } else if (contourColorEncoding === 'sampleSetSelection') {
+          contourColor = (
+            sampleSetColor?.find(d => isEqual(sampleSetKey, d.path))?.color
               || contourColor
-            );
-          }
-          const contours = contourThresholds.map((threshold, i) => ({
-            i,
-            threshold: (contoursFilled ? [threshold, threshold[i + 1] || Infinity] : threshold),
-            // TODO: should the opacity steps be uniform? Should align with human perception.
-            // TODO: support usage of static colors.
-            color: [
-              // r, g, b
-              ...contourColor,
-              // a
-              (contoursFilled
-                ? ((i + 0.5) / contourThresholds.length * 255)
-                : ((i + 1) / (contourThresholds.length)) * 255),
-            ],
-            strokeWidth: 2,
-            // We need to specify a greater z-index so that the contour layers
-            // will render on top of the point layer.
-            zIndex: POINT_LAYER_Z_INDEX + 1 + i,
-          }));
+          );
+        }
+        const contours = getContours(
+          contourThresholds, contoursFilled, contourColor, POINT_LAYER_Z_INDEX,
+        );
 
-          return new ContourLayerWithText({
-            id: `contour-${JSON.stringify(obsSetKey)}-${JSON.stringify(sampleSetKey)}`,
-            coordinateSystem: deck.COORDINATE_SYSTEM.CARTESIAN,
-            data: deckData,
-            getWeight,
-            getPosition: contourGetPosition,
-            obsSetPath: obsSetKey,
-            sampleSetPath: sampleSetKey,
-            contours,
-            aggregation,
-            // deck.gl v9.4 GPU aggregation fails to link its shader on some
-            // WebGL implementations (e.g., Firefox with desktop OpenGL drivers),
-            // in which case no contours are rendered.
-            gpuAggregation: false,
-            visible: true,
-            pickable: false,
-            autoHighlight: false,
-            filled: contoursFilled,
-            cellSize: 0.25,
-            zOffset: 0.005,
-            // Info for text/line rendering
-            circleInfo,
-            circlePointSet,
-            obsSetLabelsVisible: cellSetLabelsVisible,
-            obsSetLabelSize: cellSetLabelSize,
-            updateTriggers: {
-              getWeight: [getWeight],
-            },
-          });
-        }));
+        return new ContourLayerWithText({
+          id: `contour-${JSON.stringify(obsSetKey)}-${JSON.stringify(sampleSetKey)}`,
+          coordinateSystem: deck.COORDINATE_SYSTEM.CARTESIAN,
+          data: deckData,
+          getWeight,
+          getPosition: contourGetPosition,
+          obsSetPath: obsSetKey,
+          sampleSetPath: sampleSetKey,
+          contours,
+          aggregation,
+          // deck.gl v9.4 GPU aggregation fails to link its shader on some
+          // WebGL implementations (e.g., Firefox with desktop OpenGL drivers),
+          // in which case no contours are rendered.
+          gpuAggregation: false,
+          visible: true,
+          pickable: false,
+          autoHighlight: false,
+          cellSize: 0.25,
+          zOffset: 0.005,
+          // Info for text/line rendering
+          circleInfo,
+          circlePointSet,
+          obsSetLabelsVisible: cellSetLabelsVisible,
+          obsSetLabelSize: cellSetLabelSize,
+          updateTriggers: {
+            getWeight: [getWeight],
+          },
+        });
+      });
     return layers;
   }
 
@@ -305,7 +406,7 @@ class Scatterplot extends AbstractSpatialOrScatterplot {
       geneExpressionColormapRange = [0.0, 1.0],
       cellColorEncoding,
     } = this.props;
-    return new deck.ScatterplotLayer({
+    return new deck.ScatterplotLayer<unknown, CellsLayerExtraProps>({
       id: CELLS_LAYER_ID,
       // Note that the reference for the object passed to the data prop should not change,
       // otherwise DeckGL will need to do a full re-render every time .createCellsLayer is called,
@@ -317,7 +418,6 @@ class Scatterplot extends AbstractSpatialOrScatterplot {
       autoHighlight: true,
       filled: true,
       stroked: true,
-      backgroundColor: (theme === 'dark' ? [0, 0, 0] : [241, 241, 241]),
       getCellIsSelected,
       opacity: cellOpacity,
       radiusScale: cellRadius,
@@ -339,7 +439,7 @@ class Scatterplot extends AbstractSpatialOrScatterplot {
       colorScaleLo: geneExpressionColormapRange[0],
       colorScaleHi: geneExpressionColormapRange[1],
       isExpressionMode: (cellColorEncoding === 'geneSelection'),
-      colormap: geneExpressionColormap,
+      colormap: geneExpressionColormap ?? undefined,
       onClick: (info) => {
         if (onCellClick) {
           onCellClick(info);
@@ -365,10 +465,10 @@ class Scatterplot extends AbstractSpatialOrScatterplot {
       cellSetLabelSize,
     } = this.props;
 
-    const result = [];
+    const result: Layer[] = [];
 
     if (cellSetPolygonsVisible) {
-      result.push(new deck.PolygonLayer({
+      result.push(new deck.PolygonLayer<CellSetPolygon>({
         id: 'cell-sets-polygon-layer',
         data: cellSetPolygons,
         stroked: true,
@@ -376,14 +476,14 @@ class Scatterplot extends AbstractSpatialOrScatterplot {
         wireframe: true,
         lineWidthMaxPixels: 1,
         getPolygon: d => d.hull,
-        getLineColor: d => d.color,
+        getLineColor: d => [d.color[0], d.color[1], d.color[2]],
         getLineWidth: 1,
       }));
     }
 
-    if (cellSetLabelsVisible) {
+    if (cellSetLabelsVisible && cellSetPolygons) {
       const { zoom } = viewState;
-      const nodes = cellSetPolygons.map(p => ({
+      const nodes: LabelNode[] = cellSetPolygons.map(p => ({
         x: p.centroid[0],
         y: p.centroid[1],
         label: p.name,
@@ -391,16 +491,16 @@ class Scatterplot extends AbstractSpatialOrScatterplot {
 
       const collisionForce = this.cellSetsForceSimulation
         .size(d => ([
-          cellSetLabelSize * 1 / (2 ** zoom) * 4 * d?.label?.length,
+          cellSetLabelSize * 1 / (2 ** zoom) * 4 * d.label.length,
           cellSetLabelSize * 1 / (2 ** zoom) * 1.5,
         ]));
 
-      forceSimulation()
+      forceSimulation<LabelNode>()
         .nodes(nodes)
         .force('collision', collisionForce)
         .tick(NUM_FORCE_SIMULATION_TICKS);
 
-      result.push(new deck.TextLayer({
+      result.push(new deck.TextLayer<LabelNode>({
         id: 'cell-sets-text-layer',
         data: nodes,
         getPosition: d => ([d.x, d.y]),
@@ -426,6 +526,9 @@ class Scatterplot extends AbstractSpatialOrScatterplot {
       setCellSelection,
     } = this.props;
     const { tool } = this.state;
+    if (!obsEmbedding || !obsIndex) {
+      return null;
+    }
     const flipYTooltip = true;
     const getCellCoords = makeDefaultGetObsCoords(obsEmbedding);
     return getSelectionLayer(
@@ -451,7 +554,7 @@ class Scatterplot extends AbstractSpatialOrScatterplot {
     );
   }
 
-  getLayers() {
+  getLayers(): LayersList {
     const {
       cellsLayer,
       cellSetsLayers,
@@ -475,7 +578,7 @@ class Scatterplot extends AbstractSpatialOrScatterplot {
    * most renders never select.
    * @returns The d3-quadtree, or null without embedding data.
    */
-  getCellsQuadTree(): Record<string, unknown> | null {
+  getCellsQuadTree() {
     const { obsEmbedding } = this.props;
     if (!this.cellsQuadTree && obsEmbedding) {
       const getCellCoords = makeDefaultGetObsCoords(obsEmbedding);
@@ -522,42 +625,37 @@ class Scatterplot extends AbstractSpatialOrScatterplot {
     const { stratifiedData } = this.props;
     if (stratifiedData) {
       // Set up the data object { src, length } for each ContourLayer.
-      Array.from(stratifiedData.values())
-        .forEach(sampleSetMap => Array.from(sampleSetMap.values())
-          .forEach((arrs) => {
-            // Not ideal, but here we are mutating the nested Map (arrs)
-            // to add the 'deckData' object.
-            const embeddingX = arrs.get('obsEmbeddingX');
-            const embeddingY = arrs.get('obsEmbeddingY');
-            const featureValues = arrs.get('featureValue');
-            const obsIndex = arrs.get('obsIndex');
-
-            // We want to memoize / stabilize the object reference
-            // that we pass to ContourLayer.data to prevent extra re-renders.
-            arrs.set('deckData', {
-              src: {
-                embeddingX,
-                embeddingY,
-                featureValues,
-                obsIndex,
+      // We want to memoize / stabilize the object reference
+      // that we pass to ContourLayer.data to prevent extra re-renders.
+      this.contourStrata = Array.from(stratifiedData.entries())
+        .flatMap(([obsSetKey, sampleSetMap]) => Array.from(sampleSetMap.entries())
+          .map(([sampleSetKey, arrs]) => {
+            const embeddingX = arrs.get('obsEmbeddingX') as ArrayLike<number | undefined>;
+            const embeddingY = arrs.get('obsEmbeddingY') as ArrayLike<number | undefined>;
+            const featureValues = arrs.get('featureValue') as ArrayLike<number | undefined> | undefined;
+            const obsIndex = arrs.get('obsIndex') as string[];
+            return {
+              obsSetKey,
+              sampleSetKey,
+              deckData: {
+                src: { embeddingX, embeddingY, featureValues },
+                length: obsIndex.length,
               },
-              length: obsIndex.length,
-            });
+            };
           }));
-      this.stratifiedData = stratifiedData;
     }
   }
 
   onUpdateContourLayers() {
     const { stratifiedData, contourThresholds, embeddingContoursVisible } = this.props;
     if (embeddingContoursVisible && stratifiedData && contourThresholds) {
-      this.contourLayers = this.createContourLayers();
+      this.contourLayers = this.createContourLayers(contourThresholds);
     } else {
       this.contourLayers = [];
     }
   }
 
-  onUpdateCellSetsLayers(onlyViewStateChange) {
+  onUpdateCellSetsLayers(onlyViewStateChange: boolean) {
     const { viewState, cellSetLabelsVisible, embeddingContoursVisible } = this.props;
     if (embeddingContoursVisible) {
       // If rendering contours, we do not want to render text labels using this method,
@@ -612,49 +710,51 @@ class Scatterplot extends AbstractSpatialOrScatterplot {
    * TODO: can this be replaced by React.memo with custom arePropsEqual?
    * @param prevProps The previous props to diff against.
    */
-  componentDidUpdate(prevProps: Record<string, unknown>) {
+  componentDidUpdate(prevProps: ScatterplotProps) {
     this.viewInfoDidUpdate();
 
-    const shallowDiff = propName => (prevProps[propName] !== this.props[propName]);
+    const shallowDiff = (propName: keyof ScatterplotProps) => (
+      prevProps[propName] !== this.props[propName]
+    );
     let forceUpdate = false;
-    if (['obsEmbedding', 'obsEmbeddingIndex'].some(shallowDiff)) {
+    if ((['obsEmbedding', 'obsEmbeddingIndex'] as const).some(shallowDiff)) {
       // Cells data changed.
       this.onUpdateCellsData();
       forceUpdate = true;
     }
 
-    if (['stratifiedData'].some(shallowDiff)) {
+    if (shallowDiff('stratifiedData')) {
       // Cells data changed.
       this.onUpdateStratifiedData();
       forceUpdate = true;
     }
 
-    if ([
+    if (([
       'obsEmbeddingIndex', 'obsEmbedding', 'cellFilter', 'cellColors', 'obsColorIndices',
-      'cellRadius', 'cellOpacity', 'cellRadiusMode', 'geneExpressionColormap',
-      'geneExpressionColormapRange', 'geneSelection', 'cellColorEncoding',
+      'cellRadius', 'cellOpacity', 'geneExpressionColormap',
+      'geneExpressionColormapRange', 'cellColorEncoding',
       'getExpressionValue', 'embeddingPointsVisible',
-    ].some(shallowDiff)) {
+    ] as const).some(shallowDiff)) {
       // Cells layer props changed.
       this.onUpdateCellsLayer();
       forceUpdate = true;
     }
 
-    if ([
+    if (([
       'stratifiedData', 'contourColorEncoding', 'contoursFilled',
       'contourThresholds', 'embeddingContoursVisible',
       'cellSetLabelsVisible', 'cellSetLabelSize',
-    ].some(shallowDiff)) {
+    ] as const).some(shallowDiff)) {
       // Cells data changed.
       this.onUpdateContourLayers();
       forceUpdate = true;
     }
 
-    if ([
+    if (([
       'cellSetPolygons', 'cellSetPolygonsVisible',
       'cellSetLabelsVisible', 'cellSetLabelSize',
       'embeddingContoursVisible',
-    ].some(shallowDiff)) {
+    ] as const).some(shallowDiff)) {
       // Cell sets layer props changed.
       this.onUpdateCellSetsLayers(false);
       forceUpdate = true;
@@ -665,12 +765,12 @@ class Scatterplot extends AbstractSpatialOrScatterplot {
       forceUpdate = true;
     }
 
-    if ([
+    if (([
       'annotationShapes', 'annotationOverlayVisible',
       'annotationSemanticZoom', 'annotationTransitionDuration',
       'annotationEditable', 'annotationSelectedShapeUid',
       'annotationInProgressShape',
-    ].some(shallowDiff)) {
+    ] as const).some(shallowDiff)) {
       // Annotation info changed.
       this.onUpdateAnnotationLayer();
       forceUpdate = true;
@@ -684,7 +784,7 @@ class Scatterplot extends AbstractSpatialOrScatterplot {
   recenter() {
     const { originalViewState, setViewState } = this.props;
     if (Array.isArray(originalViewState?.target) && typeof originalViewState?.zoom === 'number') {
-      setViewState(originalViewState);
+      setViewState({ target: originalViewState.target, zoom: originalViewState.zoom });
     }
   }
 
@@ -693,16 +793,19 @@ class Scatterplot extends AbstractSpatialOrScatterplot {
 
 /**
  * Need this wrapper function here,
- * since we want to pass a forwardRef
+ * since we want to pass a ref
  * so that outer components can
  * access the grandchild DeckGL ref,
  * but we are using a class component.
  */
-const ScatterplotWrapper = forwardRef((props, deckRef) => (
-  <Scatterplot
-    {...props}
-    deckRef={deckRef}
-  />
-));
-ScatterplotWrapper.displayName = 'ScatterplotWrapper';
-export default ScatterplotWrapper;
+export default function ScatterplotWrapper(
+  props: Omit<ScatterplotProps, 'deckRef'> & { ref?: RefObject<DeckRef | null> },
+) {
+  const { ref, ...otherProps } = props;
+  return (
+    <Scatterplot
+      {...otherProps}
+      deckRef={ref}
+    />
+  );
+}

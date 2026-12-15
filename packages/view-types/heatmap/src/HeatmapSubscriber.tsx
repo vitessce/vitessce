@@ -18,13 +18,26 @@ import {
   useExpandedFeatureLabelsMap,
   useCoordinationScopes,
 } from '@vitessce/vit-s';
+import type { ViewProps } from '@vitessce/vit-s';
 import { pluralize as plur, capitalize, commaNumber, cleanFeatureId } from '@vitessce/utils';
 import { mergeObsSets, findLongestCommonPath, getCellColors } from '@vitessce/sets-utils';
 import { COMPONENT_COORDINATION_TYPES, ViewType, ViewHelpMapping } from '@vitessce/constants-internal';
 import { Legend } from '@vitessce/legend';
 import Heatmap from './Heatmap.js';
+import type { HeatmapColorEncoding, HeatmapDeckRef } from './Heatmap.js';
 import HeatmapTooltipSubscriber from './HeatmapTooltipSubscriber.js';
 import HeatmapOptions from './HeatmapOptions.js';
+
+export type HeatmapSubscriberProps = Omit<ViewProps, 'uuid'> & {
+  uuid: string;
+  title?: string;
+  closeButtonVisible?: boolean;
+  downloadButtonVisible?: boolean;
+  transpose?: boolean;
+  observationsLabelOverride?: string;
+  variablesLabelOverride?: string;
+  helpText?: string;
+};
 
 /**
  * @param props.uuid The unique identifier for this component.
@@ -36,7 +49,7 @@ import HeatmapOptions from './HeatmapOptions.js';
  * @param props.transpose Whether to
  * render as cell-by-gene or gene-by-cell.
  */
-export function HeatmapSubscriber(props: { uuid: number; coordinationScopes: Record<string, unknown>; removeGridComponent: ((...args: unknown[]) => unknown); title: string; transpose: boolean; }) {
+export function HeatmapSubscriber(props: HeatmapSubscriberProps) {
   const {
     uuid,
     coordinationScopes: coordinationScopesRaw,
@@ -104,9 +117,11 @@ export function HeatmapSubscriber(props: { uuid: number; coordinationScopes: Rec
   // We need to know whether the user is currently hovering over the expression part
   // of the heatmap vs. the color bar part, which will affect whether we call
   // setObsColorEncoding with 'geneSelection' or 'cellSetSelection' upon a click.
-  const [hoveredColorEncoding, setHoveredColorEncoding] = useState('geneSelection');
+  const [
+    hoveredColorEncoding, setHoveredColorEncoding,
+  ] = useState<HeatmapColorEncoding>('geneSelection');
 
-  const [width, height, deckRef] = useDeckCanvasSize();
+  const [width, height, deckRef] = useDeckCanvasSize<HeatmapDeckRef>();
 
   // Get data from loaders using the data hooks.
   const [
@@ -175,7 +190,7 @@ export function HeatmapSubscriber(props: { uuid: number; coordinationScopes: Rec
     cellSets: mergedCellSets,
     cellSetSelection,
     cellSetColor,
-    obsIndex,
+    obsIndex: obsIndex ?? null,
     theme,
   }), [mergedCellSets, theme,
     cellSetColor, cellSetSelection, obsIndex]);
@@ -187,7 +202,7 @@ export function HeatmapSubscriber(props: { uuid: number; coordinationScopes: Rec
 
   const getObsMembership = useGetObsMembership(obsSetsMembership);
 
-  const getFeatureInfo = useCallback((featureId) => {
+  const getFeatureInfo = useCallback((featureId: string) => {
     if (featureId) {
       const featureLabel = (
         featureLabelsMap?.get(featureId)
@@ -211,13 +226,13 @@ export function HeatmapSubscriber(props: { uuid: number; coordinationScopes: Rec
     if (hoveredColorEncoding === 'geneSelection' && geneHighlight) {
       setGeneSelection([geneHighlight]);
       setCellColorEncoding('geneSelection');
-    } else if (hoveredColorEncoding === 'cellSelection' && cellSetSelection) {
+    } else if (hoveredColorEncoding === 'cellSetSelection' && cellSetSelection) {
       const selectionFullPath = getObsMembership(cellHighlight);
-      if (selectionFullPath?.length > 0) {
+      if (selectionFullPath.length > 0) {
         const selectionToHighlight = findLongestCommonPath(selectionFullPath, cellSetSelection);
         if (selectionToHighlight) {
           setCellSetSelection([selectionToHighlight]);
-          setCellColorEncoding('cellSelection');
+          setCellColorEncoding('cellSetSelection');
         }
       }
     }
@@ -236,7 +251,6 @@ export function HeatmapSubscriber(props: { uuid: number; coordinationScopes: Rec
       info={`${commaNumber(cellsCount)} ${plur(observationsLabel, cellsCount)} × ${commaNumber(genesCount)} ${plur(variablesLabel, genesCount)},
              with ${commaNumber(selectedCount)} ${plur(observationsLabel, selectedCount)} selected`}
       urls={urls}
-      theme={theme}
       closeButtonVisible={closeButtonVisible}
       downloadButtonVisible={downloadButtonVisible}
       removeGridComponent={removeGridComponent}
@@ -265,7 +279,6 @@ export function HeatmapSubscriber(props: { uuid: number; coordinationScopes: Rec
           setTargetY(target[1]);
         }}
         colormapRange={geneExpressionColormapRange}
-        setColormapRange={setGeneExpressionColormapRange}
         height={height}
         width={width}
         theme={theme}
@@ -293,20 +306,20 @@ export function HeatmapSubscriber(props: { uuid: number; coordinationScopes: Rec
         onHeatmapClick={onHeatmapClick}
         setColorEncoding={setHoveredColorEncoding}
       />
-      {tooltipsVisible && (
-      <HeatmapTooltipSubscriber
-        parentUuid={uuid}
-        width={width}
-        height={height}
-        transpose={transpose}
-        getObsInfo={getObsInfo}
-        getFeatureInfo={getFeatureInfo}
-        obsHighlight={cellHighlight}
-        featureHighlight={geneHighlight}
-        featureType={featureType}
-        featureLabelsMap={featureLabelsMap}
-      />
-      )}
+      {tooltipsVisible && width && height ? (
+        <HeatmapTooltipSubscriber
+          parentUuid={uuid}
+          width={width}
+          height={height}
+          transpose={transpose}
+          getObsInfo={getObsInfo}
+          getFeatureInfo={getFeatureInfo}
+          obsHighlight={cellHighlight}
+          featureHighlight={geneHighlight}
+          featureType={featureType}
+          featureLabelsMap={featureLabelsMap}
+        />
+      ) : null}
       <Legend
         visible
         theme={theme}

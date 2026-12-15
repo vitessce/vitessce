@@ -77,6 +77,13 @@ export default class HeatmapBitmapLayer<ExtraPropsT extends object = object>
 
   declare state: BitmapLayer['state'] & { heatmapTexture?: HeatmapTexture | null };
 
+  // The image is a heatmap image, which the BitmapLayer image prop type does not include.
+  constructor(...propObjects: Partial<ExtraPropsT & HeatmapBitmapLayerProps>[]) {
+    super(...propObjects as ConstructorParameters<typeof BitmapLayer<
+      ExtraPropsT & Required<_HeatmapBitmapLayerProps>
+    >>);
+  }
+
   /**
    * Need to override to provide custom shaders.
    * Skip BitmapLayer.getShaders, which would add its own shaders and modules.

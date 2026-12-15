@@ -96,11 +96,11 @@ export function createDefaultUpdateCellsSelection(componentName: string) {
 }
 
 export function createDefaultUpdateCellsHover(componentName: string) {
-  return (hoverInfo: { cellId: string }) => log.warn(`${componentName} updateCellsHover: ${hoverInfo.cellId}`);
+  return (cellId: string | null) => log.warn(`${componentName} updateCellsHover: ${cellId}`);
 }
 
 export function createDefaultUpdateGenesHover(componentName: string) {
-  return (hoverInfo: { geneId: string }) => log.warn(`${componentName} updateGenesHover: ${hoverInfo.geneId}`);
+  return (geneId: string | null) => log.warn(`${componentName} updateGenesHover: ${geneId}`);
 }
 
 export function createDefaultUpdateTracksHover(componentName: string) {
@@ -119,8 +119,8 @@ export function createDefaultClearPleaseWait() {
 
 /**
  * Copy a typed array into a new array buffer.
- * @param {Uint8Array} arr The typed array to be copied.
- * @returns {Uint8Array} The copied array.
+ * @param arr The typed array to be copied.
+ * @returns The copied array.
  */
 export function copyUint8Array(arr: Uint8Array) {
   const newBuffer = new ArrayBuffer(arr.buffer.byteLength);

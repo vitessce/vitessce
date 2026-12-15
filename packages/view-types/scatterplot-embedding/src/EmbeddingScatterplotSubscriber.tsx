@@ -30,6 +30,7 @@ import {
   useExpandedFeatureLabelsMap,
   useViewMapping,
 } from '@vitessce/vit-s';
+import type { ViewProps } from '@vitessce/vit-s';
 import {
   setObsSelection, mergeObsSets, getCellSetPolygons, treeToColorIndicesArray,
   colorIndicesFromCodes, getObsIndexMap, stratifyArrays,
@@ -38,12 +39,14 @@ import {
   pluralize as plur, commaNumber, aggregateFeatureArrays, getAnnotationFrameCoordinationValues,
   resolveFeatureAggregationStrategy,
 } from '@vitessce/utils';
+import type { FeatureArray } from '@vitessce/utils';
 import {
   Scatterplot, ScatterplotTooltipSubscriber, ScatterplotOptions,
   getPointSizeDevicePixels,
   getPointOpacity,
   useAnnotationFrameTransition,
 } from '@vitessce/scatterplot';
+import type { DeckRef } from '@vitessce/scatterplot';
 import { Legend } from '@vitessce/legend';
 import {
   ViewType, CoordinationType, COMPONENT_COORDINATION_TYPES, ViewHelpMapping,
@@ -51,6 +54,24 @@ import {
 import { DEFAULT_CONTOUR_PERCENTILES } from './constants.js';
 
 const DEFAULT_FEATURE_AGGREGATION_STRATEGY = 'first';
+
+type CellSetPolygon = ReturnType<typeof getCellSetPolygons>[number];
+
+/** The view state that the recenter button restores. */
+type OriginalViewState = { target: number[]; zoom: number | null };
+
+export type EmbeddingScatterplotSubscriberProps = Omit<ViewProps, 'uuid'> & {
+  uuid: string;
+  viewUid?: string;
+  title?: string;
+  closeButtonVisible?: boolean;
+  downloadButtonVisible?: boolean;
+  observationsLabelOverride?: string;
+  helpText?: string;
+  averageFillDensity?: number;
+  sampleSetSelection?: string[][] | null;
+  circleScaleFactor?: number;
+};
 
 /**
  * A subscriber component for the scatterplot.
@@ -66,7 +87,7 @@ const DEFAULT_FEATURE_AGGREGATION_STRATEGY = 'first';
  * @param props.averageFillDensity Override the average fill density calculation
  * when using dynamic opacity mode.
  */
-export function EmbeddingScatterplotSubscriber(props: { uuid: number; viewUid: string; theme: string; removeGridComponent: ((...args: unknown[]) => unknown); title: string; averageFillDensity: number; }) {
+export function EmbeddingScatterplotSubscriber(props: EmbeddingScatterplotSubscriberProps) {
   const {
     uuid,
     viewUid: viewUidFromProps,
@@ -213,7 +234,7 @@ export function EmbeddingScatterplotSubscriber(props: { uuid: number; viewUid: s
     featureAggregationStrategy, geneSelection,
   ) ?? DEFAULT_FEATURE_AGGREGATION_STRATEGY;
 
-  const [width, height, deckRef] = useDeckCanvasSize();
+  const [width, height, deckRef] = useDeckCanvasSize<DeckRef>();
 
   const title = titleOverride || `Scatterplot (${mapping})`;
 
@@ -330,13 +351,13 @@ export function EmbeddingScatterplotSubscriber(props: { uuid: number; viewUid: s
   const [isSelectionPending, setIsSelectionPending] = useState(false);
   const [dynamicCellOpacity, setDynamicCellOpacity] = useState(cellOpacityFixed);
 
-  const [originalViewState, setOriginalViewState] = useState(null);
+  const [originalViewState, setOriginalViewState] = useState<OriginalViewState | null>(null);
 
   const mergedCellSets = useMemo(() => mergeObsSets(
     cellSets, additionalCellSets,
   ), [cellSets, additionalCellSets]);
 
-  const setCellSelectionProp = useCallback((v) => {
+  const setCellSelectionProp = useCallback((v: string[]) => {
     setObsSelection(
       v, additionalCellSets, cellSetColor,
       setCellSetSelection, setAdditionalCellSets, setCellSetColor,
@@ -377,16 +398,23 @@ export function EmbeddingScatterplotSubscriber(props: { uuid: number; viewUid: s
       }))
     || treeToColorIndicesArray(
       mergedCellSets, deferredCellSetSelection, deferredCellSetColor,
-      obsEmbeddingIndex, theme,
+      obsEmbeddingIndex ?? null, theme,
     )
   ), [mergedCellSets, deferredCellSetSelection, deferredCellSetColor,
     obsEmbeddingIndex, theme, obsSetsColumns]);
 
   // cellSetPolygonCache is an array of tuples like [(key0, val0), (key1, val1), ...],
   // where the keys are cellSetSelection arrays.
-  const [cellSetPolygonCache, setCellSetPolygonCache] = useState([]);
-  const cacheHas = (cache, key) => cache.findIndex(el => isEqual(el[0], key)) !== -1;
-  const cacheGet = (cache, key) => cache.find(el => isEqual(el[0], key))?.[1];
+  const [cellSetPolygonCache, setCellSetPolygonCache] = useState<
+    [string[][] | null, CellSetPolygon[]][]
+  >([]);
+  type PolygonCache = typeof cellSetPolygonCache;
+  const cacheHas = (cache: PolygonCache, key: string[][] | null) => (
+    cache.findIndex(el => isEqual(el[0], key)) !== -1
+  );
+  const cacheGet = (cache: PolygonCache, key: string[][] | null) => (
+    cache.find(el => isEqual(el[0], key))?.[1]
+  );
   const cellSetPolygons = useMemo(() => {
     if ((cellSetLabelsVisible || cellSetPolygonsVisible)
       && !cacheHas(cellSetPolygonCache, deferredCellSetSelection)
@@ -417,9 +445,11 @@ export function EmbeddingScatterplotSubscriber(props: { uuid: number; viewUid: s
       const cellCount = obsEmbedding.shape[1];
       const xE = extent(obsEmbedding.data[0]);
       const yE = extent(obsEmbedding.data[1]);
-      const xR = xE[1] - xE[0];
-      const yR = yE[1] - yE[0];
-      return [xR, yR, xE, yE, cellCount];
+      if (xE[0] !== undefined && yE[0] !== undefined) {
+        const xR = xE[1] - xE[0];
+        const yR = yE[1] - yE[0];
+        return [xR, yR, xE, yE, cellCount];
+      }
     }
     return [null, null, null, null, null];
   }, [obsEmbedding]);
@@ -428,7 +458,7 @@ export function EmbeddingScatterplotSubscriber(props: { uuid: number; viewUid: s
   // compute the cell radius scale based on the
   // extents of the cell coordinates on the x/y axes.
   useEffect(() => {
-    if (xRange && yRange && width && height) {
+    if (xRange && yRange && xExtent && yExtent && numCells !== null && width && height) {
       const pointSizeDevicePixels = getPointSizeDevicePixels(
         window.devicePixelRatio, zoom, xRange, yRange, width, height, numCells,
       );
@@ -473,7 +503,7 @@ export function EmbeddingScatterplotSubscriber(props: { uuid: number; viewUid: s
   // behavior of the ID-keyed color map this replaced. Uses the deferred selection
   // so that it stays consistent with obsColorIndices within each commit.
   const allCellsSelected = !(deferredCellSetSelection && mergedCellSets);
-  const getCellIsSelected = useCallback((object, { index }) => (
+  const getCellIsSelected = useCallback((object: unknown, { index }: { index: number }) => (
     (allCellsSelected || obsColorIndices.colorIndices[index] !== 0) ? 1.0 : 0.0
   ), [allCellsSelected, obsColorIndices]);
 
@@ -483,7 +513,10 @@ export function EmbeddingScatterplotSubscriber(props: { uuid: number; viewUid: s
   // Compute aggregated expression data if featureAggregationStrategyToUse is not null
   // and we have multiple features to aggregate.
   const aggregatedExpressionData = useMemo(() => {
-    if (featureAggregationStrategyToUse != null && expressionData && expressionData.length > 1) {
+    if (
+      featureAggregationStrategyToUse != null && expressionData && expressionData.length > 1
+      && expressionData.every((arr): arr is FeatureArray => arr != null)
+    ) {
       const aggregated = aggregateFeatureArrays(expressionData, featureAggregationStrategyToUse);
       // Return as array with single element to match expressionData structure
       return [aggregated];
@@ -519,8 +552,11 @@ export function EmbeddingScatterplotSubscriber(props: { uuid: number; viewUid: s
   // (not per-cellSet or per-sampleSet).
   const contourThresholds = useMemo(() => {
     if (sortedWeights) {
+      // quantileSorted only reads the values and length of the array,
+      // but @types/d3-array requires an Array rather than a typed array.
+      const weights = sortedWeights as ArrayLike<number> as number[];
       const thresholds = (contourPercentiles || DEFAULT_CONTOUR_PERCENTILES)
-        .map(p => quantileSorted(sortedWeights, p))
+        .map(p => quantileSorted(weights, p) ?? 1.0)
         .map(t => Math.max(t, 1.0));
       return thresholds;
     }
@@ -538,8 +574,9 @@ export function EmbeddingScatterplotSubscriber(props: { uuid: number; viewUid: s
       originalViewState.target[0],
       originalViewState.target[1],
     ];
-    const scaleFactor = (2 ** originalViewState.zoom);
-    if (!(typeof scaleFactor === 'number' && typeof center[0] === 'number' && typeof center[1] === 'number') || Number.isNaN(scaleFactor)) {
+    const { zoom: originalZoom } = originalViewState;
+    if (typeof originalZoom !== 'number' || Number.isNaN(2 ** originalZoom)
+      || typeof center[0] !== 'number' || typeof center[1] !== 'number') {
       return null;
     }
     const size = Math.max(xRange, yRange);
@@ -547,7 +584,7 @@ export function EmbeddingScatterplotSubscriber(props: { uuid: number; viewUid: s
     // scaling the radius by the arbitrary 0.8?
     const radius = ((size * Math.sqrt(2)) / 2) * circleScaleFactor;
     const numPoints = 96;
-    const options = { steps: numPoints, units: 'degrees' };
+    const options = { steps: numPoints, units: 'degrees' as const };
     const circlePolygon = circle(center, radius, options);
     return {
       center,
@@ -574,13 +611,14 @@ export function EmbeddingScatterplotSubscriber(props: { uuid: number; viewUid: s
       const matrixIndexMap = getObsIndexMap(matrixObsIndex);
       const toMatrixIndex = obsEmbeddingIndex.map(key => matrixIndexMap.get(key));
 
-      const newEmbeddingIndex = new Array(obsEmbeddingIndex.length);
-      const newEmbeddingData = [
-        new obsEmbedding.data[0].constructor(obsEmbedding.data[0].length),
-        new obsEmbedding.data[1].constructor(obsEmbedding.data[1].length),
-      ];
+      const newEmbeddingIndex = new Array<string>(obsEmbeddingIndex.length);
+      // Of the same type as each input array.
+      const newEmbeddingData = obsEmbedding.data.slice(0, 2).map((arr) => {
+        const ArrayType = arr.constructor as new (length: number) => FeatureArray & number[];
+        return new ArrayType(arr.length);
+      });
       for (let i = 0; i < obsEmbeddingIndex.length; i++) {
-        const matrixRowIndex = toMatrixIndex[i];
+        const matrixRowIndex = toMatrixIndex[i] as number;
         newEmbeddingData[0][matrixRowIndex] = obsEmbedding.data[0][i];
         newEmbeddingData[1][matrixRowIndex] = obsEmbedding.data[1][i];
         newEmbeddingIndex[matrixRowIndex] = obsEmbeddingIndex[i];
@@ -598,10 +636,10 @@ export function EmbeddingScatterplotSubscriber(props: { uuid: number; viewUid: s
   // every selection change.
   const isStratifiedDataNeeded = embeddingContoursVisible || !embeddingPointsVisible;
   const [stratifiedData, stratifiedDataCount] = useMemo(() => {
-    if (isStratifiedDataNeeded && alignedEmbeddingData?.data) {
+    if (isStratifiedDataNeeded && alignedEmbeddingData?.data && alignedEmbeddingIndex) {
       const [result, cellCountResult] = stratifyArrays(
-        sampleEdges,
-        sampleSets, deferredSampleSetSelection,
+        sampleEdges ?? null,
+        sampleSets ?? null, deferredSampleSetSelection,
         alignedEmbeddingIndex, mergedCellSets, deferredCellSetSelection, {
           obsEmbeddingX: alignedEmbeddingData.data[0],
           obsEmbeddingY: alignedEmbeddingData.data[1],
@@ -626,17 +664,21 @@ export function EmbeddingScatterplotSubscriber(props: { uuid: number; viewUid: s
   const annotationFrameCoordinationValues = getAnnotationFrameCoordinationValues(
     annotationStory, annotationFrameIndex, viewUid,
   );
+  const getFrameNumber = (coordinationType: string) => {
+    const value = annotationFrameCoordinationValues?.[coordinationType];
+    return typeof value === 'number' ? value : undefined;
+  };
   const annotationTransitionProps = useAnnotationFrameTransition(
     { zoom, targetX, targetY },
     {
-      zoom: annotationFrameCoordinationValues?.[CoordinationType.EMBEDDING_ZOOM],
-      targetX: annotationFrameCoordinationValues?.[CoordinationType.EMBEDDING_TARGET_X],
-      targetY: annotationFrameCoordinationValues?.[CoordinationType.EMBEDDING_TARGET_Y],
+      zoom: getFrameNumber(CoordinationType.EMBEDDING_ZOOM),
+      targetX: getFrameNumber(CoordinationType.EMBEDDING_TARGET_X),
+      targetY: getFrameNumber(CoordinationType.EMBEDDING_TARGET_Y),
     },
     annotationTransitionDuration,
   );
 
-  const setViewState = ({ zoom: newZoom, target }) => {
+  const setViewState = ({ zoom: newZoom, target }: { zoom: number; target: number[] }) => {
     setZoom(newZoom);
     setTargetX(target[0]);
     setTargetY(target[1]);
@@ -656,7 +698,6 @@ export function EmbeddingScatterplotSubscriber(props: { uuid: number; viewUid: s
       downloadButtonVisible={downloadButtonVisible}
       removeGridComponent={removeGridComponent}
       urls={urls}
-      theme={theme}
       isReady={isReady && !isSelectionPending}
       helpText={helpText}
       errors={errors}
@@ -708,7 +749,12 @@ export function EmbeddingScatterplotSubscriber(props: { uuid: number; viewUid: s
         uuid={uuid}
         onSelectionBusy={setIsSelectionPending}
         theme={theme}
-        viewState={{ zoom, target: [targetX, targetY, targetZ], ...annotationTransitionProps }}
+        // Before the view state is initialized, the null values act as zeros.
+        viewState={{
+          zoom: zoom ?? 0,
+          target: [targetX ?? 0, targetY ?? 0, targetZ ?? 0],
+          ...annotationTransitionProps,
+        }}
         setViewState={setViewState}
         originalViewState={originalViewState}
         obsEmbeddingIndex={obsEmbeddingIndex}
@@ -720,7 +766,6 @@ export function EmbeddingScatterplotSubscriber(props: { uuid: number; viewUid: s
         cellSetLabelSize={cellSetLabelSize}
         cellSetLabelsVisible={cellSetLabelsVisible}
         cellSetPolygonsVisible={cellSetPolygonsVisible}
-        setCellFilter={setCellFilter}
         setCellSelection={setCellSelectionProp}
         setCellHighlight={setCellHighlight}
         cellRadius={cellRadius}
@@ -735,8 +780,6 @@ export function EmbeddingScatterplotSubscriber(props: { uuid: number; viewUid: s
         getExpressionValue={getExpressionValue}
         getCellIsSelected={getCellIsSelected}
 
-        obsSetSelection={deferredCellSetSelection}
-        sampleSetSelection={deferredSampleSetSelection}
         // InternMap data structures where keys are
         // obsSet -> sampleSet -> arrayKey -> [].
         stratifiedData={stratifiedData}

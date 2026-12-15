@@ -1,10 +1,28 @@
-import React from 'react';
+import React, { useState } from 'react';
+import type { ChangeEvent } from 'react';
 import { useId } from 'react-aria';
 import { TableCell, TableRow, TextField } from '@vitessce/styles';
 import { usePlotOptionsStyles, OptionSelect } from '@vitessce/vit-s';
 import { capitalize } from '@vitessce/utils';
+import type { CoordinationValueOf } from '@vitessce/schemas';
 
-export default function GatingScatterplotOptions(props) {
+type ValueTransform = CoordinationValueOf<'featureValueTransform'>;
+
+type GatingScatterplotOptionsProps = {
+  featureType: string;
+  gatingFeatureSelectionX: string | null;
+  setGatingFeatureSelectionX: (featureId: string | null) => void;
+  gatingFeatureSelectionY: string | null;
+  setGatingFeatureSelectionY: (featureId: string | null) => void;
+  gatingFeatureValueTransform: ValueTransform;
+  setGatingFeatureValueTransform: (transform: ValueTransform) => void;
+  gatingFeatureValueTransformCoefficient: number;
+  setGatingFeatureValueTransformCoefficient: (coefficient: number) => void;
+  geneSelectOptions: string[];
+  transformOptions: readonly { name: string; value: ValueTransform }[];
+};
+
+export default function GatingScatterplotOptions(props: GatingScatterplotOptionsProps) {
   const {
     featureType,
     gatingFeatureSelectionX,
@@ -23,32 +41,36 @@ export default function GatingScatterplotOptions(props) {
   const gatingScatterplotGeneXId = useId();
   const gatingScatterplotGeneYId = useId();
 
+  // The text of the coefficient input while it is being edited,
+  // which can be empty or not yet a number.
+  const [coefficientText, setCoefficientText] = useState<string | null>(null);
+
   const { classes } = usePlotOptionsStyles();
 
   // Handlers for custom option field changes.
-  const handleSelectionX = (event) => {
+  const handleSelectionX = (event: ChangeEvent<HTMLSelectElement>) => {
     setGatingFeatureSelectionX(event.target.value === '' ? null : event.target.value);
   };
 
-  const handleSelectionY = (event) => {
+  const handleSelectionY = (event: ChangeEvent<HTMLSelectElement>) => {
     setGatingFeatureSelectionY(event.target.value === '' ? null : event.target.value);
   };
 
-  const handleTransformChange = (event) => {
-    setGatingFeatureValueTransform(event.target.value === '' ? null : event.target.value);
+  const handleTransformChange = (event: ChangeEvent<HTMLSelectElement>) => {
+    const { value } = event.target;
+    const option = transformOptions.find(opt => (opt.value ?? '') === value);
+    if (option) {
+      setGatingFeatureValueTransform(option.value);
+    }
   };
 
-  // Feels a little hacky, but I think this is the best way to handle
-  // the limitations of the v4 material-ui number input.
-  const handleTransformCoefficientChange = (event) => {
+  // The coefficient is only set once the input is a valid number.
+  const handleTransformCoefficientChange = (event: ChangeEvent<HTMLInputElement>) => {
     const { value } = event.target;
-    if (!value) {
-      setGatingFeatureValueTransformCoefficient(value);
-    } else {
-      const newCoefficient = Number(value);
-      if (!Number.isNaN(newCoefficient) && newCoefficient >= 0) {
-        setGatingFeatureValueTransformCoefficient(value);
-      }
+    setCoefficientText(value);
+    const newCoefficient = Number(value);
+    if (value && !Number.isNaN(newCoefficient) && newCoefficient >= 0) {
+      setGatingFeatureValueTransformCoefficient(newCoefficient);
     }
   };
 
@@ -148,7 +170,8 @@ export default function GatingScatterplotOptions(props) {
             label="Transform Coefficient"
             type="number"
             onChange={handleTransformCoefficientChange}
-            value={gatingFeatureValueTransformCoefficient}
+            onBlur={() => setCoefficientText(null)}
+            value={coefficientText ?? String(gatingFeatureValueTransformCoefficient)}
             slotProps={{ inputLabel: { shrink: true } }}
             id={`scatterplot-gating-transform-coefficient-${gatingScatterplotOptionsId}`}
           />

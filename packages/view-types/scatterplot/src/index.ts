@@ -10,3 +10,12 @@ export {
   AbstractSpatialOrScatterplot,
   useAnnotationFrameTransition,
 } from './shared-spatial-scatterplot/index.js';
+export type { ScatterplotProps } from './Scatterplot.js';
+export type {
+  AbstractSpatialOrScatterplotProps,
+  AbstractSpatialOrScatterplotState,
+  DeckRef,
+  SpatialCameraSnapshot,
+  ViewInfo,
+  ViewState,
+} from './shared-spatial-scatterplot/index.js';

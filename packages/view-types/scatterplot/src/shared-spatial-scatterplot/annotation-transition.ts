@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { deck } from '@vitessce/gl';
 import { isAnnotationFrameViewStateChange } from '@vitessce/utils';
+import type { AnnotationTransitionViewState } from '@vitessce/utils';
 
 const TRANSITION_INTERPOLATOR = new deck.LinearInterpolator(['target', 'zoom']);
 
@@ -18,7 +19,11 @@ const TRANSITION_INTERPOLATOR = new deck.LinearInterpolator(['target', 'zoom']);
  * @returns The { transitionDuration, transitionInterpolator }
  * props to add to the deck.gl viewState, or null.
  */
-export function useAnnotationFrameTransition(viewState: Record<string, unknown>, frameViewState: Record<string, unknown> | null | undefined, transitionDuration: number | null | undefined): Record<string, unknown> | null {
+export function useAnnotationFrameTransition(
+  viewState: AnnotationTransitionViewState,
+  frameViewState: Partial<AnnotationTransitionViewState> | null | undefined,
+  transitionDuration: number | null | undefined,
+) {
   const { zoom, targetX, targetY } = viewState;
   // The view state values as of the previous commit.
   const prevViewStateRef = useRef(viewState);
@@ -27,7 +32,7 @@ export function useAnnotationFrameTransition(viewState: Record<string, unknown>,
     const isFrameChange = isAnnotationFrameViewStateChange(
       prevViewStateRef.current, { zoom, targetX, targetY }, frameViewState,
     );
-    if (isFrameChange && transitionDuration > 0) {
+    if (isFrameChange && transitionDuration && transitionDuration > 0) {
       return {
         transitionDuration,
         transitionInterpolator: TRANSITION_INTERPOLATOR,

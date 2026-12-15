@@ -16,7 +16,9 @@ describe('<Heatmap/>', () => {
         height={100}
         colormap="plasma"
         colormapRange={[0.0, 1.0]}
-        expressionMatrix={expressionMatrix}
+        uint8ObsFeatureMatrix={expressionMatrix.matrix}
+        obsIndex={expressionMatrix.rows}
+        featureIndex={expressionMatrix.cols}
         cellColors={cellColors}
         transpose
         viewState={{ zoom: 0, target: [0, 0] }}

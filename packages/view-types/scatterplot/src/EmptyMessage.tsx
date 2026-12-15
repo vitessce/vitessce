@@ -1,6 +1,11 @@
 import React from 'react';
 
-export default function EmptyMessage(props) {
+type EmptyMessageProps = {
+  visible: boolean;
+  message: string;
+};
+
+export default function EmptyMessage(props: EmptyMessageProps) {
   const {
     visible,
     message,

@@ -190,7 +190,7 @@ interface LegendProps {
   /** The current color encoding mode. */
   obsColorEncoding?: ObsColorEncoding;
   /** The selected features. */
-  featureSelection?: string[];
+  featureSelection?: string[] | null;
   /** The feature filter mode. */
   featureFilterMode?: null | 'featureSelection';
   /** The feature colors. */
@@ -198,11 +198,11 @@ interface LegendProps {
   /** The feature index (list of genes; AnnData.var.index). */
   featureIndex?: string[];
   /** A map from feature IDs to labels. */
-  featureLabelsMap?: Map<string, string>;
+  featureLabelsMap?: Map<string, string> | null;
   /** The colormap name. */
-  featureValueColormap?: string;
+  featureValueColormap?: string | null;
   /** The colormap range [min, max] as normalized values [0, 1]. */
-  featureValueColormapRange?: [number, number];
+  featureValueColormapRange?: number[];
   /** Setter for the colormap range. */
   setFeatureValueColormapRange?: (range: [number, number]) => void;
   /** The channel color as RGB array. */
@@ -210,7 +210,7 @@ interface LegendProps {
   /** The layer color as RGB array. */
   spatialLayerColor?: number[];
   /** The selected observation sets. */
-  obsSetSelection?: SetPath[];
+  obsSetSelection?: SetPath[] | null;
   /** The observation set colors. */
   obsSetColor?: ObsSetColorEntry[];
   /** The feature aggregation strategy. */

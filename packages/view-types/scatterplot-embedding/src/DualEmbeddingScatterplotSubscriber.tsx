@@ -5,6 +5,7 @@ import {
 } from '@vitessce/vit-s';
 import { ViewType, COMPONENT_COORDINATION_TYPES } from '@vitessce/constants-internal';
 import { EmbeddingScatterplotSubscriber } from './EmbeddingScatterplotSubscriber.js';
+import type { EmbeddingScatterplotSubscriberProps } from './EmbeddingScatterplotSubscriber.js';
 
 /**
  * A subscriber component for a pair of embedding scatterplots.
@@ -21,7 +22,7 @@ import { EmbeddingScatterplotSubscriber } from './EmbeddingScatterplotSubscriber
  * @param props.averageFillDensity Override the average fill density calculation
  * when using dynamic opacity mode.
  */
-export function DualEmbeddingScatterplotSubscriber(props: { uuid: number; theme: string; coordinationScopes: Record<string, unknown>; removeGridComponent: ((...args: unknown[]) => unknown); title: string; averageFillDensity: number; }) {
+export function DualEmbeddingScatterplotSubscriber(props: EmbeddingScatterplotSubscriberProps) {
   const {
     uuid,
     coordinationScopes: coordinationScopesRaw,
@@ -57,7 +58,7 @@ export function DualEmbeddingScatterplotSubscriber(props: { uuid: number; theme:
           viewUid={uuid}
           title={(isCaseCtrl
             ? `Scatterplot (${embeddingType}), ${caseSampleSetSelection?.[0]?.at(-1)}`
-            : null
+            : undefined
           )}
           sampleSetSelection={caseSampleSetSelection}
         />

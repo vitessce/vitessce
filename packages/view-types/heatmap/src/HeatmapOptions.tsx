@@ -1,11 +1,21 @@
 import React, { useCallback } from 'react';
+import type { ChangeEvent } from 'react';
 import { useId } from 'react-aria';
 import { debounce } from 'lodash-es';
 import { Checkbox, Slider, TableCell, TableRow } from '@vitessce/styles';
 import { usePlotOptionsStyles, OptionsContainer, OptionSelect } from '@vitessce/vit-s';
 import { GLSL_COLORMAPS } from '@vitessce/gl';
 
-export default function HeatmapOptions(props) {
+type HeatmapOptionsProps = {
+  geneExpressionColormap: string | null;
+  setGeneExpressionColormap: (colormap: string) => void;
+  geneExpressionColormapRange: number[];
+  setGeneExpressionColormapRange: (range: number[]) => void;
+  tooltipsVisible: boolean;
+  setTooltipsVisible: (isVisible: boolean) => void;
+};
+
+export default function HeatmapOptions(props: HeatmapOptionsProps) {
   const {
     geneExpressionColormap,
     setGeneExpressionColormap,
@@ -18,16 +28,18 @@ export default function HeatmapOptions(props) {
   const { classes } = usePlotOptionsStyles();
   const heatmapOptionsId = useId();
 
-  function handleGeneExpressionColormapChange(event) {
+  function handleGeneExpressionColormapChange(event: ChangeEvent<HTMLSelectElement>) {
     setGeneExpressionColormap(event.target.value);
   }
 
-  function handleTooltipsVisibilityChange(event) {
+  function handleTooltipsVisibilityChange(event: ChangeEvent<HTMLInputElement>) {
     setTooltipsVisible(event.target.checked);
   }
 
-  function handleColormapRangeChange(event, value) {
-    setGeneExpressionColormapRange(value);
+  function handleColormapRangeChange(event: Event, value: number | number[]) {
+    if (Array.isArray(value)) {
+      setGeneExpressionColormapRange(value);
+    }
   }
   const handleColormapRangeChangeDebounced = useCallback(
     debounce(handleColormapRangeChange, 5, { trailing: true }),
@@ -43,7 +55,7 @@ export default function HeatmapOptions(props) {
         <TableCell className={classes.inputCell} variant="body">
           <OptionSelect
             className={classes.select}
-            value={geneExpressionColormap}
+            value={geneExpressionColormap ?? ''}
             onChange={handleGeneExpressionColormapChange}
             inputProps={{
               'aria-label': 'Select gene expression colormap',
