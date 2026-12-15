@@ -72,10 +72,9 @@ export const MAX_CHUNK_DOWNLOADS = 32;
 
 /**
  * Chunk downloads allowed at once for a fetch limit.
- * @param {number} maxConcurrentBrickRequests A positive integer or Infinity.
- * @returns {number}
+ * @param maxConcurrentBrickRequests A positive integer or Infinity.
  */
-export function _getMaxChunkDownloads(maxConcurrentBrickRequests) {
+export function _getMaxChunkDownloads(maxConcurrentBrickRequests: number): number {
   return Math.ceil(
     (MAX_CHUNK_DOWNLOADS * maxConcurrentBrickRequests) / DEFAULT_MAX_CONCURRENT_BRICK_REQUESTS,
   );
@@ -92,10 +91,9 @@ export const MAX_BRICKS_PER_BATCH = TOTAL_NUM_BRICKS / 4;
 
 /**
  * Bricks per batch for a fetch limit.
- * @param {number} maxConcurrentBrickRequests A positive integer or Infinity.
- * @returns {number}
+ * @param maxConcurrentBrickRequests A positive integer or Infinity.
  */
-export function _getBricksPerBatch(maxConcurrentBrickRequests) {
+export function _getBricksPerBatch(maxConcurrentBrickRequests: number): number {
   return Math.min(MAX_BRICKS_PER_BATCH, Math.max(MIN_BRICKS_PER_BATCH, maxConcurrentBrickRequests));
 }
 // Consecutive request buffer reads that may omit a brick still loading from an
@@ -143,14 +141,12 @@ function logWithColor(message) {
   }
 }
 
-
 /* Begin extracted functions */
 /**
  * Range of the finite values of a brick, as a uint8 storage range fallback.
- * @param {TypedArray} data
- * @returns {[number, number]} [min, max], with max > min.
+ * @returns [min, max], with max > min.
  */
-export function _getDataRange(data) {
+export function _getDataRange(data: TypedArray): [number, number] {
   let min = Infinity;
   let max = -Infinity;
   for (let i = 0; i < data.length; i++) {
@@ -180,11 +176,10 @@ const INTEGER_LIMITS = new Map([
 /**
  * A value range measured from the overview brick, widened by DATA_RANGE_MARGIN
  * on each side, within the limits of the data type.
- * @param {[number, number]} range [min, max] of the overview brick.
- * @param {TypedArray} data The overview brick, for its data type.
- * @returns {[number, number]}
+ * @param range [min, max] of the overview brick.
+ * @param data The overview brick, for its data type.
  */
-export function _widenDataRange([min, max], data) {
+export function _widenDataRange([min, max]: [number, number], data: TypedArray): [number, number] {
   const margin = (max - min) * DATA_RANGE_MARGIN;
   const [lowest, highest] = INTEGER_LIMITS.get(data.constructor) ?? [-Infinity, Infinity];
   return [Math.max(lowest, min - margin), Math.min(highest, max + margin)];
@@ -193,12 +188,8 @@ export function _widenDataRange([min, max], data) {
 /**
  * Map values to uint8: clamp to [min, max], then scale to 0-255.
  * NaN maps to 0.
- * @param {TypedArray} data
- * @param {number} min
- * @param {number} max
- * @returns {Uint8Array}
  */
-export function _toUint8(data, min, max) {
+export function _toUint8(data: TypedArray, min: number, max: number): Uint8Array {
   const out = new Uint8Array(data.length);
   const range = (max - min) || 1;
   for (let i = 0; i < data.length; i++) {
@@ -241,20 +232,16 @@ export function _resolutionStatsToBrickLayout(multiResolutionStats) {
 }
 
 /**
- *
- * @param {[number, number, number][]} zarrStoreBrickLayout
- * @param {number} channelsZarrMappingsLength
- */
-/**
  * Page table extents, in bricks, and the anchor of each level's channel copies.
  * Coarser levels are packed next to each other; level 0 channels are stacked
  * along z above them.
- * @param {number[][]} brickLayout Bricks per level, ZYX.
- * @param {number} channelCount Channel slots in the page table.
- * @returns {{ anchors: number[][], xExtent: number, yExtent: number, zExtent: number,
- *   z0Extent: number, zTotal: number, lowestDataRes: number }}
+ * @param brickLayout Bricks per level, ZYX.
+ * @param channelCount Channel slots in the page table.
  */
-export function _getPageTableLayout(brickLayout, channelCount) {
+export function _getPageTableLayout(brickLayout: number[][], channelCount: number): {
+  anchors: number[][]; xExtent: number; yExtent: number; zExtent: number;
+  z0Extent: number; zTotal: number; lowestDataRes: number;
+} {
   let xExtent = 1;
   let yExtent = 1;
   let zExtent = 1;
@@ -298,16 +285,15 @@ export function _getPageTableLayout(brickLayout, channelCount) {
  * dropped and the levels are planned as if the pyramid started at the first
  * source that fits, with its voxel spacing, so the physical size is unchanged.
  * A source deeper than the Z limit is not dropped: level 0 bins its planes.
- * @param {object} options planVolumeLevels options, plus:
- * @param {number} options.channelCount Channel slots in the page table.
- * @param {number} [options.max3DTextureSize] GPU limit for the page table texture.
- * @returns {{ levels: object[], arrays: object[], spacing: number[], firstSource: number }}
+ * @param options planVolumeLevels options, plus:
+ * @param options.channelCount Channel slots in the page table.
+ * @param [options.max3DTextureSize] GPU limit for the page table texture.
  * arrays and level sources start at firstSource; spacing is its voxel size, ZYX.
  */
 export function _planLevelsWithinPageTable({
   arrays, labels, spacing = [1, 1, 1], mode, maxLevels,
   channelCount, max3DTextureSize = Infinity,
-}) {
+}: { channelCount: number; max3DTextureSize?: number; }): { levels: Record<string, unknown>[]; arrays: Record<string, unknown>[]; spacing: number[]; firstSource: number; } {
   const maxExtent = PAGE_TABLE_MAX_EXTENT.map(extent => Math.min(extent, max3DTextureSize));
   let sourceSpacing = spacing;
   for (let firstSource = 0; firstSource < arrays.length; firstSource++) {
@@ -431,7 +417,6 @@ export function _initMRMCPT(zarrStoreBrickLayout, channelsZarrMappingsLength) {
   };
 }
 
-
 /* ------------------------------------------------------------- *
  * 3. Pack PT entry (flags | min | max | bcX | bcY | bcZ)        *
  * ------------------------------------------------------------- */
@@ -478,15 +463,14 @@ export function _packPTNotResident(min, max, bcX, bcY, bcZ) {
 /**
  * Page table coordinate of a brick; the inverse of _ptToZarr. Matches the
  * placement in the shader's getBrickLocation and setBrickRequest.
- * @param {number} channel Page table channel slot.
- * @param {number} resolution Logical resolution level.
- * @param {number} x Brick x index within the level.
- * @param {number} y Brick y index within the level.
- * @param {number} z Brick z index within the level.
- * @param {object} PT Page table info from _initMRMCPT.
- * @returns {{ x: number, y: number, z: number }}
+ * @param channel Page table channel slot.
+ * @param resolution Logical resolution level.
+ * @param x Brick x index within the level.
+ * @param y Brick y index within the level.
+ * @param z Brick z index within the level.
+ * @param PT Page table info from _initMRMCPT.
  */
-export function _zarrToPt(channel, resolution, x, y, z, PT) {
+export function _zarrToPt(channel: number, resolution: number, x: number, y: number, z: number, PT: Record<string, unknown>): { x: number; y: number; z: number; } {
   if (resolution === 0) {
     // Level 0 channels are stacked along z after the coarser levels.
     return { x, y, z: PT.zExtent + PT.z0Extent * channel + z };
@@ -570,9 +554,9 @@ const MAX_SAMPLED_PIXELS = 512 * 1024;
 
 /**
  * The step between sampled pixels, in both X and Y, for a buffer of this size.
- * @returns {number} 1 for buffers within MAX_SAMPLED_PIXELS.
+ * @returns 1 for buffers within MAX_SAMPLED_PIXELS.
  */
-export function _pixelStride(width, height) {
+export function _pixelStride(width, height): number {
   return Math.max(1, Math.ceil(Math.sqrt((width * height) / MAX_SAMPLED_PIXELS)));
 }
 
@@ -601,11 +585,10 @@ export function _forEachSampledPixel(buffer, width, callback) {
 
 /**
  * Whether a request buffer asks for any brick, sampled like the request reads.
- * @param {Uint8Array} buffer The request buffer, RGBA per pixel.
- * @param {number} width The width of the render target.
- * @returns {boolean}
+ * @param buffer The request buffer, RGBA per pixel.
+ * @param width The width of the render target.
  */
-export function _hasBrickRequests(buffer, width) {
+export function _hasBrickRequests(buffer: Uint8Array, width: number): boolean {
   let hasRequests = false;
   _forEachSampledPixel(buffer, width, (i) => {
     if ((buffer[i] | buffer[i + 1] | buffer[i + 2] | buffer[i + 3]) !== 0) hasRequests = true;
@@ -671,24 +654,20 @@ function _ptKey({ x, y, z }) {
  * Order requests so that bricks reading the same source chunk are adjacent and
  * fetched together, sharing one download and decode. Groups keep the order of
  * their first request, and requests keep their order within a group.
- * @param {object[]} items Requests, highest priority first.
- * @param {(item: object) => string[]|null} chunkKeysOf Source chunk keys of an item.
- * @returns {object[]}
+ * @param items Requests, highest priority first.
+ * @param chunkKeysOf Source chunk keys of an item.
  */
 /**
  * The warm-up level: the finest level, short of the coarsest (the overview),
  * whose bricks all load within the budgets.
- * @param {number[][]} brickLayout Bricks per level, ZYX.
- * @param {function} chunkKeysOf (level, bx, by, bz) => keys of the chunks a brick reads.
- * @param {object} [budgets]
- * @param {number} [budgets.maxBricks]
- * @param {number} [budgets.maxChunkReads]
- * @returns {number|null} The level index, or null when no level fits.
+ * @param brickLayout Bricks per level, ZYX.
+ * @param chunkKeysOf (level, bx, by, bz) => keys of the chunks a brick reads.
+ * @returns The level index, or null when no level fits.
  */
-export function _pickWarmUpLevel(brickLayout, chunkKeysOf, {
+export function _pickWarmUpLevel(brickLayout: number[][], chunkKeysOf: ((...args: unknown[]) => unknown), {
   maxBricks = WARM_UP_MAX_BRICKS,
   maxChunkReads = WARM_UP_MAX_CHUNK_READS,
-} = {}) {
+}: Record<string, unknown> = {}): number | null {
   let warmUpLevel = null;
   // Finer levels have more bricks and chunks, so stop at the first that does not fit.
   for (let level = brickLayout.length - 2; level >= 0; level--) {
@@ -722,6 +701,133 @@ export function _groupBySourceChunk(items, chunkKeysOf) {
 /* End extracted functions */
 
 export class VolumeDataManager {
+  imageLayerScopes: any;
+
+  images: any;
+
+  brickSource: any;
+
+  volumeInfo: null;
+
+  brickFailures: Map<any, any>;
+
+  emptyProgressiveReads: number;
+
+  progressiveLevel: null;
+
+  isProgressiveLoadingEnabled: boolean;
+
+  maxConcurrentBrickRequests: number;
+
+  batchCount: number;
+
+  _onBailout: null;
+
+  brickLoads: Map<any, any>;
+
+  brickQueue: never[];
+
+  totalBricksRequested: number;
+
+  currentRequestCount: number;
+
+  _lastChannelConfig: null;
+
+  initError: null;
+
+  initStatus: string;
+
+  needsBailout: boolean;
+
+  manuallyStopped: boolean;
+
+  noNewRequests: boolean;
+
+  k: number;
+
+  timeStamp: number;
+
+  triggerRequest: boolean;
+
+  triggerUsage: boolean;
+
+  LRUStack: never[];
+
+  warmedUpSlots: Set<unknown>;
+
+  warmUpLevel: undefined;
+
+  overviewAttempts: Map<any, any>;
+
+  overviewBricks: Map<any, any>;
+
+  bc2pt: any[];
+
+  BCUnusedIndex: number;
+
+  BCFull: boolean;
+
+  BCMinMax: any[];
+
+  BCTimeStamps: any[];
+
+  isBusy: boolean;
+
+  uploadCount: number;
+
+  bricksEverLoaded: Set<unknown>;
+
+  PT: {
+    lowestDataRes: any;
+    channelOffsets: number[][]; anchors: never[]; offsets: never[]; xExtent: number; // includes the offset inclusive
+    yExtent: number; // includes the offset inclusive
+    zExtent: number; // includes the offset inclusive
+    z0Extent: number; // l0 z extent
+    zTotal: number;
+  };
+
+  channels: {
+    maxChannels: number; // lower when dataset has fewer, dictates page table size
+    zarrMappings: never[]; // stores the zarr channel index for every one of the up to 7 channels
+    colorMappings: never[]; // stores the PT slot for every color
+    downsampleMin: never[]; // stores the downsample min for every one of the up to 7 channels
+    downsampleMax: never[];
+  };
+
+  bcTHREE: null;
+
+  ptTHREE: null;
+
+  channelWindows: never[];
+
+  zarrStore: {
+    resolutions: null; // 6 (the number of resolutions aka. pyramid levels in the file)
+    chunkSize: never[]; // [32, 32, 32]
+    shapes: never[]; // [[795, 1024, 1024], ..., [64, 64, 64], [32, 32, 32]]
+    arrays: never[]; // [array0, array1, array2, array3, array4, array5]
+    dtype: string; // 'uint8'
+    physicalSizeTotal: never[]; // [795 x 0.0688, 1024 x 0.03417, 1024 x 0.03417]
+    physicalSizeVoxel: never[]; // [0.0688, 0.03417, 0.03417]
+    brickLayout: never[]; // [[25, 32, 32],[13, 16, 16], ..., [2,2,2],[1,1,1]]
+    // store: '', // ref to this.store
+    // group: '', // ref to this.group
+    channelCount: number; // MAX 7 TODO: get from zarr metadata
+    scales: never[]; // downsample ratios, [x,y,z] per resolution level
+    lowestDataRes: number;
+  };
+
+  deviceLimits: { maxTextureSize: any; max3DTextureSize: any; maxRenderbufferSize: any; maxUniformBufferBindings: any; };
+
+  _contextRestoredCallbacks: never[];
+
+  _isContextLost: boolean;
+
+  _originalGlParam: any;
+
+  renderer: any;
+
+  gl: any;
+
   constructor(glParam) {
     logWithColor('CLASS INITIALIZING');
     // this.store = new zarrita.FetchStore(url); // TODO: use this.images instead
@@ -941,9 +1047,9 @@ export class VolumeDataManager {
 
   /**
    * Get loading progress information
-   * @returns {Object} Loading progress with bricksLoaded, totalBricks, isLoading, and percentage
+   * @returns Loading progress with bricksLoaded, totalBricks, isLoading, and percentage
    */
-  getLoadingProgress() {
+  getLoadingProgress(): Record<string, unknown> {
     const bricksLoaded = this.bricksEverLoaded.size;
     const isLoading = !this.noNewRequests && this.currentRequestCount > 0;
     const percentage = this.totalBricksRequested > 0
@@ -965,18 +1071,16 @@ export class VolumeDataManager {
   /**
    * Decoded bytes of the source chunks read so far, for the volume info panel.
    * Chunks read again after leaving the chunk cache count again.
-   * @returns {number}
    */
-  getLoadedBytes() {
+  getLoadedBytes(): number {
     return this.brickSource?.cache?.stats().loadedBytes ?? 0;
   }
 
   /**
    * Bricks of the current batch, waiting or being fetched, per render level.
    * For the volume info panel.
-   * @returns {{ queuedByLevel: number[] }|null}
    */
-  getQueueStatus() {
+  getQueueStatus(): { queuedByLevel: number[]; } | null {
     if (this.initStatus !== INIT_STATUS.COMPLETE) return null;
     const ptInfo = { PT_zExtent: this.PT.zExtent, PT_z0Extent: this.PT.z0Extent, PT_anchors: this.PT.anchors };
     const queuedByLevel = new Array(this.zarrStore.resolutions).fill(0);
@@ -1008,10 +1112,10 @@ export class VolumeDataManager {
    * fetches and batches not yet started. Higher limits help with servers that
    * allow many parallel requests (e.g. over HTTP/2), at the cost of more decoded
    * chunks held in memory at once.
-   * @param {number|null|undefined} value A positive integer, or Infinity for no
+   * @param value A positive integer, or Infinity for no
    * limit. null or undefined restores the default.
    */
-  setMaxConcurrentBrickRequests(value) {
+  setMaxConcurrentBrickRequests(value: number | null | undefined) {
     let limit = value;
     if (value === null || value === undefined) {
       limit = DEFAULT_MAX_CONCURRENT_BRICK_REQUESTS;
@@ -1038,10 +1142,9 @@ export class VolumeDataManager {
 
   /**
    * Abort the loads of bricks from batches that can bail out (not overviews).
-   * @param {(load: object) => boolean} shouldAbort
-   * @param {string} reason Why, for the AbortError that the brick's reads reject with.
+   * @param reason Why, for the AbortError that the brick's reads reject with.
    */
-  _abortBrickLoads(shouldAbort, reason) {
+  _abortBrickLoads(shouldAbort: (load: Record<string, unknown>) => boolean, reason: string) {
     this.brickLoads.forEach((load) => {
       if (load.isAbortable && shouldAbort(load)) {
         log.debug('aborting brick load', load.ptCoord, reason);
@@ -1063,9 +1166,8 @@ export class VolumeDataManager {
    * the brick at that level is then resident, rays continue past it, so bricks
    * further back are requested too, which they would not be while each pixel
    * requests only the first brick it misses at the finest level.
-   * @param {boolean} isEnabled
    */
-  setProgressiveLoading(isEnabled) {
+  setProgressiveLoading(isEnabled: boolean) {
     const isChanged = this.isProgressiveLoadingEnabled !== (isEnabled === true);
     this.isProgressiveLoadingEnabled = isEnabled === true;
     if (isChanged) this.resetProgressiveLevel();
@@ -1084,9 +1186,9 @@ export class VolumeDataManager {
   /**
    * The finest level that bricks may be requested at, for the shader's
    * minRequestRes uniform.
-   * @returns {number} 0 without progressive loading.
+   * @returns 0 without progressive loading.
    */
-  getMinRequestLevel() {
+  getMinRequestLevel(): number {
     if (!this.isProgressiveLoadingEnabled || !this.zarrStore.resolutions) return 0;
     return this.progressiveLevel ?? this.zarrStore.resolutions - 1;
   }
@@ -1095,11 +1197,11 @@ export class VolumeDataManager {
    * With progressive loading, move on to the next finer level once request
    * reads in a row find nothing missing at or above the current level, and no
    * brick at those levels is still loading.
-   * @param {{ x: number, y: number, z: number }[]} requested All bricks in the
+   * @param requested All bricks in the
    * request buffer; the shader requests none finer than getMinRequestLevel().
-   * @returns {boolean} Whether a finer level is left to load.
+   * @returns Whether a finer level is left to load.
    */
-  _advanceProgressiveLevel(requested) {
+  _advanceProgressiveLevel(requested: { x: number; y: number; z: number; }[]): boolean {
     const level = this.getMinRequestLevel();
     if (!this.isProgressiveLoadingEnabled || level === 0) return false;
     const ptInfo = { PT_zExtent: this.PT.zExtent, PT_z0Extent: this.PT.z0Extent, PT_anchors: this.PT.anchors };
@@ -1122,10 +1224,10 @@ export class VolumeDataManager {
    * Abort loads of bricks that the current view no longer requests, once the
    * request buffer has omitted them MISSED_REQUESTS_BEFORE_ABORT times in a row,
    * so that their downloads stop taking bandwidth and fetch slots.
-   * @param {{ x: number, y: number, z: number }[]} requested Page table
+   * @param requested Page table
    * coordinates of all bricks in the current request buffer.
    */
-  _abortUnrequestedBrickLoads(requested) {
+  _abortUnrequestedBrickLoads(requested: { x: number; y: number; z: number; }[]) {
     const requestedKeys = new Set(requested.map(_ptKey));
     this._abortBrickLoads((load) => {
       if (requestedKeys.has(_ptKey(load.ptCoord))) {
@@ -1245,12 +1347,11 @@ export class VolumeDataManager {
    * Initialize the VolumeDataManager with Zarr store details and device limits
    * This should be called ONCE at website initialization
    * TODO(mark): merge this with the constructor?
-   * @param {object} config Channel coordination of the first image layer.
-   * @param {object} loadingOptions Fixed for the loaded image, since they change the page table.
-   * @param {'auto'|'none'|'sample'|'mean'|'max'} loadingOptions.zReduction
-   * @returns {Promise<Object>} Object with Zarr store details and device limits
+   * @param config Channel coordination of the first image layer.
+   * @param loadingOptions Fixed for the loaded image, since they change the page table.
+   * @returns Object with Zarr store details and device limits
    */
-  async init(config, loadingOptions = {}) {
+  async init(config: Record<string, unknown>, loadingOptions: { zReduction: 'auto' | 'none' | 'sample' | 'mean' | 'max'; } = {}): Promise<Record<string, unknown>> {
     logWithColor('INIT()');
     // Prevent multiple initializations
     if (this.initStatus !== INIT_STATUS.NOT_STARTED) {
@@ -1471,11 +1572,10 @@ export class VolumeDataManager {
    * Value range of a channel mapped to 0-255 in the uint8 brick cache: from
    * ImageWrapper.getChannelWindows, the OMERO window (OME-Zarr), or the sample
    * range recorded in an OME-TIFF.
-   * @param {number} zarrChannel
-   * @returns {[number, number]|undefined} Undefined when the metadata has no range;
+   * @returns Undefined when the metadata has no range;
    * the first brick then sets it (see _loadBrick).
    */
-  _getStorageRange(zarrChannel) {
+  _getStorageRange(zarrChannel: number): [number, number] | undefined {
     return this.channelWindows?.[zarrChannel];
   }
 
@@ -1483,9 +1583,8 @@ export class VolumeDataManager {
    * The value range stored as 0-255 in the brick cache, per UI channel (in the
    * order of channels.colorMappings), so that contrast windows in data values
    * can be mapped to the shader's 0-1. Null while a channel's range is unknown.
-   * @returns {Array<[number, number]|null>}
    */
-  getStorageRanges() {
+  getStorageRanges(): Array<[number, number] | null> {
     const isUint8 = formatDtype(this.zarrStore.dtype) === 'uint8';
     return this.channels.colorMappings.map((slot) => {
       if (slot < 0) return null;
@@ -1526,7 +1625,6 @@ export class VolumeDataManager {
     logWithColor('initMRMCPT() COMPLETE');
   }
 
-
   async initTexture() {
     if (this.isBusy) return;
     logWithColor('initTexture - loading the overview brick of each channel');
@@ -1539,9 +1637,9 @@ export class VolumeDataManager {
   /**
    * Page table requests for every brick of the warm-up level, for the given
    * channel slots. Picks the warm-up level on the first call.
-   * @param {number[]} slots Mapped channel slots.
+   * @param slots Mapped channel slots.
    */
-  _warmUpRequests(slots) {
+  _warmUpRequests(slots: number[]) {
     const { brickLayout } = this.zarrStore;
     if (this.warmUpLevel === undefined) {
       // The same for every channel, which share the chunk layout.
@@ -1570,9 +1668,9 @@ export class VolumeDataManager {
   /**
    * Load the warm-up level of mapped channels that have not loaded it yet.
    * Tried once per channel slot: bricks that fail are left to the regular requests.
-   * @returns {Promise<boolean>} Whether any warm-up requests were made.
+   * @returns Whether any warm-up requests were made.
    */
-  async _loadWarmUps() {
+  async _loadWarmUps(): Promise<boolean> {
     if (!this.brickSource?.brickChunkKeys) return false;
     const slots = this.channels.zarrMappings
       .map((zarrChannel, slot) => ((zarrChannel === undefined || zarrChannel === -1) ? null : slot))
@@ -1620,9 +1718,9 @@ export class VolumeDataManager {
    * Load and pin the overview bricks of channels that do not have them all yet.
    * Bricks that fail are requested again by the next call, up to
    * MAX_OVERVIEW_ATTEMPTS loads per channel slot.
-   * @returns {Promise<boolean>} Whether any overview requests were made.
+   * @returns Whether any overview requests were made.
    */
-  async _loadOverviews() {
+  async _loadOverviews(): Promise<boolean> {
     const requests = this._overviewRequests();
     if (requests.length === 0) return false;
     const ptInfo = { PT_zExtent: this.PT.zExtent, PT_z0Extent: this.PT.z0Extent, PT_anchors: this.PT.anchors };
@@ -1780,9 +1878,9 @@ export class VolumeDataManager {
 
   /**
    * Try to load a resolution level
-   * @param {number} resolutionIndex - The resolution level to load
-   * @param {Array} arrays - Array to store the loaded arrays
-   * @returns {Promise} Promise resolving when the resolution is loaded or rejected
+   * @param resolutionIndex - The resolution level to load
+   * @param arrays - Array to store the loaded arrays
+   * @returns Promise resolving when the resolution is loaded or rejected
    */
   /*
   async tryLoadResolution(resolutionIndex, arrays) {
@@ -1806,9 +1904,9 @@ export class VolumeDataManager {
 
   /**
    * Get physical dimensions
-   * @returns {Array} Physical dimensions [X, Y, Z]
+   * @returns Physical dimensions [X, Y, Z]
    */
-  getPhysicalDimensionsXYZ() {
+  getPhysicalDimensionsXYZ(): unknown[] {
     log.debug('getPhysicalDimensionsXYZ');
     log.debug('this.zarrStore.physicalSizeTotal', this.zarrStore.physicalSizeTotal);
     const out = [this.zarrStore.physicalSizeTotal[2],
@@ -1820,9 +1918,9 @@ export class VolumeDataManager {
 
   /**
    * Get the maximum resolution
-   * @returns {number} Maximum resolution
+   * @returns Maximum resolution
    */
-  getMaxResolutionXYZ() {
+  getMaxResolutionXYZ(): number {
     log.debug('getMaxResolutionXYZ');
     log.debug('this.zarrStore.shapes', this.zarrStore.shapes);
     const out = [this.zarrStore.shapes[0][4],
@@ -1867,15 +1965,15 @@ export class VolumeDataManager {
   /**
    * Load one logical 32^3 brick, for debugging. Coordinates are brick
    * indices in the logical level, not source Zarr chunk indices.
-   * @param {number} t - Time point (default 0)
-   * @param {number} c - Channel (default 0)
-   * @param {number} z - Brick Z coordinate
-   * @param {number} y - Brick Y coordinate
-   * @param {number} x - Brick X coordinate
-   * @param {number} resolution - Logical resolution level
-   * @returns {Promise<TypedArray>} 32x32x32 brick data in the source dtype
+   * @param t - Time point (default 0)
+   * @param c - Channel (default 0)
+   * @param z - Brick Z coordinate
+   * @param y - Brick Y coordinate
+   * @param x - Brick X coordinate
+   * @param resolution - Logical resolution level
+   * @returns 32x32x32 brick data in the source dtype
    */
-  async loadZarrChunk(t = 0, c = 0, z, y, x, resolution) {
+  async loadZarrChunk(t = 0, c = 0, z: number, y: number, x: number, resolution: number): Promise<TypedArray> {
     if (!this.brickSource) {
       throw new Error('Zarr store not initialized');
     }
@@ -1888,16 +1986,15 @@ export class VolumeDataManager {
   /**
    * Process the buffer of brick requests from the shader, turning them into
    * actual Promises for Zarr chunks on the JS side.
-   * @param {Uint8Array} buffer The bufRequest (of length width*height*4)
+   * @param buffer The bufRequest (of length width*height*4)
    * containing the brick requests from the shader.
-   * @param {object} optsForWeighting
-   * @param {number} optsForWeighting.width The width of the render target.
-   * @param {number} optsForWeighting.height The height of the render target.
-   * @param {number} optsForWeighting.sigmaNormalized The normalized sigma value
+   * @param optsForWeighting.width The width of the render target.
+   * @param optsForWeighting.height The height of the render target.
+   * @param optsForWeighting.sigmaNormalized The normalized sigma value
    * to use for weighting the brick requests based on their distance from
    * the center of the render target.
    */
-  async processRequestData(buffer, optsForWeighting) {
+  async processRequestData(buffer: Uint8Array, optsForWeighting: { width: number; height: number; sigmaNormalized: number; }) {
     if (this.initStatus !== INIT_STATUS.COMPLETE) {
       log.debug('processRequestData: not yet initialized, skipping');
       return;
@@ -1963,14 +2060,12 @@ export class VolumeDataManager {
     this.isBusy = false;
   }
 
-
   /**
-   * @param {Uint8Array} buffer The usage buffer, RGBA per pixel.
-   * @param {object} size
-   * @param {number} size.width The width of the render target.
+   * @param buffer The usage buffer, RGBA per pixel.
+   * @param size.width The width of the render target.
    * Without it, every pixel is scanned.
    */
-  async processUsageData(buffer, { width } = {}) {
+  async processUsageData(buffer: Uint8Array, { width }: { width: number; } = {}) {
     if (this.isBusy) {
       log.debug('processUsageData: already busy, skipping');
       this.requestBailout();
@@ -2128,10 +2223,10 @@ export class VolumeDataManager {
  * ------------------------------------------------------------- */
   /**
    *
-   * @param {number} n The number of slots to allocate
-   * @returns {{ bcIndex, x, y, z }[]} Array of brick cache coordinates for the allocated slots.
+   * @param n The number of slots to allocate
+   * @returns Array of brick cache coordinates for the allocated slots.
    */
-  _allocateBCSlots(n) {
+  _allocateBCSlots(n: number): { bcIndex; x; y; z; }[] {
     let slots = [];
     if (n <= 0) return slots;
     const total = BRICK_CACHE_SIZE_X * BRICK_CACHE_SIZE_Y * BRICK_CACHE_SIZE_Z;
@@ -2178,12 +2273,10 @@ export class VolumeDataManager {
  * ------------------------------------------------------------- */
   /**
    * Read and convert one brick. Safe to run concurrently.
-   * @param {{ x: number, y: number, z: number }} ptCoord
-   * @param {{ signal?: AbortSignal }} options Aborts the brick's source reads.
-   * @returns {Promise<{ chunk: Uint8Array, min: number, max: number, channel: number }|null>}
+   * @param options Aborts the brick's source reads.
    * The brick, or null if it cannot be loaded.
    */
-  async _fetchBrick(ptCoord, { signal } = {}) {
+  async _fetchBrick(ptCoord: { x: number; y: number; z: number; }, { signal }: { signal?: AbortSignal; } = {}): Promise<{ chunk: Uint8Array; min: number; max: number; channel: number; } | null> {
     log.debug('fetching brick', ptCoord);
 
     // Check for context loss before proceeding
@@ -2206,7 +2299,6 @@ export class VolumeDataManager {
 
     // log.debug('ptCoord', ptCoord);
     // log.debug('this.PT', this.PT);
-
 
     /* 4.1 fetch chunk from Zarr */
     const { channel, resolution, x, y, z } = _ptToZarr(
@@ -2302,9 +2394,9 @@ export class VolumeDataManager {
   /**
    * Upload a fetched brick to its brick cache slot and point its PT entry at it.
    * Synchronous, so uploads of concurrently fetched bricks never interleave.
-   * @returns {boolean} Whether the brick was uploaded.
+   * @returns Whether the brick was uploaded.
    */
-  _writeBrick(ptCoord, bcSlot, brick) {
+  _writeBrick(ptCoord, bcSlot, brick): boolean {
     if (this.isContextLost()) {
       log.warn('WebGL context is lost, skipping brick upload');
       return false;
@@ -2391,9 +2483,9 @@ export class VolumeDataManager {
 
   /**
    * Cache keys of the source chunks a requested brick reads.
-   * @returns {string[]|null} null if the request does not map to a readable brick.
+   * @returns null if the request does not map to a readable brick.
    */
-  _requestChunkKeys(ptCoord) {
+  _requestChunkKeys(ptCoord): string[] | null {
     const { channel, resolution, x, y, z } = _ptToZarr(
       ptCoord.x, ptCoord.y, ptCoord.z,
       { PT_zExtent: this.PT.zExtent, PT_z0Extent: this.PT.z0Extent, PT_anchors: this.PT.anchors },
@@ -2425,9 +2517,8 @@ export class VolumeDataManager {
    * Source chunks that bricks loading, from this batch or earlier ones, still
    * download (or are about to). A chunk that only aborted bricks read is no
    * longer counted once they settle, which an abort makes them do right away.
-   * @returns {Set<string>}
    */
-  _downloadingChunkKeys() {
+  _downloadingChunkKeys(): Set<string> {
     const keys = new Set();
     this.brickLoads.forEach(({ chunkKeys }) => chunkKeys?.forEach((key) => {
       if (!this.brickSource.isChunkCached(key)) keys.add(key);
@@ -2442,16 +2533,14 @@ export class VolumeDataManager {
    * Fetch one brick, then upload it to a brick cache slot. The load stays in
    * brickLoads until it settles, so that later batches join it instead of
    * fetching the brick again, and can abort it once it is no longer requested.
-   * @param {{ x: number, y: number, z: number }} ptCoord
-   * @param {object} options
-   * @param {boolean} options.isAbortable Whether the load may be aborted when the
+   * @param options.isAbortable Whether the load may be aborted when the
    * view no longer requests the brick; overview bricks are not.
-   * @param {string[]|null} options.chunkKeys The source chunks the brick reads
+   * @param options.chunkKeys The source chunks the brick reads
    * (see _requestChunkKeys), for the chunk download budget.
-   * @returns {object} The load. Its promise never rejects: it resolves to
+   * @returns The load. Its promise never rejects: it resolves to
    * { ptCoord, bcIndex } once uploaded, or null.
    */
-  _startBrickLoad(ptCoord, { isAbortable, chunkKeys = null }) {
+  _startBrickLoad(ptCoord: { x: number; y: number; z: number; }, { isAbortable, chunkKeys = null }: { isAbortable: boolean; chunkKeys: string[] | null; }): Record<string, unknown> {
     const key = _ptKey(ptCoord);
     const controller = new AbortController();
     const load = {
@@ -2506,16 +2595,15 @@ export class VolumeDataManager {
   }
 
   /**
-   * @param {{ x: number, y: number, z: number }[]} requests Page table coordinates.
-   * @param {object} options
-   * @param {boolean} options.canBailOut Whether a bail-out (requestBailout or
+   * @param requests Page table coordinates.
+   * @param options.canBailOut Whether a bail-out (requestBailout or
    * needsBailout) may end the batch early. Its bricks still loading then keep
    * loading, but may be aborted once no longer requested. Bricks of batches that
    * cannot bail out, the overviews, are never aborted.
-   * @returns {Promise<{ ptCoord: object, bcIndex: number }[]>} The bricks
+   * @returns The bricks
    * uploaded before the batch ended.
    */
-  async handleBrickRequests(requests, { canBailOut = true } = {}) {
+  async handleBrickRequests(requests: { x: number; y: number; z: number; }[], { canBailOut = true }: { canBailOut: boolean; } = {}): Promise<{ ptCoord: Record<string, unknown>; bcIndex: number; }[]> {
     // Skip duplicates and bricks that are already resident. Bricks still loading,
     // from a batch that bailed out, are joined instead of fetched again.
     const skipped = new Set(this.bc2pt.filter(Boolean).map(_ptKey));

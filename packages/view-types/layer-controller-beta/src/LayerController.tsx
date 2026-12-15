@@ -71,7 +71,6 @@ export default function LayerController(props) {
     [...(segmentationLayerScopes || [])].reverse()
   ), [segmentationLayerScopes]);
 
-
   return (
     <div>
       {/* Global T and Z sliders */}

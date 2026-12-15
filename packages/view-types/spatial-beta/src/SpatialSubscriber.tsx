@@ -64,7 +64,6 @@ const DEFAULT_VIEW_STATE = {
 };
 const SET_VIEW_STATE_NOOP = () => {};
 
-
 function getHoverData(hoverInfo, layerType) {
   const { coordinate, sourceLayer: layer, tile, index: pointIndex } = hoverInfo;
   if (layerType === 'segmentation-bitmask' || layerType === 'image' || layerType === 'point') {
@@ -129,15 +128,14 @@ function getHoverData(hoverInfo, layerType) {
 
 /**
  * A subscriber component for the spatial plot.
- * @param {object} props
- * @param {string} props.theme The current theme name.
- * @param {object} props.coordinationScopes The mapping from coordination types to coordination
+ * @param props.theme The current theme name.
+ * @param props.coordinationScopes The mapping from coordination types to coordination
  * scopes.
- * @param {function} props.removeGridComponent The callback function to pass to TitleInfo,
+ * @param props.removeGridComponent The callback function to pass to TitleInfo,
  * to call when the component has been removed from the grid.
- * @param {string} props.title The component title.
+ * @param props.title The component title.
  */
-export function SpatialSubscriber(props) {
+export function SpatialSubscriber(props: { theme: string; coordinationScopes: Record<string, unknown>; removeGridComponent: ((...args: unknown[]) => unknown); title: string; }) {
   const {
     uuid,
     coordinationScopes: coordinationScopesRaw,
@@ -884,7 +882,6 @@ export function SpatialSubscriber(props) {
   }, [is3dMode, hasSpatialCameraSnapshot,
     defaultTargetX, defaultTargetY, defaultTargetZ, defaultZoom]);
 
-
   // Animate the 2D zoom/target when they change due to the current annotation frame.
   const annotationFrameCoordinationValues = getAnnotationFrameCoordinationValues(
     annotationStory, annotationFrameIndex, uuid,
@@ -992,9 +989,7 @@ export function SpatialSubscriber(props) {
     : zoom !== null && targetX !== null && targetY !== null;
 
   /**
-   * @param {object} hoverInfo The hoverInfo object passed to the DeckGL layer's onHover callback.
-   * @param {'spot'|'point'|'segmentation-polygon'|'segmentation-bitmask'|'image'} layerType
-   * @param {string} layerScope
+   * @param hoverInfo The hoverInfo object passed to the DeckGL layer's onHover callback.
    */
   const delegateHover = useCallback((hoverInfo, layerType, layerScope) => {
     const { coordinate } = hoverInfo;
@@ -1116,7 +1111,6 @@ export function SpatialSubscriber(props) {
       .flatMap(layerScope => segmentationChannelScopesByLayer[layerScope]
         .map(channelScope => obsSegmentationsLocationsData?.[layerScope]?.[channelScope])).length > 0
   );
-
 
   // For SpatialThree
   const onEntitySelected = (obsId, layerScope, channelScope) => {

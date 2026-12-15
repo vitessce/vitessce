@@ -34,22 +34,21 @@ import LayerController from './LayerController.js';
 
 /**
  * A subscriber component for the spatial layer controller.
- * @param {object} props
- * @param {string} props.theme The current theme name.
- * @param {object} props.coordinationScopes The mapping from coordination types to coordination
+ * @param props.theme The current theme name.
+ * @param props.coordinationScopes The mapping from coordination types to coordination
  * scopes.
- * @param {function} props.removeGridComponent The callback function to pass to TitleInfo,
+ * @param props.removeGridComponent The callback function to pass to TitleInfo,
  * to call when the component has been removed from the grid.
- * @param {string} props.title The component title.
- * @param {boolean} props.globalDisable3d Hide the 3D rendering-mode switch, so this view cannot
+ * @param props.title The component title.
+ * @param props.globalDisable3d Hide the 3D rendering-mode switch, so this view cannot
  * enter volume rendering. Named to match the equivalent prop on the legacy `layerController`.
- * @param {object[]} props.cameraPresets An array of camera preset objects,
+ * @param props.cameraPresets An array of camera preset objects,
  * which can be applied by the user by pressing CTRL+[0-9].
  * Each preset object can have the following coordination properties:
  * spatialTargetX, spatialTargetY, spatialTargetZ, spatialTargetT,
  * spatialRotationX, spatialRotationOrbit, and spatialZoom.
  */
-export function LayerControllerSubscriber(props) {
+export function LayerControllerSubscriber(props: { theme: string; coordinationScopes: Record<string, unknown>; removeGridComponent: ((...args: unknown[]) => unknown); title: string; globalDisable3d: boolean; cameraPresets: Record<string, unknown>[]; }) {
   const {
     coordinationScopes: coordinationScopesRaw,
     coordinationScopesBy: coordinationScopesByRaw,
@@ -100,7 +99,6 @@ export function LayerControllerSubscriber(props) {
     COMPONENT_COORDINATION_TYPES[ViewType.LAYER_CONTROLLER_BETA],
     coordinationScopes,
   );
-
 
   // Apply a camera preset by calling the coordination setters.
   const applyPreset = useCallback((preset) => {
@@ -153,7 +151,6 @@ export function LayerControllerSubscriber(props) {
     coordinationScopes,
     coordinationScopesBy,
   );
-
 
   const spotLayerScopes = useMultiCoordinationScopesNonNull(
     CoordinationType.SPOT_LAYER,

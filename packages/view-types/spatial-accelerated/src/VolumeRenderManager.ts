@@ -19,10 +19,10 @@ function logWithColor(message) {
  * A color channel (0-255) of an sRGB color, as picked in the controls, in
  * linear RGB (0-1). The shader blends in linear RGB and converts its result to
  * sRGB, so a fully bright voxel shows the picked color.
- * @param {number} value 0-255.
- * @returns {number} 0-1.
+ * @param value 0-255.
+ * @returns 0-1.
  */
-export function srgbToLinear(value) {
+export function srgbToLinear(value: number): number {
   const c = value / 255;
   return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
 }
@@ -30,11 +30,10 @@ export function srgbToLinear(value) {
 /**
  * A contrast window in data values as the shader's contrast limits: fractions
  * of the value range its channel is stored over (as 0-1) in the brick cache.
- * @param {[number, number]} window [low, high] in data values.
- * @param {[number, number]} storageRange [min, max] stored as 0-1.
- * @returns {[number, number]}
+ * @param window [low, high] in data values.
+ * @param storageRange [min, max] stored as 0-1.
  */
-export function windowToClim([low, high], [min, max]) {
+export function windowToClim([low, high]: [number, number], [min, max]: [number, number]): [number, number] {
   const range = (max - min) || 1;
   return [(low - min) / range, (high - min) / range];
 }
@@ -44,13 +43,12 @@ export function windowToClim([low, high], [min, max]) {
  * one level-0 voxel per screen pixel, whatever the view size, field of view, or
  * volume shape. The shader scales its factor by voxelEdge / 256, and the volume
  * box is one unit wide in x.
- * @param {number} lodFactor The spatialLodFactor coordination value.
- * @param {number} fov The camera's vertical field of view, in degrees.
- * @param {number} heightPx Height of the rendered image, in screen (CSS) pixels.
- * @param {number[]} shape Level-0 shape, TCZYX.
- * @returns {number}
+ * @param lodFactor The spatialLodFactor coordination value.
+ * @param fov The camera's vertical field of view, in degrees.
+ * @param heightPx Height of the rendered image, in screen (CSS) pixels.
+ * @param shape Level-0 shape, TCZYX.
  */
-export function getScreenLodFactor(lodFactor, fov, heightPx, shape) {
+export function getScreenLodFactor(lodFactor: number, fov: number, heightPx: number, shape: number[]): number {
   const fovRadians = fov * Math.PI / 180;
   const shapeX = shape[4];
   const voxelEdge = Math.max(shape[2], shape[3], shape[4]);
@@ -62,12 +60,12 @@ export function getScreenLodFactor(lodFactor, fov, heightPx, shape) {
  * ImageWrapper.getBoundingCube computes it: 0 to the level-0 extent, in
  * physical units when the image has physical sizes. Also accepts uppercase
  * axis names.
- * @param {number[]} shape Level-0 shape of the loader.
- * @param {string[]} labels Axis names of the loader.
- * @param {number[]} modelMatrix The image's model matrix (column-major 4x4).
- * @returns {number[][]} [[0, xMax], [0, yMax], [0, zMax]]
+ * @param shape Level-0 shape of the loader.
+ * @param labels Axis names of the loader.
+ * @param modelMatrix The image's model matrix (column-major 4x4).
+ * @returns [[0, xMax], [0, yMax], [0, zMax]]
  */
-export function getClippingBounds(shape, labels, modelMatrix) {
+export function getClippingBounds(shape: number[], labels: string[], modelMatrix: number[]): number[][] {
   const axisSize = (axis) => {
     const index = labels.indexOf(axis);
     return shape[index === -1 ? labels.indexOf(axis.toUpperCase()) : index];
@@ -83,13 +81,13 @@ export function getClippingBounds(shape, labels, modelMatrix) {
  * Map a clipping slider range to the shader's box coordinates (0 to boxSize),
  * as a fraction of the slider's range. This holds whatever the slider units
  * are, and whichever levels the volume renders from.
- * @param {number[]|null} slice The slider range, or null when not set.
- * @param {number[]} bounds The slider's [min, max].
- * @param {number} boxSize The box extent along this axis.
- * @returns {number[]} [min, max] in box coordinates, or the shader's inactive
+ * @param slice The slider range, or null when not set.
+ * @param bounds The slider's [min, max].
+ * @param boxSize The box extent along this axis.
+ * @returns [min, max] in box coordinates, or the shader's inactive
  * value (-1, 100000) without a slice or valid bounds.
  */
-export function sliceToClip(slice, bounds, boxSize) {
+export function sliceToClip(slice: number[] | null, bounds: number[], boxSize: number): number[] {
   const [min, max] = bounds;
   if (!Array.isArray(slice) || !(max > min)) return [-1, 100000];
   const toBox = value => ((value - min) / (max - min)) * boxSize;
@@ -101,6 +99,54 @@ export function sliceToClip(slice, bounds, boxSize) {
  * Serves as a replacement for many functions from three-utils.js
  */
 export class VolumeRenderManager {
+  normalizedScale: unknown;
+
+  renderingMode: unknown;
+
+  lodFactor: number;
+
+  finestRes: number;
+
+  maxResolution: number[];
+
+  physicalDimensions: number[];
+
+  originalScale: number[];
+
+  clippingBounds: number[][];
+
+  zSlice: null;
+
+  ySlice: null;
+
+  xSlice: null;
+
+  layerTransparency: number;
+
+  contrastLimits: never[];
+
+  colors: never[];
+
+  channelMaxResolutionIndex: never[];
+
+  zarrStoreNumResolutions: null;
+
+  channelTargetC: never[];
+
+  channelsVisible: never[];
+
+  zarrInit: boolean;
+
+  boxSize: number[];
+
+  geometrySize: number[];
+
+  meshScale: number[];
+
+  shader: null;
+
+  uniforms: null;
+
   constructor() {
     logWithColor('Initializing VolumeRenderManager');
     // Rendering settings
@@ -147,11 +193,11 @@ export class VolumeRenderManager {
 
   /**
    * Extract rendering settings from coordination props
-   * @param {Object} props - Component props
-   * @returns {Object} Extracted rendering settings
+   * @param props - Component props
+   * @returns Extracted rendering settings
    */
   // eslint-disable-next-line class-methods-use-this
-  extractRenderingSettingsFromProps(props) {
+  extractRenderingSettingsFromProps(props: Record<string, unknown>): Record<string, unknown> {
     const {
       images = {},
       imageLayerScopes = [],
@@ -180,7 +226,6 @@ export class VolumeRenderManager {
         valid: false,
       };
     }
-
 
     if (!channelCoordination[channelScopes?.[0]][CoordinationType.SPATIAL_CHANNEL_WINDOW]) {
       // We don't want to initialize with a null spatialChannelWindow,
@@ -249,7 +294,6 @@ export class VolumeRenderManager {
       channelCoordination[cScope][CoordinationType.SPATIAL_MAX_RESOLUTION]
     ));
 
-
     // Get slice planes (null when not set)
     const xSlice = layerCoordination[CoordinationType.SPATIAL_SLICE_X] ?? null;
     const ySlice = layerCoordination[CoordinationType.SPATIAL_SLICE_Y] ?? null;
@@ -286,10 +330,10 @@ export class VolumeRenderManager {
 
   /**
    * Update the render settings from the given props
-   * @param {Object} props - Component props
-   * @returns {boolean} True if settings were successfully updated
+   * @param props - Component props
+   * @returns True if settings were successfully updated
    */
-  updateFromProps(props) {
+  updateFromProps(props: Record<string, unknown>): boolean {
     const settings = this.extractRenderingSettingsFromProps(props);
     if (!settings.valid) {
       logWithColor('Updating from props - invalid settings');
@@ -322,9 +366,8 @@ export class VolumeRenderManager {
   /**
    * The settings from props that change the rendered image. updateFromProps
    * replaces rather than mutates them, so a snapshot can be compared later.
-   * @returns {object}
    */
-  getImageSettings() {
+  getImageSettings(): Record<string, unknown> {
     return {
       channelsVisible: this.channelsVisible,
       channelTargetC: this.channelTargetC,
@@ -341,8 +384,8 @@ export class VolumeRenderManager {
 
   /**
    * Update the rendering based on the current volume data from the data manager
-   * @param {object} volumeDataManagerProps - Params derived from the volume data manager
-   * @returns {Object|null} Updated rendering settings or null if rendering is not possible
+   * @param volumeDataManagerProps - Params derived from the volume data manager
+   * @returns Updated rendering settings or null if rendering is not possible
    */
   updateRendering({
     zarrStoreShapes,
@@ -353,7 +396,7 @@ export class VolumeRenderManager {
     normalizedScaleXYZ,
     bcTHREE,
     ptTHREE,
-  }) {
+  }: Record<string, unknown>): Record<string, unknown> | null {
     logWithColor('Updating rendering');
 
     // Check if we have at least one visible channel
@@ -460,18 +503,18 @@ export class VolumeRenderManager {
 
   /**
    * Update shader uniforms with current rendering values
-   * @param {Array} textures - List of 3D textures
-   * @param {Object} dimensions - Dimensions object
-   * @param {number} renderstyle - Rendering mode value
-   * @param {Array} colors - List of colors for each channel
-   * @param {number} layerTransparency - Overall transparency value
-   * @param {number[]|null} xSlice - X clipping slider range
-   * @param {number[]|null} ySlice - Y clipping slider range
-   * @param {number[]|null} zSlice - Z clipping slider range
+   * @param textures - List of 3D textures
+   * @param dimensions - Dimensions object
+   * @param renderstyle - Rendering mode value
+   * @param colors - List of colors for each channel
+   * @param layerTransparency - Overall transparency value
+   * @param xSlice - X clipping slider range
+   * @param ySlice - Y clipping slider range
+   * @param zSlice - Z clipping slider range
    */
   updateUniforms(
-    textures, dimensions, renderstyle, colors, layerTransparency,
-    xSlice, ySlice, zSlice,
+    textures: unknown[], dimensions: Record<string, unknown>, renderstyle: number, colors: unknown[], layerTransparency: number,
+    xSlice: number[] | null, ySlice: number[] | null, zSlice: number[] | null,
     brickCacheTexture, pageTableTexture,
   ) {
     logWithColor('Updating uniforms');
@@ -562,7 +605,7 @@ export class VolumeRenderManager {
 
   /**
    * Sets the processing render target
-   * @param {import('three').WebGLRenderTarget} mrt - Render target with 3 attachments
+   * @param mrt - Render target with 3 attachments
    */
   /*
   setProcessingTargets(mrt) {

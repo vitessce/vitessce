@@ -35,7 +35,6 @@ import {
 import ChannelColorPickerMenu from './ChannelColorPickerMenu.js';
 import { SingleFeatureSelect } from './SingleFeatureSelect.js';
 
-
 const useStyles = makeStyles()(() => ({
   // Cap the channel name's width; imageLayerName ellipsizes the overflow.
   channelName: {

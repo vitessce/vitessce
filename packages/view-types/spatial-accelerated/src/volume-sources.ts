@@ -8,13 +8,15 @@ const REGION_READERS = {
 };
 
 /**
- * @param {object} imageWrapper ImageWrapper of an OME-Zarr or OME-TIFF image.
- * @returns {Promise<{ labels: string[], dtype: string, arrays: object[],
- *   createRegionReader: function }>} arrays are the source levels from
+ * @param imageWrapper ImageWrapper of an OME-Zarr or OME-TIFF image.
+ * @returns arrays are the source levels from
  * ImageWrapper.getResolutionLevels ({ shape, chunks, scale?, data }), finest
  * first; dtype is viv's, e.g. Uint16.
  */
-export async function getVolumeSources(imageWrapper) {
+export async function getVolumeSources(imageWrapper: Record<string, unknown>): Promise<{
+  labels: string[]; dtype: string; arrays: Record<string, unknown>[];
+  createRegionReader: ((...args: unknown[]) => unknown);
+}> {
   const createRegionReader = REGION_READERS[imageWrapper?.getType()];
   if (!createRegionReader) {
     throw new Error('Invalid imageWrapper or not an OME-Zarr or OME-TIFF image');

@@ -22,7 +22,6 @@ import {
 } from './styles.js';
 import ChannelColorPickerMenu from './ChannelColorPickerMenu.js';
 
-
 const useStyles = makeStyles()(() => ({
   layerFeatureControllerGrid: {
     padding: '0',
@@ -45,7 +44,6 @@ const useStyles = makeStyles()(() => ({
     maxWidth: '16px',
   },
 }));
-
 
 export default function LayerPerFeatureController(props) {
   const {
@@ -85,7 +83,6 @@ export default function LayerPerFeatureController(props) {
       ]);
     }
   }, [featureName, featureColor, setFeatureColor, featureColorIndex, spatialLayerColor]);
-
 
   const varIndex = useMemo(() => (
     featureIndex?.indexOf(featureName) ?? -1
@@ -175,7 +172,6 @@ export default function LayerPerFeatureController(props) {
   }, [obsColorEncoding, spatialLayerColor, featureName, featureColor,
     featureColorIndex, randomByFeatureColor,
   ]);
-
 
   return (
     <Grid key={featureName} className={lcClasses.layerControllerGrid}>

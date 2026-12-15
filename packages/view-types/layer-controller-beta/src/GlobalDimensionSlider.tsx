@@ -20,7 +20,6 @@ import {
   channelControlCellSx,
 } from './styles.js';
 
-
 const useStyles = makeStyles()(theme => ({
   dimensionsIcon: {
     height: '40px',

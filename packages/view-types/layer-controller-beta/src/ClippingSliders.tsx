@@ -51,7 +51,6 @@ function DimensionSlider(props) {
   );
 }
 
-
 export default function ClippingSliders(props) {
   const {
     image,

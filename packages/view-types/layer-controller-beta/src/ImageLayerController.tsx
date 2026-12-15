@@ -44,7 +44,6 @@ import ImageChannelController from './ImageChannelController.js';
 import ClippingSliders from './ClippingSliders.js';
 import LoadingStatusIndicator from './LoadingStatusIndicator.js';
 
-
 const useStyles = makeStyles()(() => ({
   imageLayerButton: {
     borderStyle: 'dashed',
@@ -77,7 +76,6 @@ const useStyles = makeStyles()(() => ({
   },
 }));
 
-
 // Convert LOD slider value (0-100) to LOD factor (inverse relationship)
 // Higher slider values = higher quality = lower LOD factor. Each 25 halves it.
 // The LOD factor f gives 1/f to 2/f voxels of the level drawn per screen pixel.
@@ -102,7 +100,6 @@ const lodSliderRangeConfig = {
   max: 100,
   step: 1,
 };
-
 
 function ImageLayerEllipsisMenu(props) {
   const {

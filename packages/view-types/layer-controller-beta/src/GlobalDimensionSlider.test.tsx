@@ -4,7 +4,6 @@ import { render, screen } from '@testing-library/react';
 
 import GlobalDimensionSlider from './GlobalDimensionSlider.js';
 
-
 function renderZSlider(props) {
   return render(
     <GlobalDimensionSlider
