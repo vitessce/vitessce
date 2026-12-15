@@ -149,7 +149,7 @@ export function createPrefixedGetNextScopeNumeric(prefix: string) {
  * like "init_<datasetUid>_<dataType>_".
  */
 export function getInitialCoordinationScopePrefix(
-  datasetUid: string, dataType: string,
+  datasetUid: string | null, dataType: string,
 ) {
   return `init_${datasetUid}_${dataType}_`;
 }

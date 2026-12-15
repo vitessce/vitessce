@@ -21,7 +21,7 @@ export function arrayToString(arr: (string | undefined)[]): string {
 /**
    * Mapping of ViewType to natural language description of ViewType.
    */
-export const ViewTypesToText = new Map([
+export const ViewTypesToText = new Map<string, string>([
   [ViewType.DESCRIPTION, 'description'],
   [ViewType.STATUS, 'status view for debugging'],
   [ViewType.SCATTERPLOT, 'scatterplot with embeddings'],

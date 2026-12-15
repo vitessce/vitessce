@@ -7,9 +7,9 @@ export class PluginViewType {
 
   component: ComponentType;
 
-  coordinationTypes: string[];
+  coordinationTypes: readonly string[];
 
-  constructor(name: string, component: ComponentType, coordinationTypes: string[]) {
+  constructor(name: string, component: ComponentType, coordinationTypes: readonly string[]) {
     this.name = name;
     this.component = component;
     this.coordinationTypes = coordinationTypes;

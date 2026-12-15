@@ -21,7 +21,7 @@ import type { Loaders } from './vitessce-grid-utils.js';
  */
 export function useSegmentationMultiFeatureSelection(
   coordinationScopes: CoordinationScopes, coordinationScopesBy: CoordinationScopesBy,
-  loaders: Loaders, dataset: string,
+  loaders: Loaders, dataset: string | null,
 ) {
   const obsFeatureMatrixCoordination = useComplexCoordinationSecondary(
     [
@@ -77,7 +77,7 @@ export function useSegmentationMultiFeatureSelection(
  */
 export function useSpotMultiFeatureSelection(
   coordinationScopes: CoordinationScopes, coordinationScopesBy: CoordinationScopesBy,
-  loaders: Loaders, dataset: string,
+  loaders: Loaders, dataset: string | null,
 ) {
   const obsFeatureMatrixCoordination = useComplexCoordination(
     [
@@ -125,7 +125,7 @@ export function useSpotMultiFeatureSelection(
  */
 export function useSegmentationMultiObsFeatureMatrixIndices(
   coordinationScopes: CoordinationScopes, coordinationScopesBy: CoordinationScopesBy,
-  loaders: Loaders, dataset: string,
+  loaders: Loaders, dataset: string | null,
 ) {
   const obsFeatureMatrixCoordination = useComplexCoordinationSecondary(
     [
@@ -154,7 +154,7 @@ export function useSegmentationMultiObsFeatureMatrixIndices(
  */
 export function useSpotMultiObsFeatureMatrixIndices(
   coordinationScopes: CoordinationScopes, coordinationScopesBy: CoordinationScopesBy,
-  loaders: Loaders, dataset: string,
+  loaders: Loaders, dataset: string | null,
 ) {
   const obsFeatureMatrixCoordination = useComplexCoordination(
     [
@@ -182,7 +182,7 @@ export function useSpotMultiObsFeatureMatrixIndices(
  */
 export function usePointMultiObsLabels(
   coordinationScopes: CoordinationScopes, coordinationScopesBy: CoordinationScopesBy,
-  loaders: Loaders, dataset: string,
+  loaders: Loaders, dataset: string | null,
 ) {
   const obsLabelsCoordination = useComplexCoordination(
     [
@@ -209,7 +209,7 @@ export function usePointMultiObsLabels(
  */
 export function usePointMultiObsFeatureMatrixIndices(
   coordinationScopes: CoordinationScopes, coordinationScopesBy: CoordinationScopesBy,
-  loaders: Loaders, dataset: string,
+  loaders: Loaders, dataset: string | null,
 ) {
   const obsFeatureMatrixCoordination = useComplexCoordination(
     [
@@ -238,7 +238,7 @@ export function usePointMultiObsFeatureMatrixIndices(
  */
 export function useSegmentationMultiObsLocations(
   coordinationScopes: CoordinationScopes, coordinationScopesBy: CoordinationScopesBy,
-  loaders: Loaders, dataset: string,
+  loaders: Loaders, dataset: string | null,
 ) {
   const obsTypeCoordination = useComplexCoordinationSecondary(
     [
@@ -265,7 +265,7 @@ export function useSegmentationMultiObsLocations(
  */
 export function useSegmentationMultiObsSets(
   coordinationScopes: CoordinationScopes, coordinationScopesBy: CoordinationScopesBy,
-  loaders: Loaders, dataset: string,
+  loaders: Loaders, dataset: string | null,
 ) {
   const obsTypeCoordination = useComplexCoordinationSecondary(
     [
@@ -292,7 +292,7 @@ export function useSegmentationMultiObsSets(
  */
 export function useSegmentationMultiObsColors(
   coordinationScopes: CoordinationScopes, coordinationScopesBy: CoordinationScopesBy,
-  loaders: Loaders, dataset: string,
+  loaders: Loaders, dataset: string | null,
 ) {
   const obsTypeCoordination = useComplexCoordinationSecondary(
     [
