@@ -12,8 +12,8 @@ const INITIAL_SORT_MODEL = [
 const pageSizeOptions = [10];
 
 // Display-only formatters: sorting still uses the raw numeric values.
-function formatOneDecimal(value) {
-  return typeof value === 'number' && !Number.isNaN(value) ? value.toFixed(1) : '';
+function formatTwoDecimals(value) {
+  return typeof value === 'number' && !Number.isNaN(value) ? value.toFixed(2) : '';
 }
 
 const SUPERSCRIPT_CHARS = {
@@ -52,7 +52,7 @@ function formatScientific(value) {
 
 // Percent expressing values are stored in the range 0-100.
 function formatPercent(value) {
-  const formatted = formatOneDecimal(value);
+  const formatted = formatTwoDecimals(value);
   return formatted ? `${formatted}%` : '';
 }
 
@@ -101,7 +101,7 @@ export default function FeatureStatsTable(props) {
       type: 'number',
       width: 200,
       editable: false,
-      valueFormatter: formatOneDecimal,
+      valueFormatter: formatTwoDecimals,
     },
     {
       field: 'featureSignificance',
@@ -128,7 +128,7 @@ export default function FeatureStatsTable(props) {
       type: 'number',
       width: 200,
       editable: false,
-      valueFormatter: formatOneDecimal,
+      valueFormatter: formatTwoDecimals,
     }] : []),
     {
       field: 'obsSetName',
