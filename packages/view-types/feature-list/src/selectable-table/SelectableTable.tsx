@@ -2,13 +2,40 @@
 /* eslint-disable jsx-a11y/click-events-have-key-events */
 /* eslint-disable max-len */
 import React, { useEffect, useCallback, useState } from 'react';
+import type { ChangeEvent } from 'react';
 import { Table } from 'react-virtualized';
+import type { TableHeaderRowProps, TableRowProps } from 'react-virtualized';
 import { v4 as uuidv4 } from 'uuid';
 import { union, difference, isEqual } from 'lodash-es';
 import clsx from 'clsx';
 import { useStyles } from './styles.js';
 
 const SHIFT_KEYCODE = 16;
+
+/** A table row: a value per column. */
+export type TableRow = Record<string, string>;
+
+/** A selected row: its ID under the `idKey` property, and its data. */
+export type RowSelection<K extends string> = { [P in K]: string } & { data: TableRow | undefined };
+
+type SelectableTableProps<K extends string> = {
+  hasColorEncoding?: boolean;
+  columns: string[];
+  columnLabels: string[];
+  data: TableRow[];
+  onChange?: (selection: RowSelection<K> | RowSelection<K>[] | null) => void;
+  idKey?: K;
+  selectedIds?: string[] | null;
+  allowMultiple?: boolean;
+  allowUncheck?: boolean;
+  requireShiftForMultiSelect?: boolean;
+  showTableHead?: boolean;
+  showTableInputs?: boolean;
+  testHeight?: number;
+  testWidth?: number;
+  width?: number;
+  height?: number;
+};
 
 /**
  * A table with "selectable" rows.
@@ -32,14 +59,17 @@ const SHIFT_KEYCODE = 16;
  * @prop showTableInputs Whether to show the table input elements for each row.
  * By default, false.
  */
-export default function SelectableTable(props) {
+export default function SelectableTable<K extends string = 'id'>(
+  props: SelectableTableProps<K>,
+) {
   const {
     hasColorEncoding,
     columns,
     columnLabels,
     data,
     onChange,
-    idKey = 'id',
+    // The default type argument of K is 'id'.
+    idKey = 'id' as K,
     selectedIds,
     allowMultiple = false,
     allowUncheck = false,
@@ -52,7 +82,7 @@ export default function SelectableTable(props) {
     height,
   } = props;
 
-  const [selectedRows, setSelectedRows] = useState(null);
+  const [selectedRows, setSelectedRows] = useState<string[] | null>(null);
   const [isShiftDown, setIsShiftDown] = useState(false);
 
   // When shift is not required, every click adds to (or removes from) the selection.
@@ -60,13 +90,13 @@ export default function SelectableTable(props) {
 
   // Enable selecting multiple rows while the shift key is down.
   useEffect(() => {
-    function onKeyDown(event) {
+    function onKeyDown(event: KeyboardEvent) {
       if (allowMultiple && event.keyCode === SHIFT_KEYCODE) {
         setIsShiftDown(true);
       }
     }
 
-    function onKeyUp(event) {
+    function onKeyUp(event: KeyboardEvent) {
       if (allowMultiple && event.keyCode === SHIFT_KEYCODE) {
         setIsShiftDown(false);
       }
@@ -82,10 +112,10 @@ export default function SelectableTable(props) {
   }, [allowMultiple]);
 
   // Callback function to update the `selectedRows` state.
-  const onSelectRow = useCallback((value, checked) => {
+  const onSelectRow = useCallback((value: string, checked: boolean) => {
     if (checked || allowUncheck) {
       if (!isCheckingMultiple
-        && (checked || (!checked && allowMultiple && selectedRows.length > 1))
+        && (checked || (!checked && allowMultiple && selectedRows && selectedRows.length > 1))
       ) {
         setSelectedRows([value]);
       } else if (!allowMultiple && !checked) {
@@ -101,7 +131,7 @@ export default function SelectableTable(props) {
   }, [allowMultiple, isCheckingMultiple, allowUncheck, selectedRows]);
 
   // Handler for checkbox input elements.
-  const handleInputChange = useCallback((event) => {
+  const handleInputChange = useCallback((event: ChangeEvent<HTMLInputElement>) => {
     const { target } = event;
     const { checked } = target;
     const { value } = target;
@@ -110,13 +140,14 @@ export default function SelectableTable(props) {
 
   // Function to map row IDs to corresponding objects
   // to pass to the `onChange` callback.
-  const getDataFromIds = useCallback(ids => ids.map(id => ({
+  const getDataFromIds = useCallback((ids: string[]) => ids.map(id => ({
     [idKey]: id,
     data: data.find(item => item[idKey] === id),
-  })), [data, idKey]);
+    // A computed key has the type string, so TypeScript cannot check this object type.
+  }) as RowSelection<K>), [data, idKey]);
 
   // Function to check if a row ID has been selected.
-  const isSelected = useCallback(id => (
+  const isSelected = useCallback((id: string) => (
     Array.isArray(selectedRows) && selectedRows.includes(id)
   ), [selectedRows]);
 
@@ -163,7 +194,7 @@ export default function SelectableTable(props) {
   // Generate a unique ID to use in (for, id) label-input pairs.
   const inputUuid = uuidv4();
 
-  const rowRenderer = ({ index, style }) => (
+  const rowRenderer = ({ index, style }: TableRowProps) => (
     // eslint-disable-next-line jsx-a11y/interactive-supports-focus
     <div
       key={data[index][idKey]}
@@ -201,7 +232,7 @@ export default function SelectableTable(props) {
     </div>
   );
 
-  const headerRowRenderer = ({ style }) => (
+  const headerRowRenderer = ({ style }: TableHeaderRowProps) => (
     <div className={classes.tableRow} style={style}>
       {columnLabels.map(columnLabel => (<div key={columnLabel} className={classes.tableCell} style={{ fontWeight: 'bold' }}>{columnLabel}</div>))}
     </div>
@@ -210,14 +241,14 @@ export default function SelectableTable(props) {
   return (
     <div className={classes.selectableTable}>
       <Table
-        height={testHeight || height}
+        height={testHeight || height || 0}
         gridStyle={{ outline: 'none' }}
         rowCount={data.length}
         // 24 is 1 em + padding in either direction (see _selectable_table.scss).
         rowHeight={24}
         headerHeight={showTableHead ? 24 : undefined}
         rowRenderer={rowRenderer}
-        width={testWidth || width}
+        width={testWidth || width || 0}
         headerRowRenderer={showTableHead ? headerRowRenderer : undefined}
         rowGetter={({ index }) => data[index]}
       />

@@ -55,7 +55,7 @@ describe('SelectableTable.js', () => {
     });
 
     it('emits single selected object when allowMultiple is false', async () => {
-      const p = new Promise((resolve) => {
+      const p = new Promise<void>((resolve) => {
         render(
           <SelectableTable
             data={tableData}
@@ -63,7 +63,9 @@ describe('SelectableTable.js', () => {
             columnLabels={columnLabels}
             idKey={tableIdKey}
             onChange={(selection) => {
-              expect(Array.isArray(selection)).toBe(false);
+              if (!selection || Array.isArray(selection)) {
+                throw new Error('Expected a single selected object.');
+              }
               expect(selection.Name).toEqual('Tile 1');
               resolve();
             }}
@@ -79,7 +81,7 @@ describe('SelectableTable.js', () => {
     });
 
     it('emits an array of selected objects when allowMultiple is true', async () => {
-      const p = new Promise((resolve) => {
+      const p = new Promise<void>((resolve) => {
         render(
           <SelectableTable
             data={tableData}
@@ -88,7 +90,9 @@ describe('SelectableTable.js', () => {
             idKey={tableIdKey}
             allowMultiple
             onChange={(selection) => {
-              expect(Array.isArray(selection)).toBe(true);
+              if (!Array.isArray(selection)) {
+                throw new Error('Expected an array of selected objects.');
+              }
               expect(selection.length).toEqual(1);
               expect(selection[0].Name).toEqual('Tile 2');
               resolve();
@@ -105,7 +109,7 @@ describe('SelectableTable.js', () => {
     });
 
     it('toggles rows without shift when requireShiftForMultiSelect is false', async () => {
-      const selections = [];
+      const selections: string[][] = [];
       render(
         <SelectableTable
           data={tableData}
@@ -116,7 +120,9 @@ describe('SelectableTable.js', () => {
           allowUncheck
           requireShiftForMultiSelect={false}
           onChange={(selection) => {
-            selections.push(selection.map(item => item.Name));
+            if (Array.isArray(selection)) {
+              selections.push(selection.map(item => item.Name));
+            }
           }}
           testHeight={500}
           testWidth={500}

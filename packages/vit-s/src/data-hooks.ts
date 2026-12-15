@@ -2,7 +2,20 @@ import { useState, useEffect, useMemo } from 'react';
 import { CoordinationType, DataType, STATUS } from '@vitessce/constants-internal';
 import { useQuery, useQueries } from '@tanstack/react-query';
 import type { DataLoader, DataLoaderResult } from '@vitessce/plugins';
-import type { CoordinationScopes, CoordinationScopesBy } from '@vitessce/types';
+import type {
+  CoordinationScopes,
+  CoordinationScopesBy,
+  FeatureLabelsData,
+  ObsEmbeddingData,
+  ObsFeatureMatrixAttrs,
+  ObsFeatureMatrixData,
+  ObsLabelsData,
+  ObsLocationsData,
+  ObsPointsData,
+  ObsSegmentationsData,
+  ObsSetsData,
+  ObsSpotsData,
+} from '@vitessce/types';
 import {
   LoaderNotFoundError,
 } from '@vitessce/error';
@@ -85,8 +98,8 @@ export function useObsEmbeddingData(
   loaders: Loaders, dataset: string | null, isRequired: boolean,
   coordinationSetters: CoordinationSetters, initialCoordinationValues: Record<string, unknown>,
   matchOn: Record<string, unknown>,
-): DataHookResult {
-  return useDataType(
+): DataHookResult<Partial<ObsEmbeddingData>> {
+  return useDataType<Partial<ObsEmbeddingData>>(
     DataType.OBS_EMBEDDING,
     loaders, dataset, isRequired,
     coordinationSetters, initialCoordinationValues, matchOn,
@@ -101,8 +114,8 @@ export function useObsSpotsData(
   loaders: Loaders, dataset: string | null, isRequired: boolean,
   coordinationSetters: CoordinationSetters, initialCoordinationValues: Record<string, unknown>,
   matchOn: Record<string, unknown>,
-): DataHookResult {
-  return useDataType(
+): DataHookResult<Partial<ObsSpotsData>> {
+  return useDataType<Partial<ObsSpotsData>>(
     DataType.OBS_SPOTS,
     loaders, dataset, isRequired,
     coordinationSetters, initialCoordinationValues, matchOn,
@@ -117,8 +130,8 @@ export function useObsPointsData(
   loaders: Loaders, dataset: string | null, isRequired: boolean,
   coordinationSetters: CoordinationSetters, initialCoordinationValues: Record<string, unknown>,
   matchOn: Record<string, unknown>,
-): DataHookResult {
-  return useDataType(
+): DataHookResult<Partial<ObsPointsData>> {
+  return useDataType<Partial<ObsPointsData>>(
     DataType.OBS_POINTS,
     loaders, dataset, isRequired,
     coordinationSetters, initialCoordinationValues, matchOn,
@@ -133,8 +146,8 @@ export function useObsLocationsData(
   loaders: Loaders, dataset: string | null, isRequired: boolean,
   coordinationSetters: CoordinationSetters, initialCoordinationValues: Record<string, unknown>,
   matchOn: Record<string, unknown>,
-): DataHookResult {
-  return useDataType(
+): DataHookResult<Partial<ObsLocationsData>> {
+  return useDataType<Partial<ObsLocationsData>>(
     DataType.OBS_LOCATIONS,
     loaders, dataset, isRequired,
     coordinationSetters, initialCoordinationValues, matchOn,
@@ -149,8 +162,8 @@ export function useObsLabelsData(
   loaders: Loaders, dataset: string | null, isRequired: boolean,
   coordinationSetters: CoordinationSetters, initialCoordinationValues: Record<string, unknown>,
   matchOn: Record<string, unknown>,
-): DataHookResult {
-  return useDataType(
+): DataHookResult<Partial<ObsLabelsData>> {
+  return useDataType<Partial<ObsLabelsData>>(
     DataType.OBS_LABELS,
     loaders, dataset, isRequired,
     coordinationSetters, initialCoordinationValues, matchOn,
@@ -165,8 +178,8 @@ export function useObsSegmentationsData(
   loaders: Loaders, dataset: string | null, isRequired: boolean,
   coordinationSetters: CoordinationSetters, initialCoordinationValues: Record<string, unknown>,
   matchOn: Record<string, unknown>,
-): DataHookResult {
-  return useDataType(
+): DataHookResult<Partial<ObsSegmentationsData>> {
+  return useDataType<Partial<ObsSegmentationsData>>(
     DataType.OBS_SEGMENTATIONS,
     loaders, dataset, isRequired,
     coordinationSetters, initialCoordinationValues, matchOn,
@@ -181,8 +194,8 @@ export function useObsSetsData(
   loaders: Loaders, dataset: string | null, isRequired: boolean,
   coordinationSetters: CoordinationSetters, initialCoordinationValues: Record<string, unknown>,
   matchOn: Record<string, unknown>,
-): DataHookResult {
-  return useDataType(
+): DataHookResult<Partial<ObsSetsData>> {
+  return useDataType<Partial<ObsSetsData>>(
     DataType.OBS_SETS,
     loaders, dataset, isRequired,
     coordinationSetters, initialCoordinationValues, matchOn,
@@ -229,8 +242,8 @@ export function useObsFeatureMatrixData(
   loaders: Loaders, dataset: string | null, isRequired: boolean,
   coordinationSetters: CoordinationSetters, initialCoordinationValues: Record<string, unknown>,
   matchOn: Record<string, unknown>,
-): DataHookResult {
-  return useDataType(
+): DataHookResult<Partial<ObsFeatureMatrixData>> {
+  return useDataType<Partial<ObsFeatureMatrixData>>(
     DataType.OBS_FEATURE_MATRIX,
     loaders, dataset, isRequired,
     coordinationSetters, initialCoordinationValues, matchOn,
@@ -245,8 +258,8 @@ export function useFeatureLabelsData(
   loaders: Loaders, dataset: string | null, isRequired: boolean,
   coordinationSetters: CoordinationSetters, initialCoordinationValues: Record<string, unknown>,
   matchOn: Record<string, unknown>,
-): DataHookResult {
-  return useDataType(
+): DataHookResult<Partial<FeatureLabelsData>> {
+  return useDataType<Partial<FeatureLabelsData>>(
     DataType.FEATURE_LABELS,
     loaders, dataset, isRequired,
     coordinationSetters, initialCoordinationValues, matchOn,
@@ -556,7 +569,7 @@ export function useObsSetStatsData(
  */
 export function useObsFeatureMatrixIndices(
   loaders: Loaders, dataset: string | null, isRequired: boolean, matchOn: Record<string, unknown>,
-): DataHookResult {
+): DataHookResult<Partial<ObsFeatureMatrixAttrs>> {
   const placeholderObject = useMemo((): DataQueryResult => ({}), []);
   const indicesQuery = useQuery({
     // TODO: only enable once `loaders` is available?
@@ -617,7 +630,8 @@ export function useObsFeatureMatrixIndices(
   const dataStatus = isFetching ? STATUS.LOADING : status;
   const urls = data?.urls;
 
-  return [loadedData, dataStatus, urls, error];
+  // The query function returns the obsIndex and featureIndex of the matrix.
+  return [loadedData as Partial<ObsFeatureMatrixAttrs>, dataStatus, urls, error];
 }
 
 /**

@@ -1,9 +1,16 @@
 import React from 'react';
 import { TitleInfo, useGridItemSize } from '@vitessce/vit-s';
+import type { ViewProps } from '@vitessce/vit-s';
 import HiGlassLazy from './HiGlassLazy.js';
 import { useStyles, HiglassGlobalStyles } from './styles.js';
 
-const urls = [];
+const urls: never[] = [];
+
+type HiGlassSubscriberProps = ViewProps & {
+  hgViewConfig: Record<string, unknown>;
+  closeButtonVisible?: boolean;
+  downloadButtonVisible?: boolean;
+};
 
 /**
  * A wrapper around HiGlass (http://higlass.io/).
@@ -16,7 +23,7 @@ const urls = [];
  * to pass to the TitleInfo component.
  * @prop onReady A callback function to signal that the component is ready.
  */
-export function HiGlassSubscriber(props) {
+export function HiGlassSubscriber(props: HiGlassSubscriberProps) {
   const {
     coordinationScopes,
     theme,
@@ -26,8 +33,7 @@ export function HiGlassSubscriber(props) {
     removeGridComponent,
   } = props;
 
-  // eslint-disable-next-line no-unused-vars
-  const [width, height, containerRef] = useGridItemSize();
+  const [, height, containerRef] = useGridItemSize();
   const { classes } = useStyles();
 
   const higlassTheme = theme === 'dark' ? 'dark' : 'light';
@@ -39,7 +45,6 @@ export function HiGlassSubscriber(props) {
         closeButtonVisible={closeButtonVisible}
         downloadButtonVisible={downloadButtonVisible}
         removeGridComponent={removeGridComponent}
-        theme={theme}
         isReady
         urls={urls}
       >

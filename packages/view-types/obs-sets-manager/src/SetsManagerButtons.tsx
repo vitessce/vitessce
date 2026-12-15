@@ -7,12 +7,15 @@ import {
   MIME_TYPE_TABULAR,
 } from '@vitessce/sets-utils';
 import { SetUnionSVG, SetIntersectionSVG, SetComplementSVG } from '@vitessce/icons';
+import type { SetsTree } from '@vitessce/types';
+import type { Theme } from '@vitessce/utils';
 import PopoverMenu from './PopoverMenu.js';
 import { useStyles } from './styles.js';
 
 /**
  * A plus button for creating or importing set hierarchies.
  * @param props.datatype The data type to validate imported hierarchies against.
+ * @param props.theme The theme, for the default color of imported sets.
  * @param props.onError A callback to pass error message strings.
  * @param props.onImportTree A callback to pass successfully-validated tree objects.
  * @param props.onCreateLevelZeroNode A callback to create a new empty
@@ -22,9 +25,17 @@ import { useStyles } from './styles.js';
  * @param props.editable Is editing allowed?
  * If not, the create button will not be rendered.
  */
-export function PlusButton(props: { datatype: string; onError: ((...args: unknown[]) => unknown); onImportTree: ((...args: unknown[]) => unknown); onCreateLevelZeroNode: ((...args: unknown[]) => unknown); importable: boolean; editable: boolean; }) {
+export function PlusButton(props: {
+  datatype: string;
+  theme: Theme;
+  onError: (message: string | null) => void;
+  onImportTree: (tree: SetsTree) => void;
+  onCreateLevelZeroNode: () => void;
+  importable: boolean;
+  editable: boolean;
+}) {
   const {
-    datatype, onError, onImportTree, onCreateLevelZeroNode,
+    datatype, theme, onError, onImportTree, onCreateLevelZeroNode,
     importable, editable,
   } = props;
 
@@ -36,7 +47,10 @@ export function PlusButton(props: { datatype: string; onError: ((...args: unknow
    * @param mimeType The accepted mime type for the file upload input.
    * @returns An import function corresponding to the supplied parameters.
    */
-  const onImport = useCallback((importHandler, mimeType) => () => {
+  const onImport = useCallback((
+    importHandler: (result: string, datatype: string, theme: Theme) => SetsTree,
+    mimeType: string,
+  ) => () => {
     const uploadInputNode = document.createElement('input');
     uploadInputNode.setAttribute('type', 'file');
     uploadInputNode.setAttribute('accept', mimeType);
@@ -47,7 +61,7 @@ export function PlusButton(props: { datatype: string; onError: ((...args: unknow
         onError('Local file reading APIs are not fully supported in this browser.');
         return;
       }
-      const { files } = event.target;
+      const { files } = uploadInputNode;
       if (!files || files.length !== 1) {
         onError('Incorrect number of files selected.');
         return;
@@ -55,18 +69,21 @@ export function PlusButton(props: { datatype: string; onError: ((...args: unknow
       const reader = new FileReader();
       reader.addEventListener('load', () => {
         const { result } = reader;
+        if (typeof result !== 'string') {
+          return;
+        }
         try {
-          const treeToImport = importHandler(result, datatype);
-          onError(false); // Clear any previous import error.
+          const treeToImport = importHandler(result, datatype, theme);
+          onError(null); // Clear any previous import error.
           onImportTree(treeToImport);
         } catch (e) {
-          onError(e.message);
+          onError(e instanceof Error ? e.message : String(e));
         }
       }, false);
       reader.readAsText(files[0]);
     });
     uploadInputNode.remove();
-  }, [datatype, onError, onImportTree]);
+  }, [datatype, theme, onError, onImportTree]);
 
   const menuConfig = [
     ...(editable ? [
@@ -110,7 +127,15 @@ export function PlusButton(props: { datatype: string; onError: ((...args: unknow
  * @param props.operatable Are set operations allowed?
  * If not, the union, intersection, and complement buttons will not be rendered.
  */
-export function SetOperationButtons(props: { onUnion: ((...args: unknown[]) => unknown); onIntersection: ((...args: unknown[]) => unknown); onComplement: ((...args: unknown[]) => unknown); operatable: boolean; }) {
+export function SetOperationButtons(props: {
+  onUnion: () => void;
+  onIntersection: () => void;
+  onComplement: () => void;
+  operatable: boolean;
+  hasCheckedSetsToUnion: boolean;
+  hasCheckedSetsToIntersect: boolean;
+  hasCheckedSetsToComplement: boolean;
+}) {
   const unionText = 'New set from union of checked sets';
   const intersectionText = 'New set from intersection of checked sets';
   const complementText = 'New set from complement of checked sets';

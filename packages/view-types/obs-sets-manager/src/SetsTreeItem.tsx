@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import type { DragEvent, ReactNode } from 'react';
 import clsx from 'clsx';
 import { range, isEqual } from 'lodash-es';
 import {
@@ -18,21 +19,65 @@ import {
 } from '@vitessce/sets-utils';
 import HelpTooltip from './HelpTooltip.js';
 import PopoverMenu from './PopoverMenu.js';
+import type { MenuItem } from './PopoverMenu.js';
 import { getDropPosition } from './tree-utils.js';
+import type { TreeItem as SetsTreeItemData } from './tree-utils.js';
 import { useStyles } from './styles.js';
 
 const numberFormatter = new Intl.NumberFormat('en-US');
 const compactNumberFormatter = new Intl.NumberFormat('en-US', { notation: 'compact' });
 
 // Drop positions (from getDropPosition) to Tree View drag-and-drop overlay styles.
-const DROP_OVERLAY_ACTIONS = { '-1': 'reorder-above', 0: 'make-child', 1: 'reorder-below' };
+const DROP_OVERLAY_ACTIONS = { '-1': 'reorder-above', 0: 'make-child', 1: 'reorder-below' } as const;
+
+/** The hierarchy level that colors the plots, inferred from the checked sets. */
+export type CheckedLevel = { levelZeroPath: string[]; levelIndex: number } | null;
+
+/** The callbacks that SetsManager passes to each row. */
+export type SetsTreeItemCallbacks = {
+  onCheckNode: (path: string[], isChecked: boolean) => void;
+  onCheckGroup: (levelZeroPath: string[], isChecked: boolean) => void;
+  onCheckLevel: (levelZeroName: string, levelIndex: number) => void;
+  onNodeView: (path: string[]) => void;
+  onNodeSetColor: (path: string[], color: number[]) => void;
+  onNodeSetName: (path: string[], name: string) => void;
+  onNodeCheckNewName: (path: string[], name: string) => boolean;
+  onNodeRemove: (path: string[]) => void;
+  onNodeSetIsEditing: (path: string[] | null) => void;
+  onExportLevelZeroNodeJSON: (path: string[]) => void;
+  onExportLevelZeroNodeTabular: (path: string[]) => void;
+  onExportSetJSON: (path: string[]) => void;
+  onDragStartItem: (path: string[]) => void;
+  onDragEndItem: () => void;
+  onDropNode: (
+    dropKey: string, dragKey: string, dropPosition: number, dropToGap: boolean,
+  ) => void;
+};
+
+export type SetsTreeItemProps = Omit<SetsTreeItemData, 'children'> & SetsTreeItemCallbacks & {
+  index: number;
+  isEditing: boolean;
+  isExpanded: boolean;
+  isChecked: boolean;
+  isIndeterminate: boolean;
+  isDragging: boolean;
+  draggable: boolean;
+  dragPath: string[] | null;
+  checkable: boolean;
+  editable: boolean;
+  exportable: boolean;
+  datatype: string;
+  checkedLevel: CheckedLevel;
+  hasColorEncoding: boolean;
+  children?: ReactNode;
+};
 
 /**
  * Construct a `menuConfig` array for the PopoverMenu component.
  * @param props The props for the SetsTreeItem component.
  * @returns An array of menu items to pass to PopoverMenu.
  */
-function makeNodeMenuConfig(props: Record<string, unknown>): Record<string, unknown>[] {
+function makeNodeMenuConfig(props: SetsTreeItemProps): MenuItem[] {
   const {
     nodeKey,
     path,
@@ -62,7 +107,7 @@ function makeNodeMenuConfig(props: Record<string, unknown>): Record<string, unkn
     ...(editable ? [
       {
         title: 'Rename',
-        handler: () => { onNodeSetIsEditing(path, true); },
+        handler: () => { onNodeSetIsEditing(path); },
         handlerKey: 'r',
       },
       {
@@ -112,7 +157,9 @@ function makeNodeMenuConfig(props: Record<string, unknown>): Record<string, unkn
  * The text input and save button shown while renaming a node.
  * @param props The props for the SetsTreeItem component.
  */
-function RenameInput(props: Record<string, unknown>) {
+function RenameInput(
+  props: Pick<SetsTreeItemProps, 'title' | 'path' | 'onNodeSetName' | 'onNodeCheckNewName'>,
+) {
   const {
     title,
     path,
@@ -163,7 +210,7 @@ function RenameInput(props: Record<string, unknown>) {
  * and either the set size and color (sets) or the color-by droplet (hierarchies).
  * @param props The props for the SetsTreeItem component.
  */
-function NodeRow(props: Record<string, unknown>) {
+function NodeRow(props: SetsTreeItemProps) {
   const {
     nodeKey,
     title,
@@ -319,7 +366,7 @@ function NodeRow(props: Record<string, unknown>) {
  * (dropKey, dragKey, dropPosition, dropToGap), as rc-tree's onDrop provided them:
  * dropPosition is -1/0/1 (before/inside/after) plus the drop node's sibling index.
  */
-export function SetsTreeItem(props: { path: string[]; index: number; draggable: boolean; dragPath: string[] | null; onDropNode: ((...args: unknown[]) => unknown); }) {
+export function SetsTreeItem(props: SetsTreeItemProps) {
   const {
     path,
     nodeKey,
@@ -332,31 +379,33 @@ export function SetsTreeItem(props: { path: string[]; index: number; draggable: 
     onDropNode,
     children,
   } = props;
-  const [dropPosition, setDropPosition] = useState(null);
+  const [dropPosition, setDropPosition] = useState<-1 | 0 | 1 | null>(null);
   const { classes } = useStyles();
 
   const canDrag = draggable && !isEditing;
   // An item cannot be dropped onto itself or its own descendants.
-  const canDropHere = draggable && dragPath && !isEqualOrPrefix(dragPath, path);
+  const canDropHere = draggable && dragPath !== null && !isEqualOrPrefix(dragPath, path);
 
   const dragProps = draggable ? {
     draggable: canDrag,
-    onDragStart: (e) => {
+    onDragStart: (e: DragEvent<HTMLDivElement>) => {
       e.dataTransfer.effectAllowed = 'move';
       // Firefox only starts a drag when data is set.
       e.dataTransfer.setData('text/plain', nodeKey);
       onDragStartItem(path);
     },
     onDragEnd: onDragEndItem,
-    onDragOver: (e) => {
+    onDragOver: (e: DragEvent<HTMLDivElement>) => {
       if (!canDropHere) return;
       e.preventDefault();
       setDropPosition(getDropPosition(e.clientY, e.currentTarget.getBoundingClientRect()));
     },
-    onDragLeave: (e) => {
-      if (!e.currentTarget.contains(e.relatedTarget)) setDropPosition(null);
+    onDragLeave: (e: DragEvent<HTMLDivElement>) => {
+      if (!(e.relatedTarget instanceof Node && e.currentTarget.contains(e.relatedTarget))) {
+        setDropPosition(null);
+      }
     },
-    onDrop: (e) => {
+    onDrop: (e: DragEvent<HTMLDivElement>) => {
       setDropPosition(null);
       if (!canDropHere) return;
       e.preventDefault();
@@ -372,7 +421,10 @@ export function SetsTreeItem(props: { path: string[]; index: number; draggable: 
       slotProps={{
         content: { ...dragProps, className: clsx({ [classes.setsManagerDraggable]: canDrag }) },
         dragAndDropOverlay: {
-          action: canDropHere ? DROP_OVERLAY_ACTIONS[dropPosition] : undefined,
+          // @ts-expect-error MUI types this slot as a div, but the overlay reads `action`.
+          action: (canDropHere && dropPosition !== null)
+            ? DROP_OVERLAY_ACTIONS[dropPosition]
+            : undefined,
         },
       }}
     >

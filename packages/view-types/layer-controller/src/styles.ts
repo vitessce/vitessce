@@ -56,7 +56,7 @@ export const useAccordionStyles = makeStyles()(theme => ({
     '&:hover': {
       opacity: 0.8,
     },
-    color: theme.palette.primary[500],
+    color: theme.palette.primary.main,
   },
   accordionNameBox: {
     marginLeft: '10px',

@@ -16,6 +16,7 @@ import {
   ChannelVisibilityCheckbox,
 } from './shared-channel-controls.js';
 import { useChannelSliderStyles } from './styles.js';
+import type { ChannelControllerProps } from './types.js';
 
 /**
  * Slider for controlling current colormap.
@@ -32,6 +33,13 @@ function ChannelSlider({
   domain = [0, 0],
   dtype,
   disabled,
+}: {
+  color: string;
+  slider?: number[];
+  handleChange: (slider: number[]) => void;
+  domain?: number[];
+  dtype: string;
+  disabled?: boolean;
 }) {
   const [min, max] = domain;
   const sliderCopy = slider.slice();
@@ -104,11 +112,11 @@ function RasterChannelController({
   isLoading,
   use3d: newUse3d,
   channelsSortOrder,
-}) {
+}: ChannelControllerProps) {
   const { dtype } = getSourceFromLoader(loader);
-  const [domain, setDomain] = useState(null);
-  const [domainType, setDomainType] = useState(null);
-  const [use3d, setUse3d] = useState(null);
+  const [domain, setDomain] = useState<number[] | null>(null);
+  const [domainType, setDomainType] = useState<ChannelControllerProps['domainType'] | null>(null);
+  const [use3d, setUse3d] = useState<boolean | undefined | null>(null);
   const [selection, setSelection] = useState([
     { ...channels[channelId].selection },
   ]);
@@ -143,7 +151,7 @@ function RasterChannelController({
           getMultiSelectionStats({
             loader: loader.data,
             selections,
-            use3d: newUse3d,
+            use3d: Boolean(newUse3d),
           }).then((stats) => {
             // eslint-disable-next-line prefer-destructuring
             domains = stats.domains;
@@ -186,7 +194,7 @@ function RasterChannelController({
    *
    *  e.g { channel: 2 } // channel dimension, third channel
    */
-  const createSelection = index => ({ [dimName]: index });
+  const createSelection = (index: number) => ({ [dimName]: index });
   return (
     <Grid
       container
@@ -217,7 +225,6 @@ function RasterChannelController({
             handlePropertyChange={handlePropertyChange}
             handleChannelRemove={handleChannelRemove}
             handleIQRUpdate={handleIQRUpdate}
-            disabled={isLoading}
           />
         </Grid>
       </Grid>

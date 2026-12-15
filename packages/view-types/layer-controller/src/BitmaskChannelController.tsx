@@ -1,6 +1,7 @@
 import React from 'react';
 import { RemoveCircle as RemoveCircleIcon, IconButton, Grid } from '@vitessce/styles';
 import { ChannelSelectionDropdown, ChannelVisibilityCheckbox } from './shared-channel-controls.js';
+import type { ChannelControllerProps } from './types.js';
 
 /**
  * Controller for the handling the bitmask channels.
@@ -22,7 +23,7 @@ function BitmaskChannelController({
   handleChannelRemove,
   selectionIndex,
   disableOptions = false,
-}) {
+}: ChannelControllerProps & { disableOptions?: boolean }) {
   /* A valid selection is defined by an object where the keys are
   *  the name of a dimension of the data, and the values are the
   *  index of the image along that particular dimension.
@@ -33,7 +34,7 @@ function BitmaskChannelController({
   *
   *  e.g { channel: 2 } // channel dimension, third channel
   */
-  const createSelection = index => ({ [dimName]: index });
+  const createSelection = (index: number) => ({ [dimName]: index });
   return (
     <Grid
       container
@@ -44,7 +45,6 @@ function BitmaskChannelController({
     >
       <Grid size={2}>
         <ChannelVisibilityCheckbox
-          color={[220, 220, 220]}
           checked={visibility}
           toggle={() => handlePropertyChange('visible', !visibility)}
         />
@@ -53,7 +53,7 @@ function BitmaskChannelController({
         <ChannelSelectionDropdown
           handleChange={v => handlePropertyChange('selection', createSelection(v))}
           selectionIndex={selectionIndex}
-          disableOptions={disableOptions}
+          disabled={disableOptions}
           channelOptions={channelOptions}
           channelsSortOrder={channelsSortOrder}
         />

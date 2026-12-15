@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { pathToKey } from '@vitessce/sets-utils';
+import type { SetsTreeNode, SetsTreeNodeLeaf } from '@vitessce/types';
 import {
   getCheckedState,
   getExpandedItemIds,
@@ -14,7 +15,7 @@ import {
 // │   └── CD8 (c)
 // └── B cell (d, e)
 // Empty hierarchy (no children)
-const tree = [
+const tree: SetsTreeNode[] = [
   {
     name: 'Cell Type',
     children: [
@@ -31,7 +32,7 @@ const tree = [
   { name: 'Empty hierarchy', children: [] },
 ];
 
-const key = (...path) => pathToKey(path);
+const key = (...path: string[]) => pathToKey(path);
 
 describe('tree-utils.js', () => {
   // These pin how rc-tree 2.1 showed the obsSetSelection paths.
@@ -108,7 +109,7 @@ describe('tree-utils.js', () => {
     });
 
     it('counts the union of descendants for non-leaf nodes', () => {
-      const overlapping = [{
+      const overlapping: SetsTreeNode[] = [{
         name: 'My hierarchy',
         children: [{
           name: 'Group',
@@ -122,7 +123,7 @@ describe('tree-utils.js', () => {
     });
 
     it('does not read the members of leaf sets', () => {
-      const set = [['a', null], ['b', null]];
+      const set: SetsTreeNodeLeaf['set'] = [['a', null], ['b', null]];
       const readMember = vi.fn(() => ['a', null]);
       Object.defineProperty(set, '0', { get: readMember });
       const sizes = getSetSizes([{ name: 'My Selections', children: [{ name: 'Selection 1', set }] }]);

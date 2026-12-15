@@ -1,7 +1,15 @@
 import React, { useRef } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 import RcTooltip from '@rc-component/tooltip';
 import { useVitessceContainer } from '@vitessce/vit-s';
 import { useHelpTooltipStyles } from './styles.js';
+
+export type HelpTooltipProps = Omit<ComponentProps<typeof RcTooltip>, 'overlay' | 'overlayClassName'> & {
+  title?: ReactNode;
+  content?: ReactNode;
+  overlayClassName?: 'helpTooltip' | 'popover';
+  destroyTooltipOnHide?: boolean;
+};
 
 /**
  * This is a small wrapper around the Tooltip component from the rc-tooltip library,
@@ -15,7 +23,7 @@ import { useHelpTooltipStyles } from './styles.js';
  * (see TooltipGlobalStyles), not once per tooltip.
  * @param props Props are passed through to the <RcTooltip/> from the library.
  */
-export default function HelpTooltip(props: Record<string, unknown>) {
+export default function HelpTooltip(props: HelpTooltipProps) {
   const {
     title,
     content,
@@ -26,7 +34,7 @@ export default function HelpTooltip(props: Record<string, unknown>) {
     mouseLeaveDelay = 0,
     destroyTooltipOnHide = true,
   } = props;
-  const spanRef = useRef();
+  const spanRef = useRef<HTMLSpanElement>(null);
   const getTooltipContainer = useVitessceContainer(spanRef);
 
   const overlay = title || content;
@@ -43,7 +51,8 @@ export default function HelpTooltip(props: Record<string, unknown>) {
         mouseEnterDelay={mouseEnterDelay}
         mouseLeaveDelay={mouseLeaveDelay}
         destroyOnHidden={destroyTooltipOnHide}
-        getTooltipContainer={getTooltipContainer}
+        // Like rc-tooltip, fall back to the document body.
+        getTooltipContainer={() => getTooltipContainer() ?? document.body}
         classNames={{ root: classes[overlayClassName] }}
         overlay={overlay}
       />

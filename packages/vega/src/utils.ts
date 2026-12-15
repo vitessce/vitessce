@@ -41,7 +41,10 @@ export const DATASET_NAME = 'table';
  * such as cell set names.
  * @returns HTML string.
  */
-export function renderTooltipContents(tooltipText: Record<string, unknown>, sanitize: (value: unknown) => string): string {
+export function renderTooltipContents(
+  tooltipText: Record<string, unknown>,
+  sanitize: (value: unknown) => string,
+): string {
   const tableRows = Object.entries(tooltipText)
     .map(([key, value]) => (
       `<tr>

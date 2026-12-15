@@ -1,11 +1,25 @@
 import React from 'react';
+import type { ChangeEvent, ReactNode } from 'react';
 import { useId } from 'react-aria';
 import { capitalize } from '@vitessce/utils';
 import { OptionsContainer, OptionSelect, usePlotOptionsStyles } from '@vitessce/vit-s';
 import { TableCell, TableRow, Checkbox } from '@vitessce/styles';
 import { FEATURELIST_SORT_OPTIONS, ALT_COLNAME } from './constants.js';
+import type { FeatureListSort, FeatureListSortKey } from './constants.js';
 
-export default function FeatureListOptions(props) {
+type FeatureListOptionsProps = {
+  children?: ReactNode;
+  featureListSort: FeatureListSort;
+  setFeatureListSort: (sort: FeatureListSort) => void;
+  featureListSortKey: FeatureListSortKey;
+  setFeatureListSortKey: (sortKey: FeatureListSortKey) => void;
+  showFeatureTable: boolean;
+  setShowFeatureTable: (showFeatureTable: boolean) => void;
+  hasFeatureLabels: boolean;
+  primaryColumnName: string;
+};
+
+export default function FeatureListOptions(props: FeatureListOptionsProps) {
   const {
     children,
     featureListSort,
@@ -20,15 +34,22 @@ export default function FeatureListOptions(props) {
 
   const featureListId = useId();
 
-  function handleFeatureListSortChange(event) {
-    setFeatureListSort(event.target.value);
+  function handleFeatureListSortChange(event: ChangeEvent<HTMLSelectElement>) {
+    const { value } = event.target;
+    const sort = FEATURELIST_SORT_OPTIONS.find(option => option === value);
+    if (sort) {
+      setFeatureListSort(sort);
+    }
   }
 
-  function handleFeatureListSortKeyChange(event) {
-    setFeatureListSortKey(event.target.value);
+  function handleFeatureListSortKeyChange(event: ChangeEvent<HTMLSelectElement>) {
+    const { value } = event.target;
+    if (value === 'featureIndex' || value === 'featureLabels') {
+      setFeatureListSortKey(value);
+    }
   }
 
-  function handleShowTableChange(event) {
+  function handleShowTableChange(event: ChangeEvent<HTMLInputElement>) {
     setShowFeatureTable(event.target.checked);
   }
 
@@ -90,7 +111,7 @@ export default function FeatureListOptions(props) {
             </TableCell>
             <TableCell className={classes.inputCell} variant="body">
               <Checkbox
-                className={classes.tableCheckbox}
+                className={classes.checkbox}
                 checked={showFeatureTable}
                 onChange={handleShowTableChange}
                 name="feature-list-show-table"

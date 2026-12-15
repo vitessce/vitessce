@@ -21,7 +21,8 @@ import type { Loaders } from './vitessce-grid-utils.js';
 export type DataUrl = { url: string; name: string };
 
 /** The setters of coordination values, keyed by 'set' and the capitalized coordination type. */
-export type CoordinationSetters = Record<string, (value: unknown) => void>;
+// The parameter is `never` so that setters of any coordination value type fit.
+export type CoordinationSetters = Record<string, ((value: never) => void) | undefined>;
 
 /** The value of a data query, or an empty object when the loader returned no payload. */
 export type DataQueryResult = {
@@ -35,7 +36,7 @@ export type DataQueryResult = {
 export type DataQueryKey = [string | null, string, Record<string, unknown>, boolean, string];
 
 /** [data, status, urls, error] */
-export type DataHookResult = [unknown, string, DataUrl[] | undefined, Error | null];
+export type DataHookResult<T = unknown> = [T, string, DataUrl[] | undefined, Error | null];
 
 /** [data, status, urls, errors], where data and urls are keyed by scope. */
 export type DataMultiHookResult = [
@@ -119,7 +120,8 @@ export function initCoordinationSpace(
     // Interpret null as "uninitialized" and therefore needing initialization.
     const shouldInit = initialValue === null;
     if (shouldInit && setterFunc) {
-      setterFunc(value);
+      // The loader returned the value for this coordination type.
+      (setterFunc as (newValue: unknown) => void)(value);
     }
   });
 }
@@ -171,11 +173,11 @@ export async function dataQueryFn(
  * cells is an object and cellsCount is the
  * number of items in the cells object.
  */
-export function useDataType(
+export function useDataType<T = unknown>(
   dataType: string, loaders: Loaders, dataset: string | null, isRequired: boolean,
   coordinationSetters: CoordinationSetters, initialCoordinationValues: Record<string, unknown>,
   matchOn: Record<string, unknown>,
-): DataHookResult {
+): DataHookResult<T> {
   const placeholderObject = useMemo((): DataQueryResult => ({}), []);
   const queryKey: DataQueryKey = [dataset, dataType, matchOn, isRequired, 'useDataType'];
   const dataQuery = useQuery({
@@ -207,7 +209,8 @@ export function useDataType(
   }, [coordinationValues]);
 
   const dataStatus = isFetching ? STATUS.LOADING : status;
-  return [loadedData, dataStatus, urls, error];
+  // The loaders of a data type return data of the same shape.
+  return [loadedData as T, dataStatus, urls, error];
 }
 
 /**

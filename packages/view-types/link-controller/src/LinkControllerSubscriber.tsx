@@ -2,12 +2,21 @@ import React from 'react';
 import {
   TitleInfo,
 } from '@vitessce/vit-s';
+import type { ViewProps } from '@vitessce/vit-s';
 import LinkController from './LinkController.js';
 
-export function LinkControllerSubscriber(props) {
+type LinkControllerSubscriberProps = ViewProps & {
+  title?: string;
+  closeButtonVisible?: boolean;
+  linkID?: string | null;
+  authToken?: string;
+  linkEndpoint?: string;
+  websocketEndpoint?: string;
+};
+
+export function LinkControllerSubscriber(props: LinkControllerSubscriberProps) {
   const {
     removeGridComponent,
-    theme,
     title = 'Vitessce Link',
     closeButtonVisible,
     // Props for the link controller:
@@ -27,7 +36,6 @@ export function LinkControllerSubscriber(props) {
       closeButtonVisible={closeButtonVisible}
       removeGridComponent={removeGridComponent}
       isScroll
-      theme={theme}
       isReady
     >
       <LinkController

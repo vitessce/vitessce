@@ -1,4 +1,5 @@
 import React from 'react';
+import type { ReactNode } from 'react';
 import { useId } from 'react-aria';
 import { range } from 'lodash-es';
 import { Matrix4 } from 'math.gl';
@@ -21,8 +22,59 @@ import {
   useSelectStyles,
   useChannelSliderStyles,
 } from './styles.js';
+import type {
+  ImageChannel, ImageLayer, LayerCallback, LayerLoader, LayerViewState,
+} from './types.js';
 
-const DOMAIN_OPTIONS = ['Full', 'Min/Max'];
+type DomainType = NonNullable<ImageLayer['domainType']>;
+type ChannelsSortOrder = 'original' | 'alphabetical';
+
+const DOMAIN_OPTIONS: DomainType[] = ['Full', 'Min/Max'];
+
+/** A change of the global selection (z, t etc.) of every channel. */
+export type GlobalSelectionChange = {
+  selection: Record<string, number>;
+  event: { type: string };
+};
+
+type LayerOptionsProps = {
+  colormap: ImageLayer['colormap'];
+  opacity: number;
+  handleColormapChange: (colormap: string | null) => void;
+  handleOpacityChange: (opacity: number) => void;
+  handleTransparentColorChange: (transparentColor: number[] | null) => void;
+  globalControlLabels: string[];
+  globalLabelValues: Record<string, number>;
+  handleGlobalChannelsSelectionChange: (change: GlobalSelectionChange) => void;
+  handleDomainChange: (domainType: DomainType) => void;
+  channelsSortOrder: ChannelsSortOrder;
+  handleChannelsSortOrderChange?: (channelsSortOrder: ChannelsSortOrder) => void;
+  transparentColor: ImageLayer['transparentColor'];
+  channels: ImageChannel[];
+  domainType: ImageLayer['domainType'];
+  disableChannelsIfRgbDetected?: boolean;
+  shouldShowTransparentColor?: boolean;
+  shouldShowDomain?: boolean;
+  shouldShowColormap?: boolean;
+  use3d: ImageLayer['use3d'];
+  loader: LayerLoader;
+  handleMultiPropertyChange: (properties: Partial<ImageLayer>) => void;
+  resolution: ImageLayer['resolution'];
+  disable3d?: boolean;
+  setRasterLayerCallback: (callback: LayerCallback) => void;
+  setAreAllChannelsLoading: (isLoading: boolean) => void;
+  setViewState: (viewState: LayerViewState) => void;
+  spatialHeight: number;
+  spatialWidth: number;
+  modelMatrix: ImageLayer['modelMatrix'];
+};
+
+/** The props of each option: its value, the id of its input, and a change callback. */
+type OptionProps<V> = {
+  value: V;
+  inputId: string;
+  handleChange: (value: V) => void;
+};
 
 /**
  * Wrapper for the dropdown that selects a colormap (None, viridis, magma, etc.).
@@ -52,11 +104,16 @@ function VolumeDropdown({
   channels,
   use3d,
   modelMatrix,
-}) {
+}: Pick<
+  LayerOptionsProps,
+  'loader' | 'handleMultiPropertyChange' | 'resolution' | 'disable3d' | 'setRasterLayerCallback'
+  | 'setAreAllChannelsLoading' | 'setViewState' | 'spatialHeight' | 'spatialWidth' | 'channels'
+  | 'use3d' | 'modelMatrix'
+>) {
   const { classes } = useSelectStyles();
   const selections = channels.map(i => i.selection);
   const { data: loader } = loaderWithMeta;
-  const handleChange = async (val) => {
+  const handleChange = async (val: number | '2D') => {
     // val is the resolution - null indicates 2D
     const shouldUse3D = typeof val === 'number';
     setAreAllChannelsLoading(true);
@@ -66,7 +123,7 @@ function VolumeDropdown({
     });
     if (shouldUse3D) {
       const [xSlice, ySlice, zSlice] = getBoundingCube(loader);
-      const propertiesChanged = {
+      const propertiesChanged: Partial<ImageLayer> = {
         resolution: val,
         xSlice,
         ySlice,
@@ -80,11 +137,7 @@ function VolumeDropdown({
           selections,
           use3d: shouldUse3D,
         });
-        propertiesChanged.channels = [...channels];
-        propertiesChanged.channels.forEach((ch, i) => {
-          // eslint-disable-next-line no-param-reassign
-          ch.slider = sliders[i];
-        });
+        propertiesChanged.channels = channels.map((ch, i) => ({ ...ch, slider: sliders[i] }));
       }
       // Update all properties at once to avoid overriding calls.
       handleMultiPropertyChange(propertiesChanged);
@@ -99,16 +152,12 @@ function VolumeDropdown({
       const { sliders } = await getMultiSelectionStats({
         loader, selections, use3d: shouldUse3D,
       });
-      const newChannels = [...channels];
-      newChannels.forEach((ch, i) => {
-        // eslint-disable-next-line no-param-reassign
-        ch.slider = sliders[i];
-      });
+      const newChannels = channels.map((ch, i) => ({ ...ch, slider: sliders[i] }));
       // Update all properties at once to avoid overriding calls.
+      // The 2D option has no resolution.
       handleMultiPropertyChange({
-        resolution: val,
+        resolution: undefined,
         use3d: shouldUse3D,
-        spatialAxisFixed: false,
         channels: newChannels,
       });
       const defaultViewState = viv.getDefaultInitialViewState(loader,
@@ -123,10 +172,11 @@ function VolumeDropdown({
   };
   const { labels, shape } = Array.isArray(loader) ? loader[0] : loader;
   const hasZStack = shape[labels.indexOf('z')] > 1;
+  const resolutions = Array.isArray(loader) ? loader : [];
   return (
     <>
       <NativeSelect
-        value={currResolution}
+        value={currResolution ?? '2D'}
         onChange={e => handleChange(
           e.target.value === '2D' ? e.target.value : Number(e.target.value),
         )
@@ -137,18 +187,16 @@ function VolumeDropdown({
         <option key="2D" value="2D">
           2D Visualization
         </option>
-        {Array.from({ length: loader.length })
-          .fill(0)
-          // eslint-disable-next-line no-unused-vars
+        {resolutions
           .map((_, resolution) => {
             if (loader) {
-              if (canLoadResolution(loader, resolution)) {
+              if (canLoadResolution(resolutions, resolution)) {
                 const {
                   height,
                   width,
                   depthDownsampled,
                   totalBytes,
-                } = getStatsForResolution(loader, resolution);
+                } = getStatsForResolution(resolutions, resolution);
                 return (
                   <option
                     key={`(${height}, ${width}, ${depthDownsampled})`}
@@ -178,12 +226,12 @@ function VolumeDropdown({
  * @prop inputId Css id.
  * @prop handleChange Callback for every change in colormap.
  */
-function ColormapSelect({ value, inputId, handleChange }) {
+function ColormapSelect({ value, inputId, handleChange }: OptionProps<string | null>) {
   const { classes } = useSelectStyles();
   return (
     <NativeSelect
       onChange={e => handleChange(e.target.value === '' ? null : e.target.value)}
-      value={value}
+      value={value ?? ''}
       inputProps={{ name: 'colormap', id: inputId, 'aria-label': 'Colormap selector' }}
       style={{ width: '100%' }}
       classes={{ root: classes.selectRoot }}
@@ -198,7 +246,11 @@ function ColormapSelect({ value, inputId, handleChange }) {
   );
 }
 
-function TransparentColorCheckbox({ value, inputId, handleChange }) {
+function TransparentColorCheckbox({
+  value, inputId, handleChange,
+}: Omit<OptionProps<ImageLayer['transparentColor']>, 'handleChange'> & {
+  handleChange: (transparentColor: number[] | null) => void;
+}) {
   return (
     <Checkbox
       style={{ float: 'left', padding: 0 }}
@@ -222,12 +274,12 @@ function TransparentColorCheckbox({ value, inputId, handleChange }) {
  * @prop value Currently selected value between 0 and 1.
  * @prop handleChange Callback for every change in opacity.
  */
-function OpacitySlider({ value, inputId, handleChange }) {
+function OpacitySlider({ value, inputId, handleChange }: OptionProps<number>) {
   const { classes } = useChannelSliderStyles();
 
   return (
     <Slider
-      slotProps={{ valueLabel: { className: classes.sliderValueLabel } }}
+      slotProps={{ valueLabel: { className: classes.valueLabel } }}
       value={value}
       onChange={(e, v) => handleChange(v)}
       valueLabelDisplay="auto"
@@ -247,11 +299,13 @@ function OpacitySlider({ value, inputId, handleChange }) {
  * @prop inputId Css id.
  * @prop handleChange Callback for every change in sort order.
  */
-function ChannelsSortOrderSelect({ value, inputId, handleChange }) {
+function ChannelsSortOrderSelect({
+  value, inputId, handleChange,
+}: OptionProps<ChannelsSortOrder>) {
   const { classes } = useSelectStyles();
   return (
     <NativeSelect
-      onChange={e => handleChange(e.target.value)}
+      onChange={e => handleChange(e.target.value === 'alphabetical' ? 'alphabetical' : 'original')}
       value={value || 'original'}
       id={inputId}
       inputProps={{ 'aria-label': 'Channel sort order selector' }}
@@ -273,11 +327,11 @@ function ChannelsSortOrderSelect({ value, inputId, handleChange }) {
  * @prop inputId Css id.
  * @prop handleChange Callback for every change in domain.
  */
-function SliderDomainSelector({ value, inputId, handleChange }) {
+function SliderDomainSelector({ value, inputId, handleChange }: OptionProps<DomainType>) {
   const { classes } = useSelectStyles();
   return (
     <NativeSelect
-      onChange={e => handleChange(e.target.value)}
+      onChange={e => handleChange(e.target.value === 'Full' ? 'Full' : 'Min/Max')}
       value={value}
       id={inputId}
       inputProps={{ name: 'domain-selector', 'aria-label': 'Domain type selector' }}
@@ -306,6 +360,12 @@ function GlobalSelectionSlider({
   inputId,
   handleChange,
   possibleValues,
+}: {
+  field: string;
+  value: number;
+  inputId: string;
+  handleChange: (change: GlobalSelectionChange) => void;
+  possibleValues: number[];
 }) {
   const { classes } = useSelectionSliderStyles();
   return (
@@ -343,7 +403,11 @@ function GlobalSelectionSlider({
  * @prop inputId An id for css.
  * @prop children Components to be rendered next to the name (slider, dropdown etc.).
  */
-function LayerOption({ name, inputId, children }) {
+function LayerOption({ name, inputId, children }: {
+  name: string;
+  inputId: string;
+  children: ReactNode;
+}) {
   return (
     <Grid
       container
@@ -388,7 +452,6 @@ function LayerOptions({
   globalControlLabels,
   globalLabelValues,
   handleGlobalChannelsSelectionChange,
-  handleSliderChange,
   handleDomainChange,
   channelsSortOrder,
   handleChannelsSortOrderChange,
@@ -410,14 +473,13 @@ function LayerOptions({
   spatialHeight,
   spatialWidth,
   modelMatrix,
-}) {
+}: LayerOptionsProps) {
   const { labels, shape } = Array.isArray(loader.data) ? loader.data[0] : loader.data;
   const hasDimensionsAndChannels = labels.length > 0 && channels.length > 0;
   const hasZStack = shape[labels.indexOf('z')] > 1;
   // Only show volume button if we can actually view resolutions.
-  const hasViewableResolutions = Boolean(Array.from({
-    length: loader.data.length,
-  }).filter((_, res) => canLoadResolution(loader.data, res)).length);
+  const resolutions = Array.isArray(loader.data) ? loader.data : [];
+  const hasViewableResolutions = resolutions.some((_, res) => canLoadResolution(resolutions, res));
 
   const globalSelectionSliderId = useId();
   const colormapSelectId = useId();
@@ -433,8 +495,6 @@ function LayerOptions({
         && (
         <VolumeDropdown
           loader={loader}
-          handleSliderChange={handleSliderChange}
-          handleDomainChange={handleDomainChange}
           channels={channels}
           handleMultiPropertyChange={handleMultiPropertyChange}
           resolution={resolution}

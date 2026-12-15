@@ -3,7 +3,7 @@ import { dsvFormat } from 'd3-dsv';
 import { Parser } from '@json2csv/plainjs';
 import { getDefaultColor } from '@vitessce/utils';
 import type { Theme } from '@vitessce/utils';
-import type { SetsTree, SetsTreeNodeNonLeaf } from '@vitessce/types';
+import type { SetsTree, SetsTreeNodeLeaf, SetsTreeNodeNonLeaf } from '@vitessce/types';
 import { colorArrayToString, colorStringToArray } from './utils.js';
 import {
   HIERARCHICAL_SCHEMAS, TABULAR_SCHEMAS,
@@ -120,7 +120,7 @@ export function handleImportTabular(result: string, datatype: string, theme: The
  * @param result The object to export.
  * @returns The data in a string representation.
  */
-export function handleExportJSON(result: SetsTree): string {
+export function handleExportJSON(result: SetsTree | SetsTreeNodeLeaf['set']): string {
   const jsonString = JSON.stringify(result);
   const dataString = `data:${MIME_TYPE_JSON};charset=utf-8,${encodeURIComponent(jsonString)}`;
   return dataString;

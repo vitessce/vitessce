@@ -42,3 +42,5 @@ export {
 export {
   DOMAINS,
 } from './constants.js';
+export type { ImageLoader, ImageSource, RasterLayerMeta } from './spatial.js';
+export type { RasterSource } from './layer-controller.js';

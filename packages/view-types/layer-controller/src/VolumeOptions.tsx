@@ -13,6 +13,25 @@ import {
 import { viv } from '@vitessce/gl';
 import { abbreviateNumber, getBoundingCube } from '@vitessce/spatial-utils';
 import { useSelectStyles } from './styles.js';
+import type { ImageLayer, LayerLoader, LayerViewState } from './types.js';
+
+type Slice = ImageLayer['xSlice'];
+type SliceAxis = 'x' | 'y' | 'z';
+
+type VolumeOptionsProps = {
+  handleSlicerSetting: (axis: SliceAxis, slice: number[]) => void;
+  handleRenderingModeChange: (renderingMode: string) => void;
+  renderingMode: ImageLayer['renderingMode'];
+  xSlice: Slice;
+  ySlice: Slice;
+  zSlice: Slice;
+  use3d: ImageLayer['use3d'];
+  loader: LayerLoader;
+  setViewState: (viewState: LayerViewState) => void;
+  spatialHeight: number;
+  spatialWidth: number;
+  modelMatrix: ImageLayer['modelMatrix'];
+};
 
 const useSlicerStyles = makeStyles()(theme => ({
   enabled: {},
@@ -37,32 +56,19 @@ const Slicer = ({
   handleSlicerSetting,
   loader,
   use3d,
-}) => {
+}: Pick<
+  VolumeOptionsProps, 'xSlice' | 'ySlice' | 'zSlice' | 'handleSlicerSetting' | 'loader' | 'use3d'
+>) => {
   const [xSliceInit, ySliceInit, zSliceInit] = getBoundingCube(loader.data);
-  const sliceValuesAndSetSliceFunctions = [
-    [
-      xSlice,
-      xSliceNew => handleSlicerSetting('x', xSliceNew),
-      'x',
-      xSliceInit,
-    ],
-    [
-      ySlice,
-      ySliceNew => handleSlicerSetting('y', ySliceNew),
-      'y',
-      ySliceInit,
-    ],
-    [
-      zSlice,
-      zSliceNew => handleSlicerSetting('z', zSliceNew),
-      'z',
-      zSliceInit,
-    ],
+  const sliceValuesAndSetSliceFunctions: [Slice, SliceAxis, [number, number]][] = [
+    [xSlice, 'x', xSliceInit],
+    [ySlice, 'y', ySliceInit],
+    [zSlice, 'z', zSliceInit],
   ];
 
   const { classes } = useSlicerStyles();
   const Slicers = sliceValuesAndSetSliceFunctions.map(
-    ([val, setVal, label, [min, max]]) => (
+    ([val, label, [min, max]]) => (
       <Grid
         container
         direction="row"
@@ -84,8 +90,8 @@ const Slicer = ({
           <Slider
             disabled={!use3d}
             className={!use3d ? classes.disabled : classes.enabled}
-            value={val}
-            onChange={(e, v) => setVal(v)}
+            value={val ?? undefined}
+            onChange={(e, v) => handleSlicerSetting(label, v)}
             valueLabelDisplay="auto"
             valueLabelFormat={v => abbreviateNumber(v)}
             getAriaLabel={index => `Clipping plane ${label} slider ${index === 0 ? 'min' : 'max'}`}
@@ -117,7 +123,7 @@ function RenderingModeSelect({
   handleRenderingModeChange,
   renderingMode,
   use3d,
-}) {
+}: Pick<VolumeOptionsProps, 'handleRenderingModeChange' | 'renderingMode' | 'use3d'>) {
   const { classes } = useSelectStyles();
   // Empty option allows for displaying the title of the dropdown fully in the UI.
   const options = !use3d ? [...renderingOptions, ''] : renderingOptions;
@@ -152,7 +158,10 @@ const ReCenterButton = ({
   spatialWidth,
   loader,
   modelMatrix,
-}) => (
+}: Pick<
+  VolumeOptionsProps,
+  'setViewState' | 'use3d' | 'spatialHeight' | 'spatialWidth' | 'loader' | 'modelMatrix'
+>) => (
   <Grid size="auto" key="recenter">
     <Button
       onClick={() => {
@@ -194,7 +203,7 @@ const VolumeOptions = ({
   spatialHeight,
   spatialWidth,
   modelMatrix,
-}) => (
+}: VolumeOptionsProps) => (
   <>
     <RenderingModeSelect
       handleRenderingModeChange={handleRenderingModeChange}

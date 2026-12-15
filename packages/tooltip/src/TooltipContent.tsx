@@ -1,8 +1,15 @@
 import React, { useMemo } from 'react';
 import { MISSING_VALUE_PLACEHOLDER } from '@vitessce/utils';
 import { transformInfoValues } from './utils.js';
+import type { TooltipInfo } from './utils.js';
 
-export default function TooltipContent(props) {
+type TooltipContentProps = {
+  info: TooltipInfo;
+  featureType?: string | null;
+  featureLabelsMap?: Map<string, string> | null;
+};
+
+export default function TooltipContent(props: TooltipContentProps) {
   const {
     info,
     featureType,

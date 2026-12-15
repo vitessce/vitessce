@@ -39,7 +39,20 @@ const useStyles = makeStyles()(theme => ({
   },
 }));
 
-export default function Description(props) {
+/** The display name and format metadata of an image layer. */
+export type ImageLayerMetadata = {
+  name: string;
+  metadata: Record<string, string | number> | null | undefined;
+};
+
+type DescriptionProps = {
+  description?: string | null;
+  descriptionType?: string;
+  /** Image layer metadata, by image layer index. */
+  metadata?: Map<string, ImageLayerMetadata>;
+};
+
+export default function Description(props: DescriptionProps) {
   const { description, metadata, descriptionType } = props;
   const { classes } = useStyles();
   return (
@@ -58,7 +71,7 @@ export default function Description(props) {
                       .map(([key, value]) => (
                         <tr key={key}>
                           <th title={key}>{key}</th>
-                          <td title={value}>{value}</td>
+                          <td title={String(value)}>{value}</td>
                         </tr>
                       ))}
                   </tbody>

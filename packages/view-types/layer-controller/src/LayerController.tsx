@@ -1,4 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
+import type {
+  ComponentType, HTMLAttributes, ReactNode, SyntheticEvent,
+} from 'react';
 import { useId } from 'react-aria';
 import { viv } from '@vitessce/gl';
 import {
@@ -20,15 +23,23 @@ import {
 } from '@vitessce/styles';
 
 import LayerOptions from './LayerOptions.js';
+import type { GlobalSelectionChange } from './LayerOptions.js';
 import VolumeOptions from './VolumeOptions.js';
 import {
   useControllerSectionStyles,
   useInputLabelStyles,
-  useOverflowEllipsisGridStyles,
   useAccordionStyles,
 } from './styles.js';
+import type {
+  ChannelControllerProps, ChannelPropertyChange, ImageChannel, ImageLayer,
+  LayerCallback, LayerLoader, LayerViewState,
+} from './types.js';
 
-function TabPanel(props) {
+function TabPanel(props: HTMLAttributes<HTMLDivElement> & {
+  children: ReactNode;
+  value: number;
+  index: number;
+}) {
   const {
     children, value, index, ...other
   } = props;
@@ -47,18 +58,20 @@ function TabPanel(props) {
 }
 
 // Set the domain of the sliders based on either a full range or min/max.
-async function getDomainsAndSliders(loader, selections, domainType, use3d) {
-  let domains;
+async function getDomainsAndSliders(
+  loader: LayerLoader,
+  selections: ImageChannel['selection'][],
+  domainType: ImageLayer['domainType'],
+  use3d: boolean | undefined,
+) {
   const stats = await getMultiSelectionStats({
     loader: loader.data,
     selections,
-    use3d,
+    use3d: Boolean(use3d),
   });
   const { sliders } = stats;
-  if (domainType === 'Min/Max') {
-    // eslint-disable-next-line prefer-destructuring
-    domains = stats.domains;
-  }
+  // Min/Max is the default domain type.
+  let { domains } = stats;
   if (domainType === 'Full') {
     const source = getSourceFromLoader(loader);
     domains = selections.map(() => DOMAINS[source.dtype]);
@@ -80,7 +93,35 @@ const buttonStyles = {
  * @prop loader Loader object for the current imaging layer.
  * @prop handleLayerChange Callback for handling the changing of layer properties.
  */
-export default function LayerController(props) {
+type ChannelsSortOrder = 'original' | 'alphabetical';
+
+type LayerControllerProps = {
+  layer: ImageLayer;
+  name: string;
+  loader: LayerLoader;
+  theme: string;
+  handleLayerRemove: () => void;
+  handleLayerChange: (layer: ImageLayer) => void;
+  shouldShowTransparentColor: boolean;
+  shouldShowDomain: boolean;
+  shouldShowColormap: boolean;
+  maxChannels?: number;
+  ChannelController: ComponentType<ChannelControllerProps>;
+  setViewState: (viewState: LayerViewState) => void;
+  disable3d: boolean;
+  setImageLayerCallback: (callback: LayerCallback) => void;
+  setAreLayerChannelsLoading: (areLayerChannelsLoading: boolean[]) => void;
+  areLayerChannelsLoading: boolean[];
+  disabled: boolean;
+  spatialHeight: number;
+  spatialWidth: number;
+  photometricInterpretation?: string;
+  shouldShowRemoveLayerButton: boolean;
+  channelsSortOrder: ChannelsSortOrder;
+  setChannelsSortOrder: (channelsSortOrder: ChannelsSortOrder) => void;
+};
+
+export default function LayerController(props: LayerControllerProps) {
   const {
     layer,
     name,
@@ -136,49 +177,51 @@ export default function LayerController(props) {
   const { data, channels: channelOptions } = loader;
   const [tab, setTab] = useState(0);
 
-  const handleTabChange = (event, newTab) => {
+  const handleTabChange = (event: SyntheticEvent, newTab: number) => {
     setTab(newTab);
   };
   const { labels, shape } = Array.isArray(data) ? data[data.length - 1] : data;
   const [domainType, setDomainType] = useState(layer.domainType);
   const [isExpanded, setIsExpanded] = useState(true);
-  const [globalLabelValues, setGlobalLabelValues] = useState(
-    GLOBAL_LABELS.filter(
-      field => typeof firstSelection[field] === 'number',
-    ).reduce((o, key) => ({ ...o, [key]: firstSelection[key] }), {}),
+  const [globalLabelValues, setGlobalLabelValues] = useState<Record<string, number>>(
+    Object.fromEntries(GLOBAL_LABELS
+      .filter(field => typeof firstSelection[field] === 'number')
+      .map(key => [key, firstSelection[key]])),
   );
 
-  function setVisible(v) {
+  function setVisible(v: boolean) {
     handleLayerChange({ ...layer, visible: v });
   }
 
-  function setColormap(v) {
+  function setColormap(v: string | null) {
     handleLayerChange({ ...layer, colormap: v });
   }
 
-  function setOpacity(v) {
+  function setOpacity(v: number) {
     handleLayerChange({ ...layer, opacity: v });
   }
 
-  function setChannels(v) {
+  function setChannels(v: ImageChannel[]) {
     handleLayerChange({ ...layer, channels: v });
   }
-  function setTransparentColor(v) {
+  function setTransparentColor(v: number[] | null) {
     handleLayerChange({ ...layer, transparentColor: v });
   }
-  function setRenderingMode(v) {
+  function setRenderingMode(v: string) {
     handleLayerChange({ ...layer, renderingMode: v });
   }
 
-  function handleMultiPropertyChange(obj) {
+  function handleMultiPropertyChange(obj: Partial<ImageLayer>) {
     handleLayerChange({ ...layer, ...obj });
   }
 
-  function handleSlicerSetting(slice, val) {
+  function handleSlicerSetting(slice: 'x' | 'y' | 'z', val: number[]) {
     handleLayerChange({ ...layer, [`${slice}Slice`]: val });
   }
 
-  function setChannelsAndDomainType(newChannels, newDomainType) {
+  function setChannelsAndDomainType(
+    newChannels: ImageChannel[], newDomainType: ImageLayer['domainType'],
+  ) {
     handleLayerChange({
       ...layer,
       channels: newChannels,
@@ -186,24 +229,24 @@ export default function LayerController(props) {
     });
   }
 
-  function setChannel(v, i) {
+  function setChannel(v: ImageChannel, i: number) {
     const newChannels = [...channelRef.current];
     newChannels[i] = v;
     handleLayerChange({ ...layer, channels: newChannels });
   }
 
-  function addChannel(v) {
+  function addChannel(v: ImageChannel) {
     const newChannels = [...channelRef.current, v];
     handleLayerChange({ ...layer, channels: newChannels });
   }
 
-  function removeChannel(i) {
+  function removeChannel(i: number) {
     const newChannels = [...channelRef.current];
     newChannels.splice(i, 1);
     handleLayerChange({ ...layer, channels: newChannels });
   }
 
-  const setAreAllChannelsLoading = (val) => {
+  const setAreAllChannelsLoading = (val: boolean) => {
     const newAreLayerChannelsLoading = channelRef.current.map(() => val);
     setAreLayerChannelsLoading(newAreLayerChannelsLoading);
   };
@@ -211,7 +254,7 @@ export default function LayerController(props) {
   // Handles adding a channel, creating a default selection
   // for the current global settings and domain type.
   const handleChannelAdd = async () => {
-    const selection = {};
+    const selection: Record<string, number> = {};
     labels.forEach((label) => {
       // Set new image to default selection for non-global selections (0)
       // and use current global selection otherwise.
@@ -249,10 +292,10 @@ export default function LayerController(props) {
     addChannel(channel);
   };
 
-  const handleDomainChange = async (value) => {
+  const handleDomainChange = async (value: NonNullable<ImageLayer['domainType']>) => {
     setDomainType(value);
     const selections = channels.map(channel => channel.selection);
-    let sliders = channels.map(channel => channel.slider);
+    let sliders = channels.map(channel => channel.slider ?? [0, 0]);
     const { domains } = await getDomainsAndSliders(
       loader,
       selections,
@@ -272,7 +315,9 @@ export default function LayerController(props) {
   };
 
   // This call updates all channel selections with new global selection from the UI.
-  const handleGlobalChannelsSelectionChange = async ({ selection, event }) => {
+  const handleGlobalChannelsSelectionChange = async (
+    { selection, event }: GlobalSelectionChange,
+  ) => {
     const selections = channels.map(channel => ({
       ...channel.selection,
       ...selection,
@@ -307,7 +352,7 @@ export default function LayerController(props) {
     setGlobalLabelValues(prev => ({ ...prev, ...selection }));
   };
 
-  let channelControllers = [];
+  let channelControllers: ReactNode[] = [];
   if (labels.length > 0) {
     const channelLabel = labels.find(c => c === 'channel' || c === 'c') || labels[0];
     // Create the channel controllers for each channel.
@@ -315,31 +360,31 @@ export default function LayerController(props) {
       // c is an object like { color, selection, slider, visible }.
       (c, channelId) => {
         // Update the auxiliary store with the current loading state of a channel.
-        const setIsLoading = (val) => {
+        const setIsLoading = (val: boolean) => {
           const newAreLayerChannelsLoading = [...areLayerChannelsLoading];
           newAreLayerChannelsLoading[channelId] = val;
           setAreLayerChannelsLoading(newAreLayerChannelsLoading);
         };
         // Change one property of a channel (for now - soon
         // nested structures allowing for multiple z/t selecitons at once, for example).
-        const handleChannelPropertyChange = (property, value) => {
+        const handleChannelPropertyChange = (...[property, value]: ChannelPropertyChange) => {
           // property is something like "selection" or "slider."
           // value is the actual change, like { channel: "DAPI" }.
-          const update = { [property]: value };
+          const update: Partial<ImageChannel> = { [property]: value };
           if (property === 'selection') {
             // Channel is loading until the layer callback is called
             // by the layer, which fetches the raster data.
             setIsLoading(true);
             update.selection = {
               ...globalLabelValues,
-              ...update.selection,
+              ...value,
             };
             setChannel({ ...c, ...update }, channelId);
             // Call back for raster layer handles update of UI
             // like sliders and the loading state of the channel.
             setImageLayerCallback(async () => {
               const selections = [
-                { ...channels[channelId][property], ...value },
+                { ...channels[channelId].selection, ...value },
               ];
               const { sliders } = await getDomainsAndSliders(
                 loader,
@@ -360,10 +405,7 @@ export default function LayerController(props) {
           removeChannel(channelId);
         };
         const handleIQRUpdate = async () => {
-          const { data: loaderData } = loader;
-          const source = Array.isArray(loaderData)
-            ? loaderData[loaderData.length - 1]
-            : loaderData;
+          const source = getSourceFromLoader(loader);
           const raster = await source.getRaster({
             selection: channels[channelId].selection,
           });
@@ -384,14 +426,12 @@ export default function LayerController(props) {
             channelId={channelId}
             domainType={domainType}
             loader={loader}
-            globalLabelValues={globalLabelValues}
             theme={theme}
             channelOptions={channelOptions}
             colormapOn={Boolean(colormap)}
             handlePropertyChange={handleChannelPropertyChange}
             handleChannelRemove={handleChannelRemove}
             handleIQRUpdate={handleIQRUpdate}
-            setRasterLayerCallback={setImageLayerCallback}
             isLoading={areLayerChannelsLoading[channelId]}
             use3d={use3d}
             channelsSortOrder={channelsSortOrder}
@@ -404,17 +444,13 @@ export default function LayerController(props) {
   const { classes: controllerSectionClasses } = useControllerSectionStyles();
   const { classes: accordionClasses } = useAccordionStyles();
   const { classes: inputLabelClasses } = useInputLabelStyles();
-  const { classes: overflowEllipsisGridClasses } = useOverflowEllipsisGridStyles();
 
   const { visible } = layer;
   const visibleSetting = typeof visible === 'boolean' ? visible : true;
   const Visibility = visibleSetting ? VisibilityIcon : VisibilityOffIcon;
   // Only show Volume tabs if 3D is available.
-  const hasViewableResolutions = Boolean(
-    Array.from({
-      length: loader.data.length,
-    }).filter((_, res) => canLoadResolution(loader.data, res)).length,
-  );
+  const resolutions = Array.isArray(loader.data) ? loader.data : [];
+  const hasViewableResolutions = resolutions.some((_, res) => canLoadResolution(resolutions, res));
   const useVolumeTabs = !disable3d && shape[labels.indexOf('z')] > 1 && hasViewableResolutions;
   const FullController = (
     <>
@@ -478,7 +514,8 @@ export default function LayerController(props) {
       }}
       onChange={(e, expanded) => !disabled
         && setIsExpanded(
-          expanded && e?.target?.attributes?.role?.value === 'presentation',
+          expanded && e?.target instanceof Element
+          && e.target.getAttribute('role') === 'presentation',
         )
       }
       expanded={!disabled && isExpanded}
@@ -504,7 +541,6 @@ export default function LayerController(props) {
             container
             size={12}
             direction="row"
-            classes={{ item: overflowEllipsisGridClasses.item }}
             sx={{
               alignItems: 'flex-start',
             }}

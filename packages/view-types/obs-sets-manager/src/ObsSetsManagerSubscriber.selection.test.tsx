@@ -1,38 +1,85 @@
 import React from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 import { describe, it, expect, vi } from 'vitest';
 import { render } from '@testing-library/react';
 import { handleImportJSON, setObsSelection } from '@vitessce/sets-utils';
+import type {
+  SetColor, SetsTree, SetsTreeNodeLeaf,
+} from '@vitessce/types';
 import { ObsSetsManagerSubscriber } from './ObsSetsManagerSubscriber.js';
 import SetsManager from './SetsManager.js';
 
-const state = vi.hoisted(() => ({ values: {}, setters: {} }));
+type CoordinationValues = {
+  dataset: string;
+  obsType: string;
+  additionalObsSets: SetsTree | null;
+  obsSetSelection: string[][] | null;
+  obsSetColor: SetColor[] | null;
+  obsSetExpansion: string[][] | null;
+  obsColorEncoding?: string;
+};
+
+const state = vi.hoisted(() => ({
+  values: {} as CoordinationValues,
+  setters: {} as Record<string, (value: unknown) => void>,
+}));
 vi.mock('@vitessce/vit-s', () => ({
   useCoordination: () => [state.values, state.setters],
   useLoaders: () => ({}),
-  useSetWarning: () => () => {},
-  TitleInfo: ({ children }) => children,
+  useSetWarning: () => () => undefined,
+  TitleInfo: ({ children }: { children: ReactNode }) => children,
   useUrls: () => [],
   useReady: () => true,
   useObsSetsData: () => [{ obsIndex: [], obsSets: null }, 'success', [], null],
-  useCoordinationScopes: scopes => scopes,
+  useCoordinationScopes: (scopes: unknown) => scopes,
 }));
 vi.mock('./SetsManager.js', () => ({ default: vi.fn(() => null) }));
 
-function reset() {
-  state.values = { dataset: 'A',
+const viewProps: ComponentProps<typeof ObsSetsManagerSubscriber> = {
+  uuid: 'obs-sets',
+  coordinationScopes: {},
+  coordinationScopesBy: {},
+  theme: 'light',
+  removeGridComponent: null,
+  viewTypes: undefined,
+  fileTypes: undefined,
+  coordinationTypes: undefined,
+  stores: undefined,
+  areAnnotationsEditable: undefined,
+  helpViewTypes: undefined,
+};
+
+function reset(values: Partial<CoordinationValues> = {}) {
+  state.values = {
+    dataset: 'A',
     obsType: 'cell',
     additionalObsSets: null,
     obsSetSelection: [],
     obsSetColor: [],
-    obsSetExpansion: [] };
+    obsSetExpansion: [],
+    ...values,
+  };
   state.setters = Object.fromEntries([
     'AdditionalObsSets', 'ObsSetSelection', 'ObsSetColor', 'ObsSetExpansion', 'ObsColorEncoding',
-  ].map(name => [`set${name}`, (value) => {
+  ].map(name => [`set${name}`, (value: unknown) => {
     state.values = { ...state.values, [name[0].toLowerCase() + name.slice(1)]: value };
   }]));
 }
 
-function select(ids) {
+function getAdditionalObsSets() {
+  const { additionalObsSets } = state.values;
+  if (!additionalObsSets) throw new Error('No additionalObsSets');
+  return additionalObsSets;
+}
+
+// The latest props that the subscriber passed to SetsManager.
+function lastManagerProps() {
+  const call = vi.mocked(SetsManager).mock.lastCall;
+  if (!call) throw new Error('SetsManager was not rendered');
+  return call[0];
+}
+
+function select(ids: string[]) {
   setObsSelection(ids, state.values.additionalObsSets, state.values.obsSetColor,
     state.setters.setObsSetSelection, state.setters.setAdditionalObsSets,
     state.setters.setObsSetColor, state.setters.setObsColorEncoding);
@@ -42,18 +89,19 @@ describe('selection updates in the sets manager', () => {
   it('does not traverse previous selections when a new lasso selection is added', () => {
     reset();
     select(Array.from({ length: 65536 }, (_, i) => `cell-${i}`));
-    const previousSet = state.values.additionalObsSets.tree[0].children[0].set;
+    const previousSet = getAdditionalObsSets().tree[0].children[0].set;
+    if (!previousSet) throw new Error('No previous set');
     const firstMember = previousSet[0];
     const readMember = vi.fn(() => firstMember);
     Object.defineProperty(previousSet, '0', { get: readMember });
-    const { rerender } = render(<ObsSetsManagerSubscriber coordinationScopes={{}} />);
+    const { rerender } = render(<ObsSetsManagerSubscriber {...viewProps} />);
     readMember.mockClear();
 
     select(['cell-1', 'cell-3']);
-    rerender(<ObsSetsManagerSubscriber coordinationScopes={{}} />);
+    rerender(<ObsSetsManagerSubscriber {...viewProps} />);
 
-    expect(SetsManager.mock.lastCall[0].setSelection).toEqual([['My Selections', 'Selection 2']]);
-    expect(SetsManager.mock.lastCall[0].additionalSets.tree[0].children[1].set)
+    expect(lastManagerProps().setSelection).toEqual([['My Selections', 'Selection 2']]);
+    expect(lastManagerProps().additionalSets?.tree[0].children[1].set)
       .toEqual([['cell-1', null], ['cell-3', null]]);
     // Only names and set sizes are needed to display the manager. Reading old
     // members here revalidates/copies the entire selection history before paint.
@@ -62,33 +110,43 @@ describe('selection updates in the sets manager', () => {
 
   it('accepts legacy JSON through the import boundary and still rejects malformed imports', () => {
     reset();
-    render(<ObsSetsManagerSubscriber coordinationScopes={{}} />);
+    render(<ObsSetsManagerSubscriber {...viewProps} />);
     const imported = handleImportJSON(JSON.stringify({
       version: '0.1.2',
       tree: [{ name: 'Imported', children: [{ name: 'Group', set: ['cell-1'] }] }],
-    }), 'obs');
-    SetsManager.mock.lastCall[0].onImportTree(imported);
-    expect(state.values.additionalObsSets.tree[0].children[0].set).toEqual([['cell-1', null]]);
+    }), 'obs', 'light');
+    lastManagerProps().onImportTree(imported);
+    expect(getAdditionalObsSets().tree[0].children[0].set).toEqual([['cell-1', null]]);
     expect(() => handleImportJSON(JSON.stringify({
       version: '0.1.3',
       tree: [{ name: 'Invalid', children: [{ name: 'Group', set: [[123, null]] }] }],
-    }), 'obs')).toThrow('Tree validation failed');
+    }), 'obs', 'light')).toThrow('Tree validation failed');
+  });
+
+  it('keeps one color per set when a hierarchy is imported', () => {
+    const existingColor = { path: ['Existing'], color: [1, 2, 3] };
+    reset({ obsSetColor: [existingColor] });
+    render(<ObsSetsManagerSubscriber {...viewProps} />);
+    lastManagerProps().onImportTree({
+      version: '0.1.3',
+      tree: [{ name: 'Imported', children: [{ name: 'Group', set: [['cell-1', null]] }] }],
+    });
+    expect(state.values.obsSetColor?.map(({ path }) => path))
+      .toEqual([['Existing'], ['Imported'], ['Imported', 'Group']]);
   });
 });
 
-const leaf = name => ({ name, set: [[`${name}-cell`, null]] });
+const leaf = (name: string): SetsTreeNodeLeaf => ({ name, set: [[`${name}-cell`, null]] });
 
 // Render the subscriber and return the latest props it passed to SetsManager.
 function managerProps() {
-  render(<ObsSetsManagerSubscriber coordinationScopes={{}} />);
-  return SetsManager.mock.lastCall[0];
+  render(<ObsSetsManagerSubscriber {...viewProps} />);
+  return lastManagerProps();
 }
 
 describe('tree callbacks of the sets manager', () => {
-  function resetWithHierarchy(values = {}) {
-    reset();
-    state.values = {
-      ...state.values,
+  function resetWithHierarchy(values: Partial<CoordinationValues> = {}) {
+    reset({
       additionalObsSets: {
         version: '0.1.3',
         datatype: 'obs',
@@ -98,18 +156,17 @@ describe('tree callbacks of the sets manager', () => {
         ],
       },
       ...values,
-    };
+    });
   }
-  const childNames = name => state.values.additionalObsSets.tree
-    .find(n => n.name === name).children.map(c => c.name);
+  const childNames = (name: string) => getAdditionalObsSets().tree
+    .find(n => n.name === name)?.children.map(c => c.name);
 
   it('adds or removes only the clicked path when a set is checked or unchecked', () => {
     resetWithHierarchy({ obsSetSelection: [['H', 'A']], obsColorEncoding: 'geneSelection' });
     managerProps().onCheckNode(['H', 'B'], true);
     expect(state.values.obsSetSelection).toEqual([['H', 'A'], ['H', 'B']]);
     expect(state.values.obsColorEncoding).toEqual('cellSetSelection');
-    // rc-tree passed item keys rather than paths.
-    managerProps().onCheckNode('H___A', false);
+    managerProps().onCheckNode(['H', 'A'], false);
     expect(state.values.obsSetSelection).toEqual([['H', 'B']]);
   });
 
@@ -161,6 +218,23 @@ describe('tree callbacks of the sets manager', () => {
     expect(childNames('H')).toEqual(['A', 'C']);
     expect(childNames('G')).toEqual(['D', 'B']);
     expect(state.values.obsSetSelection).toEqual([['G', 'B']]);
+  });
+
+  it('renames, deletes, and imports hierarchies when the dataset has no obs sets', () => {
+    // Without obs sets data, these coordination values are not initialized.
+    resetWithHierarchy({ obsSetSelection: null, obsSetColor: null, obsSetExpansion: null });
+    managerProps().onNodeSetName(['G'], 'F');
+    expect(getAdditionalObsSets().tree.map(n => n.name)).toEqual(['H', 'F']);
+    managerProps().onNodeRemove(['F']);
+    expect(getAdditionalObsSets().tree.map(n => n.name)).toEqual(['H']);
+    reset({ obsSetColor: null });
+    managerProps().onImportTree({
+      version: '0.1.3',
+      tree: [{ name: 'Imported', children: [leaf('A')] }],
+    });
+    expect(getAdditionalObsSets().tree.map(n => n.name)).toEqual(['Imported']);
+    expect(state.values.obsSetColor?.map(({ path }) => path))
+      .toEqual([['Imported'], ['Imported', 'A']]);
   });
 
   it('does not drop a set between level zero nodes', () => {
