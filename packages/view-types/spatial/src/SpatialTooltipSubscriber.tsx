@@ -1,9 +1,27 @@
 import React from 'react';
 import { Tooltip2D, TooltipContent } from '@vitessce/tooltip';
+import type { TooltipInfo } from '@vitessce/tooltip';
 import { useComponentHover, useComponentViewInfo } from '@vitessce/vit-s';
+import type { ViewInfo } from '@vitessce/scatterplot';
 import { HOVER_MODE } from './utils.js';
+import type { HoverMode } from './utils.js';
 
-export default function SpatialTooltipSubscriber(props) {
+type SpatialTooltipSubscriberProps = {
+  parentUuid: string;
+  obsHighlight?: string | null;
+  width: number;
+  height: number;
+  getObsInfo: (obsId: string, hoverMode: HoverMode | null) => TooltipInfo | null | undefined;
+  hoverData: (string | number)[] | null;
+  hoverCoord: number[] | null;
+  hoverMode: HoverMode | null;
+  useHoverInfoForTooltip: boolean;
+  getObsIdFromHoverData: (hoverData: (string | number)[] | null) => string | null;
+  featureType?: string | null;
+  featureLabelsMap?: Map<string, string> | null;
+};
+
+export default function SpatialTooltipSubscriber(props: SpatialTooltipSubscriberProps) {
   const {
     parentUuid,
     obsHighlight,
@@ -20,9 +38,12 @@ export default function SpatialTooltipSubscriber(props) {
   } = props;
 
   const sourceUuid = useComponentHover();
-  const viewInfo = useComponentViewInfo(parentUuid);
+  // The spatial view sets its view info in AbstractSpatialOrScatterplot.viewInfoDidUpdate.
+  const viewInfo = useComponentViewInfo(parentUuid) as ViewInfo | undefined;
 
-  let [cellInfo, x, y] = [null, null, null];
+  let cellInfo: TooltipInfo | null | undefined = null;
+  let x: number | null = null;
+  let y: number | null = null;
   if (hoverMode === HOVER_MODE.MOLECULE_LAYER && hoverData && hoverCoord) {
     // Molecule is hovered, use mouse hover info to position the tooltip.
     const obsId = getObsIdFromHoverData(hoverData);

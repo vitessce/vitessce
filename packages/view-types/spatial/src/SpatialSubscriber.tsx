@@ -29,10 +29,13 @@ import {
   useAnnotationFrameCoordination,
   useAnnotationEditingForView,
 } from '@vitessce/vit-s';
+import type { ViewProps } from '@vitessce/vit-s';
 import {
   aggregateFeatureArrays, getAnnotationFrameCoordinationValues, resolveFeatureAggregationStrategy,
 } from '@vitessce/utils';
+import type { FeatureArray } from '@vitessce/utils';
 import { useAnnotationFrameTransition } from '@vitessce/scatterplot';
+import type { DeckRef, ViewState } from '@vitessce/scatterplot';
 import {
   setObsSelection,
   mergeObsSets,
@@ -49,9 +52,33 @@ import { Typography } from '@vitessce/styles';
 import Spatial from './Spatial.js';
 import SpatialOptions from './SpatialOptions.js';
 import SpatialTooltipSubscriber from './SpatialTooltipSubscriber.js';
-import { makeSpatialSubtitle, getInitialSpatialTargets, HOVER_MODE } from './utils.js';
+import {
+  makeSpatialSubtitle, getInitialSpatialTargets, getObsIdFromHoverData, HOVER_MODE,
+} from './utils.js';
+import type { HoverMode } from './utils.js';
+import type {
+  LayerCallback, Neighborhoods, SpatialImageData, SpatialImageLoader, SpatialSegmentationsData,
+} from './types.js';
 
 const DEFAULT_FEATURE_AGGREGATION_STRATEGY = 'first';
+
+type OriginalViewState = { target: (number | null)[]; zoom: number | null };
+
+export type SpatialSubscriberProps = Omit<ViewProps, 'uuid'> & {
+  uuid: string;
+  closeButtonVisible?: boolean;
+  downloadButtonVisible?: boolean;
+  observationsLabelOverride?: string;
+  subobservationsLabelOverride?: string;
+  title?: string;
+  // The names of the image layers that cannot be rendered in 3D.
+  disable3d?: string[];
+  globalDisable3d?: boolean;
+  // The names of the image layers to render at full resolution.
+  useFullResolutionImage?: string[];
+  channelNamesVisible?: boolean;
+  helpText?: string;
+};
 
 /**
  * A subscriber component for the spatial plot.
@@ -62,7 +89,7 @@ const DEFAULT_FEATURE_AGGREGATION_STRATEGY = 'first';
  * to call when the component has been removed from the grid.
  * @param props.title The component title.
  */
-export function SpatialSubscriber(props: { theme: string; coordinationScopes: Record<string, unknown>; removeGridComponent: ((...args: unknown[]) => unknown); title: string; }) {
+export function SpatialSubscriber(props: SpatialSubscriberProps) {
   const {
     uuid,
     coordinationScopes,
@@ -75,7 +102,7 @@ export function SpatialSubscriber(props: { theme: string; coordinationScopes: Re
     title = 'Spatial',
     disable3d,
     globalDisable3d,
-    useFullResolutionImage = {},
+    useFullResolutionImage = [],
     channelNamesVisible = false,
     helpText = ViewHelpMapping.SPATIAL,
     // Passed down from the ancestor <Vitessce/> or <VitS/> component.
@@ -177,19 +204,19 @@ export function SpatialSubscriber(props: { theme: string; coordinationScopes: Re
 
   const observationsLabel = observationsLabelOverride || obsType;
 
-  const [
-    {
-      imageLayerCallbacks,
-      segmentationLayerCallbacks,
-    },
-  ] = useAuxiliaryCoordination(
+  const [auxiliaryValues] = useAuxiliaryCoordination(
     COMPONENT_COORDINATION_TYPES.layerController,
     coordinationScopes,
   );
+  // The layer controller sets these callbacks.
+  const { imageLayerCallbacks, segmentationLayerCallbacks } = auxiliaryValues as {
+    imageLayerCallbacks?: LayerCallback[];
+    segmentationLayerCallbacks?: LayerCallback[];
+  };
 
   const use3d = imageLayers?.some(l => l.use3d);
 
-  const [width, height, deckRef] = useDeckCanvasSize();
+  const [width, height, deckRef] = useDeckCanvasSize<DeckRef>();
 
   const [
     // eslint-disable-next-line no-unused-vars
@@ -239,11 +266,7 @@ export function SpatialSubscriber(props: { theme: string; coordinationScopes: Re
     { obsType }, // TODO: use dynamic obsType in matchOn once #1240 is merged.
   );
   const [
-    {
-      obsIndex: obsSegmentationsIndex,
-      obsSegmentations,
-      obsSegmentationsType,
-    },
+    obsSegmentationsData,
     obsSegmentationsStatus,
     obsSegmentationsUrls,
     obsSegmentationsError,
@@ -253,6 +276,12 @@ export function SpatialSubscriber(props: { theme: string; coordinationScopes: Re
     { spatialSegmentationLayer: cellsLayer },
     { obsType }, // TODO: use obsType in matchOn once #1240 is merged.
   );
+  // The polygon and bitmask obsSegmentations loaders return this data.
+  const {
+    obsIndex: obsSegmentationsIndex,
+    obsSegmentations,
+    obsSegmentationsType,
+  } = obsSegmentationsData as SpatialSegmentationsData;
   // In the case of obsSegmentations.raster.json files that have been
   // auto-upgraded from raster.json in older config versions,
   // it is possible to have an obsSegmentations file type in the dataset,
@@ -284,12 +313,14 @@ export function SpatialSubscriber(props: { theme: string; coordinationScopes: Re
     loaders, dataset, false,
     { obsType, featureType, featureValueType },
   );
-  const [{ image }, imageStatus, imageUrls, imageError] = useImageData(
+  const [imageData, imageStatus, imageUrls, imageError] = useImageData(
     loaders, dataset, false,
     { setSpatialImageLayer: setRasterLayers },
     { spatialImageLayer: imageLayers },
     {}, // TODO: which properties to match on. Revisit after #830.
   );
+  // The raster.json, OME-TIFF and OME-Zarr image loaders return this data.
+  const { image } = (imageData ?? {}) as { image?: SpatialImageData | null };
   const { loaders: imageLayerLoaders = [], meta = [], instance } = image || {};
 
   // Initialize the sliders of image channels that do not have one,
@@ -344,12 +375,15 @@ export function SpatialSubscriber(props: { theme: string; coordinationScopes: Re
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [instance, imageLayers, imageLayerLoaders, queryClient]);
   const [
-    neighborhoods, neighborhoodsStatus, neighborhoodsUrls, neighborhoodsError,
+    neighborhoodsData, neighborhoodsStatus, neighborhoodsUrls, neighborhoodsError,
   ] = useNeighborhoodsData(
     loaders, dataset, false,
     { setSpatialNeighborhoodLayer: setNeighborhoodsLayer },
     { spatialNeighborhoodLayer: neighborhoodsLayer },
+    {},
   );
+  // The neighborhoods.json loader returns this data.
+  const neighborhoods = neighborhoodsData as Neighborhoods | null;
   const [
     { featureLabelsMap: featureLabelsMapOrig },
     featureLabelsStatus,
@@ -429,7 +463,7 @@ export function SpatialSubscriber(props: { theme: string; coordinationScopes: Re
   const moleculesCount = obsLocationsFeatureIndex?.length || 0;
   const locationsCount = obsLocationsIndex?.length || 0;
 
-  const [originalViewState, setOriginalViewState] = useState(null);
+  const [originalViewState, setOriginalViewState] = useState<OriginalViewState | null>(null);
   const [isSelectionPending, setIsSelectionPending] = useState(false);
 
   // Compute initial viewState values to use if targetX and targetY are not
@@ -489,7 +523,7 @@ export function SpatialSubscriber(props: { theme: string; coordinationScopes: Re
     cellSets, additionalCellSets,
   ), [cellSets, additionalCellSets]);
 
-  const setCellSelectionProp = useCallback((v) => {
+  const setCellSelectionProp = useCallback((v: string[]) => {
     setObsSelection(
       v, additionalCellSets, cellSetColor,
       setCellSetSelection, setAdditionalCellSets, setCellSetColor,
@@ -502,7 +536,7 @@ export function SpatialSubscriber(props: { theme: string; coordinationScopes: Re
     cellSets: mergedCellSets,
     cellSetSelection,
     cellSetColor,
-    obsIndex: matrixObsIndex,
+    obsIndex: matrixObsIndex ?? null,
     theme,
   }), [mergedCellSets, theme,
     cellSetColor, cellSetSelection, matrixObsIndex]);
@@ -514,20 +548,23 @@ export function SpatialSubscriber(props: { theme: string; coordinationScopes: Re
     cellSetSelection, tooltipObsSetsMode,
   );
 
-  const getTooltipObsInfo = useCallback((tooltipObsId, tooltipObsType) => {
+  const getTooltipObsInfo = useCallback((
+    tooltipObsId: string, tooltipObsType: HoverMode | null,
+  ) => {
     if (tooltipObsType === HOVER_MODE.MOLECULE_LAYER) {
       // TODO: Augment getObsInfo to work with molecule obsTypes and obsLocationsLabels.
       return {
         'Molecule ID': tooltipObsId,
-        'Molecule Name': obsLocationsLabels[tooltipObsId],
+        // The molecule IDs are their indices (see MoleculesJsonAsObsLabels).
+        'Molecule Name': obsLocationsLabels?.[Number(tooltipObsId)],
       };
     }
     return getObsInfo(tooltipObsId);
   }, [getObsInfo, obsLocationsLabels]);
 
-  const [hoverData, setHoverData] = useState(null);
-  const [hoverCoord, setHoverCoord] = useState(null);
-  const [hoverMode, setHoverMode] = useState(null);
+  const [hoverData, setHoverData] = useState<(string | number)[] | null>(null);
+  const [hoverCoord, setHoverCoord] = useState<number[] | null>(null);
+  const [hoverMode, setHoverMode] = useState<HoverMode | null>(null);
 
   // Should hover position be used for tooltips?
   // If there are centroids for each observation, then we can use those
@@ -535,34 +572,31 @@ export function SpatialSubscriber(props: { theme: string; coordinationScopes: Re
   // the other option is to use the mouse location.
   const useHoverInfoForTooltip = !obsCentroids;
 
-  const setHoverInfo = useCallback(debounce((data, coord, hoveredMode) => {
+  const setHoverInfo = useCallback(debounce((
+    data: (string | number)[] | null,
+    coord: number[] | null,
+    hoveredMode?: HoverMode,
+  ) => {
     setHoverData(data);
     setHoverCoord(coord);
-    setHoverMode(hoveredMode);
+    setHoverMode(hoveredMode ?? null);
   }, 10, { trailing: true }),
   [setHoverData, setHoverCoord, setHoverMode]);
-
-  const getObsIdFromHoverData = useCallback((data) => {
-    if (data) {
-      // TODO: When there is support for multiple segmentation channels that may
-      // contain different obsTypes, then do not hard-code the zeroth channel.
-      const spatialTargetC = 0;
-      const obsId = data?.[spatialTargetC];
-      return obsId;
-    }
-    return null;
-  }, [useHoverInfoForTooltip]);
 
   // Animate the 2D zoom/target when they change due to the current annotation frame.
   const annotationFrameCoordinationValues = getAnnotationFrameCoordinationValues(
     annotationStory, annotationFrameIndex, uuid,
   );
+  const getFrameNumber = (coordinationType: string) => {
+    const value = annotationFrameCoordinationValues?.[coordinationType];
+    return typeof value === 'number' ? value : undefined;
+  };
   const annotationTransitionProps = useAnnotationFrameTransition(
     { zoom, targetX, targetY },
     {
-      zoom: annotationFrameCoordinationValues?.[CoordinationType.SPATIAL_ZOOM],
-      targetX: annotationFrameCoordinationValues?.[CoordinationType.SPATIAL_TARGET_X],
-      targetY: annotationFrameCoordinationValues?.[CoordinationType.SPATIAL_TARGET_Y],
+      zoom: getFrameNumber(CoordinationType.SPATIAL_ZOOM),
+      targetX: getFrameNumber(CoordinationType.SPATIAL_TARGET_X),
+      targetY: getFrameNumber(CoordinationType.SPATIAL_TARGET_Y),
     },
     // Only 2D transitions are supported.
     use3d ? 0 : annotationTransitionDuration,
@@ -574,18 +608,18 @@ export function SpatialSubscriber(props: { theme: string; coordinationScopes: Re
     rotationX: newRotationX,
     rotationOrbit: newRotationOrbit,
     orbitAxis: newOrbitAxis,
-  }) => {
+  }: ViewState) => {
     setZoom(newZoom);
     setTargetX(target[0]);
     setTargetY(target[1]);
     setTargetZ(target[2] || null);
-    setRotationX(newRotationX);
-    setRotationOrbit(newRotationOrbit);
-    setOrbitAxis(newOrbitAxis || null);
+    setRotationX(newRotationX ?? null);
+    setRotationOrbit(newRotationOrbit ?? null);
+    setOrbitAxis(typeof newOrbitAxis === 'string' && newOrbitAxis ? newOrbitAxis : null);
   };
 
   const subtitle = makeSpatialSubtitle({
-    observationsCount: obsSegmentationsIndex?.length || matrixObsIndex?.length,
+    observationsCount: obsSegmentationsIndex?.length || matrixObsIndex?.length || 0,
     observationsLabel,
     subobservationsCount: moleculesCount,
     subobservationsLabel,
@@ -598,7 +632,10 @@ export function SpatialSubscriber(props: { theme: string; coordinationScopes: Re
   ) ?? DEFAULT_FEATURE_AGGREGATION_STRATEGY;
 
   const aggregatedExpressionData = useMemo(() => {
-    if (featureAggregationStrategyToUse != null && expressionData && expressionData.length > 1) {
+    if (
+      featureAggregationStrategyToUse != null && expressionData && expressionData.length > 1
+      && expressionData.every((arr): arr is FeatureArray => arr != null)
+    ) {
       const aggregated = aggregateFeatureArrays(expressionData, featureAggregationStrategyToUse);
       return [aggregated];
     }
@@ -616,7 +653,7 @@ export function SpatialSubscriber(props: { theme: string; coordinationScopes: Re
   // so we create a "shifted" array where this is the case.
   const shiftedExpressionDataForBitmask = useMemo(() => {
     if (matrixObsIndex && uint8ExpressionData && obsSegmentationsType === 'bitmask') {
-      const maxId = matrixObsIndex.reduce((max, curr) => Math.max(max, Number(curr)));
+      const maxId = matrixObsIndex.reduce((max, curr) => Math.max(max, Number(curr)), 0);
       const result = new Uint8Array(maxId + 1);
       // eslint-disable-next-line no-plusplus
       for (let i = 0; i < matrixObsIndex.length; i++) {
@@ -640,11 +677,10 @@ export function SpatialSubscriber(props: { theme: string; coordinationScopes: Re
     matrixObsIndex,
     expressionData: uint8ExpressionData,
   });
-  const canLoad3DLayers = imageLayerLoaders.some(loader => Boolean(
-    Array.from({
-      length: loader.data.length,
-    }).filter((_, res) => canLoadResolution(loader.data, res)).length,
-  ));
+  const canLoad3DLayers = imageLayerLoaders.some((loader) => {
+    const resolutions = Array.isArray(loader.data) ? loader.data : [];
+    return resolutions.some((_, res) => canLoadResolution(resolutions, res));
+  });
   // Only show 3D options if we can theoretically load the data and it is allowed to be loaded.
   const canShow3DOptions = canLoad3DLayers
     && !(disable3d?.length === imageLayerLoaders.length) && !globalDisable3d;
@@ -672,7 +708,6 @@ export function SpatialSubscriber(props: { theme: string; coordinationScopes: Re
             (hasLocationsData || hasSegmentationsData) && hasExpressionData
           }
           canShow3DOptions={canShow3DOptions}
-          featureSelection={geneSelection}
           featureAggregationStrategy={featureAggregationStrategy}
           setFeatureAggregationStrategy={setFeatureAggregationStrategy}
         />
@@ -685,7 +720,7 @@ export function SpatialSubscriber(props: { theme: string; coordinationScopes: Re
     observationsLabel, setCellColorEncoding,
     setGeneExpressionColormapRange, setSpatialAxisFixed, spatialAxisFixed, use3d,
     tooltipsVisible, setTooltipsVisible,
-    geneSelection, featureAggregationStrategy, setFeatureAggregationStrategy,
+    featureAggregationStrategy, setFeatureAggregationStrategy,
   ]);
 
   useEffect(() => {
@@ -704,15 +739,17 @@ export function SpatialSubscriber(props: { theme: string; coordinationScopes: Re
   // Without useMemo, this would propagate a change every time the component
   // re - renders as opposed to when it has to.
   const resolutionFilteredImageLayerLoaders = useMemo(() => {
-    // eslint-disable-next-line max-len
-    const shouldUseFullData = (ll, index) => Array.isArray(useFullResolutionImage) && useFullResolutionImage.includes(meta[index].name) && Array.isArray(ll.data);
-    // eslint-disable-next-line max-len
-    return imageLayerLoaders.map((ll, index) => (shouldUseFullData(ll, index) ? { ...ll, data: ll.data[0] } : ll));
+    const shouldUseFullData = (index: number) => (
+      Array.isArray(useFullResolutionImage) && useFullResolutionImage.includes(meta[index].name)
+    );
+    return imageLayerLoaders.map((ll, index): SpatialImageLoader => (
+      shouldUseFullData(index) && Array.isArray(ll.data) ? { ...ll, data: ll.data[0] } : ll
+    ));
   }, [imageLayerLoaders, useFullResolutionImage, meta]);
 
   const [channelNames, channelColors] = useMemo(() => {
-    let names = [];
-    let colors = [];
+    let names: string[] = [];
+    let colors: number[][] = [];
 
     if (
       imageLayers && imageLayers.length > 0
@@ -730,8 +767,9 @@ export function SpatialSubscriber(props: { theme: string; coordinationScopes: Re
           .map(c => allChannels[
             c.selection.channel === undefined ? c.selection.c : c.selection.channel
           ]);
+        // A channel without a color is not rendered, so its name is white.
         colors = firstImageLayer
-          .channels.map(c => c.color);
+          .channels.map(c => c.color ?? [255, 255, 255]);
       }
     }
 
@@ -744,7 +782,6 @@ export function SpatialSubscriber(props: { theme: string; coordinationScopes: Re
       info={subtitle}
       isSpatial
       urls={urls}
-      theme={theme}
       closeButtonVisible={closeButtonVisible}
       downloadButtonVisible={downloadButtonVisible}
       removeGridComponent={removeGridComponent}
@@ -784,10 +821,10 @@ export function SpatialSubscriber(props: { theme: string; coordinationScopes: Re
         viewState={{
           zoom,
           target: [targetX, targetY, targetZ],
-          rotationX,
+          rotationX: rotationX ?? undefined,
           rotationY,
           rotationZ,
-          rotationOrbit,
+          rotationOrbit: rotationOrbit ?? undefined,
           orbitAxis,
           ...annotationTransitionProps,
         }}
@@ -838,7 +875,7 @@ export function SpatialSubscriber(props: { theme: string; coordinationScopes: Re
         annotationSemanticZoom={annotationSemanticZoom}
         {...annotationEditingProps}
       />
-      {tooltipsVisible && (
+      {tooltipsVisible && width && height && (
         <SpatialTooltipSubscriber
           parentUuid={uuid}
           obsHighlight={cellHighlight || moleculeHighlight}

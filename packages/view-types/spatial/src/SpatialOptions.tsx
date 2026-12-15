@@ -1,4 +1,5 @@
 import React, { useCallback } from 'react';
+import type { ChangeEvent } from 'react';
 import { useId } from 'react-aria';
 import { debounce } from 'lodash-es';
 import {
@@ -13,6 +14,32 @@ import {
   usePlotOptionsStyles, OptionsContainer, CellColorEncodingOption, OptionSelect,
 } from '@vitessce/vit-s';
 import { GLSL_COLORMAPS } from '@vitessce/gl';
+import type { CoordinationValueOf } from '@vitessce/schemas';
+
+type Setter<T> = (value: T) => void;
+
+type ToggleFixedAxisButtonProps = {
+  setSpatialAxisFixed: Setter<boolean>;
+  spatialAxisFixed: boolean | null | undefined;
+  use3d: boolean | undefined;
+};
+
+type SpatialOptionsProps = ToggleFixedAxisButtonProps & {
+  observationsLabel: string;
+  cellColorEncoding: CoordinationValueOf<'obsColorEncoding'>;
+  setCellColorEncoding: Setter<CoordinationValueOf<'obsColorEncoding'>>;
+  tooltipsVisible: boolean;
+  setTooltipsVisible: Setter<boolean>;
+  geneExpressionColormap: CoordinationValueOf<'featureValueColormap'>;
+  setGeneExpressionColormap: Setter<string>;
+  geneExpressionColormapRange: number[];
+  setGeneExpressionColormapRange: Setter<number[]>;
+  canShowExpressionOptions: boolean;
+  canShowColorEncodingOption: boolean;
+  canShow3DOptions: boolean;
+  featureAggregationStrategy?: CoordinationValueOf<'featureAggregationStrategy'>;
+  setFeatureAggregationStrategy?: Setter<string>;
+};
 
 const useToggleStyles = makeStyles()(() => ({
   cameraLabel: {
@@ -28,7 +55,7 @@ const ToggleFixedAxisButton = ({
   setSpatialAxisFixed,
   spatialAxisFixed,
   use3d,
-}) => {
+}: ToggleFixedAxisButtonProps) => {
   const toggleAxisId = useId();
   const { classes } = useToggleStyles();
   return (
@@ -55,7 +82,7 @@ const ToggleFixedAxisButton = ({
   );
 };
 
-export default function SpatialOptions(props) {
+export default function SpatialOptions(props: SpatialOptionsProps) {
   const {
     observationsLabel,
     cellColorEncoding,
@@ -78,19 +105,21 @@ export default function SpatialOptions(props) {
 
   const spatialOptionsId = useId();
 
-  function handleGeneExpressionColormapChange(event) {
+  function handleGeneExpressionColormapChange(event: ChangeEvent<HTMLSelectElement>) {
     setGeneExpressionColormap(event.target.value);
   }
 
-  function handleColormapRangeChange(event, value) {
-    setGeneExpressionColormapRange(value);
+  function handleColormapRangeChange(event: Event, value: number | number[]) {
+    if (Array.isArray(value)) {
+      setGeneExpressionColormapRange(value);
+    }
   }
   const handleColormapRangeChangeDebounced = useCallback(
     debounce(handleColormapRangeChange, 5, { trailing: true }),
     [handleColormapRangeChange],
   );
 
-  function handleTooltipsVisibilityChange(event) {
+  function handleTooltipsVisibilityChange(event: ChangeEvent<HTMLInputElement>) {
     setTooltipsVisible(event.target.checked);
   }
 
