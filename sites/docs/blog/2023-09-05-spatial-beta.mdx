@@ -8,7 +8,7 @@ tags: [spatial]
 The next generation of spatial and layerController views in Vitessce is ready for testing.
 There are several motivations for re-implementing these views:
 
-<!--truncate-->
+{/*truncate*/}
 
 - Support a more flexible coordination model
 - Support multi-channel segmentation bitmasks
@@ -20,7 +20,7 @@ These views are available in JS package v3.2.0 as `spatialBeta` and `layerContro
 
 
 Note: automatic initialization of the coordination space is not yet supported.
-We suggest using the object-oriented `VitessceConfig` API (and the new [linkViewsByObject](../../docs/view-config-js/#linkviewsbyobjectviews-obj-metatrue) method) to manually initialize the values.
+We suggest using the object-oriented `VitessceConfig` API (and the new [linkViewsByObject](/docs/view-config-js/#linkviewsbyobjectviews-obj-options) method) to manually initialize the values.
 
 ## Flexible coordination model
 
@@ -43,15 +43,15 @@ Other benefits:
 
 A disadvantage of this more flexible coordination model is that it requires a more complex JSON representation that is tedious to write and reason about.
 To address this, we have extended our object-oriented configuration APIs:
-- [VitessceConfig.linkViewsByObject](../../docs/view-config-js/#linkviewsbyobjectviews-obj-metatrue)
-- [VitessceConfig.addCoordinationByObject](../../docs/view-config-js/#addcoordinationbyobjectobj)
-- [VitessceConfig.addMetaCoordination](../../docs/view-config-js/#addmetacoordination)
-- [VitessceConfigView.useCoordinationByObject](../../docs/view-config-js/#usecoordinationbyobjectobj)
-- [VitessceConfigView.useMetaCoordination](../../docs/view-config-js/#usemetacoordinationmetascope)
-- [VitessceConfigMetaCoordinationScope](../../docs/view-config-js/#vitessceconfigmetacoordinationscope)
-- [CoordinationLevel](../../docs/view-config-js/#coordinationlevel)
+- [VitessceConfig.linkViewsByObject](/docs/view-config-js/#linkviewsbyobjectviews-obj-options)
+- [VitessceConfig.addCoordinationByObject](/docs/view-config-js/#addcoordinationbyobjectobj)
+- [VitessceConfig.addMetaCoordination](/docs/view-config-js/#addmetacoordination)
+- [VitessceConfigView.useCoordinationByObject](/docs/view-config-js/#usecoordinationbyobjectobj)
+- [VitessceConfigView.useMetaCoordination](/docs/view-config-js/#usemetacoordinationmetascope)
+- [VitessceConfigMetaCoordinationScope](/docs/view-config-js/#vitessceconfigmetacoordinationscope)
+- [CoordinationLevel](/docs/view-config-js/#coordinationlevel)
 
-The resulting `VitessceConfig` instance can be converted [to JSON](../../docs/view-config-js/#tojson).
+The resulting `VitessceConfig` instance can be converted [to JSON](/docs/view-config-js/#tojson).
 
 ## Multi-channel, per-obsType segmentation bitmasks
 
@@ -105,14 +105,14 @@ In the future, strategies such as multi-pass rendering of staggered tiles could 
 ## Demos
 
 We have configured several examples which make use of the `spatialBeta` and `layerControllerBeta` views:
-- [RGB image](../../#?dataset=visium-2023-image-only)
-- [Multiplex + 3D image](../../#?dataset=blin-2019-2)
-- [Comparison of volumetric rendering algorithms](../../#?dataset=blin-2019-3)
-- [Visium with obsSpots data type](../../#?dataset=visium-2023)
-- [osmFISH with obsPoints data type](../../#?dataset=codeluppi-2018-2)
-- [Bitmask-based obsSegmentations for cells and nuclei](../../#?dataset=codex-2023)
-- [Bitmask-based obsSegmentations for functional tissue units](../../#?dataset=kpmp-2023)
-- [Bitmask-based obsSegmentations for functional tissue units with coordinated opacity](../../#?dataset=kpmp-2023-2)
+- [RGB image](/#?dataset=visium-2023-image-only)
+- [Multiplex + 3D image](/#?dataset=blin-2019-2)
+- [Comparison of volumetric rendering algorithms](/#?dataset=blin-2019-3)
+- [Visium with obsSpots data type](/#?dataset=visium-2023)
+- [osmFISH with obsPoints data type](/#?dataset=codeluppi-2018-2)
+- [Bitmask-based obsSegmentations for cells and nuclei](/#?dataset=codex-2023)
+- [Bitmask-based obsSegmentations for functional tissue units](/#?dataset=kpmp-2023)
+- [Bitmask-based obsSegmentations for functional tissue units with coordinated opacity](/#?dataset=kpmp-2023-2)
 
 
 ## Usage from Python
@@ -122,7 +122,7 @@ The equivalent of the `linkViewsByObject` function from JS is the `link_views_by
 This enables initialization of the coordination space using the same patterns in both languages.
 Jupyter notebooks demonstrating usage of the Python API are available in the documentation website for the vitessce Python package.
 
-<!-- TODO: add links -->
+{/* TODO: add links */}
 
  
 ## Next steps

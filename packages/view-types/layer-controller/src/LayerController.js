@@ -92,6 +92,8 @@ export default function LayerController(props) {
     shouldShowTransparentColor,
     shouldShowDomain,
     shouldShowColormap,
+    // The number of channels that the layer can render.
+    maxChannels = viv.MAX_CHANNELS,
     ChannelController,
     setViewState,
     disable3d,
@@ -457,7 +459,7 @@ export default function LayerController(props) {
         : channelControllers}
       {photometricInterpretation === 'RGB' ? null : (
         <Button
-          disabled={channels.length === viv.MAX_CHANNELS}
+          disabled={channels.length >= maxChannels}
           onClick={handleChannelAdd}
           fullWidth
           variant="outlined"

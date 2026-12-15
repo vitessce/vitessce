@@ -1,13 +1,55 @@
-import GL from '@luma.gl/constants'; // eslint-disable-line import/no-extraneous-dependencies
-import { project32, picking } from '@deck.gl/core'; // eslint-disable-line import/no-extraneous-dependencies
-import { Texture2D, isWebGL2 } from '@luma.gl/core';
+/* eslint-disable import/no-extraneous-dependencies */
+import { Layer, project32, picking } from '@deck.gl/core';
 import { XRLayer } from '@hms-dbmi/viv';
-import { fs, vs } from './bitmask-layer-shaders.js';
 import {
-  GLSL_COLORMAPS,
-  GLSL_COLORMAP_DEFAULT,
-  COLORMAP_SHADER_PLACEHOLDER,
-} from './constants.js';
+  fs, vs, bitmaskModule, NUM_CHANNELS,
+} from './bitmask-layer-shaders.js';
+import { GLSL_COLORMAPS, GLSL_COLORMAP_DEFAULT } from './constants.js';
+
+// Nearest for integer data, clamp to edge to remove tile artifacts.
+export const NEAREST_SAMPLER = {
+  minFilter: 'nearest',
+  magFilter: 'nearest',
+  addressModeU: 'clamp-to-edge',
+  addressModeV: 'clamp-to-edge',
+};
+
+/**
+ * Create a single-channel float texture.
+ * Only use Float32 so we don't have to write two shaders.
+ * @param {object} device The luma.gl device.
+ * @param {ArrayLike<number>} data
+ * @param {number} width
+ * @param {number} height
+ * @returns {object} The luma.gl texture.
+ */
+export function createFloatTexture(device, data, width, height) {
+  return device.createTexture({
+    width,
+    height,
+    data: new Float32Array(data),
+    sampler: NEAREST_SAMPLER,
+    format: 'r32float',
+  });
+}
+
+/**
+ * Get the shaders for a subclass of Viv's XRLayer that uses its own shaders.
+ * @param {object} layer The layer.
+ * @param {object} shaders The vs, fs, and modules.
+ * @param {number} numChannels The number of channel textures in the shaders.
+ * @returns {object} The merged shaders.
+ */
+export function getXRLayerSubclassShaders(layer, { modules, ...shaders }, numChannels) {
+  // Skip XRLayer.getShaders, which would add Viv's shaders.
+  return Layer.prototype.getShaders.call(layer, {
+    ...shaders,
+    modules: [project32, picking, ...modules],
+    // XRLayer builds its model with Viv's shader assembler,
+    // which declares hook functions that use NUM_CHANNELS.
+    defines: { NUM_CHANNELS: numChannels },
+  });
+}
 
 function padWithDefault(arr, defaultValue, padWidth) {
   const newArr = [...arr];
@@ -36,18 +78,12 @@ const defaultProps = {
  */
 export default class BitmaskLayer extends XRLayer {
   // eslint-disable-next-line class-methods-use-this
+  getNumChannels() {
+    return NUM_CHANNELS;
+  }
+
   getShaders() {
-    const { colormap } = this.props;
-    return {
-      fs,
-      vs,
-      modules: [project32, picking],
-      defines: {
-        [COLORMAP_SHADER_PLACEHOLDER]: GLSL_COLORMAPS.includes(colormap)
-          ? colormap
-          : GLSL_COLORMAP_DEFAULT,
-      },
-    };
+    return getXRLayerSubclassShaders(this, { fs, vs, modules: [bitmaskModule] }, NUM_CHANNELS);
   }
 
   updateState({ props, oldProps, changeFlags }) {
@@ -61,23 +97,19 @@ export default class BitmaskLayer extends XRLayer {
     // to update the texture.
     if (props.expressionData !== oldProps.expressionData) {
       const { expressionData, cellTexHeight, cellTexWidth } = this.props;
-      const expressionTex = this.dataToTexture(
-        expressionData,
-        cellTexWidth,
-        cellTexHeight,
-      );
+      this.state.expressionTex?.destroy();
+      // The shader always samples expressionTex, so bind a placeholder when there is no data.
+      const expressionTex = expressionData
+        ? createFloatTexture(this.context.device, expressionData, cellTexWidth, cellTexHeight)
+        : createFloatTexture(this.context.device, [0], 1, 1);
       this.setState({ expressionTex });
     }
-    if (props.colormap !== oldProps.colormap) {
-      const { gl } = this.context;
-      if (this.state.model) {
-        this.state.model.delete();
-      }
-      // eslint-disable-next-line no-underscore-dangle
-      this.setState({ model: this._getModel(gl) });
+  }
 
-      this.getAttributeManager().invalidateAll();
-    }
+  finalizeState() {
+    super.finalizeState();
+    this.state.colorTex?.destroy();
+    this.state.expressionTex?.destroy();
   }
 
   setColorTexture() {
@@ -86,62 +118,49 @@ export default class BitmaskLayer extends XRLayer {
       cellTexHeight: height,
       cellTexWidth: width,
     } = this.props;
-    const colorTex = new Texture2D(this.context.gl, {
+    this.state.colorTex?.destroy();
+    const colorTex = data ? this.context.device.createTexture({
       width,
       height,
-      // Only use Float32 so we don't have to write two shaders
+      // RGB, one byte per component.
       data,
-      // we don't want or need mimaps
-      mipmaps: false,
-      parameters: {
-        // NEAREST for integer data
-        [GL.TEXTURE_MIN_FILTER]: GL.NEAREST,
-        [GL.TEXTURE_MAG_FILTER]: GL.NEAREST,
-        // CLAMP_TO_EDGE to remove tile artifacts
-        [GL.TEXTURE_WRAP_S]: GL.CLAMP_TO_EDGE,
-        [GL.TEXTURE_WRAP_T]: GL.CLAMP_TO_EDGE,
-      },
-      format: GL.RGB,
-      dataFormat: GL.RGB,
-      type: GL.UNSIGNED_BYTE,
-    });
+      sampler: NEAREST_SAMPLER,
+      format: 'rgb8unorm-webgl',
+    }) : null;
     this.setState({ colorTex });
   }
 
-  draw(opts) {
-    const { uniforms } = opts;
+  draw() {
     const {
       channelsVisible,
       hoveredCell,
       colorScaleLo,
       colorScaleHi,
       isExpressionMode,
+      colormap,
     } = this.props;
     const {
       textures, model, colorTex, expressionTex,
     } = this.state;
     // Render the image
-    if (textures && model && colorTex) {
-      model
-        .setUniforms(
-          Object.assign({}, uniforms, {
-            hovered: hoveredCell || 0,
-            colorTex,
-            expressionTex,
-            colorTexHeight: colorTex.height,
-            colorTexWidth: colorTex.width,
-            channelsVisible: padWithDefault(
-              channelsVisible,
-              false,
-              // There are six texture entries on the shaders
-              6 - channelsVisible.length,
-            ),
-            uColorScaleRange: [colorScaleLo, colorScaleHi],
-            uIsExpressionMode: isExpressionMode,
-            ...textures,
-          }),
-        )
-        .draw();
+    if (textures && model && colorTex && expressionTex) {
+      model.shaderInputs.setProps({
+        bitmask: {
+          colorTexHeight: colorTex.height,
+          colorTexWidth: colorTex.width,
+          hovered: hoveredCell || 0,
+          channelsVisible: padWithDefault(
+            channelsVisible.map(Number),
+            0,
+            NUM_CHANNELS - channelsVisible.length,
+          ),
+          colorScaleRange: [colorScaleLo, colorScaleHi],
+          isExpressionMode: isExpressionMode ? 1 : 0,
+          colormapIndex: GLSL_COLORMAPS.indexOf(colormap),
+        },
+      });
+      model.setBindings({ colorTex, expressionTex });
+      model.draw(this.context.renderPass);
     }
   }
 
@@ -149,26 +168,7 @@ export default class BitmaskLayer extends XRLayer {
    * This function creates textures from the data
    */
   dataToTexture(data, width, height) {
-    const isWebGL2On = isWebGL2(this.context.gl);
-    return new Texture2D(this.context.gl, {
-      width,
-      height,
-      // Only use Float32 so we don't have to write two shaders
-      data: new Float32Array(data),
-      // we don't want or need mimaps
-      mipmaps: false,
-      parameters: {
-        // NEAREST for integer data
-        [GL.TEXTURE_MIN_FILTER]: GL.NEAREST,
-        [GL.TEXTURE_MAG_FILTER]: GL.NEAREST,
-        // CLAMP_TO_EDGE to remove tile artifacts
-        [GL.TEXTURE_WRAP_S]: GL.CLAMP_TO_EDGE,
-        [GL.TEXTURE_WRAP_T]: GL.CLAMP_TO_EDGE,
-      },
-      format: isWebGL2On ? GL.R32F : GL.LUMINANCE,
-      dataFormat: isWebGL2On ? GL.RED : GL.LUMINANCE,
-      type: GL.FLOAT,
-    });
+    return createFloatTexture(this.context.device, data, width, height);
   }
 }
 BitmaskLayer.layerName = 'BitmaskLayer';

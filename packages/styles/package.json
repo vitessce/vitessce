@@ -1,6 +1,6 @@
 {
   "name": "@vitessce/styles",
-  "version": "4.3.3",
+  "version": "5.0.0",
   "author": "HIDIVE Lab at HMS",
   "homepage": "http://vitessce.io",
   "repository": {
@@ -33,22 +33,22 @@
     "@mui/material": "catalog:",
     "@mui/icons-material": "catalog:",
     "@mui/x-data-grid": "catalog:",
+    "@mui/x-tree-view": "catalog:",
     "tss-react": "^4.9.21",
     "@emotion/styled": "^11.14.0",
     "@emotion/react": "^11.14.0",
     "@emotion/cache": "^11.14.0",
     "popper.js": "^1.16.1",
-    "react-window": "^1.8.10"
+    "react-window": "^2.5.4"
   },
   "devDependencies": {
     "react": "catalog:",
     "react-dom": "catalog:",
     "@types/react": "catalog:",
-    "@types/react-window": "1.8.5",
     "vite": "catalog:",
     "vitest": "catalog:"
   },
   "peerDependencies": {
-    "react": "^16.8.0 || ^17.0.0 || ^18.0.0 || ^19.0.0"
+    "react": "^19.0.0"
   }
 }

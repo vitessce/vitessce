@@ -97,8 +97,6 @@ import { humanLiver } from './view-configs/3d-maps/human-liver.js';
 import { bloodVessel } from './view-configs/3d-maps/blood-vessel.js';
 import { bloodVesselNamed } from './view-configs/3d-maps/blood-vessel-named.js';
 import { bloodVesselNeighborhood } from './view-configs/3d-maps/blood-vessel-neighborhood.js';
-import { melanomaNeuroglancerSegments } from './view-configs/3d-maps/melanoma-neuroglancer-with-segments.js';
-import { neuroglancerMerfish } from './view-configs/3d-maps/neuroglancer-merfish.js';
 import { sorgerBiggerNeighborhood } from './view-configs/3d-maps/sorger-bigger.js';
 import { cellNeighborhood } from './view-configs/3d-maps/cell-neighborhood-named.js';
 import {
@@ -116,23 +114,26 @@ import { anisotropicVolume } from './view-configs/3d-maps/anisotropic-volume.js'
 import { threeMinimalLight } from './view-configs/3d-maps/three-minimal-light.js';
 import { linkControllerDemo } from './view-configs/3d-maps/link-controller.js';
 import { linkControllerMinimal } from './view-configs/3d-maps/link-controller-minimal.js';
-import { neuroglancerTwoLayers } from './view-configs/3d-maps/neuroglancer-two-layers.js';
-import { neuroglancerSorgerMis } from './view-configs/3d-maps/neuroglancer-sorger-mis.js';
-import { neuroglancerInvasive } from './view-configs/3d-maps/neuroglancer-invasive.js';
-import { neuroglancerMisCellOnly } from './view-configs/3d-maps/neuroglancer-mis-cell-only.js';
-import { neuroglancerInterscellar } from './view-configs/3d-maps/neuroglancer-mis-interscellar.js';
-import { neuroglancerInterscellarDetail } from './view-configs/3d-maps/neuroglancer-mis-interscellar-detail.js';
-import { neuroglancerMacosko } from './view-configs/3d-maps/neuroglancer-macosko.js';
-import { neuroglancerKiemenTissueClasses } from './view-configs/3d-maps/neuroglancer-kiemen-tissue-class.js';
-import { testCubeNeuroglancer } from './view-configs/3d-maps/neuroglancer-cube.js';
-import { neuroglancerTwoPointsLayers } from './view-configs/3d-maps/neuroglancer-multiple-points-layer.js';
-import { neuroglancerMisGzmb } from './view-configs/3d-maps/neuroglancer-mis-gzmb.js';
-import { neuroglancerInvGzmb } from './view-configs/3d-maps/neuroglancer-inv-gzmb.js';
-import { neuroglancerWashuKidney } from './view-configs/3d-maps/neuroglancer-washu-kidney.js';
-import { neuroglancerKiemenPanin } from './view-configs/3d-maps/neuroglancer-kiemen-panin.js';
-import { neuroglancerMetastatic } from './view-configs/3d-maps/neuroglancer-metastatic.js';
-import { neuroglancerKiemenTissueClassesDetailed } from './view-configs/3d-maps/neuroglancer-kiemen-tissue-class-detailed.js';
-import { neuroglancerSkin } from './view-configs/3d-maps/neuroglancer-skin.js';
+// 3DTM with Neuroglancer
+// import { kidneyDetailed3dtm} from './view-configs/3d-maps/3dtm-kidney-detailed.js';
+import { sorgerMis3dtm } from './view-configs/3d-maps/3dtm-cycif.js';
+import { invasive3dtm } from './view-configs/3d-maps/3dtm-invasive.js';
+import { misCellOnly3dtm } from './view-configs/3d-maps/3dtm-mis-cell-only.js';
+import { misInterscellar3dtm } from './view-configs/3d-maps/3dtm-mis-interscellar.js';
+import { macosko3dtm } from './view-configs/3d-maps/3dtm-macosko.js';
+import { cube3dtm } from './view-configs/3d-maps/3dtm-cube.js';
+import { multiplePointsLayers3dtm } from './view-configs/3d-maps/3dtm-multiple-points-layer.js';
+import { misGzmb3dtm } from './view-configs/3d-maps/3dtm-mis-gzmb.js';
+import { invGzmb3dtm } from './view-configs/3d-maps/3dtm-inv-gzmb.js';
+import { lightsheet3dtm } from './view-configs/3d-maps/3dtm-lightsheet.js';
+import { metastatic3dtm } from './view-configs/3d-maps/3dtm-metastatic.js';
+import { hne3dtm } from './view-configs/3d-maps/3dtm-h&e.js';
+import { hneDetailed3dtm } from './view-configs/3d-maps/3dtm-hne-detailed.js';
+import { skin3dtm } from './view-configs/3d-maps/3dtm-skin.js';
+import { melanomaSegments3dtm } from './view-configs/3d-maps/3dtm-melanoma-with-segments.js';
+import { merfish3dtm } from './view-configs/3d-maps/3dtm-merfish.js';
+import { kidneyDetailed3dtm } from './view-configs/3d-maps/3dtm-kidney-detailed.js';
+
 // Nature Methods figures
 import { citeSeq } from './view-configs/paper-figures/cite-seq.js';
 import { codex } from './view-configs/paper-figures/codex.js';
@@ -269,25 +270,23 @@ export const configs = {
   'link-controller': linkControllerDemo,
   'link-controller-minimal': linkControllerMinimal,
   // Neuroglancer
-  'melanoma-neuroglancer-segments': melanomaNeuroglancerSegments,
-  'neuroglancer-merfish': neuroglancerMerfish,
-  'neuroglancer-two-layers': neuroglancerTwoLayers,
-  'neuroglancer-sorger-mis': neuroglancerSorgerMis,
-  'neuroglancer-skin': neuroglancerSkin,
-  'neuroglancer-invasive': neuroglancerInvasive,
-  'neuroglancer-mis-cell-only': neuroglancerMisCellOnly,
-  'neuroglancer-interscellar': neuroglancerInterscellar,
-  'neuroglancer-interscellar-detail': neuroglancerInterscellarDetail,
-  'neuroglancer-macosko': neuroglancerMacosko,
-  'neuroglancer-kiemen-tissue-classes': neuroglancerKiemenTissueClasses,
-  'neuroglancer-cube': testCubeNeuroglancer,
-  'neuroglancer-multiple-point-layers': neuroglancerTwoPointsLayers,
-  'neuroglancer-mis-gzmb': neuroglancerMisGzmb,
-  'neuroglancer-inv-gzmb': neuroglancerInvGzmb,
-  'neuroglancer-washu-kidney': neuroglancerWashuKidney,
-  'neuroglancer-kiemen-panin': neuroglancerKiemenPanin,
-  'neuroglancer-metastatic': neuroglancerMetastatic,
-  'neuroglancer-kiemen-detailed': neuroglancerKiemenTissueClassesDetailed,
+  '3dtm-cube': cube3dtm,
+  '3dtm-merfish': merfish3dtm,
+  '3dtm-melanoma-segments': melanomaSegments3dtm,
+  '3dtm-cycif': sorgerMis3dtm,
+  '3dtm-skin': skin3dtm,
+  '3dtm-macosko': macosko3dtm,
+  '3dtm-he': hne3dtm,
+  '3dtm-he-detailed': hneDetailed3dtm,
+  '3dtm-light-sheet': lightsheet3dtm,
+  '3dtm-multiple-point-layers': multiplePointsLayers3dtm,
+  '3dtm-invasive': invasive3dtm,
+  '3dtm-mis-cell-only': misCellOnly3dtm,
+  '3dtm-interscellar': misInterscellar3dtm,
+  '3dtm-mis-gzmb': misGzmb3dtm,
+  '3dtm-inv-gzmb': invGzmb3dtm,
+  '3dtm-metastatic': metastatic3dtm,
+  '3dtm-kidney-detailed': kidneyDetailed3dtm,
   // Spatial Accelerated
   's-a-lsp1': saLsp1,
   's-a-lsp2': saLsp2,

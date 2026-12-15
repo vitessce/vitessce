@@ -7,7 +7,7 @@ import {
   getInitialCoordinationScopePrefix,
 } from '@vitessce/config';
 
-function generateNeuroglancerWashUKidneyConfig() {
+function generateLightSheet3dtmConfig() {
   const config = new VitessceConfig({
     schemaVersion: '1.0.16',
     name: 'Melanoma',
@@ -123,6 +123,7 @@ function generateNeuroglancerWashUKidneyConfig() {
             obsColorEncoding: 'spatialChannelColor',
             obsSetSelection: glomSetSelectionScope,
             obsSetColor: glomSetColor,
+            spatialLayerOpacityUnselected: 0,
           },
         ]),
       },
@@ -139,6 +140,7 @@ function generateNeuroglancerWashUKidneyConfig() {
             obsColorEncoding: 'spatialChannelColor',
             obsSetSelection: nerveSetSelectionScope,
             obsSetColor: nerveSetColor,
+            spatialLayerOpacityUnselected: 0,
           },
         ]),
       },
@@ -188,4 +190,4 @@ function generateNeuroglancerWashUKidneyConfig() {
   return configJSON;
 }
 
-export const neuroglancerWashuKidney = generateNeuroglancerWashUKidneyConfig();
+export const lightsheet3dtm = generateLightSheet3dtmConfig();

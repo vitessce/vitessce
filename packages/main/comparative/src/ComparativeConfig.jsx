@@ -12,10 +12,17 @@ import {
   CoordinationLevel as CL,
 } from '@vitessce/config';
 import { usePageModeView } from '@vitessce/vit-s';
-import Sticky from 'react-sticky-el';
+import StickyModule from 'react-sticky-el';
 import clsx from 'clsx';
 import { isEqual } from 'lodash-es';
 import { Tabs, Tab, Link } from '@vitessce/styles';
+
+// react-sticky-el is a CommonJS module that sets `exports.default`.
+// Since Vite 8 (consistent CommonJS interop), a default import from an ESM
+// ("type": "module") package resolves to the whole `module.exports` object,
+// rather than to `exports.default`. Handle both cases.
+// Reference: https://vite.dev/guide/migration#consistent-commonjs-interop
+const Sticky = StickyModule.default ?? StickyModule;
 
 // The coordination scope name used for the `dataset` coordination type,
 // which is shared by all views, so that the currently-viewed

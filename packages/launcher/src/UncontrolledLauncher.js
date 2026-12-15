@@ -2,6 +2,7 @@
 /* eslint-disable max-len */
 import React, { useEffect, useState } from 'react';
 import { QueryParamProvider } from 'use-query-params';
+import { WindowHistoryAdapter } from 'use-query-params/adapters/window';
 import { useHashOrQueryParam } from './use-query-or-hash-param.js';
 import { ControlledLauncher } from './ControlledLauncher.js';
 
@@ -89,7 +90,7 @@ export function UncontrolledLauncher(props) {
 
   // TODO: wrap in MUI themeProvider?
   return (
-    <QueryParamProvider>
+    <QueryParamProvider adapter={WindowHistoryAdapter}>
       <div style={{ display: 'none' }}>
         {/* TEMP: links for quick testing */}
         <a href="/">Reset</a>&nbsp;

@@ -47,7 +47,7 @@ function buildFileDefSchema<T extends z.ZodTypeAny>(fileType: string, options: T
         'The properties of this object correspond to the parameters of the JavaScript fetch() function.',
       )
       .optional(),
-    coordinationValues: z.record(z.string())
+    coordinationValues: z.record(z.string(), z.string())
       .describe(
         'Keys are coordination types. Values are coordination values. Used for matching views to files.',
       )
@@ -135,6 +135,7 @@ export function buildConfigSchema<
               // slightly nicer if we could use the coordinationScopeName schema here).
               // Once https://github.com/colinhacks/zod/issues/2746 gets resolved
               // then we can try that approach again, but it should not be a big deal.
+              z.string(),
               ct.valueSchema.optional(),
             ).optional(),
           ])),
@@ -156,7 +157,7 @@ export function buildConfigSchema<
           .describe(
             'Specify a component using a name defined in the component registry.',
           ),
-        props: z.record(z.any())
+        props: z.record(z.string(), z.any())
           .describe('Extra prop values for the component.')
           .optional(),
         x: z.number().int(),

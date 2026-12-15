@@ -5,6 +5,7 @@ import { isEqual } from 'lodash-es';
 import { Matrix4 } from 'math.gl';
 import {
   deck, viv, getSelectionLayer, ScaledExpressionExtension, AnnotationLayer, SpotLayer,
+  ScaleBarLayer,
 } from '@vitessce/gl';
 import { filterSelection } from '@vitessce/spatial-utils';
 import { PALETTE, getDefaultColor } from '@vitessce/utils';
@@ -17,7 +18,9 @@ import {
 import { AbstractSpatialOrScatterplot, createQuadTree } from '@vitessce/scatterplot';
 import { CoordinationType, ViewType } from '@vitessce/constants-internal';
 import { log } from '@vitessce/globals';
-import { getLayerLoaderTuple, isLayerVisible, renderSubBitmaskLayers } from './utils.js';
+import {
+  getLayerLoaderTuple, getVivLayerExtensions, isLayerVisible, renderSubBitmaskLayers,
+} from './utils.js';
 
 const POINT_LAYER_PREFIX = 'point-layer-';
 const SPOT_LAYER_PREFIX = 'spot-layer-';
@@ -71,36 +74,6 @@ const makeDefaultGetObsCoords = obsLocations => i => ([
   obsLocations.data[1][i],
   0,
 ]);
-
-function getVivLayerExtensions(use3d, colormap, renderingMode) {
-  if (use3d) {
-    // Is 3d
-    if (colormap) {
-      // Colormap: use AdditiveColormap extensions
-      if (renderingMode === 'minimumIntensityProjection') {
-        return [new viv.AdditiveColormap3DExtensions.MinimumIntensityProjectionExtension()];
-      }
-      if (renderingMode === 'maximumIntensityProjection') {
-        return [new viv.AdditiveColormap3DExtensions.MaximumIntensityProjectionExtension()];
-      }
-      return [new viv.AdditiveColormap3DExtensions.AdditiveBlendExtension()];
-    }
-    // No colormap: use ColorPalette extensions
-    if (renderingMode === 'minimumIntensityProjection') {
-      return [new viv.ColorPalette3DExtensions.MinimumIntensityProjectionExtension()];
-    }
-    if (renderingMode === 'maximumIntensityProjection') {
-      return [new viv.ColorPalette3DExtensions.MaximumIntensityProjectionExtension()];
-    }
-    return [new viv.ColorPalette3DExtensions.AdditiveBlendExtension()];
-  }
-  // Not 3d
-  if (colormap) {
-    return [new viv.AdditiveColormapExtension()];
-  }
-  return [new viv.ColorPaletteExtension()];
-}
-
 
 /**
  * React component which expresses the spatial relationships between cells and molecules.
@@ -1094,12 +1067,15 @@ class Spatial extends AbstractSpatialOrScatterplot {
     // Just get the first layer/loader since they should all be spatially
     // resolved and therefore have the same unit size scale.
     if (!viewState || !width || !height || use3d) return null;
-    return new viv.ScaleBarLayer({
+    return new ScaleBarLayer({
       id: 'scalebar-layer',
       unit: 'um',
       size: 1,
       snap: true,
-      viewState: { ...viewState, width, height },
+      // Drawn in screen pixels: see ScaleBarLayer in @vitessce/gl.
+      imageViewState: { ...viewState, width, height },
+      width,
+      height,
     });
   }
 
@@ -1286,7 +1262,7 @@ class Spatial extends AbstractSpatialOrScatterplot {
     }
 
     const extensions = getVivLayerExtensions(
-      is3dMode, colormap, renderingMode,
+      is3dMode, colormap, renderingMode, useTransparentColor,
     );
 
     // Safer to only use this prop when we have an interleaved image i.e not multiple channels.

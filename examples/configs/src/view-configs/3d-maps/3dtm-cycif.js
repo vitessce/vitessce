@@ -23,7 +23,7 @@ const cellTypeColors = [
 ];
 
 
-function generateNeuroglancerSorgerOnDemandLoadingConfig() {
+function generateSorgerMis3dtm() {
   const config = new VitessceConfig({
     schemaVersion: '1.0.16',
     name: 'Sorger MIS',
@@ -145,8 +145,7 @@ function generateNeuroglancerSorgerOnDemandLoadingConfig() {
     showAxisLines: false,
     // Maximum projectionScale at which meshes start loading.
     // Higher = meshes load at lower zoom levels. Lower = requires more zoom before meshes appear.
-    meshLoadProjectionScaleThreshold: 1200,
-    // title: "Spatial - meshes load on-demand"
+    meshLoadProjectionScaleThreshold: 600,
   });
 
   const spatialView = config.addView(dataset, 'spatialBeta');
@@ -174,6 +173,11 @@ function generateNeuroglancerSorgerOnDemandLoadingConfig() {
 
   }, { meta: false });
 
+  config.linkViewsByObject([scatterView], {
+    embeddingObsRadiusMode: 'manual',
+    embeddingObsRadius: 1,
+  }, { meta: false });
+
   config.linkViewsByObject([spatialView, layerController], {
     imageLayer: CL([
       {
@@ -183,7 +187,7 @@ function generateNeuroglancerSorgerOnDemandLoadingConfig() {
         imageChannel: CL([
           {
             spatialTargetC: 0,
-            spatialChannelColor: [255, 0, 0],
+            spatialChannelColor: [255, 255, 255],
             spatialChannelVisible: true,
             spatialChannelOpacity: 1.0,
           },
@@ -216,6 +220,8 @@ function generateNeuroglancerSorgerOnDemandLoadingConfig() {
             featureValueColormapRange: [0.0, 1.0],
             spatialSegmentationStrokeWidth: 1.0,
             spatialSegmentationFilled: false,
+            spatialLayerOpacityUnselected: 0,
+            spatialPointRadius: 0.3,
           },
         ]),
       },
@@ -228,4 +234,4 @@ function generateNeuroglancerSorgerOnDemandLoadingConfig() {
   return configJSON;
 }
 
-export const neuroglancerSorgerMis = generateNeuroglancerSorgerOnDemandLoadingConfig();
+export const sorgerMis3dtm = generateSorgerMis3dtm();

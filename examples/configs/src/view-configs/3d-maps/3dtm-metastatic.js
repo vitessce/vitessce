@@ -51,7 +51,7 @@ const cellTypeColors = [
   { path: ['Spatial k-means', 'Excluded'], color: phenotypeColorByName.Excluded }, // light grey
 ];
 
-function generateNeuroglancerMetastatic() {
+function generateMetastatic3dtm() {
   const config = new VitessceConfig({
     schemaVersion: '1.0.16',
     name: 'LSP22409 metastatic dataset',
@@ -233,4 +233,4 @@ function generateNeuroglancerMetastatic() {
   return config.toJSON();
 }
 
-export const neuroglancerMetastatic = generateNeuroglancerMetastatic();
+export const metastatic3dtm = generateMetastatic3dtm();

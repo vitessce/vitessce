@@ -1,6 +1,6 @@
 {
   "name": "@vitessce/spatial-beta",
-  "version": "4.3.3",
+  "version": "5.0.0",
   "author": "HIDIVE Lab at HMS",
   "homepage": "http://vitessce.io",
   "repository": {
@@ -47,8 +47,6 @@
     "d3-array": "catalog:",
     "lodash-es": "catalog:",
     "math.gl": "catalog:",
-    "mathjs": "catalog:",
-    "plur": "^5.1.0",
     "react-aria": "catalog:",
     "short-number": "^1.0.6"
   },
@@ -60,6 +58,6 @@
     "vitest": "catalog:"
   },
   "peerDependencies": {
-    "react": "^16.8.0 || ^17.0.0 || ^18.0.0 || ^19.0.0"
+    "react": "^19.0.0"
   }
 }

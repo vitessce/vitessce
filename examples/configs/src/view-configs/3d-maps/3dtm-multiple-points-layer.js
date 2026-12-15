@@ -7,7 +7,7 @@ import {
   getInitialCoordinationScopePrefix,
 } from '@vitessce/config';
 
-function generateNeuroglancerMisTwoLayersConfig() {
+function generaterMultiplePointsLayers3dtmConfig() {
   const config = new VitessceConfig({
     schemaVersion: '1.0.16',
     name: 'Sorger MIS',
@@ -141,4 +141,4 @@ function generateNeuroglancerMisTwoLayersConfig() {
   const configJSON = config.toJSON();
   return configJSON;
 }
-export const neuroglancerTwoPointsLayers = generateNeuroglancerMisTwoLayersConfig();
+export const multiplePointsLayers3dtm = generaterMultiplePointsLayers3dtmConfig();

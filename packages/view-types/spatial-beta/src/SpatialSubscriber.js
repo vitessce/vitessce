@@ -39,6 +39,8 @@ import {
   useAnnotationStoryData,
   useAnnotationFrameCoordination,
   useAnnotationEditingForView,
+  useAggregatedNormalizedExpressionDataForLayers,
+  useAggregatedNormalizedExpressionDataForChannels,
 } from '@vitessce/vit-s';
 import { log } from '@vitessce/globals';
 import { COMPONENT_COORDINATION_TYPES, ViewType, CoordinationType, ViewHelpMapping } from '@vitessce/constants-internal';
@@ -52,10 +54,6 @@ import { getInitialSpatialTargets } from './utils.js';
 import { SpatialThreeAdapter } from './SpatialThreeAdapter.js';
 import { SpatialAcceleratedAdapter } from './SpatialAcceleratedAdapter.js';
 import SpatialOptions from './SpatialOptions.js';
-import {
-  useAggregatedNormalizedExpressionDataForLayers,
-  useAggregatedNormalizedExpressionDataForChannels,
-} from './expr-agg-hooks.js';
 
 // Reference: https://deck.gl/docs/api-reference/core/orbit-view#view-state
 const DEFAULT_VIEW_STATE = {

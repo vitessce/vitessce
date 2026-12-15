@@ -10,7 +10,7 @@ import {
 } from '@vitessce/config';
 import { makeIdsCsvDataUrl, makeColorsCsvDataUrl } from '../../utils.js';
 
-function generateNeuroglanceSegmentsConfiguration() {
+function generateMelanomaSegment3dtmConfig() {
   const config = new VitessceConfig({
     schemaVersion: '1.0.16',
     name: 'Melanoma',
@@ -90,4 +90,4 @@ function generateNeuroglanceSegmentsConfiguration() {
   return configJSON;
 }
 
-export const melanomaNeuroglancerSegments = generateNeuroglanceSegmentsConfiguration();
+export const melanomaSegments3dtm = generateMelanomaSegment3dtmConfig();

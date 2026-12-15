@@ -58,8 +58,9 @@ pnpm run lint-fix          # Fix linting issues
 # Changesets (never edit CHANGELOG.md directly)
 pnpm changeset             # Add changeset for changes
 
-# Clean node_modules and start the development server
-pnpm run clean-start
+# Clean build outputs and caches, rebuild, and start the development server
+pnpm run clean-start        # demo site
+pnpm run clean-start-docs   # docs site
 
 # Create new view type
 pnpm run create-view line-plot

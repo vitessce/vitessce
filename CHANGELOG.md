@@ -1,4 +1,52 @@
 
+## 5.0.0
+
+### Major Changes
+
+- Breaking: upgrade to deck.gl v9.4, luma.gl v9.4, and Viv v0.23, and replace nebula.gl with @deck.gl-community/editable-layers. Applications that use deck.gl or luma.gl on the same page as Vitessce must also use v9.4. Removes the `DEFAULT_GL_OPTIONS` export and the `luma.Texture2D` export of `@vitessce/gl`. (`@vitessce/gl`, `@vitessce/heatmap`, `@vitessce/json`, `@vitessce/layer-controller`, `@vitessce/scatterplot`, `@vitessce/spatial`, `@vitessce/spatial-beta`, `@vitessce/spatial-utils`, `@vitessce/utils`, `@vitessce/vit-s`) ([#2732](https://github.com/vitessce/vitessce/pull/2732))
+
+- Breaking: require React 19 (with `@react-three/fiber` v9 and `@react-three/drei` v10), and upgrade Zod to v4. The `z` export is now Zod 4, so plugin schemas must follow the Zod 4 API (for example, `z.record()` requires a key schema). JSON schemas in `@vitessce/json-schema` are now generated with Zod's `z.toJSONSchema`. (`vitessce`, `@vitessce/all`, `@vitessce/annotation-controller`, `@vitessce/biomarker-select`, `@vitessce/comparative`, `@vitessce/description`, `@vitessce/dev`, `@vitessce/error`, `@vitessce/feature-list`, `@vitessce/genomic-profiles`, `@vitessce/heatmap`, `@vitessce/json`, `@vitessce/json-schema`, `@vitessce/launcher`, `@vitessce/layer-controller`, `@vitessce/layer-controller-beta`, `@vitessce/legend`, `@vitessce/link-controller`, `@vitessce/neuroglancer`, `@vitessce/obs-sets-manager`, `@vitessce/scatterplot`, `@vitessce/scatterplot-embedding`, `@vitessce/scatterplot-gating`, `@vitessce/schemas`, `@vitessce/spatial`, `@vitessce/spatial-accelerated`, `@vitessce/spatial-beta`, `@vitessce/spatial-three`, `@vitessce/statistical-plots`, `@vitessce/status`, `@vitessce/styles`, `@vitessce/tooltip`, `@vitessce/vega`, `@vitessce/vit-s`) ([#2753](https://github.com/vitessce/vitessce/pull/2753))
+
+### Minor Changes
+
+- Rebuild the cell sets manager tree on MUI X Tree View, replacing the patched rc-tree 2.1. Rows now show a checkbox, the number of observations, and a color swatch (which opens the color picker) for each set, and a droplet button to color by each hierarchy; coloring by deeper levels (e.g. subclusters) moved to the hierarchy menu. The hierarchy checkbox checks or unchecks all of its sets. In narrow views, rows use less padding and spacing and show shortened set sizes (e.g. 3K, with the exact size on hover). Collapsing a set now also collapses its expanded descendants, so that a hierarchy can be collapsed after expanding a set in it. Fixes dragging a set before a later sibling. `@vitessce/styles` now exports `SimpleTreeView`, `TreeItem`, `WaterDrop`, and `WaterDropOutlined`. (`@vitessce/obs-sets-manager`, `@vitessce/styles`, `@vitessce/utils`) ([#2755](https://github.com/vitessce/vitessce/pull/2755))
+
+### Patch Changes
+
+- Support `featureAggregationStrategy` (e.g., feature index, feature name, `first`, `last`, `sum`, `mean`, `difference`) when coloring Neuroglancer segmentation meshes by multiple selected features. Moved the shared expression aggregation hooks from `@vitessce/spatial-beta` to `@vitessce/vit-s`. (`@vitessce/neuroglancer`, `@vitessce/vit-s`, `@vitessce/spatial-beta`) ([#2781](https://github.com/vitessce/vitessce/pull/2781))
+
+- Bump `zarrita` to 0.7.7 and `@zarrita/storage` to 0.2.1, so that a range read answered with the whole file fails with an error and an aborted read no longer fails other reads coalesced into its request. (`@vitessce/zarr-utils`) ([#2765](https://github.com/vitessce/vitessce/pull/2765))
+
+- Update the docs site to Docusaurus 3.10 (built with Rspack), Google Analytics 4, and @monaco-editor/react, remove unused dependencies, and fix broken links. (`docs`) ([#2759](https://github.com/vitessce/vitessce/pull/2759))
+
+- Upgrade internal dependencies: Vega 6, Vega-Lite 6, react-vega 8, apache-arrow 21, d3 v3 modules, uuid 14, mathjs 15, clsx 2, react-error-boundary 6, react-markdown 10, concaveman 2, use-query-params 2, react-window 2, and react-virtualized 10. Remove the unused plur and react-dropzone dependencies. `@vitessce/styles` now exports `VirtualizedListbox`. (`@vitessce/annotation-controller`, `@vitessce/biomarker-select`, `@vitessce/comparative`, `@vitessce/description`, `@vitessce/feature-list`, `@vitessce/gl`, `@vitessce/launcher`, `@vitessce/layer-controller-beta`, `@vitessce/schemas`, `@vitessce/sets-utils`, `@vitessce/spatial-accelerated`, `@vitessce/spatial-beta`, `@vitessce/spatial-three`, `@vitessce/styles`, `@vitessce/vega`, `@vitessce/spatial-zarr`, `@vitessce/spatial-utils`, `@vitessce/vit-s`) ([#2754](https://github.com/vitessce/vitessce/pull/2754))
+
+- Build the packages with Vite 8 (Rolldown and Oxc) and the worker packages with Rollup 4, and generate the type declarations with TypeScript 6, which fixes declaration files that referenced unresolvable paths. (`vitessce`, `@vitessce/dev`, `@vitessce/comparative`, `@vitessce/icons`, `@vitessce/workers`, `@vitessce/radiology-workers`, `@vitessce/neuroglancer-workers`, `@vitessce/csv`, `@vitessce/glb`, `@vitessce/ome-tiff`, `@vitessce/gl`, `@vitessce/scatterplot`) ([#2756](https://github.com/vitessce/vitessce/pull/2756))
+
+- Fix commonJS import for comparative UI's sticky element. (`@vitessce/comparative`) ([#2780](https://github.com/vitessce/vitessce/pull/2780))
+
+- Renamed ng-configs to 3dtm, addressed minor requests on improving the 3dtm examples. (`@vitessce/neuroglancer`, `@vitessce/example-configs`) ([#2781](https://github.com/vitessce/vitessce/pull/2781))
+  Fixed on-demand mesh loading to utilize spatial index when requesting annotation chunks in the view.
+- Fix bottom axis margins in cell set sizes plot. (`@vitessce/statistical-plots`) ([#2779](https://github.com/vitessce/vitessce/pull/2779))
+
+
+## 4.3.4
+
+### Patch Changes
+
+- Renamed neuroglancer-two-layer config and added detailed NG-view. (`@vitessce/example-configs`) ([#2760](https://github.com/vitessce/vitessce/pull/2760))
+
+- Explain how to use a public Hugging Face Zarr store in Vitessce. (`docs`) ([`e699f80e4`](https://github.com/vitessce/vitessce/commit/e699f80e40c2f4f206009e8647c63aae1402d214))
+
+- Fixed urls in the neuroglancer configs. (`@vitessce/example-configs`) ([#2750](https://github.com/vitessce/vitessce/pull/2750))
+
+- Update showcase docs. (`docs`) ([#2758](https://github.com/vitessce/vitessce/pull/2758))
+
+- Run the `test-e2e-playwright` CI job on the `macos-15-intel` runner instead of `macos-latest` (arm64), which has had capacity constraints. (`vitessce`) ([#2752](https://github.com/vitessce/vitessce/pull/2752))
+
+- Hide unselected option checked in the NG-configs (`@vitessce/example-configs`) ([#2763](https://github.com/vitessce/vitessce/pull/2763))
+
+
 ## 4.3.3
 
 ### Patch Changes

@@ -1,7 +1,7 @@
 import React, { forwardRef } from 'react';
 import { isEqual } from 'lodash-es';
 import {
-  deck, viv, getSelectionLayer, ScaledExpressionExtension, AnnotationLayer,
+  deck, viv, getSelectionLayer, ScaledExpressionExtension, AnnotationLayer, ScaleBarLayer,
 } from '@vitessce/gl';
 import { ViewType } from '@vitessce/constants-internal';
 import { getSourceFromLoader, isInterleaved } from '@vitessce/spatial-utils';
@@ -371,12 +371,15 @@ class Spatial extends AbstractSpatialOrScatterplot {
       const { x } = physicalSizes;
       const { unit, size } = x;
       if (unit && size) {
-        return new viv.ScaleBarLayer({
+        return new ScaleBarLayer({
           id: 'scalebar-layer',
           unit,
           size,
           snap: true,
-          viewState: { ...viewState, width, height },
+          // Drawn in screen pixels: see ScaleBarLayer in @vitessce/gl.
+          imageViewState: { ...viewState, width, height },
+          width,
+          height,
         });
       }
       return null;

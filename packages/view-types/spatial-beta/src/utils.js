@@ -1,6 +1,8 @@
 /* eslint-disable no-plusplus */
 import { Matrix4 } from 'math.gl';
-import { viv, BitmaskLayerBeta as BitmaskLayer } from '@vitessce/gl';
+import {
+  viv, BitmaskLayerBeta as BitmaskLayer, withTransparentColor,
+} from '@vitessce/gl';
 import { getPhysicalSizeScalingMatrix } from '@vitessce/spatial-utils';
 import { extent } from 'd3-array';
 
@@ -40,6 +42,47 @@ export function getVolumeModelMatrix(data, modelMatrix) {
     ? new Matrix4(modelMatrix)
     : new Matrix4().identity();
   return base.multiplyRight(vivPhysicalSizeScalingMatrix.invert());
+}
+
+/**
+ * Get the deck.gl extensions to pass to a viv image or volume layer.
+ * @param {boolean} use3d Whether the layer is a VolumeLayer.
+ * @param {string|null} colormap The layer's colormap, if any.
+ * @param {string} renderingMode The volumetric rendering algorithm.
+ * @param {boolean} useTransparentColor Whether "Zero Transparent" is on.
+ * @returns {object[]} The extension instances.
+ */
+export function getVivLayerExtensions(use3d, colormap, renderingMode, useTransparentColor) {
+  if (use3d) {
+    // Is 3d
+    if (colormap) {
+      // Colormap: use AdditiveColormap extensions
+      if (renderingMode === 'minimumIntensityProjection') {
+        return [new viv.AdditiveColormap3DExtensions.MinimumIntensityProjectionExtension()];
+      }
+      if (renderingMode === 'maximumIntensityProjection') {
+        return [new viv.AdditiveColormap3DExtensions.MaximumIntensityProjectionExtension()];
+      }
+      return [new viv.AdditiveColormap3DExtensions.AdditiveBlendExtension()];
+    }
+    // No colormap: use ColorPalette extensions. The projections write an
+    // opaque alpha everywhere, so "Zero Transparent" needs wrapped variants.
+    const wrap = useTransparentColor ? withTransparentColor : (Extension => Extension);
+    if (renderingMode === 'minimumIntensityProjection') {
+      const Extension = wrap(viv.ColorPalette3DExtensions.MinimumIntensityProjectionExtension);
+      return [new Extension()];
+    }
+    if (renderingMode === 'maximumIntensityProjection') {
+      const Extension = wrap(viv.ColorPalette3DExtensions.MaximumIntensityProjectionExtension);
+      return [new Extension()];
+    }
+    return [new viv.ColorPalette3DExtensions.AdditiveBlendExtension()];
+  }
+  // Not 3d
+  if (colormap) {
+    return [new viv.AdditiveColormapExtension()];
+  }
+  return [new viv.ColorPaletteExtension()];
 }
 
 export function getInitialSpatialTargets({
@@ -297,6 +340,10 @@ export function renderSubBitmaskLayers(props) {
   ];
   return new BitmaskLayer(props, {
     channelData: data,
+    // Do not inherit the Viv extensions (e.g., ColorPaletteExtension)
+    // that MultiscaleImageLayer passes to sublayers by default,
+    // since the bitmask layers use their own shaders.
+    extensions: [],
     // Uncomment to help debugging - shades the tile being hovered over.
     // autoHighlight: true,
     // highlightColor: [80, 80, 80, 50],

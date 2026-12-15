@@ -1,6 +1,6 @@
 /* eslint-disable */
 import React, { useState, useEffect } from 'react';
-import ReactDOM from 'react-dom'
+import { createRoot } from 'react-dom/client'
 import { Vitessce } from 'vitessce';
 
 const e = React.createElement;
@@ -96,4 +96,4 @@ function App() {
 
 // es-react is using React v16.
 const domContainer = document.querySelector('#root');
-ReactDOM.render(e(App), domContainer);
+createRoot(domContainer).render(e(App));

@@ -1,6 +1,6 @@
 {
   "name": "@vitessce/obs-sets-manager",
-  "version": "4.3.3",
+  "version": "5.0.0",
   "author": "HIDIVE Lab at HMS",
   "homepage": "http://vitessce.io",
   "repository": {
@@ -39,7 +39,6 @@
     "clsx": "catalog:",
     "lodash-es": "catalog:",
     "@rc-component/tooltip": "1.2.0",
-    "rc-tree": "2.1.0",
     "react-color-with-lodash": "^2.19.5"
   },
   "devDependencies": {
@@ -49,6 +48,6 @@
     "vitest": "catalog:"
   },
   "peerDependencies": {
-    "react": "^16.8.0 || ^17.0.0 || ^18.0.0 || ^19.0.0"
+    "react": "^19.0.0"
   }
 }

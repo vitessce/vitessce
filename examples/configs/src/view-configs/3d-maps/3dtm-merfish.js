@@ -6,7 +6,7 @@ import {
   getInitialCoordinationScopePrefix,
 } from '@vitessce/config';
 
-function generateNeuroglancerMerfish() {
+function generateMerfish3dtm() {
   const config = new VitessceConfig({
     schemaVersion: '1.0.18',
     name: 'MERFISH mouse ileum dataset',
@@ -105,6 +105,15 @@ function generateNeuroglancerMerfish() {
   const heatmap = config.addView(dataset, 'heatmap', { x: 0, y: 7, w: 6, h: 5 });
   const obsSets = config.addView(dataset, 'obsSets', { x: 6, y: 7, w: 3, h: 5 });
   const violin = config.addView(dataset, 'obsSetFeatureValueDistribution', { x: 9, y: 7, w: 3, h: 5 });
+  const [
+    featureSelectionScope, colorEncodingScope, obsSetSelectionScope, obsSetColorScope,
+  ] = config.addCoordination('featureSelection', 'obsColorEncoding', 'obsSetSelection', 'obsSetColor');
+  colorEncodingScope.setValue('cellSetSelection');
+  featureSelectionScope.setValue(null);
+
+  [umap, geneList, heatmap, obsSets, violin].forEach((view) => {
+    view.useCoordination(featureSelectionScope, colorEncodingScope, obsSetSelectionScope, obsSetColorScope);
+  });
 
   config.linkViewsByObject([violin], { featureValueTransform: 'log1p' }, { meta: false });
   config.linkViewsByObject([neuroglancerView, lcView], {
@@ -118,10 +127,17 @@ function generateNeuroglancerMerfish() {
         segmentationChannel: CL([
           {
             obsType: 'cell',
+            featureType: 'gene',
+            featureValueType: 'expression',
+            featureSelection: featureSelectionScope,
+            featureAggregationStrategy: null,
+            obsColorEncoding: colorEncodingScope,
+            obsSetSelection: obsSetSelectionScope,
+            obsSetColor: obsSetColorScope,
             spatialChannelColor: [255, 0, 0],
             spatialChannelVisible: true,
             spatialChannelOpacity: 1.0,
-            obsColorEncoding: 'cellSetSelection',
+            spatialLayerOpacityUnselected: 0,
           },
         ]),
       },
@@ -139,7 +155,8 @@ function generateNeuroglancerMerfish() {
           spatialLayerVisible: true,
           obsColorEncoding: 'geneSelection',
           spatialLayerLabel: 'Transcripts',
-          spatialPointRadius: 2.5,
+          spatialPointRadius: 0.1,
+          featureSelection: featureSelectionScope,
           featureColor: [
             { name: 'Ada', color: [255, 0, 0] },
           ],
@@ -153,4 +170,4 @@ function generateNeuroglancerMerfish() {
   return configJSON;
 }
 
-export const neuroglancerMerfish = generateNeuroglancerMerfish();
+export const merfish3dtm = generateMerfish3dtm();

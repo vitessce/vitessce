@@ -7,14 +7,14 @@ import {
   getInitialCoordinationScopePrefix,
 } from '@vitessce/config';
 
-function generateNeuroglancerMinimalConfiguration() {
+function generateMisCellOnly3dtmConfig() {
   const config = new VitessceConfig({
     schemaVersion: '1.0.16',
     name: 'Melanoma',
   });
   const dataset = config.addDataset('My dataset').addFile({
     fileType: 'obsSegmentations.ng-precomputed',
-    url: 'https://data-2.vitessce.io/data/sorger/tissue-map-tools-output-tab/MIS_interscellarv2_interscellar_nuclei_excluded_precomputed/',
+    url: 'https://data-2.vitessce.io/data/sorger/tissue-map-tools-output-tab/MIS_cell_only_precomputed/',
     coordinationValues: {
       fileUid: 'intersceller-meshes',
     },
@@ -75,4 +75,4 @@ function generateNeuroglancerMinimalConfiguration() {
   return configJSON;
 }
 
-export const neuroglancerInterscellar = generateNeuroglancerMinimalConfiguration();
+export const misCellOnly3dtm = generateMisCellOnly3dtmConfig();

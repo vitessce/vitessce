@@ -425,12 +425,12 @@ export const baseCoordinationTypes = [
   new PluginCoordinationType(
     CoordinationType.META_COORDINATION_SCOPES,
     null,
-    z.record(z.any()).nullable(),
+    z.record(z.string(), z.any()).nullable(),
   ),
   new PluginCoordinationType(
     CoordinationType.META_COORDINATION_SCOPES_BY,
     null,
-    z.record(z.any()).nullable(),
+    z.record(z.string(), z.any()).nullable(),
   ),
   new PluginCoordinationType(CoordinationType.DATASET, null, z.string().nullable()),
   new PluginCoordinationType(CoordinationType.OBS_TYPE, 'cell', z.string()),
