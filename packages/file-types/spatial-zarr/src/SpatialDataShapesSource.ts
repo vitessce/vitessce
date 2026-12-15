@@ -1,10 +1,13 @@
 /* eslint-disable no-underscore-dangle */
-/* eslint-disable no-undef */
 import WKB from 'ol/format/WKB.js';
-import { basename } from '@vitessce/zarr';
-import type { TypedArray as ZarrTypedArray, Chunk } from 'zarrita';
+import Point from 'ol/geom/Point.js';
+import Polygon from 'ol/geom/Polygon.js';
+import MultiPolygon from 'ol/geom/MultiPolygon.js';
+import type { Table, Vector } from 'apache-arrow';
+import { basename, toNumericArray } from '@vitessce/zarr';
+import type { Chunk } from 'zarrita';
 import SpatialDataTableSource from './SpatialDataTableSource.js';
-import { toFloat32Array } from './utils.js';
+import { getSpatialDataAttrs, isRecord, toFloat32Array } from './utils.js';
 
 
 // If the array path starts with table/something/rest
@@ -39,6 +42,50 @@ function getParquetPath(arrPath: string | undefined) {
   throw new Error(`Cannot determine parquet path for shapes array path: ${arrPath}`);
 }
 
+function readWkbGeometries(geometryColumn: Vector) {
+  const wkb = new WKB();
+  return Array.from(geometryColumn, (geom: unknown) => {
+    if (!(geom instanceof Uint8Array)) {
+      throw new Error('Expected binary values in the WKB geometry column.');
+    }
+    return wkb.readGeometry(geom);
+  });
+}
+
+/**
+ * Decode a WKB geometry column of points.
+ * @returns Array of [x, y] coordinates.
+ */
+export function decodeWkbPoints(geometryColumn: Vector): number[][] {
+  return readWkbGeometries(geometryColumn).map((geom) => {
+    if (!(geom instanceof Point)) {
+      throw new Error(`Expected Point geometries but got ${geom.getType()}`);
+    }
+    return geom.getCoordinates();
+  });
+}
+
+/**
+ * Decode a WKB geometry column of polygons or multipolygons.
+ * Holes are dropped, and only the first polygon of a multipolygon is kept.
+ * @returns Array of polygons, each as array of [x, y] pairs.
+ */
+export function decodeWkbPolygons(geometryColumn: Vector): number[][][] {
+  // TODO: alternatively, use positionFormat: 'XY' and return flat coordinates again.
+  // However this may complicate applying transformations, at least in the current way.
+  // Reference: https://deck.gl/docs/api-reference/layers/polygon-layer#data-accessors
+  return readWkbGeometries(geometryColumn).map((geom) => {
+    if (geom instanceof Polygon) {
+      // The first ring is the exterior.
+      return geom.getCoordinates()[0];
+    }
+    if (geom instanceof MultiPolygon) {
+      return geom.getCoordinates()[0][0];
+    }
+    throw new Error(`Expected Polygon or MultiPolygon geometries but got ${geom.getType()}`);
+  });
+}
+
 export default class SpatialDataShapesSource extends SpatialDataTableSource {
   /**
    *
@@ -47,8 +94,8 @@ export default class SpatialDataShapesSource extends SpatialDataTableSource {
    */
   async getShapesFormatVersion(path: string): Promise<'0.1' | '0.2' | '0.3'> {
     const zattrs = await this.loadSpatialDataElementAttrs(path);
-    const formatVersion = zattrs.spatialdata_attrs.version;
-    const geos = zattrs.spatialdata_attrs.geos || {}; // Used only by v0.1
+    const { version: formatVersion, geos: geosValue } = getSpatialDataAttrs(zattrs);
+    const geos = isRecord(geosValue) ? geosValue : {}; // Used only by v0.1
     const encodingType = zattrs['encoding-type'];
     if (encodingType !== 'ngff:shapes' || !(
       (formatVersion === '0.1' && (geos.name === 'POINT' && geos.type === 0))
@@ -67,7 +114,7 @@ export default class SpatialDataShapesSource extends SpatialDataTableSource {
    * @param path A string like obsm.X_pca.
    * @returns A promise for a zarr array containing the data.
    */
-  async loadNumeric(path: string): Promise<Chunk<unknown>> {
+  async loadNumeric(path: string): Promise<Chunk<'float32'>> {
     const elementPath = getShapesElementPath(path);
     const formatVersion = await this.getShapesFormatVersion(elementPath);
     if (formatVersion === '0.1') {
@@ -77,14 +124,18 @@ export default class SpatialDataShapesSource extends SpatialDataTableSource {
       return {
         stride: zarrArr.stride,
         shape: zarrArr.shape,
-        data: toFloat32Array(/** @type */ (zarrArr.data)),
+        data: toFloat32Array(toNumericArray(zarrArr.data, path)),
       };
     }
     const parquetPath = getParquetPath(path);
     const columnName = basename(path);
     const columns = [columnName];
     const arrowTable = await this.loadParquetTable(parquetPath, columns);
-    const columnArr = arrowTable.getChild(columnName)?.toArray();
+    const column = arrowTable.getChild(columnName);
+    if (!column) {
+      throw new Error(`Column ${columnName} not found in parquet table`);
+    }
+    const columnArr = toNumericArray(column.toArray(), path);
     return {
       shape: [columnArr.length],
       // TODO: support other kinds of TypedArrays via @vitessce/arrow-utils.
@@ -97,7 +148,7 @@ export default class SpatialDataShapesSource extends SpatialDataTableSource {
    * Helper to get geometry column from Arrow table and check type.
    */
   // eslint-disable-next-line class-methods-use-this
-  _getGeometryColumn(arrowTable: import('apache-arrow').Table, columnName: string): import('apache-arrow').Vector {
+  _getGeometryColumn(arrowTable: Table, columnName: string): Vector {
     const geometryColumn = arrowTable.getChild(columnName);
     if (!geometryColumn) {
       throw new Error(`Column ${columnName} not found in parquet table`);
@@ -112,7 +163,7 @@ export default class SpatialDataShapesSource extends SpatialDataTableSource {
    * Helper to check if geometry column is WKB encoded.
    */
   // eslint-disable-next-line class-methods-use-this
-  _isWkbColumn(arrowTable: import('apache-arrow').Table, columnName: string): boolean {
+  _isWkbColumn(arrowTable: Table, columnName: string): boolean {
     // From GeoPandas.to_parquet docs:
     // "By default, all geometry columns present are serialized to WKB format in the file"
     // Reference: https://geopandas.org/en/stable/docs/reference/api/geopandas.GeoDataFrame.to_parquet.html
@@ -133,56 +184,7 @@ export default class SpatialDataShapesSource extends SpatialDataTableSource {
     return geometryEncodingValue === 'geoarrow.wkb';
   }
 
-  /**
-   * Helper to decode WKB geometry column as flat coordinates (for points).
-   * @returns Array of [x, y] coordinates.
-   */
-  // eslint-disable-next-line class-methods-use-this
-  _decodeWkbColumnFlat(geometryColumn: import('apache-arrow').Vector): [number, number][] {
-    const wkb = new WKB();
-    const arr = geometryColumn.toArray();
-    return arr.map(
-      (/** @type */ geom: ArrayBuffer) => {
-        const coords = (/** @type */ (wkb.readGeometry(geom))).getFlatCoordinates();
-        // Downcast coords if they are BigInts.
-        const downcastedCoords = (/** @type */ (coords))
-          .map(coord => Number(coord));
-        return downcastedCoords;
-      },
-    );
-  }
-
-  /**
-   * Helper to decode WKB geometry column as nested coordinates (for polygons).
-   * @returns Array of polygons, each as array of [x, y] pairs.
-   */
-  // eslint-disable-next-line class-methods-use-this
-  _decodeWkbColumnNested(geometryColumn: import('apache-arrow').Vector): [number, number][][] {
-    const wkb = new WKB();
-    const arr = geometryColumn.toArray();
-    // For polygons: getCoordinates returns nested arrays
-
-    // TODO: alternatively, use positionFormat: 'XY' and return flat coordinates again.
-    // However this may complicate applying transformations, at least in the current way.
-    // Reference: https://deck.gl/docs/api-reference/layers/polygon-layer#data-accessors
-    return arr.map(
-      (/** @type */ geom: ArrayBuffer) => {
-        const coords = /** @type */ (
-          (/** @type */ (wkb.readGeometry(geom))).getCoordinates()
-        );
-        // Take first polygon (if multipolygon)
-        const firstPolygon = coords[0];
-        // Downcast coords of vertices if they are BigInts.
-        for (let i = 0; i < firstPolygon.length; i++) {
-          firstPolygon[i] = (/** @type */ (firstPolygon[i]))
-            .map(coord => Number(coord));
-        }
-        return firstPolygon;
-      },
-    );
-  }
-
-  async loadShapesIndex(elementPath: string): Promise<Array<unknown> | null> {
+  async loadShapesIndex(elementPath: string): Promise<ArrayLike<unknown> | null> {
     const formatVersion = await this.getShapesFormatVersion(elementPath);
     if (formatVersion === '0.1') {
       // Shapes v0.1 did not use Parquet, so we use the parent Zarr-based column loading function.
@@ -202,7 +204,7 @@ export default class SpatialDataShapesSource extends SpatialDataTableSource {
    * @returns A promise for a zarr array containing the data.
    */
   async loadPolygonShapes(path: string): Promise<{
-    data: [number, number][][];
+    data: number[][][];
     shape: [number, null];
   }> {
     const columnName = basename(path);
@@ -211,7 +213,7 @@ export default class SpatialDataShapesSource extends SpatialDataTableSource {
     const geometryColumn = this._getGeometryColumn(arrowTable, columnName);
     if (this._isWkbColumn(arrowTable, columnName)) {
       // If the geometry column is WKB encoded, decode it.
-      const polygons = this._decodeWkbColumnNested(geometryColumn);
+      const polygons = decodeWkbPolygons(geometryColumn);
       // Return polygons as a ragged array.
       return {
         shape: [polygons.length, null], // Ragged array
@@ -226,7 +228,7 @@ export default class SpatialDataShapesSource extends SpatialDataTableSource {
    * @returns A promise for a zarr array containing the data.
    */
   async loadCircleShapes(path: string): Promise<{
-    data: [ZarrTypedArray<unknown>, ZarrTypedArray<unknown>];
+    data: [Float32Array, Float32Array];
     shape: [number, number];
   }> {
     const columnName = basename(path);
@@ -239,13 +241,13 @@ export default class SpatialDataShapesSource extends SpatialDataTableSource {
     const geometryColumn = this._getGeometryColumn(arrowTable, columnName);
     if (this._isWkbColumn(arrowTable, columnName)) {
       // If the geometry column is WKB encoded, decode it.
-      const points = this._decodeWkbColumnFlat(geometryColumn);
+      const points = decodeWkbPoints(geometryColumn);
       // Return flat coordinates as a 2D array.
       return {
         shape: [2, points.length],
         data: [
-          toFloat32Array(points.map((/** @type */ p: [number, number]) => p[0])),
-          toFloat32Array(points.map((/** @type */ p: [number, number]) => p[1])),
+          toFloat32Array(points.map(p => p[0])),
+          toFloat32Array(points.map(p => p[1])),
         ],
       };
     }

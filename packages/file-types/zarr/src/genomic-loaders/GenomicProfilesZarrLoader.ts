@@ -1,19 +1,24 @@
 import { AbstractTwoStepLoader, LoaderResult } from '@vitessce/abstract';
+import type ZarrDataSource from '../ZarrDataSource.js';
 
-export default class GenomicProfilesZarrLoader extends AbstractTwoStepLoader {
-  dataSource: any;
+type GenomicProfilesData = {
+  genomicProfiles: {
+    storeRoot: ReturnType<ZarrDataSource['getStoreRoot']>;
+    attrs: Record<string, unknown>;
+  };
+};
 
-  attrs: any;
+export default class GenomicProfilesZarrLoader extends AbstractTwoStepLoader<ZarrDataSource> {
+  attrs: Record<string, unknown> | undefined;
 
-  async loadAttrs() {
-    if (this.attrs) {
-      return this.attrs;
+  async loadAttrs(): Promise<Record<string, unknown>> {
+    if (!this.attrs) {
+      this.attrs = await this.dataSource.getJson('.zattrs');
     }
-    this.attrs = await this.dataSource.getJson('.zattrs');
     return this.attrs;
   }
 
-  async load() {
+  async load(): Promise<LoaderResult<GenomicProfilesData>> {
     const { url, requestInit } = this;
     const storeRoot = this.dataSource.getStoreRoot('/');
     const attrs = await this.loadAttrs();

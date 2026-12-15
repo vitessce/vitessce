@@ -1,5 +1,5 @@
 /* eslint-disable func-names, camelcase */
-import { describe, it, expect } from 'vitest';
+import { assert, describe, it, expect } from 'vitest';
 import { LoaderResult } from '@vitessce/abstract';
 import { createStoreFromMapContents } from '@vitessce/zarr-utils';
 import ObsSetsAnndataLoader from './ObsSetsAnndataLoader.js';
@@ -8,10 +8,13 @@ import anndata_0_7_DenseFixture from '../json-fixtures/anndata-0.7/anndata-dense
 import anndata_0_8_DenseFixture from '../json-fixtures/anndata-0.8/anndata-dense.json';
 import anndata_0_12_DenseFixture from '../json-fixtures/anndata-0.12/anndata-dense.json';
 
-const createLoader = (version, fixture, obsSets) => {
+const createLoader = (
+  version: string, fixture: string[][], obsSets: ObsSetsAnndataLoader['options']['obsSets'],
+) => {
   const store = createStoreFromMapContents(fixture);
   const config = {
     url: `@fixtures/zarr/anndata-${version}/anndata-dense.zarr`,
+    type: 'obsSets',
     fileType: 'obsSets.anndata.zarr',
     options: { obsSets },
   };
@@ -34,7 +37,7 @@ describe('loaders/ObsSetsAnndataLoader', () => {
           version, fixture, LEIDEN_OPTIONS,
         );
         // Force the reference loader onto the string-based route.
-        stringSource.loadObsColumnCodes = null;
+        stringSource.loadObsColumnCodes = async () => null;
 
         const codesResult = await codesLoader.load();
         const stringResult = await stringLoader.load();
@@ -52,7 +55,7 @@ describe('loaders/ObsSetsAnndataLoader', () => {
         expect(codesResult.coordinationValues).toEqual(stringResult.coordinationValues);
 
         // Only the codes route carries raw columns for the view fast path.
-        expect(codesResult.data.obsSetsColumns).toBeDefined();
+        assert(codesResult.data.obsSetsColumns);
         expect(stringResult.data.obsSetsColumns).toEqual(undefined);
         const { obsIndex, columns } = codesResult.data.obsSetsColumns;
         expect(columns.length).toEqual(1);
@@ -69,6 +72,12 @@ describe('loaders/ObsSetsAnndataLoader', () => {
     const result = await loader.load();
     expect(result.data.obsSetsColumns).toEqual(undefined);
     expect(result.data.obsSets.tree.length).toEqual(1);
+    // The scores are numbers, like those of the other obsSets loaders.
+    const scores = result.data.obsSets.tree[0].children
+      .flatMap(node => node.set ?? [])
+      .map(([, score]) => score);
+    expect(scores.length).toBeGreaterThan(0);
+    expect(scores.every(score => typeof score === 'number')).toBe(true);
   });
 
   it('falls back to the string route for multi-level path arrays', async () => {

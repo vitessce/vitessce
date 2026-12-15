@@ -85,10 +85,10 @@ export type FileDef = {
     method?: string;
     headers?: Record<string, unknown>;
     body?: string;
-    mode?: string;
-    credentials?: string;
-    cache?: string;
-    redirect?: string;
+    mode?: RequestMode;
+    credentials?: RequestCredentials;
+    cache?: RequestCache;
+    redirect?: RequestRedirect;
     referrer?: string;
     integrity?: string;
   };

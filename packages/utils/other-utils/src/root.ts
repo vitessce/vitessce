@@ -215,3 +215,16 @@ export function unnestMap<Leaf>(
  * a missing value the same way.
  */
 export const MISSING_VALUE_PLACEHOLDER = '---';
+
+/**
+ * Convert headers to the plain object form. Viv's OME-TIFF loader passes
+ * headers to geotiff, which spreads them into each request,
+ * so a Headers instance or a list of pairs would be lost.
+ * @param headers The headers of a requestInit.
+ * @returns The headers as an object, or undefined when there are none.
+ */
+export function headersToRecord(
+  headers: HeadersInit | undefined,
+): Record<string, string> | undefined {
+  return headers ? Object.fromEntries(new Headers(headers)) : undefined;
+}

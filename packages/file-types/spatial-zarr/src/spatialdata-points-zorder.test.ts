@@ -1,6 +1,6 @@
 /* eslint-disable camelcase */
 /* eslint-disable no-bitwise */
-import { describe, it, expect } from 'vitest';
+import { assert, describe, it, expect } from 'vitest';
 import {
   origCoordToNormCoord,
   sdataMortonQueryRectAux,
@@ -8,7 +8,7 @@ import {
 
 // Interleave bits of normalized x and y (x in the even bits, y in the odd bits),
 // matching the child-code convention used by zcoverRectangle (q1 = x>midx -> 0b01).
-function encodeMorton(normX, normY) {
+function encodeMorton(normX: number, normY: number) {
   let code = 0;
   for (let i = 0; i < 16; i++) {
     code += ((normX >> i) & 1) * (2 ** (2 * i));
@@ -17,7 +17,7 @@ function encodeMorton(normX, normY) {
   return code;
 }
 
-function isCovered(intervals, code) {
+function isCovered(intervals: Array<[number, number]>, code: number) {
   return intervals.some(([lo, hi]) => lo <= code && code <= hi);
 }
 
@@ -36,7 +36,7 @@ describe('spatialdata-points-zorder.js', () => {
 
     // Tile bounding boxes as deck.gl's TileLayer would request them
     // to cover the full data extent.
-    const tileBboxes = [];
+    const tileBboxes: Array<{ left: number; top: number; right: number; bottom: number }> = [];
     for (let left = 0; left < allPointsBbox.x_max; left += TILE_SIZE) {
       for (let top = 0; top < allPointsBbox.y_max; top += TILE_SIZE) {
         tileBboxes.push({
@@ -46,7 +46,7 @@ describe('spatialdata-points-zorder.js', () => {
     }
 
     // Points near each corner and edge of the data extent.
-    const points = [
+    const points: Array<[number, number]> = [
       [10, 10],
       [500, 10],
       [990, 10],
@@ -60,6 +60,7 @@ describe('spatialdata-points-zorder.js', () => {
 
     it('covers points within an interior tile', () => {
       const tileBbox = tileBboxes.find(t => t.left === 0 && t.top === 0);
+      assert(tileBbox);
       const intervals = sdataMortonQueryRectAux(allPointsBbox, [
         [tileBbox.left, tileBbox.top],
         [tileBbox.right, tileBbox.bottom],
@@ -101,6 +102,7 @@ describe('spatialdata-points-zorder.js', () => {
         const tileBbox = tileBboxes.find(t => (
           t.left <= x && x <= t.right && t.top <= y && y <= t.bottom
         ));
+        assert(tileBbox);
         const intervals = sdataMortonQueryRectAux(allPointsBbox, [
           [tileBbox.left, tileBbox.top],
           [tileBbox.right, tileBbox.bottom],

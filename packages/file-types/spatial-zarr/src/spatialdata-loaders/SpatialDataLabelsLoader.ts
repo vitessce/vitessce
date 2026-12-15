@@ -1,20 +1,26 @@
 import { CoordinationLevel as CL } from '@vitessce/config';
-import SpatialDataImageLoader from './SpatialDataImageLoader.js';
+import { AbstractTwoStepLoader, LoaderResult } from '@vitessce/abstract';
+import type { ZarrDataSource } from '@vitessce/zarr';
+import type { z, obsSegmentationsSpatialdataSchema } from '@vitessce/schemas';
+import { loadOmeZarrImage } from '../ome-loaders/OmeZarrLoader.js';
+import type { OmeZarrSegmentationsData } from '../ome-loaders/OmeZarrAsObsSegmentationsLoader.js';
 
-export default class SpatialDataLabelsLoader extends SpatialDataImageLoader {
-  async load() {
-    const result = await super.load();
-    result.data = {
-      obsSegmentations: result.data.image,
-      obsSegmentationsType: 'bitmask',
-    };
+export default class SpatialDataLabelsLoader extends AbstractTwoStepLoader<ZarrDataSource> {
+  declare options: z.infer<typeof obsSegmentationsSpatialdataSchema>;
 
-    const imageWrapper = result.data.obsSegmentations.instance;
+  async load(): Promise<LoaderResult<OmeZarrSegmentationsData>> {
+    const result = await loadOmeZarrImage(
+      this.dataSource.getStoreRoot(this.options.path), this.options, this.coordinationValues,
+      this.url,
+    );
+    const { image } = result.data;
+
+    const imageWrapper = image.instance;
     const channelObjects = imageWrapper.getChannelObjects();
     const channelCoordination = channelObjects.slice(0, 7).map((channelObj, i) => ({
       spatialTargetC: i,
       // obsType: channelObj.name,
-      spatialChannelColor: (channelObj.defaultColor || channelObj.autoDefaultColor).slice(0, 3),
+      spatialChannelColor: (channelObj.defaultColor || channelObj.autoDefaultColor)?.slice(0, 3),
       spatialChannelVisible: true,
       spatialChannelOpacity: 1.0,
       spatialChannelWindow: channelObj.defaultWindow || null,
@@ -39,7 +45,10 @@ export default class SpatialDataLabelsLoader extends SpatialDataImageLoader {
         },
       ]),
     };
-    result.coordinationValues = coordinationValues;
-    return result;
+    return new LoaderResult(
+      { obsSegmentations: image, obsSegmentationsType: 'bitmask' as const },
+      result.url,
+      coordinationValues,
+    );
   }
 }

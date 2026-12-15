@@ -2,19 +2,39 @@ import { viv } from '@vitessce/gl';
 import { log } from '@vitessce/globals';
 import {
   initializeRasterLayersAndChannels,
-  coordinateTransformationsToMatrix,
-  getNgffAxes,
   loadOmeZarr,
   guessTileSize,
   ZarritaPixelSource,
 } from '@vitessce/spatial-utils';
+import { headersToRecord } from '@vitessce/utils';
+import type { LoaderParams, QueryClientLike } from '@vitessce/types';
 import { open as zarrOpen } from 'zarrita';
 import { zarrOpenRoot } from '@vitessce/zarr-utils';
-import { LoaderResult } from '@vitessce/abstract';
-import { rasterJsonSchema as rasterSchema } from '@vitessce/schemas';
+import { rasterJsonSchema as rasterSchema, z } from '@vitessce/schemas';
 import JsonLoader from '../json-loaders/JsonLoader.js';
+import type JsonSource from '../JsonSource.js';
 
-async function initLoader(imageData, queryClient) {
+type RasterImage = z.input<typeof rasterSchema>['images'][number];
+
+// The part of the OME-NGFF omero metadata that names the image and its channels.
+const omeroSchema = z.object({
+  name: z.string().optional(),
+  channels: z.array(z.object({ label: z.string().optional() })),
+});
+
+type VivLabels = ConstructorParameters<typeof ZarritaPixelSource>[1];
+
+export type AutoImages = Awaited<ReturnType<typeof initializeRasterLayersAndChannels>>;
+
+/**
+ * Whether the dimension labels end with y and x, as Viv requires.
+ * @param labels The dimension labels.
+ */
+function isVivLabels(labels: string[]): labels is VivLabels {
+  return labels.at(-2) === 'y' && labels.at(-1) === 'x';
+}
+
+async function initLoader(imageData: RasterImage, queryClient: QueryClientLike | undefined) {
   try {
     const {
       type, url, metadata, requestInit,
@@ -23,8 +43,11 @@ async function initLoader(imageData, queryClient) {
     switch (type) {
       case 'zarr': {
         // Bioformats-Zarr case
-        const { dimensions, isPyramid, transform } = metadata || {};
+        const { dimensions = [], isPyramid, transform } = metadata || {};
         const labels = dimensions.map(d => d.field);
+        if (!isVivLabels(labels)) {
+          throw new Error(`The last two dimensions of a zarr image must be y and x, but they are: ${labels.join(', ')}`);
+        }
         let source;
         const root = await zarrOpenRoot(url, null, { requestInit });
 
@@ -33,7 +56,9 @@ async function initLoader(imageData, queryClient) {
           const response = await fetch(metadataUrl);
           if (!response.ok) throw new Error(`Failed to fetch metadata: ${response.status}`);
 
-          const { metadata: zarrMetadata } = await response.json();
+          const { metadata: zarrMetadata }: { metadata: Record<string, unknown> } = (
+            await response.json()
+          );
           const paths = Object.keys(zarrMetadata)
             .filter(metaKey => metaKey.includes('.zarray'))
             .map(arrMetaKeys => arrMetaKeys.slice(0, -7));
@@ -44,7 +69,7 @@ async function initLoader(imageData, queryClient) {
           source = data.map(d => new ZarritaPixelSource(d, labels, tileSize));
         } else {
           const data = await zarrOpen(root, { kind: 'array' });
-          source = new ZarritaPixelSource(data, labels);
+          source = new ZarritaPixelSource(data, labels, guessTileSize(data));
         }
 
         return {
@@ -55,75 +80,46 @@ async function initLoader(imageData, queryClient) {
       }
 
       case 'ome-tiff': {
-        let loader;
+        let offsets: number[] | undefined;
         // Fetch offsets for ome-tiff if needed.
         if (metadata?.omeTiffOffsetsUrl) {
           try {
             const res = await fetch(metadata.omeTiffOffsetsUrl, requestInit || {});
             if (!res.ok) throw new Error(`Offsets not found: ${res.status} from ${res.url}`);
-
-            const offsets = await res.json();
-            loader = await viv.loadOmeTiff(url, {
-              offsets,
-              headers: requestInit?.headers,
-            });
+            offsets = await res.json();
           } catch (err) {
             log.error('Error loading OME-TIFF offsets:', err);
             throw err;
           }
-        } else {
-          loader = await viv.loadOmeTiff(url, { headers: requestInit?.headers });
         }
+        const loader = await viv.loadOmeTiff(url, {
+          offsets,
+          headers: headersToRecord(requestInit?.headers),
+        });
         const { Pixels: { Channels } } = loader.metadata;
-        const channels = Array.isArray(Channels)
-          ? Channels.map((channel, i) => channel.Name || `Channel ${i}`)
-          : [Channels.Name || `Channel ${0}`];
+        const channels = Channels.map((channel, i) => channel.Name || `Channel ${i}`);
         return { ...loader, channels };
       }
 
       case 'ome-zarr': {
         // OME-NGFF case
         // Reference: https://github.com/vitessce/vitessce-python/issues/242#issuecomment-1517930964
-        // Most of the following has been copied from OmeZarrLoader.js.
-        // Reference: https://github.com/vitessce/vitessce/blob/fb0e7f/packages/file-types/zarr/src/ome-loaders/OmeZarrLoader.js#L29
-        const { coordinateTransformations: coordinateTransformationsFromOptions } = metadata || {};
-
         const root = await zarrOpenRoot(url, null, { requestInit, queryClient });
         const loader = await loadOmeZarr(root);
-        const { metadata: loaderMetadata } = loader;
-        const { omero, multiscales } = loaderMetadata;
-
-        if (!Array.isArray(multiscales) || multiscales.length === 0) {
-          throw new Error('Multiscales array must exist and have at least one element');
-        }
-        const { coordinateTransformations } = multiscales[0];
-        // Axes in v0.4 format.
-        const axes = getNgffAxes(multiscales[0].axes);
-
-        const transformMatrixFromOptions = coordinateTransformationsToMatrix(
-          coordinateTransformationsFromOptions, axes,
-        );
-        const transformMatrixFromFile = coordinateTransformationsToMatrix(
-          coordinateTransformations, axes,
-        );
-
-        const transformMatrix = transformMatrixFromFile.multiplyLeft(transformMatrixFromOptions);
         // `omero` is optional in OME-NGFF: without it, one channel per index
         // of the c axis (or a single channel).
-        const { labels = [], shape = [] } = loader.data?.[0] ?? {};
+        const { labels, shape } = loader.data[0];
         const numChannels = labels.includes('c') ? shape[labels.indexOf('c')] : 1;
-        const {
-          channels = Array.from({ length: numChannels }, () => ({})),
-          name: omeroName,
-        } = omero || {};
-
+        const omero = omeroSchema.optional().parse(loader.metadata.omero);
+        const channels = omero?.channels.map(c => c.label)
+          ?? Array.from({ length: numChannels }, () => undefined);
         return {
-          name: omeroName || 'Image',
-          channels: channels.map((c, i) => c.label || `Channel ${i}`),
-          ...(transformMatrix ? { metadata: { transform: { matrix: transformMatrix } } } : {}),
+          name: omero?.name || 'Image',
+          channels: channels.map((label, i) => label || `Channel ${i}`),
           ...loader,
         };
       }
+
       default: {
         const errorMessage = `Image type (${type}) is not supported`;
         log.error(errorMessage);
@@ -136,12 +132,17 @@ async function initLoader(imageData, queryClient) {
   }
 }
 
-export default class RasterLoader extends JsonLoader {
-  autoImageCache: any;
+/**
+ * The base class of the raster.json loaders, which differ in the layers they keep.
+ */
+export default class RasterLoader extends JsonLoader<typeof rasterSchema> {
+  schema = rasterSchema;
 
-  queryClient: any;
+  autoImageCache: Promise<AutoImages> | undefined;
 
-  constructor(dataSource, params) {
+  queryClient: QueryClientLike | undefined;
+
+  constructor(dataSource: JsonSource, params: LoaderParams) {
     const { queryClient } = dataSource;
     const { url, options } = params;
     if (!url && options) {
@@ -149,13 +150,16 @@ export default class RasterLoader extends JsonLoader {
       dataSource.url = URL.createObjectURL(new Blob([JSON.stringify(options)]));
     }
     super(dataSource, params);
-    this.schema = rasterSchema;
     this.queryClient = queryClient;
   }
 
-  async load() {
-    const payload = await super.load();
-    const { data: raster } = payload;
+  /**
+   * Load every image of the raster.json file.
+   * @returns The image layer coordination values, the loaders and metadata
+   * of each image, and the image name and URL tuples.
+   */
+  async loadRaster() {
+    const { data: raster } = await this.getSourceData();
     const { images, renderLayers, usePhysicalSizeScaling = false } = raster;
 
     // Get image name and URL tuples.
@@ -174,25 +178,14 @@ export default class RasterLoader extends JsonLoader {
     if (!this.autoImageCache) {
       this.autoImageCache = initializeRasterLayersAndChannels(
         imagesWithLoaderCreators,
-        renderLayers,
+        renderLayers ?? null,
         usePhysicalSizeScaling,
       );
     }
 
-    return this.autoImageCache.then((autoImages) => {
-      const [autoImageLayers, imageLayerLoaders, imageLayerMeta] = autoImages;
-
-      const coordinationValues = {
-        spatialImageLayer: autoImageLayers,
-      };
-      return new LoaderResult(
-        {
-          loaders: imageLayerLoaders,
-          meta: imageLayerMeta,
-        },
-        urls,
-        coordinationValues,
-      );
-    });
+    const [autoImageLayers, loaders, meta] = await this.autoImageCache;
+    return {
+      autoImageLayers, loaders, meta, urls,
+    };
   }
 }

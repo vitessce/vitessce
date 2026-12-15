@@ -1,22 +1,23 @@
 import { CoordinationLevel as CL } from '@vitessce/config';
 import { LoaderResult } from '@vitessce/abstract';
+import type { z, obsPointsCsvSchema } from '@vitessce/schemas';
+import type { ObsPointsData } from '@vitessce/types';
+import type { DSVRowArray } from 'd3-dsv';
 import CsvLoader from './CsvLoader.js';
 
-export default class ObsPointsCsvLoader extends CsvLoader {
-  coordinationValues: any;
+type ObsPointsCsvData = ObsPointsData & { obsPointsTilingType: 'full' };
 
-  options: { obsIndex: any; obsPoints: [any, any]; };
-
-  cachedResult: any;
-
-  loadFromCache(data) {
+export default class ObsPointsCsvLoader extends CsvLoader<
+  z.infer<typeof obsPointsCsvSchema>, ObsPointsCsvData
+> {
+  loadFromCache(data: DSVRowArray): ObsPointsCsvData {
     if (this.cachedResult) {
       return this.cachedResult;
     }
     const { obsIndex: indexCol, obsPoints: [xCol, yCol] } = this.options;
     const obsIndex = data.map(d => String(d[indexCol]));
-    const obsLocationsX = Float32Array.from(data.map(d => d[xCol]));
-    const obsLocationsY = Float32Array.from(data.map(d => d[yCol]));
+    const obsLocationsX = Float32Array.from(data, d => Number(d[xCol]));
+    const obsLocationsY = Float32Array.from(data, d => Number(d[yCol]));
     const obsPoints = {
       data: [obsLocationsX, obsLocationsY],
       shape: [2, obsLocationsX.length],
@@ -25,7 +26,7 @@ export default class ObsPointsCsvLoader extends CsvLoader {
     return this.cachedResult;
   }
 
-  async load() {
+  async load(): Promise<LoaderResult<ObsPointsCsvData>> {
     const payload = await this.getSourceData();
 
     const coordinationValues = {
@@ -47,10 +48,10 @@ export default class ObsPointsCsvLoader extends CsvLoader {
 
     const { data, url } = payload;
     const result = this.loadFromCache(data);
-    return Promise.resolve(new LoaderResult(
+    return new LoaderResult(
       result,
       url,
       coordinationValues,
-    ));
+    );
   }
 }

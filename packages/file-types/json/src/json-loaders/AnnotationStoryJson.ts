@@ -1,25 +1,21 @@
 import { LoaderResult } from '@vitessce/abstract';
 import { annotationStoryObj } from '@vitessce/schemas';
+import type { z } from '@vitessce/schemas';
 import JsonLoader from './JsonLoader.js';
 
-export default class AnnotationStoryJsonLoader extends JsonLoader {
-  cachedResult: any;
+type AnnotationStoryJsonData = { annotationStory: z.input<typeof annotationStoryObj> };
 
-  schema: import('zod').ZodObject<{ uid: import('zod').ZodString; title: import('zod').ZodOptional<import('zod').ZodString>; description: import('zod').ZodOptional<import('zod').ZodString>; descriptionType: import('zod').ZodOptional<import('zod').ZodEnum<{ text: 'text'; markdown: 'markdown'; }>>; frames: import('zod').ZodArray<import('zod').ZodObject<{ uid: import('zod').ZodString; title: import('zod').ZodOptional<import('zod').ZodString>; description: import('zod').ZodOptional<import('zod').ZodString>; descriptionType: import('zod').ZodOptional<import('zod').ZodEnum<{ text: 'text'; markdown: 'markdown'; }>>; layout: import('zod').ZodOptional<import('zod').ZodArray<import('zod').ZodObject<{ uid: import('zod').ZodString; coordinationValues: import('zod').ZodOptional<import('zod').ZodRecord<import('zod').ZodString, import('zod').ZodAny>>; }, import('zod/v4/core').$strip>>>; }, import('zod/v4/core').$strip>>; }, import('zod/v4/core').$strip>;
+export default class AnnotationStoryJsonLoader extends JsonLoader<typeof annotationStoryObj> {
+  schema = annotationStoryObj;
 
-  constructor(dataSource, params) {
-    super(dataSource, params);
-    this.schema = annotationStoryObj;
-  }
+  cachedResult: LoaderResult<AnnotationStoryJsonData> | undefined;
 
-  async load() {
-    // JsonLoader.load returns the raw JSON (rather than a LoaderResult)
-    // on subsequent calls, so cache the full result here.
+  async load(): Promise<LoaderResult<AnnotationStoryJsonData>> {
+    // Return the same result object on each call.
     if (this.cachedResult) {
       return this.cachedResult;
     }
-    const payload = await super.load();
-    const { data: annotationStory, url } = payload;
+    const { data: annotationStory, url } = await this.getSourceData();
     // The story is provided as an initial coordination value.
     // It is only set when the coordination space value is null,
     // via initCoordinationSpace in the data hook.

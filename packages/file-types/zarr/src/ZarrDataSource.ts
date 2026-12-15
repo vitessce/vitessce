@@ -3,30 +3,38 @@ import { zarrOpenRoot, applyStoreExtensions } from '@vitessce/zarr-utils';
 import { open as zarrOpen, root as zarrRoot, Array as ZarrArray } from 'zarrita';
 import { ZarrNodeNotFoundError } from '@vitessce/error';
 
-import type { Location as ZarrLocation, AsyncReadable } from 'zarrita';
-import type { DataSourceParams } from '@vitessce/types';
+import type {
+  Location as ZarrLocation, AsyncReadable, DataType, Group as ZarrGroup,
+} from 'zarrita';
+import type { DataSourceParams, QueryClientLike } from '@vitessce/types';
+
+/** A zarr array opened from a data source. */
+export type ZarrSourceArray = ZarrArray<DataType, AsyncReadable>;
+
+/** A zarr array or group opened from a data source. */
+export type ZarrSourceNode = ZarrSourceArray | ZarrGroup<AsyncReadable>;
 
 /**
  * A loader ancestor class containing a default constructor
  * and a stub for the required load() method.
  */
 export default class ZarrDataSource {
-  nodeCache: Map<any, any>;
+  nodeCache: Map<string, Promise<ZarrSourceNode>>;
 
   storeRoot: ZarrLocation<AsyncReadable>;
 
-  queryClient: import('@vitessce/types').QueryClientLike | undefined;
+  queryClient: QueryClientLike | undefined;
 
   /**
    * @param params The parameters object.
    */
-  constructor({ url, requestInit, refSpecUrl, store, fileType, queryClient }: DataSourceParams & { refSpecUrl?: string; }) {
+  constructor({
+    url, requestInit, refSpecUrl, store, fileType, queryClient,
+  }: DataSourceParams) {
     log.info('Using a Zarr-based data source. 403 and 404 HTTP responses for Zarr metadata files (.zattrs, .zarray, .zgroup, zarr.json) are to be expected and do not necessarily indicate errors.');
     this.queryClient = queryClient;
     if (store) {
-      // TODO: check here that it is a valid Zarrita Readable?
-      // @ts-ignore
-      const extendedStore = applyStoreExtensions(store, url, queryClient);
+      const extendedStore = applyStoreExtensions(store, url ?? '', queryClient);
       this.storeRoot = zarrRoot(extendedStore);
     } else if (url) {
       // The queryClient backs the store-level chunk cache, so that concurrent
@@ -48,19 +56,20 @@ export default class ZarrDataSource {
    * @param path The node path relative to the store root.
    * @returns The zarrita Array or Group.
    */
-  openNode(path: string): Promise<unknown> {
+  openNode(path: string): Promise<ZarrSourceNode> {
     // Callers pass paths both with and without a leading slash; resolve()
     // treats them the same, so the cache key must too.
     const key = path.startsWith('/') ? path : `/${path}`;
-    if (!this.nodeCache.has(key)) {
-      // @ts-ignore
-      const promise = zarrOpen(this.storeRoot.resolve(path)).catch((err) => {
-        this.nodeCache.delete(key);
-        throw err;
-      });
-      this.nodeCache.set(key, promise);
+    const cached = this.nodeCache.get(key);
+    if (cached) {
+      return cached;
     }
-    return /** @type */ (this.nodeCache.get(key));
+    const promise = zarrOpen(this.storeRoot.resolve(path)).catch((err) => {
+      this.nodeCache.delete(key);
+      throw err;
+    });
+    this.nodeCache.set(key, promise);
+    return promise;
   }
 
   /**
@@ -70,7 +79,7 @@ export default class ZarrDataSource {
    * @returns The zarrita Array.
    * @throws When the node exists but is a group.
    */
-  async openArray(path: string): Promise<unknown> {
+  async openArray(path: string): Promise<ZarrSourceArray> {
     const node = await this.openNode(path);
     if (!(node instanceof ZarrArray)) {
       throw new Error(`Expected a zarr array at ${path}, but found a group.`);
@@ -79,7 +88,6 @@ export default class ZarrDataSource {
   }
 
   getStoreRoot(path: string): ZarrLocation<AsyncReadable> {
-    // @ts-ignore
     return this.storeRoot.resolve(path);
   }
 
@@ -92,7 +100,9 @@ export default class ZarrDataSource {
    * that resolves to the parsed JSON if successful.
    * @throws This may throw an error.
    */
-  async getJson(key: string, storeRootParam: ZarrLocation<AsyncReadable> | null = null): Promise<unknown> {
+  async getJson(
+    key: string, storeRootParam: ZarrLocation<AsyncReadable> | null = null,
+  ): Promise<Record<string, unknown>> {
     let dirKey = key;
     // TODO: update calls to not include these file names in the first place.
     if (key.endsWith('.zattrs') || key.endsWith('.zarray') || key.endsWith('.zgroup')) {
@@ -104,8 +114,8 @@ export default class ZarrDataSource {
         ? zarrOpen(storeRootParam.resolve(dirKey))
         : this.openNode(dirKey));
       return arrOrGroup.attrs;
-    } catch (/** @type */ e: unknown) {
-      if (e.name === 'NodeNotFoundError') {
+    } catch (e) {
+      if (e instanceof Error && e.name === 'NodeNotFoundError') {
         // Throw our own error with a more specific message.
         throw new ZarrNodeNotFoundError(dirKey);
       }

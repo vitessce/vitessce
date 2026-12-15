@@ -1,18 +1,11 @@
 import { ObsEmbeddingAnndataLoader } from '@vitessce/zarr';
+import type { z, obsEmbeddingSpatialdataSchema } from '@vitessce/schemas';
+import type SpatialDataTableSource from '../SpatialDataTableSource.js';
 
 /**
    * Loader for embedding arrays located in anndata.zarr stores.
    */
-export default class SpatialDataObsEmbeddingLoader extends ObsEmbeddingAnndataLoader {
-  tablePath: any;
-
-  options: any;
-
-  region: any;
-
-  constructor(dataSource, params) {
-    super(dataSource, params);
-    this.region = this.options.region;
-    this.tablePath = this.options.tablePath;
-  }
+export default class SpatialDataObsEmbeddingLoader
+  extends ObsEmbeddingAnndataLoader<SpatialDataTableSource> {
+  declare options: z.infer<typeof obsEmbeddingSpatialdataSchema>;
 }

@@ -1,11 +1,19 @@
-import { OmeZarrLoader } from '../ome-loaders/index.js';
+import { AbstractTwoStepLoader } from '@vitessce/abstract';
+import type { LoaderResult } from '@vitessce/abstract';
+import type { ZarrDataSource } from '@vitessce/zarr';
+import type { z, imageSpatialdataSchema } from '@vitessce/schemas';
+import { loadOmeZarrImage } from '../ome-loaders/OmeZarrLoader.js';
+import type { OmeZarrImageData } from '../ome-loaders/OmeZarrLoader.js';
 
-export default class SpatialDataImageLoader extends OmeZarrLoader {
-  constructor(dataSource, params) {
-    super(dataSource, params);
+export default class SpatialDataImageLoader extends AbstractTwoStepLoader<ZarrDataSource> {
+  declare options: z.infer<typeof imageSpatialdataSchema>;
 
-    // Re-use the OmeZarrLoader, but change the store root to point
+  async load(): Promise<LoaderResult<OmeZarrImageData>> {
+    // Re-use the OME-Zarr image loading, but change the store root to point
     // to the specified OME-NGFF image within the SpatialData store.
-    this.storeRoot = this.dataSource.getStoreRoot(params.options.path);
+    return loadOmeZarrImage(
+      this.dataSource.getStoreRoot(this.options.path), this.options, this.coordinationValues,
+      this.url,
+    );
   }
 }

@@ -1,4 +1,6 @@
-export const OLD_SHAPES_DEFAULT_AXES = [
+import type { CoordinateTransformation, NgffAxis } from '@vitessce/types';
+
+export const OLD_SHAPES_DEFAULT_AXES: NgffAxis[] = [
   {
     name: 'x',
     type: 'space',
@@ -10,7 +12,7 @@ export const OLD_SHAPES_DEFAULT_AXES = [
     unit: 'unit',
   },
 ];
-export const OLD_SHAPES_DEFAULT_COORDINATE_TRANSFORMATIONS = [
+export const OLD_SHAPES_DEFAULT_COORDINATE_TRANSFORMATIONS: CoordinateTransformation[] = [
   {
     input: {
       axes: [

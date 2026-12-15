@@ -1,8 +1,7 @@
-// @ts-ignore
 /* eslint-disable no-underscore-dangle */
 /* eslint-disable camelcase */
-/* eslint-disable import/no-unresolved */
 import { tableFromIPC } from 'apache-arrow';
+import type { Table, Vector } from 'apache-arrow';
 import {
   AnnDataSource,
   getDataFramePath,
@@ -21,6 +20,7 @@ import {
   _rectToRowGroupIndices,
   MORTON_CODE_EXTREME_VALUE_INDICATOR,
 } from './parquet-query-utils.js';
+import type { ParquetModule, TileBbox } from './parquet-query-utils.js';
 
 // Note: This file also serves as the parent for
 // SpatialDataPointsSource and SpatialDataShapesSource,
@@ -33,19 +33,20 @@ import {
  * In the future, this may not be needed if more metadata is included in the Zarr Attributes.
  * Reference: https://github.com/scverse/spatialdata/issues/958
  */
-function tableToIndexColumnName(arrowTable: import('apache-arrow').Table): string | null {
+function tableToIndexColumnName(arrowTable: Table): string | null {
   const pandasMetadata = arrowTable.schema.metadata.get('pandas');
   if (pandasMetadata) {
-    const pandasMetadataJson = JSON.parse(pandasMetadata);
-    if (
-      Array.isArray(pandasMetadataJson.index_columns)
-      && pandasMetadataJson.index_columns.length === 1
-    ) {
-      const result = pandasMetadataJson.index_columns?.[0];
+    const pandasMetadataJson: unknown = JSON.parse(pandasMetadata);
+    const indexColumns = (
+      typeof pandasMetadataJson === 'object' && pandasMetadataJson !== null
+      && 'index_columns' in pandasMetadataJson
+    ) ? pandasMetadataJson.index_columns : undefined;
+    if (Array.isArray(indexColumns) && indexColumns.length === 1) {
+      const [result]: unknown[] = indexColumns;
       if (typeof result === 'string') {
         return result;
       }
-      if (result?.kind === 'range') {
+      if (typeof result === 'object' && result !== null && 'kind' in result && result.kind === 'range') {
         // TODO: handle range indices downstream.
         return null;
       }
@@ -115,17 +116,19 @@ function getVarPath(arrPath: string | undefined): string {
  * - logic for manipulating spatialdata element paths is shared across all elements.
  */
 export default class SpatialDataTableSource extends AnnDataSource {
-  obsIndices: {};
+  // Table-specific properties
+  obsIndices: Record<string, Promise<string[]>> = {};
 
-  parquetTableIsDirectory: {};
+  /**
+   * This is a map of element paths to their attributes.
+   */
+  elementAttrs: Record<string, Record<string, unknown>> = {};
 
-  parquetTableBytes: {};
+  rootAttrs: { softwareVersion: unknown; formatVersion: unknown } | null = null;
 
-  elementAttrs: {};
+  parquetModulePromise: Promise<ParquetModule>;
 
-  rootAttrs: null;
-
-  parquetModulePromise: Promise<{ readParquet: any; readSchema: any; readMetadata: any; readParquetRowGroup: any; }>;
+  declare queryClient: QueryClient;
 
   constructor(params: DataSourceParams & { queryClient: QueryClient; }) {
     super(params);
@@ -135,19 +138,6 @@ export default class SpatialDataTableSource extends AnnDataSource {
 
     // Non-table-specific properties
     this.parquetModulePromise = getParquetModule();
-
-    this.rootAttrs = null;
-    /**
-     * This is a map of element paths to their attributes.
-     */
-    this.elementAttrs = {};
-
-    // TODO: change to column-specific storage?
-    this.parquetTableBytes = {};
-    this.parquetTableIsDirectory = {};
-
-    // Table-specific properties
-    this.obsIndices = {};
   }
 
   // NON-TABLE-SPECIFIC METHODS
@@ -160,17 +150,22 @@ export default class SpatialDataTableSource extends AnnDataSource {
    * This function loads the attrs for the root spatialdata object.
    * This is not the same as the attrs for a specific element.
    */
-  async loadSpatialDataObjectAttrs() {
+  async loadSpatialDataObjectAttrs(): Promise<{
+    softwareVersion: unknown; formatVersion: unknown;
+  }> {
     if (this.rootAttrs) {
       return this.rootAttrs;
     }
     // Load the root attrs.
     const rootAttrs = await this.getJson('.zattrs');
     const { spatialdata_attrs } = rootAttrs;
-    const {
-      spatialdata_software_version: softwareVersion,
-      version: formatVersion,
-    } = spatialdata_attrs;
+    if (typeof spatialdata_attrs !== 'object' || spatialdata_attrs === null) {
+      throw new Error('Expected spatialdata_attrs in the root attributes of the SpatialData object.');
+    }
+    const softwareVersion = 'spatialdata_software_version' in spatialdata_attrs
+      ? spatialdata_attrs.spatialdata_software_version
+      : undefined;
+    const formatVersion = 'version' in spatialdata_attrs ? spatialdata_attrs.version : undefined;
     this.rootAttrs = { softwareVersion, formatVersion };
     return this.rootAttrs;
   }
@@ -179,7 +174,7 @@ export default class SpatialDataTableSource extends AnnDataSource {
    * Get the attrs for a specific element
    * (e.g., "shapes/{element_name}" or "tables/{element_name}").
    */
-  async loadSpatialDataElementAttrs(elementPath: string) {
+  async loadSpatialDataElementAttrs(elementPath: string): Promise<Record<string, unknown>> {
     if (this.elementAttrs[elementPath]) {
       return this.elementAttrs[elementPath];
     }
@@ -187,7 +182,7 @@ export default class SpatialDataTableSource extends AnnDataSource {
     // TODO: ensure that elementPath is a valid spatial element path?
     const v0_4_0_attrs = await this.getJson(`${elementPath}/.zattrs`);
 
-    let result = v0_4_0_attrs;
+    let result: Record<string, unknown> = v0_4_0_attrs;
     if (v0_4_0_attrs['encoding-type'] === 'anndata') {
       const attrsKeys = Object.keys(v0_4_0_attrs);
       if (
@@ -220,19 +215,16 @@ export default class SpatialDataTableSource extends AnnDataSource {
    */
   async loadParquetBytes(
     parquetPath: string,
-    offset = undefined,
-    length = undefined,
-    partIndex = undefined,
+    offset: number | undefined = undefined,
+    length: number | undefined = undefined,
+    partIndex: number | undefined = undefined,
   ): Promise<Uint8Array | undefined> {
     const { store } = this.storeRoot;
+    const { getRange } = store;
 
-    let getter = path => store.get(path);
-    if (offset !== undefined && length !== undefined && store.getRange) {
-      getter = path => store.getRange(path, {
-        offset,
-        length,
-      });
-    }
+    const getter = (offset !== undefined && length !== undefined && getRange)
+      ? (path: `/${string}`) => getRange.call(store, path, { offset, length })
+      : (path: `/${string}`) => store.get(path);
 
     let parquetBytes = await getter(`/${parquetPath}`);
     if (!parquetBytes) {
@@ -261,7 +253,9 @@ export default class SpatialDataTableSource extends AnnDataSource {
    * @returns The parquet file bytes,
    * or null if the store does not support getRange.
    */
-  async loadParquetSchemaBytes(parquetPath: string, partIndex = undefined): Promise<Uint8Array | null> {
+  async loadParquetSchemaBytes(
+    parquetPath: string, partIndex: number | undefined = undefined,
+  ): Promise<Uint8Array | null> {
     const { store } = this.storeRoot;
     // Assume the store has already been extended (withGetRange)
     // via applyStoreExtensions.
@@ -269,15 +263,16 @@ export default class SpatialDataTableSource extends AnnDataSource {
     const TAIL_LENGTH = 8;
     let partZeroPath = parquetPath;
     // Case 1: Parquet file (or still unknown if file vs. directory).
-    let tailBytes = await store.getRange(`/${partZeroPath}`, {
+    let tailBytes = await store.getRange?.(`/${partZeroPath}`, {
       suffixLength: TAIL_LENGTH,
     });
-    // We already know this is a directory, so we skip the single-file path altogether.
-    // Case 2: Rather than a single file, this may be a directory with multiple parts.
-    partZeroPath = `${parquetPath}/part.${partIndex ?? 0}.parquet`;
-    tailBytes = await store.getRange(`/${partZeroPath}`, {
-      suffixLength: TAIL_LENGTH,
-    });
+    if (!tailBytes) {
+      // Case 2: Rather than a single file, this may be a directory with multiple parts.
+      partZeroPath = `${parquetPath}/part.${partIndex ?? 0}.parquet`;
+      tailBytes = await store.getRange?.(`/${partZeroPath}`, {
+        suffixLength: TAIL_LENGTH,
+      });
+    }
 
     if (!tailBytes || tailBytes.length < TAIL_LENGTH) {
       // TODO: throw custom error type to indicate no part was found to caller?
@@ -300,7 +295,7 @@ export default class SpatialDataTableSource extends AnnDataSource {
     }
 
     // Step 3. Fetch the full footer bytes
-    const footerBytes = await store.getRange(`/${partZeroPath}`, {
+    const footerBytes = await store.getRange?.(`/${partZeroPath}`, {
       suffixLength: footerLength + TAIL_LENGTH,
     });
     if (!footerBytes || footerBytes.length !== footerLength + TAIL_LENGTH) {
@@ -316,8 +311,8 @@ export default class SpatialDataTableSource extends AnnDataSource {
    * @param parquetPath A path to a parquet file (or directory).
    * @returns A promise for a column, or null.
    */
-  async loadParquetTableIndex(parquetPath: string): Promise<import('apache-arrow').Vector | null> {
-    const columns = /** @type */ ([]);
+  async loadParquetTableIndex(parquetPath: string): Promise<Vector | null> {
+    const columns: string[] = [];
     const arrowTable = await this.loadParquetTable(parquetPath, columns);
     const indexColumnName = tableToIndexColumnName(arrowTable);
     if (!indexColumnName) {
@@ -333,14 +328,16 @@ export default class SpatialDataTableSource extends AnnDataSource {
    * @param parquetPath A path to a parquet file (or directory).
    * @param columns An optional list of column names to load.
    */
-  async loadParquetTable(parquetPath: string, columns: string[] | undefined = undefined) {
+  async loadParquetTable(
+    parquetPath: string, columns: string[] | undefined = undefined,
+  ): Promise<Table> {
     const { readParquet, readSchema } = await this.parquetModulePromise;
 
     const options = {
       columns,
     };
 
-    let indexColumnName;
+    let indexColumnName: string | null = null;
 
     if (columns) {
       // If columns are specified, we also want to ensure that the index column is included.
@@ -355,13 +352,13 @@ export default class SpatialDataTableSource extends AnnDataSource {
         const schemaBytes = await this.loadParquetSchemaBytes(parquetPath);
         if (schemaBytes) {
           const wasmSchema = readSchema(schemaBytes);
-          const arrowTableForSchema: import('apache-arrow').Table = tableFromIPC(wasmSchema.intoIPCStream());
+          const arrowTableForSchema = tableFromIPC(wasmSchema.intoIPCStream());
           indexColumnName = tableToIndexColumnName(arrowTableForSchema);
         }
-      } catch (/** @type */ e: unknown) {
+      } catch (e: unknown) {
         // If we fail to load the schema bytes, we can proceed to try to load the full table bytes,
         // for instance if range requests are not supported but the full table can be loaded.
-        log.warn(`Failed to load parquet schema bytes for ${parquetPath}: ${e.message}`);
+        log.warn(`Failed to load parquet schema bytes for ${parquetPath}: ${e instanceof Error ? e.message : e}`);
       }
     }
     // Load the full table bytes.
@@ -371,16 +368,18 @@ export default class SpatialDataTableSource extends AnnDataSource {
     // For example, if the store supports
     // getRange like above to get the schema bytes.
     // See https://github.com/kylebarron/parquet-wasm/issues/758
-    let parquetBytes = await this.loadParquetBytes(parquetPath);
-    if (!parquetBytes) {
+    const loadedBytes: Uint8Array | ArrayBuffer | undefined = await this.loadParquetBytes(
+      parquetPath,
+    );
+    if (!loadedBytes) {
       throw new Error('Failed to load parquet data from store.');
     }
-    if (!ArrayBuffer.isView(parquetBytes)) {
-      // This is required because in vitessce-python the
-      // experimental.invoke store wrapper can return an ArrayBuffer,
-      // but readParquet expects a Uint8Array.
-      parquetBytes = new Uint8Array(parquetBytes);
-    }
+    // This is required because in vitessce-python the
+    // experimental.invoke store wrapper can return an ArrayBuffer,
+    // but readParquet expects a Uint8Array.
+    const parquetBytes = ArrayBuffer.isView(loadedBytes)
+      ? loadedBytes
+      : new Uint8Array(loadedBytes);
 
     if (columns && !indexColumnName) {
       // The user requested specific columns, but we did not load the schema bytes
@@ -388,7 +387,7 @@ export default class SpatialDataTableSource extends AnnDataSource {
       // Here we try again to get the index column name, but this
       // time from the full table bytes (rather than only the schema-bytes).
       const wasmSchema = readSchema(parquetBytes);
-      const arrowTableForSchema: import('apache-arrow').Table = tableFromIPC(wasmSchema.intoIPCStream());
+      const arrowTableForSchema = tableFromIPC(wasmSchema.intoIPCStream());
       indexColumnName = tableToIndexColumnName(arrowTableForSchema);
     }
 
@@ -397,19 +396,18 @@ export default class SpatialDataTableSource extends AnnDataSource {
     }
 
     const wasmTable = readParquet(parquetBytes, options);
-    const arrowTable: import('apache-arrow').Table = tableFromIPC(wasmTable.intoIPCStream());
-    return arrowTable;
+    return tableFromIPC(wasmTable.intoIPCStream());
   }
 
   // TABLE-SPECIFIC METHODS
 
   // eslint-disable-next-line class-methods-use-this
-  getObsPath(path) {
+  getObsPath(path: string | undefined): string {
     return getObsPath(path);
   }
 
   // eslint-disable-next-line class-methods-use-this
-  getVarPath(path) {
+  getVarPath(path: string | undefined): string {
     return getVarPath(path);
   }
 
@@ -441,7 +439,7 @@ export default class SpatialDataTableSource extends AnnDataSource {
    */
   async _loadObsIndexAt(obsPath: string, path: string | undefined): Promise<string[]> {
     const { _index } = await this.getJson(`${obsPath}/.zattrs`);
-    let indexPath;
+    let indexPath: string | undefined;
     if (_index) {
       indexPath = `${obsPath}/${_index}`;
     }
@@ -474,7 +472,9 @@ export default class SpatialDataTableSource extends AnnDataSource {
     return this.obsIndices[cacheKey];
   }
 
-  async _supportsTiledPoints(parquetPath, featureIndexColumnName, mortonCodeColumn) {
+  async _supportsTiledPoints(
+    parquetPath: string, featureIndexColumnName: string, mortonCodeColumn: string | undefined,
+  ): Promise<boolean> {
     const { queryClient } = this;
     const { store } = this.storeRoot;
 
@@ -517,12 +517,15 @@ export default class SpatialDataTableSource extends AnnDataSource {
    */
   async loadParquetTableInRect(
     parquetPath: string,
-    tileBbox: { left: number; top: number; right: number; bottom: number; },
+    tileBbox: TileBbox,
     // eslint-disable-next-line no-unused-vars
-    signal,
-    featureIndexColumnName,
-    mortonCodeColumn,
-  ) {
+    signal: AbortSignal | undefined,
+    featureIndexColumnName: string,
+    mortonCodeColumn: string | undefined,
+  ): Promise<{
+    data: { x: Float32Array; y: Float32Array; featureIndices: Uint32Array };
+    shape: [number, number];
+  }> {
     const { queryClient } = this;
     const { store } = this.storeRoot;
 
@@ -534,7 +537,7 @@ export default class SpatialDataTableSource extends AnnDataSource {
     const TILE_SIZE = 256; // 512 x 512.
 
     // If tileBbox is larger than TILE_SIZE, we need to subdivide it.
-    let tileBboxes = [];
+    let tileBboxes: TileBbox[] = [];
     if (
       tileBbox.right - tileBbox.left > TILE_SIZE
       || tileBbox.bottom - tileBbox.top > TILE_SIZE
@@ -572,6 +575,9 @@ export default class SpatialDataTableSource extends AnnDataSource {
     const xColumnForBoundingBox = firstRowGroupTable.getChild('x');
     const yColumnForBoundingBox = firstRowGroupTable.getChild('y');
     const mortonCodeColumnForBoundingBox = firstRowGroupTable.getChild(mortonCodeColumnName);
+    if (!xColumnForBoundingBox || !yColumnForBoundingBox || !mortonCodeColumnForBoundingBox) {
+      throw new Error(`Missing required column in parquet table at ${parquetPath}. Required columns: x, y, ${mortonCodeColumnName}`);
+    }
     const boundingBoxMaxNumRows = Math.min(4, firstRowGroupTable.numRows);
     const firstMortonCodes = range(boundingBoxMaxNumRows)
       .map(i => mortonCodeColumnForBoundingBox.get(i));
@@ -619,7 +625,7 @@ export default class SpatialDataTableSource extends AnnDataSource {
     // Given a row group index, determine how many rows are in that row group by
     // first determining which part it belongs to,
     // and then looking up the number of rows per group for that part.
-    const rowGroupIToNumRows = (rowGroupI) => {
+    const rowGroupIToNumRows = (rowGroupI: number) => {
       let currPartIndex = 0;
       let prevTotalRowGroupCount = 0;
       for (let partIndex = 0; partIndex < numRowGroupsByPart.length; partIndex++) {

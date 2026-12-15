@@ -3,70 +3,69 @@
 import { LoaderResult, AbstractTwoStepLoader } from '@vitessce/abstract';
 import { getDebugMode } from '@vitessce/globals';
 import { isEqual } from 'lodash-es';
-import type { ObsSetStatsData } from '@vitessce/types';
-import { isEqualPathPair, loadComparisonMetadata } from './comparative-utils.js';
-
-/** @import AnnDataSource from '../AnnDataSource.js' */
+import type { z, obsSetStatsAnndataSchema } from '@vitessce/schemas';
+import type { ComparisonMetadataJson, ComparisonResult, ObsSetStatsData } from '@vitessce/types';
+import type AnnDataSource from '../AnnDataSource.js';
+import {
+  getSetSelections, isEqualPathPair, loadComparisonMetadata,
+} from './comparative-utils.js';
+import { loadNumericColumn } from './utils.js';
 
 /**
  * Loader for string arrays located in anndata.zarr stores.
  */
-export default class ObsSetStatsAnndataLoader<DataSourceType extends AnnDataSource> extends AbstractTwoStepLoader<DataSourceType> {
-  metadata: any;
+export default class ObsSetStatsAnndataLoader extends AbstractTwoStepLoader<AnnDataSource> {
+  declare options: z.infer<typeof obsSetStatsAnndataSchema>;
+
+  metadata: ComparisonMetadataJson | undefined;
 
   /**
    * Class method for loading feature string labels.
    * @returns A promise for the array.
    */
-  async loadInterceptValues(dfPath): Promise<unknown> {
+  async loadInterceptValues(dfPath: string): Promise<Float64Array> {
     const { interceptExpectedSampleColumn } = this.options;
-    // Check the options to determine whether the significance values are pre-transformed
-    // or if we still need to compute minus log10 here.
-    const values = await this.dataSource.loadNumeric(`${dfPath}/${interceptExpectedSampleColumn}`);
-    return values.data;
+    return loadNumericColumn(this.dataSource, `${dfPath}/${interceptExpectedSampleColumn}`);
   }
 
   /**
    * Class method for loading feature string labels.
    * @returns A promise for the array.
    */
-  async loadEffectValues(dfPath): Promise<unknown> {
+  async loadEffectValues(dfPath: string): Promise<Float64Array> {
     const { effectExpectedSampleColumn } = this.options;
-    // Check the options to determine whether the significance values are pre-transformed
-    // or if we still need to compute minus log10 here.
-    const values = await this.dataSource.loadNumeric(`${dfPath}/${effectExpectedSampleColumn}`);
-    return values.data;
+    return loadNumericColumn(this.dataSource, `${dfPath}/${effectExpectedSampleColumn}`);
   }
 
   /**
    * Class method for loading feature string labels.
    * @returns A promise for the array.
    */
-  async loadIsCredible(dfPath): Promise<unknown> {
+  async loadIsCredible(dfPath: string): Promise<unknown[]> {
     const { isCredibleEffectColumn } = this.options;
-    // Check the options to determine whether the significance values are pre-transformed
-    // or if we still need to compute minus log10 here.
-    const values = await this.dataSource.loadNumeric(`${dfPath}/${isCredibleEffectColumn}`);
-    return Array.from(values.data);
+    // Boolean values, so not loaded with loadNumericColumn.
+    const { data } = await this.dataSource.loadNumeric(`${dfPath}/${isCredibleEffectColumn}`);
+    const values: Iterable<unknown> = data;
+    return Array.from(values);
   }
 
   /**
    * Class method for loading feature string labels.
    * @returns A promise for the array.
    */
-  async loadFoldChanges(dfPath): Promise<unknown> {
+  async loadFoldChanges(dfPath: string): Promise<Float64Array> {
     const { foldChangeColumn, foldChangeTransformation } = this.options;
-    // Check the options to determine whether the significance values are pre-transformed
+    // Check the options to determine whether the values are pre-transformed
     // or if we still need to compute log2 here.
-    const values = await this.dataSource.loadNumeric(`${dfPath}/${foldChangeColumn}`);
+    const values = await loadNumericColumn(this.dataSource, `${dfPath}/${foldChangeColumn}`);
     // Invert the transformation
     if (foldChangeTransformation === 'log2') {
-      values.data = values.data.map(val => (2 ** val));
+      return values.map(val => (2 ** val));
     }
-    return values.data;
+    return values;
   }
 
-  async loadObsSetNames(dfPath) {
+  async loadObsSetNames(dfPath: string): Promise<string[]> {
     const { indexColumn } = this.options;
     if (indexColumn) {
       return this.dataSource._loadColumn(`${dfPath}/${indexColumn}`);
@@ -75,7 +74,7 @@ export default class ObsSetStatsAnndataLoader<DataSourceType extends AnnDataSour
     return this.dataSource.loadDataFrameIndex(dfPath);
   }
 
-  async loadDataFrame(dfPath) {
+  async loadDataFrame(dfPath: string): Promise<ObsSetStatsData['obsSetStats'][number]['df']> {
     const [
       obsSetId,
       obsSetFoldChange,
@@ -101,14 +100,9 @@ export default class ObsSetStatsAnndataLoader<DataSourceType extends AnnDataSour
     };
   }
 
-  async loadMetadata(): Promise<StatsMeta[]> {
-    const { metadataPath } = this.options;
-    if (this.metadata) {
-      return this.metadata;
-    }
+  async loadMetadata(): Promise<ComparisonMetadataJson> {
     if (!this.metadata) {
-      this.metadata = await loadComparisonMetadata(this.dataSource, metadataPath);
-      return this.metadata;
+      this.metadata = await loadComparisonMetadata(this.dataSource, this.options.metadataPath);
     }
     return this.metadata;
   }
@@ -116,16 +110,16 @@ export default class ObsSetStatsAnndataLoader<DataSourceType extends AnnDataSour
   /**
    * Load data from multiple dataframes, merged.
    */
-  async loadMulti(volcanoOptions: Record<string, unknown>): Promise<LoaderResult<ObsSetStatsData>> {
+  async loadMulti(
+    volcanoOptions: Record<string, unknown> | undefined,
+  ): Promise<LoaderResult<ObsSetStatsData> | null> {
     const { analysisType: targetAnalysisType = 'sccoda_df' } = this.options;
-    const { sampleSetSelection, obsSetSelection } = volcanoOptions || {};
+    const { sampleSetSelection, obsSetSelection } = getSetSelections(volcanoOptions);
 
     // We expect these set paths to have already been transformed
     // to use the "raw" column names,
     // according to the mappings defined in obsSets and sampleSets loader options.
     // The values in the comparison_metadata have the "raw" column names.
-    const rawObsSetSelection = obsSetSelection;
-    const rawSampleSetSelection = sampleSetSelection;
 
     if (!sampleSetSelection || sampleSetSelection?.length !== 2) {
       if (getDebugMode()) {
@@ -147,11 +141,11 @@ export default class ObsSetStatsAnndataLoader<DataSourceType extends AnnDataSour
     // to indicate that the analysis was performed using this obsSet grouping.
     // Here, we obtain the unique obsSet groupings from the obsSetSelection paths.
     const rawObsSetGroups = Array.from(
-      new Set(rawObsSetSelection.map(setPath => setPath?.[0])),
+      new Set(obsSetSelection.map(setPath => setPath?.[0])),
     );
 
     // Match metadata against to get paths to dataframe(s) of interest.
-    const matchingComparisons = [];
+    const matchingComparisons: ComparisonResult[] = [];
     Object.values(metadata.comparisons).forEach((comparisonGroupObject) => {
       const { results } = comparisonGroupObject;
       results.forEach((resultObject) => {
@@ -168,7 +162,7 @@ export default class ObsSetStatsAnndataLoader<DataSourceType extends AnnDataSour
             if (isEqual([rawObsSetGroups], coordination_values.obsSetSelection)) {
               // The obsSetSelection matches.
               // Now check whether the sampleSetSelection matches.
-              if (isEqualPathPair(rawSampleSetSelection, coordination_values.sampleSetFilter)) {
+              if (isEqualPathPair(sampleSetSelection, coordination_values.sampleSetFilter)) {
                 matchingComparisons.push(resultObject);
               }
             }
@@ -190,7 +184,7 @@ export default class ObsSetStatsAnndataLoader<DataSourceType extends AnnDataSour
   }
 
   // eslint-disable-next-line class-methods-use-this
-  load() {
+  load(): Promise<never> {
     return Promise.reject(new Error('The load() method is not implemented for ObsSetStatsAnndataLoader.'));
   }
 }

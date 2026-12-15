@@ -6,3 +6,4 @@ export { default as ClustersJsonAsObsFeatureMatrixLoader } from './ClustersJsonA
 export { default as GenesJsonAsObsFeatureMatrixLoader } from './GenesJsonAsObsFeatureMatrix.js';
 export { default as MoleculesJsonAsObsLabelsLoader } from './MoleculesJsonAsObsLabels.js';
 export { default as MoleculesJsonAsObsLocationsLoader } from './MoleculesJsonAsObsLocations.js';
+export { default as NeighborhoodsJsonLoader } from './NeighborhoodsJson.js';

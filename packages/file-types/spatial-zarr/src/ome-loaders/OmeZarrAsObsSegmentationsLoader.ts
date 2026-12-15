@@ -1,22 +1,30 @@
 import { CoordinationLevel as CL } from '@vitessce/config';
-import { LoaderResult } from '@vitessce/abstract';
+import { AbstractTwoStepLoader, LoaderResult } from '@vitessce/abstract';
 import { GLSL_COLORMAP_DEFAULT } from '@vitessce/gl';
-import OmeZarrLoader from './OmeZarrLoader.js';
+import type { ZarrDataSource } from '@vitessce/zarr';
+import type { z, obsSegmentationsOmeZarrSchema } from '@vitessce/schemas';
+import type { ObsSegmentationsBitmask } from '@vitessce/types';
+import { loadOmeZarrImage } from './OmeZarrLoader.js';
+import type { OmeZarrImageData } from './OmeZarrLoader.js';
 
-export default class OmeZarrAsObsSegmentationsLoader extends OmeZarrLoader {
-  coordinationValues: any;
+export type OmeZarrSegmentationsData = ObsSegmentationsBitmask & {
+  obsSegmentations: OmeZarrImageData['image'];
+};
 
-  options: {};
+export default class OmeZarrAsObsSegmentationsLoader extends AbstractTwoStepLoader<ZarrDataSource> {
+  declare options: z.infer<typeof obsSegmentationsOmeZarrSchema> | undefined;
 
-  async load() {
-    const { obsTypesFromChannelNames } = this.options || {};
-    const result = await super.load();
+  async load(): Promise<LoaderResult<OmeZarrSegmentationsData>> {
+    const obsTypesFromChannelNames = this.options?.obsTypesFromChannelNames;
+    const result = await loadOmeZarrImage(
+      this.dataSource.storeRoot, this.options, this.coordinationValues, this.url,
+    );
 
     const imageWrapper = result.data.image.instance;
     const channelObjects = imageWrapper.getChannelObjects();
     const channelCoordination = channelObjects.slice(0, 5).map((channelObj, i) => ({
       spatialTargetC: i,
-      spatialChannelColor: (channelObj.defaultColor || channelObj.autoDefaultColor).slice(0, 3),
+      spatialChannelColor: (channelObj.defaultColor || channelObj.autoDefaultColor)?.slice(0, 3),
       spatialChannelVisible: true,
       spatialChannelOpacity: 1.0,
       spatialChannelWindow: channelObj.defaultWindow || null,
@@ -46,7 +54,7 @@ export default class OmeZarrAsObsSegmentationsLoader extends OmeZarrLoader {
 
     return new LoaderResult(
       {
-        obsSegmentationsType: 'bitmask',
+        obsSegmentationsType: 'bitmask' as const,
         obsSegmentations: result.data.image,
       },
       result.url,

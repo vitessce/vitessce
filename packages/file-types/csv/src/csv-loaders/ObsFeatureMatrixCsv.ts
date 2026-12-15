@@ -1,12 +1,17 @@
 import { allocateDenseMatrix } from '@vitessce/abstract';
+import type { DSVRowArray } from 'd3-dsv';
 import CsvLoader from './CsvLoader.js';
 
-export default class ObsFeatureMatrixCsvLoader extends CsvLoader {
-  url: any;
+type ObsFeatureMatrixCsvData = {
+  obsIndex: string[];
+  featureIndex: string[];
+  obsFeatureMatrix: { data: Float32Array };
+};
 
-  cachedResult: any;
-
-  loadFromCache(data) {
+export default class ObsFeatureMatrixCsvLoader extends CsvLoader<
+  unknown, ObsFeatureMatrixCsvData
+> {
+  loadFromCache(data: DSVRowArray): ObsFeatureMatrixCsvData {
     if (this.cachedResult) {
       return this.cachedResult;
     }
@@ -21,7 +26,7 @@ export default class ObsFeatureMatrixCsvLoader extends CsvLoader {
     });
     data.forEach((row, obsI) => {
       const floatRow = featureIndex.map(
-        featureId => parseFloat(row[featureId]),
+        featureId => parseFloat(row[featureId] ?? ''),
       );
       out.set(
         floatRow,

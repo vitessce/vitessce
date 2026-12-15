@@ -1,19 +1,24 @@
 import { extent } from 'd3-array';
 import { range } from 'lodash-es';
 import { LoaderResult } from '@vitessce/abstract';
+import type { z } from '@vitessce/schemas';
 import { clustersSchema } from './schemas/clusters.js';
 import JsonLoader from '../json-loaders/JsonLoader.js';
 
-export default class ClustersJsonAsObsFeatureMatrixLoader extends JsonLoader {
-  cachedResult: any;
+export type JsonObsFeatureMatrixData = {
+  obsIndex: string[];
+  featureIndex: string[];
+  obsFeatureMatrix: { data: Uint8Array };
+};
 
-  constructor(dataSource, params) {
-    super(dataSource, params);
+export default class ClustersJsonAsObsFeatureMatrixLoader extends JsonLoader<
+  typeof clustersSchema
+> {
+  schema = clustersSchema;
 
-    this.schema = clustersSchema;
-  }
+  cachedResult: JsonObsFeatureMatrixData | undefined;
 
-  loadFromCache(data) {
+  loadFromCache(data: z.input<typeof clustersSchema>): JsonObsFeatureMatrixData {
     if (this.cachedResult) {
       return this.cachedResult;
     }
@@ -26,8 +31,8 @@ export default class ClustersJsonAsObsFeatureMatrixLoader extends JsonLoader {
     // Normalize values by converting to one-byte integers.
     // Normalize for each gene (column) independently.
     const normalizedMatrix = matrix.map((col) => {
-      const [min, max] = extent(col);
-      const normalize = d => Math.floor(((d - min) / (max - min)) * 255);
+      const [min = 0, max = 0] = extent(col);
+      const normalize = (d: number) => Math.floor(((d - min) / (max - min)) * 255);
       return col.map(normalize);
     });
     // Transpose the normalized matrix.
@@ -42,9 +47,8 @@ export default class ClustersJsonAsObsFeatureMatrixLoader extends JsonLoader {
     return this.cachedResult;
   }
 
-  async load() {
-    const payload = await super.load();
-    const { data, url } = payload;
+  async load(): Promise<LoaderResult<JsonObsFeatureMatrixData>> {
+    const { data, url } = await this.getSourceData();
     const result = this.loadFromCache(data);
     return new LoaderResult(
       result,

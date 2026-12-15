@@ -1,9 +1,11 @@
+import type { DataSourceParams } from '@vitessce/types';
+
 export default class GlbSource {
-  requestInit: any;
+  requestInit: RequestInit | undefined;
 
-  url: any;
+  url: string | undefined;
 
-  constructor({ url, requestInit }) {
+  constructor({ url, requestInit }: DataSourceParams) {
     this.url = url;
     this.requestInit = requestInit;
   }

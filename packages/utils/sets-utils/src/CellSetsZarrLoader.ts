@@ -111,6 +111,19 @@ function isMultiLevel(cellSetIds: SetColumns): cellSetIds is SetValue[][] {
 }
 
 /**
+ * Parse a set membership score, such as a CSV cell or a column value loaded as a string.
+ * @param value The score text.
+ * @returns The score, or null for a missing, empty or non-numeric value.
+ */
+export function parseScore(value: string | null | undefined): number | null {
+  if (value === undefined || value === null || value.trim() === '') {
+    return null;
+  }
+  const score = Number(value);
+  return Number.isNaN(score) ? null : score;
+}
+
+/**
  * Build a cell sets tree from decoded set values.
  * @param data Per hierarchy: the observation IDs, the set
  * columns, and the optional confidence scores.

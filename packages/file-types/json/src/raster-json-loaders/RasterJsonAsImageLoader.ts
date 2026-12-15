@@ -2,15 +2,20 @@ import { LoaderResult } from '@vitessce/abstract';
 import { log } from '@vitessce/globals';
 
 import RasterLoader from './RasterJsonLoader.js';
+import type { AutoImages } from './RasterJsonLoader.js';
+
+type RasterJsonImageData = {
+  image: { loaders: AutoImages[1]; meta: AutoImages[2] } | null;
+};
 
 export default class RasterJsonAsImageLoader extends RasterLoader {
-  async load() {
-    const loaderResult = await super.load();
-    const { data = {}, url: urls, coordinationValues } = loaderResult;
-    const { loaders: allLoaders = [], meta: allMeta = [] } = data;
+  async load(): Promise<LoaderResult<RasterJsonImageData>> {
+    const {
+      autoImageLayers, loaders: allLoaders, meta: allMeta, urls,
+    } = await this.loadRaster();
 
-    const loaders = [];
-    const meta = [];
+    const loaders: AutoImages[1] = [];
+    const meta: AutoImages[2] = [];
 
     // Only include non-bitmask items.
     allMeta.forEach((layer, i) => {
@@ -20,7 +25,7 @@ export default class RasterJsonAsImageLoader extends RasterLoader {
       }
     });
 
-    if (!coordinationValues?.spatialImageLayer) {
+    if (!autoImageLayers) {
       log.warn('Could not initialize coordinationValues.spatialImageLayer in RasterJsonAsImageLoader. This may be an indicator that the image could not be loaded.');
     }
 
@@ -31,7 +36,7 @@ export default class RasterJsonAsImageLoader extends RasterLoader {
       urls,
       {
         // Filter coordinationValues, keeping only non-bitmask layers.
-        spatialImageLayer: coordinationValues?.spatialImageLayer?.filter(l => l.type !== 'bitmask')
+        spatialImageLayer: autoImageLayers.filter(l => l.type !== 'bitmask')
           // Re-index since we removed the bitmask layers,
           // so the indices may have gaps.
           .map(layer => ({

@@ -2,7 +2,7 @@
 import { get as zarrGet, slice as zarrSlice } from 'zarrita';
 import { log } from '@vitessce/globals';
 import type { DataSourceParams } from '@vitessce/types';
-import type { TypedArray as ZarrTypedArray, Chunk, ByteStringArray } from 'zarrita';
+import type { DataType, Chunk } from 'zarrita';
 import {
   dirname,
   getDataFramePath,
@@ -10,9 +10,25 @@ import {
   isNodeNotFoundError,
 } from './utils.js';
 import ZarrDataSource from './ZarrDataSource.js';
-import { maybeDowncastInt64 } from './anndata-loaders/utils.js';
+import {
+  maybeDowncastInt64, toNumericArray, takeStridedColumn, bigInt64ToNumberArray,
+} from './anndata-loaders/utils.js';
 
-function prependSlash(path) {
+/** Paths to dataframe columns; an array of paths loads one column per level. */
+export type ColumnPaths = (string | string[] | null | undefined)[];
+
+/**
+ * Whether a zarr dtype holds Python objects (for AnnData, strings).
+ * @param dtype The dtype.
+ */
+function isObjectDtype(dtype: string): boolean {
+  return dtype === 'v2:object' || dtype === '|O';
+}
+
+/** A categorical column as positional codes plus category names. */
+export type ColumnCodes = { codes: ArrayLike<number>; categories: string[] };
+
+function prependSlash(path: string): string {
   if (typeof path === 'string' && path.length >= 1) {
     if (path.charAt(0) === '/') {
       // No prepending needed.
@@ -28,20 +44,21 @@ function prependSlash(path) {
  * like loading cell names and ids. It inherits from AbstractLoader.
  */
 export default class AnnDataSource extends ZarrDataSource {
-  codesPromises: any;
+  codesPromises: Map<string, Promise<ColumnCodes | null>>;
 
-  varAliases: Map<any, any>;
+  varAliases: Map<string, Promise<string[]>>;
 
-  dataFrameIndices: Map<any, any>;
+  /** Dataframe indices, keyed by dataframe path. */
+  dataFrameIndices: Map<string, Promise<string[]>>;
 
-  promises: Map<any, any>;
+  promises: Map<string, Promise<string[]>>;
 
   constructor(params: DataSourceParams) {
     super(params);
     this.promises = new Map();
-    /** @type Dataframe indices, keyed by dataframe path. */
     this.dataFrameIndices = new Map();
     this.varAliases = new Map();
+    this.codesPromises = new Map();
   }
 
   /**
@@ -52,7 +69,7 @@ export default class AnnDataSource extends ZarrDataSource {
    * each column as an array of strings,
    * ordered the same as the paths.
    */
-  loadObsColumns(paths: string[]): Promise<(undefined | string[] | string[][])[]> {
+  loadObsColumns(paths: ColumnPaths): Promise<(undefined | string[] | string[][])[]> {
     return this._loadColumns(paths);
   }
 
@@ -64,7 +81,7 @@ export default class AnnDataSource extends ZarrDataSource {
    * each column as an array of strings,
    * ordered the same as the paths.
    */
-  loadVarColumns(paths: string[]): Promise<(undefined | string[] | string[][])[]> {
+  loadVarColumns(paths: ColumnPaths): Promise<(undefined | string[] | string[][])[]> {
     return this._loadColumns(paths);
   }
 
@@ -77,25 +94,27 @@ export default class AnnDataSource extends ZarrDataSource {
    * @returns A promise
    * for an array of ids with one per cell.
    */
-  _loadColumns(paths: string[] | string[][]): Promise<(undefined | string[] | string[][])[]> {
-    const promises = paths.map((path) => {
-      const getCol: (a: string) => Promise<string[]> = (col): Promise<string[]> => {
-        if (!this.promises.has(col)) {
-          const obsPromise = this._loadColumn(col).catch((err) => {
-            // clear from cache if promise rejects
-            this.promises.delete(col);
-            // propagate error
-            throw err;
-          });
-          this.promises.set(col, obsPromise);
-        }
-        return /** @type */ (this.promises.get(col));
-      };
+  _loadColumns(paths: ColumnPaths): Promise<(undefined | string[] | string[][])[]> {
+    const getCol = (col: string): Promise<string[]> => {
+      const cached = this.promises.get(col);
+      if (cached) {
+        return cached;
+      }
+      const obsPromise = this._loadColumn(col).catch((err) => {
+        // clear from cache if promise rejects
+        this.promises.delete(col);
+        // propagate error
+        throw err;
+      });
+      this.promises.set(col, obsPromise);
+      return obsPromise;
+    };
+    const promises = paths.map((path): Promise<undefined | string[] | string[][]> => {
       if (!path) {
         return Promise.resolve(undefined);
       }
       if (Array.isArray(path)) {
-        return Promise.resolve(Promise.all(path.map(getCol)));
+        return Promise.all(path.map(getCol));
       }
       return getCol(path);
     });
@@ -121,23 +140,21 @@ export default class AnnDataSource extends ZarrDataSource {
       // AnnData 0.7-style: the column holds codes, and a sibling array
       // (named by the `categories` attribute) holds the category strings.
       const { dtype } = await this.openArray(`${prefix}/${categories}`);
-      if (dtype === 'v2:object' || dtype === '|O') {
-        categoriesValues = await this.getFlatArrDecompressed(
-          `${prefix}/${categories}`,
-        );
+      if (isObjectDtype(dtype)) {
+        categoriesValues = await this.getFlatStringArr(`${prefix}/${categories}`);
       }
     } else if (encodingType === 'categorical') {
       // AnnData 0.8+ style: the column is a group with codes/ and categories/.
       const categoriesZattrs = await this.getJson(`${path}/categories/.zattrs`);
       const categoriesEncodingType = categoriesZattrs?.['encoding-type'];
       if (categoriesEncodingType === 'nullable-string-array') {
-        categoriesValues = await this.getFlatArrDecompressed(`${path}/categories/values`);
+        categoriesValues = await this.getFlatStringArr(`${path}/categories/values`);
       } else if (categoriesEncodingType === 'string-array') {
-        categoriesValues = await this.getFlatArrDecompressed(`${path}/categories`);
+        categoriesValues = await this.getFlatStringArr(`${path}/categories`);
       } else {
         const { dtype } = await this.openArray(`${path}/categories`);
-        if (dtype === 'v2:object' || dtype === '|O') {
-          categoriesValues = await this.getFlatArrDecompressed(`${path}/categories`);
+        if (isObjectDtype(dtype)) {
+          categoriesValues = await this.getFlatStringArr(`${path}/categories`);
         }
       }
       codesPath = `${path}/codes`;
@@ -147,26 +164,26 @@ export default class AnnDataSource extends ZarrDataSource {
       return { kind: 'stringArray', valuesPath: path };
     } else {
       const { dtype } = await this.openArray(path);
-      if (dtype === 'v2:object' || dtype === '|O') {
+      if (isObjectDtype(dtype)) {
         return { kind: 'stringArray', valuesPath: path };
       }
     }
     return { kind: 'codes', codesPath: codesPath || path, categoriesValues };
   }
 
-  async _loadColumn(pathOrig: string) {
+  async _loadColumn(pathOrig: string): Promise<string[]> {
     const spec = await this._getColumnSpec(pathOrig);
     if (spec.kind === 'stringArray') {
-      return this.getFlatArrDecompressed(spec.valuesPath);
+      return this.getFlatStringArr(spec.valuesPath);
     }
     const { codesPath, categoriesValues } = spec;
     const arr = await this.openArray(codesPath);
-    const values = await zarrGet(arr, [null]);
-    const { data } = values;
-    const mappedValues = Array.from(data).map(
-      i => (!categoriesValues ? String(i) : categoriesValues[/** @type */ (i)]),
+    const { data } = await zarrGet(arr, [null]);
+    const values: Iterable<unknown> = data;
+    return Array.from(
+      values,
+      i => (!categoriesValues ? String(i) : categoriesValues[Number(i)]),
     );
-    return mappedValues;
   }
 
   /**
@@ -178,31 +195,32 @@ export default class AnnDataSource extends ZarrDataSource {
    * @returns Null when the column is not categorical (callers should fall back
    * to the string-based path).
    */
-  loadObsColumnCodes(path: string): Promise<{
-    codes: ZarrTypedArray<unknown>; categories: string[];
-  } | null> {
-    if (!this.codesPromises) {
-      this.codesPromises = new Map();
+  loadObsColumnCodes(path: string): Promise<ColumnCodes | null> {
+    const cached = this.codesPromises.get(path);
+    if (cached) {
+      return cached;
     }
-    if (!this.codesPromises.has(path)) {
-      const promise = (async () => {
-        const spec = await this._getColumnSpec(path);
-        if (spec.kind !== 'codes' || !spec.categoriesValues) {
-          return null;
-        }
-        const arr = await this.openArray(spec.codesPath);
-        const { data } = await zarrGet(arr, [null]);
-        // Codes index into a small category list, so int64 codes (BigInt64Array)
-        // are safely downcast for plain numeric indexing.
-        return { codes: maybeDowncastInt64(data), categories: spec.categoriesValues };
-      })().catch((err) => {
-        // Clear from cache if the promise rejects, then propagate.
-        this.codesPromises.delete(path);
-        throw err;
-      });
-      this.codesPromises.set(path, promise);
-    }
-    return this.codesPromises.get(path);
+    const promise = (async () => {
+      const spec = await this._getColumnSpec(path);
+      if (spec.kind !== 'codes' || !spec.categoriesValues) {
+        return null;
+      }
+      const arr = await this.openArray(spec.codesPath);
+      const { data } = await zarrGet(arr, [null]);
+      // Codes index into a small category list, so int64 codes (BigInt64Array)
+      // are safely downcast for plain numeric indexing.
+      // Unsigned 64-bit codes are converted to numbers.
+      return {
+        codes: bigInt64ToNumberArray(maybeDowncastInt64(toNumericArray(data, spec.codesPath))),
+        categories: spec.categoriesValues,
+      };
+    })().catch((err) => {
+      // Clear from cache if the promise rejects, then propagate.
+      this.codesPromises.delete(path);
+      throw err;
+    });
+    this.codesPromises.set(path, promise);
+    return promise;
   }
 
   /**
@@ -210,7 +228,7 @@ export default class AnnDataSource extends ZarrDataSource {
    * @param path A string like obsm.X_pca.
    * @returns A promise for a zarr array containing the data.
    */
-  async loadNumeric(path: string): Promise<Chunk<unknown>> {
+  async loadNumeric(path: string): Promise<Chunk<DataType>> {
     return this.openArray(path)
       .then(arr => zarrGet(arr));
   }
@@ -221,8 +239,8 @@ export default class AnnDataSource extends ZarrDataSource {
    * @param dims The column indices to load.
    * @returns A promise for a zarr array containing the data.
    */
-  async loadNumericForDims(path: string, dims: [number, number]): Promise<{
-    data: [ZarrTypedArray<unknown>, ZarrTypedArray<unknown>];
+  async loadNumericForDims(path: string, dims: number[]): Promise<{
+    data: ArrayLike<number>[];
     shape: [number, number];
   }> {
     const loadedArr = await this.openArray(path);
@@ -246,16 +264,13 @@ export default class AnnDataSource extends ZarrDataSource {
         loadedArr, [null, zarrSlice(minDim, maxDim + 1)],
       );
       const numRows = shape[0];
-      const cols = dims.map((dim) => {
-        const colIndex = dim - minDim;
-        const col = new /** @type */ (data.constructor)(numRows);
-        for (let i = 0; i < numRows; i += 1) {
-          col[i] = data[i * stride[0] + colIndex * stride[1]];
-        }
-        return col;
-      });
+      const numericData = toNumericArray(data, path);
+      // int64 values become plain numbers, which the views can render.
+      const cols = dims.map(dim => bigInt64ToNumberArray(takeStridedColumn(
+        numericData, numRows, (dim - minDim) * stride[1], stride[0],
+      )));
       return {
-        data: /** @type */ (cols),
+        data: cols,
         shape: [dims.length, numRows],
       };
     }
@@ -265,9 +280,7 @@ export default class AnnDataSource extends ZarrDataSource {
     return Promise.all(
       dims.map(dim => zarrGet(loadedArr, [null, dim])),
     ).then(cols => ({
-      data: /** @type */ (
-        cols.map(col => col.data)
-      ),
+      data: cols.map(col => bigInt64ToNumberArray(toNumericArray(col.data, path))),
       shape: [dims.length, cols[0].shape[0]],
     }));
   }
@@ -278,17 +291,26 @@ export default class AnnDataSource extends ZarrDataSource {
    * @param path A path to a flat array location, like obs/_index
    * @returns The data from the zarr array.
    */
-  async getFlatArrDecompressed(path: string): Promise<string[]> {
+  async getFlatArrDecompressed(path: string): Promise<unknown[]> {
     const arr = await this.openArray(path);
     if (arr.shape[0] === 0) {
       return [];
     }
     // Zarrita supports decoding vlen-utf8-encoded string arrays.
-    const data = await zarrGet(arr);
-    if (data.data?.[Symbol.iterator]) {
-      return /** @type */ (Array.from(data.data));
-    }
-    return /** @type */ (data.data);
+    const { data } = await zarrGet(arr);
+    const values: Iterable<unknown> = data;
+    return Array.from(values);
+  }
+
+  /**
+   * Load a flat string-valued array, like a string column or categories.
+   * @param path A path to a flat array location, like obs/_index
+   * @returns The strings.
+   */
+  async getFlatStringArr(path: string): Promise<string[]> {
+    // Missing values (null) pass through as they are, since consumers such as
+    // the sets utilities treat null as a missing value.
+    return this.getFlatArrDecompressed(path) as Promise<string[]>;
   }
 
   /**
@@ -332,7 +354,7 @@ export default class AnnDataSource extends ZarrDataSource {
         });
       this.dataFrameIndices.set(key, promise);
     }
-    return /** @type */ (this.dataFrameIndices.get(key));
+    return this.dataFrameIndices.get(key) ?? Promise.reject(new Error(`No index promise for ${key}`));
   }
 
   /**
@@ -403,21 +425,23 @@ export default class AnnDataSource extends ZarrDataSource {
    */
   loadVarAlias(varPath: string, matrixPath: string | undefined = undefined): Promise<string[]> {
     const key = `${varPath}::${matrixPath}`;
-    if (!this.varAliases.has(key)) {
-      const promise = Promise.all([
-        this.loadVarColumns([varPath]),
-        this.loadVarIndex(matrixPath ?? varPath),
-      ]).then(([[varAliasData], index]) => (
-        /** @type */ (varAliasData).map(
-          (val, ind): string => (val ? val.concat(` (${index[ind]})`) : index[ind]),
-        )
-      )).catch((err) => {
-        this.varAliases.delete(key);
-        throw err;
-      });
-      this.varAliases.set(key, promise);
+    const cached = this.varAliases.get(key);
+    if (cached) {
+      return cached;
     }
-    return /** @type */ (this.varAliases.get(key));
+    const promise = Promise.all([
+      this.loadVarColumns([varPath]),
+      this.loadVarIndex(matrixPath ?? varPath),
+    ]).then(([[varAliasData = []], index]) => (
+      varAliasData.map((val, ind) => (
+        typeof val === 'string' && val ? `${val} (${index[ind]})` : index[ind]
+      ))
+    )).catch((err) => {
+      this.varAliases.delete(key);
+      throw err;
+    });
+    this.varAliases.set(key, promise);
+    return promise;
   }
 
   async _loadAttrs(path: string): Promise<Record<string, unknown>> {
@@ -435,8 +459,9 @@ export default class AnnDataSource extends ZarrDataSource {
       if (encodingType === 'string' && encodingVersion === '0.2.0') {
         const arr = await this.openArray(path);
         // TODO: Use zarrGet once it supports zero-dimensional array access.
-        const { data } = /** @type */ (await arr.getChunk([]));
-        return data.get(0);
+        const { data } = await arr.getChunk([]);
+        const [value]: Iterable<unknown> = data;
+        return String(value);
       }
       throw new Error(`Unsupported encoding type ${encodingType} and version ${encodingVersion} in AnnDataSource._loadString`);
     }
@@ -449,7 +474,7 @@ export default class AnnDataSource extends ZarrDataSource {
       const { 'encoding-type': encodingType, 'encoding-version': encodingVersion } = zattrs;
 
       if (encodingType === 'string-array' && encodingVersion === '0.2.0') {
-        return this.getFlatArrDecompressed(path);
+        return this.getFlatStringArr(path);
       }
       throw new Error(`Unsupported encoding type ${encodingType} and version ${encodingVersion} in AnnDataSource._loadStringArray`);
     }

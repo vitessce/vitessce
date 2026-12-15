@@ -148,10 +148,11 @@ export const requestInit = z.object({
   method: z.string().optional(),
   headers: z.record(z.string(), z.any()).optional(),
   body: z.string().optional(),
-  mode: z.string().optional(),
-  credentials: z.string().optional(),
-  cache: z.string().optional(),
-  redirect: z.string().optional(),
+  // The enums match the values that fetch accepts.
+  mode: z.enum(['cors', 'navigate', 'no-cors', 'same-origin']).optional(),
+  credentials: z.enum(['include', 'omit', 'same-origin']).optional(),
+  cache: z.enum(['default', 'force-cache', 'no-cache', 'no-store', 'only-if-cached', 'reload']).optional(),
+  redirect: z.enum(['error', 'follow', 'manual']).optional(),
   referrer: z.string().optional(),
   integrity: z.string().optional(),
 });

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { MISSING_VALUE_PLACEHOLDER } from '@vitessce/utils';
-import { dataToCellSetsTree, codesToCellSetsTree } from './CellSetsZarrLoader.js';
+import { dataToCellSetsTree, codesToCellSetsTree, parseScore } from './CellSetsZarrLoader.js';
 
 describe('loaders/CellSetsZarrLoader', () => {
   it('dataToCellSetsTree constructs a hierarchy from an array of columns', async () => {
@@ -248,5 +248,18 @@ describe('loaders/codesToCellSetsTree', () => {
     ], options);
     const actual = codesToCellSetsTree({ obsIndex, columns: [colA, colB] }, options);
     expect(actual).toEqual(expected);
+  });
+});
+
+describe('parseScore', () => {
+  it('returns numbers, and null for missing, empty or non-numeric values', () => {
+    expect(parseScore('0.25')).toEqual(0.25);
+    expect(parseScore('0')).toEqual(0);
+    expect(parseScore('')).toEqual(null);
+    expect(parseScore(' ')).toEqual(null);
+    expect(parseScore('abc')).toEqual(null);
+    expect(parseScore('NaN')).toEqual(null);
+    expect(parseScore(undefined)).toEqual(null);
+    expect(parseScore(null)).toEqual(null);
   });
 });

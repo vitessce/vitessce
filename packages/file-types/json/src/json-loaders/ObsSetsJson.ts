@@ -6,27 +6,18 @@ import {
 } from '@vitessce/sets-utils';
 import { LoaderResult } from '@vitessce/abstract';
 import { obsSetsSchema } from '@vitessce/schemas';
-import type { SetsTree, ObsSetsMembership } from '@vitessce/types';
+import type { ObsSetsData, SetColor } from '@vitessce/types';
 import JsonLoader from './JsonLoader.js';
 
-// Lets declaration emit name these types, which the sets-utils functions return.
+export default class ObsSetsJsonLoader extends JsonLoader<typeof obsSetsSchema> {
+  schema = obsSetsSchema;
 
-export default class ObsSetsJsonLoader extends JsonLoader {
-  fileType: any;
-
-  constructor(dataSource, params) {
-    super(dataSource, params);
-
-    this.schema = obsSetsSchema;
-  }
-
-  async load() {
-    const payload = await super.load();
-    const { data: rawData, url } = payload;
+  async load(): Promise<LoaderResult<ObsSetsData>> {
+    const { data: rawData, url } = await this.getSourceData();
     const datatype = this.fileType.endsWith('cell-sets.json') ? 'cell' : 'obs';
     const [upgradedData] = tryUpgradeTreeToLatestSchema(rawData, datatype);
-    let obsIndex = [];
-    const coordinationValues = {
+    let obsIndex: string[] = [];
+    const coordinationValues: { obsSetSelection: string[][]; obsSetColor: SetColor[] } = {
       obsSetSelection: [],
       obsSetColor: [],
     };
@@ -50,10 +41,10 @@ export default class ObsSetsJsonLoader extends JsonLoader {
       // lookup fall back to the main-thread map rather than answer incorrectly.
       obsSetsMembership = lazyTreeToMembershipMap(upgradedData, obsIndex);
     }
-    return Promise.resolve(new LoaderResult({
+    return new LoaderResult({
       obsIndex,
       obsSets: upgradedData,
       obsSetsMembership,
-    }, url, coordinationValues));
+    }, url, coordinationValues);
   }
 }

@@ -1,25 +1,66 @@
-// @ts-ignore
 /* eslint-disable no-underscore-dangle */
 /* eslint-disable camelcase */
 /* eslint-disable max-len */
-/* eslint-disable no-shadow */
 /* eslint-disable no-lonely-if */
-/* eslint-disable import/no-unresolved */
 import { tableFromIPC } from 'apache-arrow';
+import type { Table } from 'apache-arrow';
 import { range } from 'lodash-es';
 import { log } from '@vitessce/globals';
 import type { QueryClient } from '@tanstack/react-query';
+import type { AsyncReadable, RangeQuery } from 'zarrita';
 import { sdataMortonQueryRectAux } from './spatialdata-points-zorder.js';
+import type { PointsBoundingBox } from './spatialdata-points-zorder.js';
 
+/** The query client and store that parquet queries read through. */
+export type ParquetContext = { queryClient: QueryClient; store: AsyncReadable };
+
+/** A table returned by parquet-wasm, which can be converted to Arrow. */
+type WasmTable = { intoIPCStream(): Uint8Array };
+
+type ParquetRowGroupMetadata = {
+  numRows(): number;
+  fileOffset(): number;
+  compressedSize(): number;
+};
+
+type ParquetMetadata = {
+  fileMetadata(): { numRows(): number };
+  numRowGroups(): number;
+  rowGroup(index: number): ParquetRowGroupMetadata;
+};
+
+/** The functions used from the Vitessce fork of parquet-wasm. */
+export type ParquetModule = {
+  readParquet: (bytes: Uint8Array, options?: { columns?: string[] }) => WasmTable;
+  readSchema: (bytes: Uint8Array) => WasmTable;
+  readMetadata: (bytes: Uint8Array) => ParquetMetadata;
+  readParquetRowGroup: (
+    schemaBytes: Uint8Array, rowGroupBytes: Uint8Array, rowGroupIndex: number,
+  ) => WasmTable;
+};
+
+/** A tile, in the coordinates of the points. */
+export type TileBbox = { left: number; top: number; right: number; bottom: number };
+
+/** A value of the morton code column. */
+type MortonCode = number | bigint;
+
+type ColumnExtent = { min: MortonCode | null; max: MortonCode | null };
+
+function isColumnExtent(value: unknown): value is ColumnExtent {
+  return typeof value === 'object' && value !== null && 'min' in value && 'max' in value;
+}
+
+const PARQUET_WASM_URL = 'https://cdn.vitessce.io/parquet-wasm@2c23652/esm/parquet_wasm.js';
 
 // Corresponds to value in vitessce-python.
 export const MORTON_CODE_EXTREME_VALUE_INDICATOR = 0;
 
-export async function getParquetModule() {
+export async function getParquetModule(): Promise<ParquetModule> {
   // Reference: https://observablehq.com/@kylebarron/geoparquet-on-the-web
   // TODO: host somewhere we control, like cdn.vitessce.io?
-  // @ts-ignore
-  const module = await import(/* webpackIgnore: true */ 'https://cdn.vitessce.io/parquet-wasm@2c23652/esm/parquet_wasm.js');
+  // The URL is a variable, so TypeScript does not try to resolve the module.
+  const module = await import(/* webpackIgnore: true */ PARQUET_WASM_URL);
   await module.default();
   // We cannot use regulary dynamic import here because it breaks NextJS builds
   // due to pointing to a remote URL.
@@ -47,40 +88,31 @@ export async function getParquetModule() {
 }
 
 // Wrap getParquetModule in a react-query function.
-async function _getParquetModule({ queryClient }) {
+async function _getParquetModule({ queryClient }: { queryClient: QueryClient }): Promise<ParquetModule> {
   return queryClient.fetchQuery({
     queryKey: ['parquetModule'],
     staleTime: Infinity,
     queryFn: getParquetModule,
-    meta: { queryClient },
   });
 }
 
 // Utility functions for loading particular row groups, rows, row group extent, and binary searching.
-async function _loadParquetBytes({ queryClient, store }, parquetPath, rangeQuery = undefined, partIndex = undefined) {
+async function _loadParquetBytes(
+  { queryClient, store }: ParquetContext,
+  parquetPath: string,
+  rangeQuery: RangeQuery | undefined = undefined,
+  partIndex: number | undefined = undefined,
+): Promise<Uint8Array | undefined> {
   return queryClient.fetchQuery({
     queryKey: ['SpatialDataTableSource', '_loadParquetBytes', parquetPath, rangeQuery, partIndex],
     staleTime: Infinity,
-    queryFn: async (ctx) => {
-      const store = ctx.meta?.store;
-      const rangeQuery = ctx.queryKey[3];
-      const { offset, length, suffixLength } = rangeQuery || {};
+    queryFn: async () => {
+      const { getRange } = store;
+      const getter = (rangeQuery !== undefined && getRange)
+        ? (path: `/${string}`) => getRange.call(store, path, rangeQuery)
+        : (path: `/${string}`) => store.get(path);
 
-      let getter = path => store.get(path);
-      if (rangeQuery !== undefined && store.getRange) {
-        if (suffixLength !== undefined) {
-          getter = path => store.getRange(path, {
-            suffixLength,
-          });
-        } else {
-          getter = path => store.getRange(path, {
-            offset,
-            length,
-          });
-        }
-      }
-
-      let parquetBytes;
+      let parquetBytes: Uint8Array | undefined;
       if (partIndex === undefined) {
         // Part index is necessarily undefined for single-file queries.
         parquetBytes = await getter(`/${parquetPath}`);
@@ -92,16 +124,16 @@ async function _loadParquetBytes({ queryClient, store }, parquetPath, rangeQuery
       }
       return parquetBytes;
     },
-    meta: { store },
   });
 }
 
-async function _loadParquetSchemaBytes({ queryClient, store }, parquetPath, partIndex = undefined) {
+async function _loadParquetSchemaBytes(
+  { queryClient, store }: ParquetContext, parquetPath: string, partIndex: number | undefined = undefined,
+): Promise<Uint8Array> {
   return queryClient.fetchQuery({
     queryKey: ['SpatialDataTableSource', '_loadParquetSchemaBytes', parquetPath, partIndex],
     staleTime: Infinity,
-    queryFn: async (ctx) => {
-      const store = ctx.meta?.store;
+    queryFn: async () => {
       // Assume the store has already been extended (withGetRange)
       // via applyStoreExtensions.
       // Step 1: Fetch last 8 bytes to get footer length and magic number
@@ -110,13 +142,13 @@ async function _loadParquetSchemaBytes({ queryClient, store }, parquetPath, part
       let partZeroPath = parquetPath;
 
       // TODO: use _loadParquetBytes here and below instead?
-      let tailBytes = await store.getRange(`/${partZeroPath}`, {
+      let tailBytes = await store.getRange?.(`/${partZeroPath}`, {
         suffixLength: TAIL_LENGTH,
       });
       if (!tailBytes) {
         // Case 2: Rather than a single file, this may be a directory with multiple parts.
         partZeroPath = `${parquetPath}/part.${partIndex ?? 0}.parquet`;
-        tailBytes = await store.getRange(`/${partZeroPath}`, {
+        tailBytes = await store.getRange?.(`/${partZeroPath}`, {
           suffixLength: TAIL_LENGTH,
         });
       }
@@ -140,7 +172,7 @@ async function _loadParquetSchemaBytes({ queryClient, store }, parquetPath, part
       }
 
       // Step 3. Fetch the full footer bytes
-      const footerBytes = await store.getRange(`/${partZeroPath}`, {
+      const footerBytes = await store.getRange?.(`/${partZeroPath}`, {
         suffixLength: footerLength + TAIL_LENGTH,
       });
       if (!footerBytes || footerBytes.length !== footerLength + TAIL_LENGTH) {
@@ -149,21 +181,38 @@ async function _loadParquetSchemaBytes({ queryClient, store }, parquetPath, part
       // Step 4: Return the footer bytes
       return footerBytes;
     },
-    meta: { queryClient, store },
   });
 }
 
-export async function _loadParquetMetadataByPart({ queryClient, store }, parquetPath) {
+type ParquetPartInfo = {
+  schema: Table;
+  schemaBytes: Uint8Array;
+  metadata: ParquetMetadata;
+};
+
+export type ParquetMetadataByPart = {
+  totalNumRows: number;
+  totalNumRowGroups: number;
+  /** Array of count per part (length equal to numParts). */
+  numRowsByPart: number[];
+  numRowGroupsByPart: number[];
+  numRowsPerGroupByPart: number[];
+  schema: Table['schema'] | undefined;
+  parts: ParquetPartInfo[];
+};
+
+export async function _loadParquetMetadataByPart(
+  { queryClient, store }: ParquetContext, parquetPath: string,
+): Promise<ParquetMetadataByPart> {
   return queryClient.fetchQuery({
     queryKey: ['SpatialDataTableSource', '_loadParquetMetadataByPart', parquetPath],
     staleTime: Infinity,
-    queryFn: async (ctx) => {
-      const queryClient = /** @type */ (ctx.meta?.queryClient);
+    queryFn: async () => {
       const { readSchema, readMetadata } = await _getParquetModule({ queryClient });
 
       let partIndex = 0;
-      let numParts;
-      const allMetadata = [];
+      let numParts: number | undefined;
+      const allMetadata: ParquetPartInfo[] = [];
       do {
         try {
           // TODO: support multiple tries upon failure?
@@ -171,7 +220,7 @@ export async function _loadParquetMetadataByPart({ queryClient, store }, parquet
           const schemaBytes = await _loadParquetSchemaBytes({ queryClient, store }, parquetPath, partIndex);
           if (schemaBytes) {
             const wasmSchema = readSchema(schemaBytes);
-            const arrowTableForSchema: import('apache-arrow').Table = tableFromIPC(wasmSchema.intoIPCStream());
+            const arrowTableForSchema = tableFromIPC(wasmSchema.intoIPCStream());
             const partMetadata = readMetadata(schemaBytes);
             const partInfo = {
               schema: arrowTableForSchema,
@@ -182,7 +231,7 @@ export async function _loadParquetMetadataByPart({ queryClient, store }, parquet
             partIndex += 1;
           }
         } catch (error) {
-          if (error.message.includes('Failed to load parquet footerLength')) {
+          if (error instanceof Error && error.message.includes('Failed to load parquet footerLength')) {
             // No more parts found.
             numParts = partIndex;
             log.info(`Found ${numParts} parts for parquet path ${parquetPath}; An above "Failed to load parquet footerLength" error is expected for the subsequent part.`);
@@ -218,17 +267,16 @@ export async function _loadParquetMetadataByPart({ queryClient, store }, parquet
       };
       return result;
     },
-    meta: { queryClient },
   });
 }
 
-export async function _loadParquetRowGroupByGroupIndex({ queryClient, store }, parquetPath, rowGroupIndex) {
+export async function _loadParquetRowGroupByGroupIndex(
+  { queryClient, store }: ParquetContext, parquetPath: string, rowGroupIndex: number,
+): Promise<Table> {
   return queryClient.fetchQuery({
     queryKey: ['SpatialDataTableSource', '_loadParquetRowGroupByGroupIndex', parquetPath, rowGroupIndex],
     staleTime: Infinity,
-    queryFn: async (ctx) => {
-      const queryClient = /** @type */ (ctx.meta?.queryClient);
-      const store = ctx.meta?.store;
+    queryFn: async () => {
       const { readParquetRowGroup } = await _getParquetModule({ queryClient });
 
       const allMetadata = await _loadParquetMetadataByPart({ queryClient, store }, parquetPath);
@@ -238,7 +286,7 @@ export async function _loadParquetRowGroupByGroupIndex({ queryClient, store }, p
 
       // Find the part index that contains this row group.
       // TODO: extract logic into utility functions for easier testing.
-      let partIndex;
+      let partIndex: number | undefined;
       let cumulativeRowGroups = 0;
       for (let i = 0; i < allMetadata.parts.length; i++) {
         const part = allMetadata.parts[i];
@@ -261,22 +309,23 @@ export async function _loadParquetRowGroupByGroupIndex({ queryClient, store }, p
       const rowGroupCompressedSize = rowGroupMetadata.compressedSize();
 
       const rowGroupBytes = await _loadParquetBytes({ queryClient, store }, parquetPath, { offset: rowGroupFileOffset, length: rowGroupCompressedSize }, partIndex);
+      if (!rowGroupBytes) {
+        throw new Error(`Failed to load row group ${rowGroupIndex} of parquet table at ${parquetPath}.`);
+      }
       const rowGroupIPC = readParquetRowGroup(schemaBytes, rowGroupBytes, rowGroupIndexRelativeToPart).intoIPCStream();
       const rowGroupTable = tableFromIPC(rowGroupIPC);
       return rowGroupTable;
     },
-    meta: { queryClient, store },
   });
 }
 
-async function _loadParquetRowGroupColumnExtent({ queryClient, store }, parquetPath, columnName, rowGroupIndex) {
+async function _loadParquetRowGroupColumnExtent(
+  { queryClient, store }: ParquetContext, parquetPath: string, columnName: string, rowGroupIndex: number,
+): Promise<ColumnExtent> {
   return queryClient.fetchQuery({
     queryKey: ['SpatialDataTableSource', '_loadParquetRowGroupColumnExtent', parquetPath, columnName, rowGroupIndex],
     staleTime: Infinity,
-    queryFn: async (ctx) => {
-      const queryClient = /** @type */ (ctx.meta?.queryClient);
-      const store = ctx.meta?.store;
-
+    queryFn: async () => {
       // Load the min/max extent (via first/last row) for a specific column in a specific row group.
       const rowGroupTable = await _loadParquetRowGroupByGroupIndex({ queryClient, store }, parquetPath, rowGroupIndex);
       const column = rowGroupTable.getChild(columnName);
@@ -289,7 +338,6 @@ async function _loadParquetRowGroupColumnExtent({ queryClient, store }, parquetP
 
       return { min: column.get(0), max: column.get(column.length - 1) };
     },
-    meta: { queryClient, store },
   });
 }
 
@@ -322,7 +370,40 @@ async function _bisectRowGroupsLeft({ queryClient, store }, parquetPath, columnN
 }
 */
 
-function getCachedInRangeSync(queryClient, parquetPath, columnName, lo, hi) {
+type CachedRowGroupInfo = {
+  queryKey: readonly unknown[];
+  index: number;
+  status: string;
+  min: MortonCode | null | undefined;
+  max: MortonCode | null | undefined;
+};
+
+/**
+ * Get the extent of a cached row group query.
+ * @param query A query from the query cache.
+ * @returns The row group index, status, and extent, or null when the key has no index.
+ */
+function toCachedRowGroupInfo(
+  query: { queryKey: readonly unknown[]; state: { status: string; data: unknown } },
+): CachedRowGroupInfo | null {
+  // Note: Must (manually) keep in sync with queryKey used in _loadParquetRowGroupColumnExtent.
+  const index = query.queryKey[4];
+  if (typeof index !== 'number') {
+    return null;
+  }
+  const { data } = query.state;
+  return {
+    queryKey: query.queryKey,
+    index,
+    status: query.state.status,
+    min: isColumnExtent(data) ? data.min : undefined,
+    max: isColumnExtent(data) ? data.max : undefined,
+  };
+}
+
+function getCachedInRangeSync(
+  queryClient: QueryClient, parquetPath: string, columnName: string, lo: number, hi: number,
+): CachedRowGroupInfo[] {
   // The assumption here is that it is very cheap to check the cached
   // row group indices (and their min/max values), while loading a row group is expensive.
   const queryCache = queryClient.getQueryCache();
@@ -332,23 +413,18 @@ function getCachedInRangeSync(queryClient, parquetPath, columnName, lo, hi) {
     exact: false,
   });
 
-  const cachedRowGroupInfo = prevQueries.map((q) => {
-    if (!(q.state.status === 'success' && !q.state.isInvalidated)) {
-      return null;
-    }
-    return {
-      queryKey: q.queryKey,
-      index: q.queryKey[4],
-      status: q.state.status,
-      min: q.state.data?.min,
-      max: q.state.data?.max,
-    };
-  }).filter(v => v !== null).toSorted((a, b) => a.index - b.index);
+  const cachedRowGroupInfo = prevQueries
+    .filter(q => q.state.status === 'success' && !q.state.isInvalidated)
+    .map(toCachedRowGroupInfo)
+    .filter(v => v !== null)
+    .toSorted((a, b) => a.index - b.index);
 
   return cachedRowGroupInfo.filter(c => c.index >= lo && c.index < hi);
 }
 
-async function getCachedInRange(queryClient, parquetPath, columnName, lo, hi) {
+async function getCachedInRange(
+  queryClient: QueryClient, parquetPath: string, columnName: string, lo: number, hi: number,
+): Promise<CachedRowGroupInfo[]> {
   // The assumption here is that it is very cheap to check the cached
   // row group indices (and their min/max values), while loading a row group is expensive.
   const queryCache = queryClient.getQueryCache();
@@ -357,13 +433,10 @@ async function getCachedInRange(queryClient, parquetPath, columnName, lo, hi) {
     queryKey: ['SpatialDataTableSource', '_loadParquetRowGroupColumnExtent', parquetPath, columnName],
     exact: false,
   });
-  const cachedRowGroupInfo = prevQueries.map(q => ({
-    queryKey: q.queryKey,
-    index: q.queryKey[4],
-    status: q.state.status,
-    min: q.state.data?.min,
-    max: q.state.data?.max,
-  })).filter(v => v !== null).toSorted((a, b) => a.index - b.index);
+  const cachedRowGroupInfo = prevQueries
+    .map(toCachedRowGroupInfo)
+    .filter(v => v !== null)
+    .toSorted((a, b) => a.index - b.index);
 
   const cachedInRange = cachedRowGroupInfo.filter(c => c.index >= lo && c.index < hi);
   // We want to await any pending queries here before returning, to avoid accumulating many pending queries.
@@ -381,14 +454,14 @@ async function getCachedInRange(queryClient, parquetPath, columnName, lo, hi) {
   return getCachedInRangeSync(queryClient, parquetPath, columnName, lo, hi);
 }
 
-async function _bisectRowGroupsRight({ queryClient, store }, parquetPath, columnName, targetValue) {
+async function _bisectRowGroupsRight(
+  { queryClient, store }: ParquetContext, parquetPath: string, columnName: string, targetValue: number,
+): Promise<number> {
   // Identify the row group index.
   return queryClient.fetchQuery({
     queryKey: ['SpatialDataTableSource', '_bisectRowGroupsRight', parquetPath, columnName, targetValue],
     staleTime: Infinity,
-    queryFn: async (ctx) => {
-      const queryClient = /** @type */ (ctx.meta?.queryClient);
-      const store = ctx.meta?.store;
+    queryFn: async () => {
       const allMetadata = await _loadParquetMetadataByPart({ queryClient, store }, parquetPath);
       const { totalNumRowGroups } = allMetadata;
 
@@ -406,13 +479,13 @@ async function _bisectRowGroupsRight({ queryClient, store }, parquetPath, column
         const cachedInRange = await getCachedInRange(queryClient, parquetPath, columnName, lo, hi);
         // We want to find the first interval (from right) where targetValue >= c.max.
         // eslint-disable-next-line no-loop-func
-        const betterLo = cachedInRange.slice().reverse().find(c => c.index > lo && targetValue >= c.max);
+        const betterLo = cachedInRange.slice().reverse().find(c => c.index > lo && c.max != null && targetValue >= c.max);
         if (betterLo) {
           // console.log('Found a better lo', lo, betterLo.index + 1, 'for', targetValue, 'from', cachedInRange);
           lo = Math.min(hi, betterLo.index + 1);
         }
         // We want to find the first interval (from left) where targetValue < c.min.
-        const betterHi = cachedInRange.find(c => targetValue < c.min);
+        const betterHi = cachedInRange.find(c => c.min != null && targetValue < c.min);
         if (betterHi) {
           // console.log('Found a better hi', hi, betterHi.index - 1, 'for', targetValue, 'from', cachedInRange);
           hi = Math.max(lo, betterHi.index - 1);
@@ -438,18 +511,20 @@ async function _bisectRowGroupsRight({ queryClient, store }, parquetPath, column
       // Clamp to the index of the final row group.
       return Math.min(lo, totalNumRowGroups - 1);
     },
-    meta: { queryClient, store },
   });
 }
 
-export async function _rectToRowGroupIndices({ queryClient, store }, parquetPath, tileBbox, allPointsBbox, mortonCodeColumnName) {
+export async function _rectToRowGroupIndices(
+  { queryClient, store }: ParquetContext,
+  parquetPath: string,
+  tileBbox: TileBbox,
+  allPointsBbox: PointsBoundingBox,
+  mortonCodeColumnName: string,
+): Promise<number[]> {
   return queryClient.fetchQuery({
     queryKey: ['SpatialDataTableSource', '_rectToRowGroupIndices', parquetPath, tileBbox, allPointsBbox],
     staleTime: Infinity,
-    queryFn: async (ctx) => {
-      const queryClient = /** @type */ (ctx.meta?.queryClient);
-      const store = ctx.meta?.store;
-
+    queryFn: async () => {
       const mortonIntervals = sdataMortonQueryRectAux(allPointsBbox, [
         [tileBbox.left, tileBbox.top], // TODO: is this backwards (bottom/top)?
         [tileBbox.right, tileBbox.bottom],
@@ -466,19 +541,19 @@ export async function _rectToRowGroupIndices({ queryClient, store }, parquetPath
       // Since the morton intervals are sorted and there can be thousands of intervals, we can binary search over them to find the minimal set of row groups.
       // Binary search over the list of morton intervals.
       // Note: we are not performing a binary search for each interval.
-      let coveredRowGroupIndices = [];
+      let coveredRowGroupIndices: number[] = [];
 
       // Use recursion to search through half of the intervals.
-      const intervalsSpanMultipleRowGroups = async (startIndex, endIndex) => {
+      const intervalsSpanMultipleRowGroups = async (
+        startIndex: number, endIndex: number,
+      ): Promise<[boolean, number[] | null]> => {
         if (startIndex > endIndex) {
           return [false, null];
         }
         // It may be the case that the start and end intervals are the same.
         // We still need to check if they span multiple row groups.
-        // eslint-disable-next-line no-unused-vars
-        const [startMin, startMax] = mortonIntervals[startIndex];
-        // eslint-disable-next-line no-unused-vars
-        const [endMin, endMax] = mortonIntervals[endIndex];
+        const [startMin] = mortonIntervals[startIndex];
+        const [, endMax] = mortonIntervals[endIndex];
         // Check if the start and end intervals span multiple row groups.
         const [rowGroupIndexMin, rowGroupIndexMax] = await Promise.all([
           _bisectRowGroupsRight({ queryClient, store }, parquetPath, mortonCodeColumnName, startMin),
@@ -497,9 +572,13 @@ export async function _rectToRowGroupIndices({ queryClient, store }, parquetPath
       };
 
       // Begin dividing the intervals in half until we find all of the row groups they span.
-      const intervalIndicesToCheck = [[0, mortonIntervals.length - 1]];
+      const intervalIndicesToCheck: Array<[number, number]> = [[0, mortonIntervals.length - 1]];
       while (intervalIndicesToCheck.length > 0) {
-        const [startIndex, endIndex] = intervalIndicesToCheck.pop();
+        const indices = intervalIndicesToCheck.pop();
+        if (!indices) {
+          break;
+        }
+        const [startIndex, endIndex] = indices;
         // eslint-disable-next-line no-await-in-loop
         const [spansMultipleRowGroups, rowGroupIndices] = await intervalsSpanMultipleRowGroups(startIndex, endIndex);
         if (!spansMultipleRowGroups) {
@@ -534,6 +613,5 @@ export async function _rectToRowGroupIndices({ queryClient, store }, parquetPath
       const uniqueCoveredRowGroupIndices = Array.from(new Set(coveredRowGroupIndices));
       return uniqueCoveredRowGroupIndices;
     },
-    meta: { queryClient, store },
   });
 }

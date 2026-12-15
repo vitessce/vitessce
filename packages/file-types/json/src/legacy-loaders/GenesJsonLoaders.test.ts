@@ -1,11 +1,17 @@
 import { describe, it, expect } from 'vitest';
 import { LoaderResult } from '@vitessce/abstract';
+import type { LoaderParams } from '@vitessce/types';
 import GenesJsonAsObsFeatureMatrixLoader from './GenesJsonAsObsFeatureMatrix.js';
 import JsonSource from '../JsonSource.js';
 
-const createLoader = (ClassDef, config, url) => {
+const createLoader = <Loader>(
+  ClassDef: new (source: JsonSource, params: LoaderParams) => Loader,
+  config: Omit<LoaderParams, 'type' | 'url'>,
+  url: string,
+) => {
   const configWithUrl = {
     ...config,
+    type: '',
     url,
   };
   const source = new JsonSource(configWithUrl);

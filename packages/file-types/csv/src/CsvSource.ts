@@ -1,21 +1,26 @@
 /* eslint-disable no-underscore-dangle */
 import { csvParse } from 'd3-dsv';
+import type { DSVRowArray } from 'd3-dsv';
 import { DataFetchError } from '@vitessce/error';
+import type { DataSourceParams } from '@vitessce/types';
 
 export default class CsvSource {
-  _data: any;
+  _data: DSVRowArray | undefined;
 
-  requestInit: any;
+  requestInit: RequestInit | undefined;
 
-  url: any;
+  url: string | undefined;
 
-  constructor({ url, requestInit }) {
+  constructor({ url, requestInit }: DataSourceParams) {
     this.url = url;
     this.requestInit = requestInit;
   }
 
-  async loadCsv() {
+  async loadCsv(): Promise<DSVRowArray> {
     if (this._data) return this._data;
+    if (!this.url) {
+      throw new DataFetchError('loadCsv failed: the file definition has no url.');
+    }
     const response = await fetch(this.url, this.requestInit);
     if (!response.ok) {
       throw new DataFetchError(`loadCsv failed for ${this.url}`);

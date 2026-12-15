@@ -74,6 +74,7 @@ export {
 export {
   dataToCellSetsTree,
   codesToCellSetsTree,
+  parseScore,
 } from './CellSetsZarrLoader.js';
 export {
   getCellColors,

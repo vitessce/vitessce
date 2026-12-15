@@ -334,6 +334,13 @@ export async function initializeLayerChannels(
  * shape { name, type, url, createLoader }.
  * @param rasterRenderLayers A list of default raster layers. Optional.
  */
+/** A layer of the spatialImageLayer coordination value. */
+type AutoImageLayerDef = {
+  type: 'bitmask' | 'raster';
+  /** The index of the image in the list of images. */
+  index: number;
+} & Record<string, unknown>;
+
 export async function initializeRasterLayersAndChannels(
   rasterLayers: RasterLayerMeta[],
   rasterRenderLayers: (string[] | null),
@@ -341,7 +348,7 @@ export async function initializeRasterLayersAndChannels(
 ) {
   const nextImageLoaders: ImageLoader[] = [];
   let nextImageMetaAndLayers: RasterLayerMeta[] = [];
-  const autoImageLayerDefPromises: Promise<Record<string, unknown>>[] = [];
+  const autoImageLayerDefPromises: Promise<AutoImageLayerDef>[] = [];
 
   // Start all loader creators immediately.
   // Reference: https://eslint.org/docs/rules/no-await-in-loop
@@ -362,7 +369,7 @@ export async function initializeRasterLayersAndChannels(
     const layerIndex = Math.floor(rasterLayers.length / 2);
     const loader = nextImageLoaders[layerIndex];
     const autoImageLayerDefPromise = initializeLayerChannels(loader)
-      .then(channels => Promise.resolve({
+      .then((channels): AutoImageLayerDef => ({
         type: nextImageMetaAndLayers[layerIndex]?.metadata?.isBitmask ? 'bitmask' : 'raster',
         index: layerIndex,
         ...DEFAULT_RASTER_LAYER_PROPS,
@@ -384,7 +391,7 @@ export async function initializeRasterLayersAndChannels(
       const loader = nextImageLoaders[layerIndex];
       const autoImageLayerDefPromise = initializeLayerChannels(loader)
         // eslint-disable-next-line no-loop-func
-        .then(channels => Promise.resolve({
+        .then((channels): AutoImageLayerDef => ({
           type: nextImageMetaAndLayers[layerIndex]?.metadata?.isBitmask ? 'bitmask' : 'raster',
           index: layerIndex,
           ...DEFAULT_RASTER_LAYER_PROPS,

@@ -3,6 +3,8 @@ import { describe, it, expect, vi } from 'vitest';
 import { createStoreFromMapContents } from '@vitessce/zarr-utils';
 import { ObsFeatureMatrixAnndataLoader } from '@vitessce/zarr';
 import { root as zarrRoot, create as zarrCreate, set as zarrSet } from 'zarrita';
+import type { AsyncReadable, Location } from 'zarrita';
+import { QueryClient } from '@tanstack/react-query';
 
 import SpatialDataTableSource from './SpatialDataTableSource.js';
 import spatialdata_0_3_Fixture from './json-fixtures/spatialdata-0.3/blobs.sdata.json';
@@ -15,13 +17,25 @@ vi.mock('./parquet-query-utils.js', () => ({
   _rectToRowGroupIndices: vi.fn(),
 }));
 
+type MapStore = Map<string, Uint8Array>;
+
+const queryClient = new QueryClient();
+const fileType = 'spatialdata.zarr';
+
+function toAsyncStore(map: MapStore): AsyncReadable {
+  return {
+    get: async key => map.get(key),
+  };
+}
+
 describe('sources/SpatialDataTableSource', () => {
   describe('SpatialData v0.3', () => {
     it('getJson returns json for table .zattrs', async () => {
       const dataSource = new SpatialDataTableSource({
         url: '@fixtures/zarr/spatialdata-0.3/blobs.sdata.zarr',
         store: createStoreFromMapContents(spatialdata_0_3_Fixture),
-        queryClient: null,
+        fileType,
+        queryClient,
       });
       const zAttrs = await dataSource.getJson('tables/table/.zattrs');
       expect(Object.keys(zAttrs).sort()).toEqual([
@@ -39,7 +53,8 @@ describe('sources/SpatialDataTableSource', () => {
       const dataSource = new SpatialDataTableSource({
         url: '@fixtures/zarr/spatialdata-0.3/blobs.sdata.zarr',
         store: createStoreFromMapContents(spatialdata_0_3_Fixture),
-        queryClient: null,
+        fileType,
+        queryClient,
       });
       const attrs = await dataSource.loadSpatialDataObjectAttrs();
       expect(attrs).toEqual({ softwareVersion: '0.3.0', formatVersion: '0.1' });
@@ -49,7 +64,8 @@ describe('sources/SpatialDataTableSource', () => {
       const dataSource = new SpatialDataTableSource({
         url: '@fixtures/zarr/spatialdata-0.3/blobs.sdata.zarr',
         store: createStoreFromMapContents(spatialdata_0_3_Fixture),
-        queryClient: null,
+        fileType,
+        queryClient,
       });
       const index = await dataSource.loadObsIndex('tables/table/obs/_index');
       expect(index).toEqual(['1', '2', '3', '4', '5', '6', '8', '9', '10', '11', '12', '13', '15', '16', '17', '18', '19', '20', '22', '23', '24', '25', '26', '27', '29', '30']);
@@ -59,7 +75,8 @@ describe('sources/SpatialDataTableSource', () => {
       const dataSource = new SpatialDataTableSource({
         url: '@fixtures/zarr/spatialdata-0.3/blobs.sdata.zarr',
         store: createStoreFromMapContents(spatialdata_0_3_Fixture),
-        queryClient: null,
+        fileType,
+        queryClient,
       });
       const index = await dataSource.loadVarIndex('tables/table/var/_index');
       expect(index).toEqual(['channel_0_sum', 'channel_1_sum', 'channel_2_sum']);
@@ -69,7 +86,8 @@ describe('sources/SpatialDataTableSource', () => {
       const dataSource = new SpatialDataTableSource({
         url: '@fixtures/zarr/spatialdata-0.3/blobs.sdata.zarr',
         store: createStoreFromMapContents(spatialdata_0_3_Fixture),
-        queryClient: null,
+        fileType,
+        queryClient,
       });
       const index = await dataSource.loadObsIndex('tables/table_points/obs/_index');
       expect(index).toEqual([]);
@@ -79,7 +97,8 @@ describe('sources/SpatialDataTableSource', () => {
       const dataSource = new SpatialDataTableSource({
         url: '@fixtures/zarr/spatialdata-0.3/blobs.sdata.zarr',
         store: createStoreFromMapContents(spatialdata_0_3_Fixture),
-        queryClient: null,
+        fileType,
+        queryClient,
       });
       const index = await dataSource.loadVarIndex('tables/table_points/var/_index');
       expect(index).toEqual(['gene_b', 'gene_a']);
@@ -91,7 +110,8 @@ describe('sources/SpatialDataTableSource', () => {
       const dataSource = new SpatialDataTableSource({
         url: '@fixtures/zarr/spatialdata-0.7/blobs.sdata.zarr',
         store: createStoreFromMapContents(spatialdata_0_7_Fixture),
-        queryClient: null,
+        fileType,
+        queryClient,
       });
       const zAttrs = await dataSource.getJson('tables/table/.zattrs');
       expect(Object.keys(zAttrs).sort()).toEqual([
@@ -109,7 +129,8 @@ describe('sources/SpatialDataTableSource', () => {
       const dataSource = new SpatialDataTableSource({
         url: '@fixtures/zarr/spatialdata-0.7/blobs.sdata.zarr',
         store: createStoreFromMapContents(spatialdata_0_7_Fixture),
-        queryClient: null,
+        fileType,
+        queryClient,
       });
       const attrs = await dataSource.loadSpatialDataObjectAttrs();
       expect(attrs).toEqual({ softwareVersion: '0.7.3', formatVersion: '0.2' });
@@ -119,7 +140,8 @@ describe('sources/SpatialDataTableSource', () => {
       const dataSource = new SpatialDataTableSource({
         url: '@fixtures/zarr/spatialdata-0.7/blobs.sdata.zarr',
         store: createStoreFromMapContents(spatialdata_0_7_Fixture),
-        queryClient: null,
+        fileType,
+        queryClient,
       });
       const index = await dataSource.loadObsIndex('tables/table/obs/_index');
       expect(index).toEqual(['1', '2', '3', '4', '5', '6', '8', '9', '10', '11', '12', '13', '15', '16', '17', '18', '19', '20', '22', '23', '24', '25', '26', '27', '29', '30']);
@@ -129,7 +151,8 @@ describe('sources/SpatialDataTableSource', () => {
       const dataSource = new SpatialDataTableSource({
         url: '@fixtures/zarr/spatialdata-0.7/blobs.sdata.zarr',
         store: createStoreFromMapContents(spatialdata_0_7_Fixture),
-        queryClient: null,
+        fileType,
+        queryClient,
       });
       const index = await dataSource.loadVarIndex('tables/table/var/_index');
       expect(index).toEqual(['channel_0_sum', 'channel_1_sum', 'channel_2_sum']);
@@ -139,7 +162,8 @@ describe('sources/SpatialDataTableSource', () => {
       const dataSource = new SpatialDataTableSource({
         url: '@fixtures/zarr/spatialdata-0.7/blobs.sdata.zarr',
         store: createStoreFromMapContents(spatialdata_0_7_Fixture),
-        queryClient: null,
+        fileType,
+        queryClient,
       });
       const index = await dataSource.loadObsIndex('tables/table_points/obs/_index');
       expect(index).toEqual([]);
@@ -149,7 +173,8 @@ describe('sources/SpatialDataTableSource', () => {
       const dataSource = new SpatialDataTableSource({
         url: '@fixtures/zarr/spatialdata-0.7/blobs.sdata.zarr',
         store: createStoreFromMapContents(spatialdata_0_7_Fixture),
-        queryClient: null,
+        fileType,
+        queryClient,
       });
       const index = await dataSource.loadVarIndex('tables/table_points/var/_index');
       expect(index).toEqual(['gene_b', 'gene_a']);
@@ -162,7 +187,7 @@ describe('SpatialDataTableSource obs/var resolution for raw elements', () => {
   const url = '@fixtures/zarr/generated/raw.sdata.zarr';
 
   // Write an integer-valued dataframe column, which _loadColumn stringifies.
-  async function createColumn(root, colPath, values) {
+  async function createColumn(root: Location<MapStore>, colPath: string, values: number[]) {
     const arr = await zarrCreate(root.resolve(colPath), {
       shape: [values.length],
       chunkShape: [values.length],
@@ -175,7 +200,10 @@ describe('SpatialDataTableSource obs/var resolution for raw elements', () => {
     });
   }
 
-  async function createDataFrame(root, dfPath, indexValues, extraColumns = {}) {
+  async function createDataFrame(
+    root: Location<MapStore>, dfPath: string, indexValues: number[],
+    extraColumns: Record<string, number[]> = {},
+  ) {
     await zarrCreate(root.resolve(dfPath), { attributes: { _index: '_index' } });
     await createColumn(root, `${dfPath}/_index`, indexValues);
     await Promise.all(Object.entries(extraColumns).map(
@@ -183,7 +211,7 @@ describe('SpatialDataTableSource obs/var resolution for raw elements', () => {
     ));
   }
 
-  async function createMatrix(root, matrixPath, shape) {
+  async function createMatrix(root: Location<MapStore>, matrixPath: string, shape: number[]) {
     await zarrCreate(root.resolve(matrixPath), {
       shape,
       chunkShape: shape,
@@ -201,8 +229,14 @@ describe('SpatialDataTableSource obs/var resolution for raw elements', () => {
    */
   async function createStore({
     numRawObs = 3, numRawVars, hasRawObs = false, hasRawVar, rawLayers = {},
+  }: {
+    numRawObs?: number;
+    numRawVars: number;
+    hasRawObs?: boolean;
+    hasRawVar: boolean;
+    rawLayers?: Record<string, number[]>;
   }) {
-    const store = new Map();
+    const store: MapStore = new Map();
     const root = zarrRoot(store);
     await zarrCreate(root);
     await zarrCreate(root.resolve('tables'));
@@ -240,7 +274,10 @@ describe('SpatialDataTableSource obs/var resolution for raw elements', () => {
     return store;
   }
 
-  const createDataSource = store => new SpatialDataTableSource({ url, store, queryClient: null });
+  // Each store needs its own QueryClient, since cached queries are keyed by the URL.
+  const createDataSource = (store: MapStore) => new SpatialDataTableSource({
+    url, store: toAsyncStore(store), fileType, queryClient: new QueryClient(),
+  });
 
   it('uses raw/var for raw/X when raw/var exists', async () => {
     const dataSource = createDataSource(await createStore({ numRawVars: 4, hasRawVar: true }));
@@ -265,8 +302,10 @@ describe('SpatialDataTableSource obs/var resolution for raw elements', () => {
     expect(await dataSource.loadObsIndex(`${TABLE}/X`)).toEqual(['1', '2', '3']);
   });
 
-  const createLoader = (dataSource, path) => {
-    const config = { url, fileType: 'obsFeatureMatrix.spatialdata.zarr', options: { path } };
+  const createLoader = (dataSource: SpatialDataTableSource, path: string) => {
+    const config = {
+      url, type: 'obsFeatureMatrix', fileType: 'obsFeatureMatrix.spatialdata.zarr', options: { path },
+    };
     return new ObsFeatureMatrixAnndataLoader(dataSource, config);
   };
 

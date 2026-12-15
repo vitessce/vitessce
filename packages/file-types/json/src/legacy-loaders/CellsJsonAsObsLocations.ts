@@ -1,18 +1,16 @@
 import { LoaderResult } from '@vitessce/abstract';
+import type { z } from '@vitessce/schemas';
+import type { ObsLocationsData } from '@vitessce/types';
 import { cellsSchema } from './schemas/cells.js';
 import JsonLoader from '../json-loaders/JsonLoader.js';
 
-export default class CellsJsonAsObsLocationsLoader extends JsonLoader {
-  cachedResult: any;
+export default class CellsJsonAsObsLocationsLoader extends JsonLoader<typeof cellsSchema> {
+  schema = cellsSchema;
 
-  constructor(dataSource, params) {
-    super(dataSource, params);
+  cachedResult: ObsLocationsData | null | undefined;
 
-    this.schema = cellsSchema;
-  }
-
-  loadFromCache(data) {
-    if (this.cachedResult) {
+  loadFromCache(data: z.input<typeof cellsSchema>): ObsLocationsData | null {
+    if (this.cachedResult !== undefined) {
       return this.cachedResult;
     }
     const cellObjs = Object.values(data);
@@ -21,8 +19,8 @@ export default class CellsJsonAsObsLocationsLoader extends JsonLoader {
       this.cachedResult = null;
     } else {
       const obsIndex = Object.keys(data);
-      const obsLocationsX = Float32Array.from(cellObjs.map(cellObj => cellObj.xy[0]));
-      const obsLocationsY = Float32Array.from(cellObjs.map(cellObj => cellObj.xy[1]));
+      const obsLocationsX = Float32Array.from(cellObjs, cellObj => cellObj.xy?.[0] ?? NaN);
+      const obsLocationsY = Float32Array.from(cellObjs, cellObj => cellObj.xy?.[1] ?? NaN);
       const obsLocations = {
         data: [obsLocationsX, obsLocationsY],
         shape: [2, obsLocationsX.length],
@@ -32,9 +30,8 @@ export default class CellsJsonAsObsLocationsLoader extends JsonLoader {
     return this.cachedResult;
   }
 
-  async load() {
-    const payload = await super.load();
-    const { data, url } = payload;
+  async load(): Promise<LoaderResult<ObsLocationsData | null>> {
+    const { data, url } = await this.getSourceData();
     const result = this.loadFromCache(data);
     return new LoaderResult(
       result,

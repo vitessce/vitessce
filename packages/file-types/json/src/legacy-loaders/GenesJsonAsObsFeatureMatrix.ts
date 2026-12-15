@@ -1,17 +1,15 @@
 import { LoaderResult } from '@vitessce/abstract';
+import type { z } from '@vitessce/schemas';
 import { genesSchema } from './schemas/genes.js';
 import JsonLoader from '../json-loaders/JsonLoader.js';
+import type { JsonObsFeatureMatrixData } from './ClustersJsonAsObsFeatureMatrix.js';
 
-export default class GenesJsonAsObsFeatureMatrixLoader extends JsonLoader {
-  cachedResult: any;
+export default class GenesJsonAsObsFeatureMatrixLoader extends JsonLoader<typeof genesSchema> {
+  schema = genesSchema;
 
-  constructor(dataSource, params) {
-    super(dataSource, params);
+  cachedResult: JsonObsFeatureMatrixData | undefined;
 
-    this.schema = genesSchema;
-  }
-
-  loadFromCache(data) {
+  loadFromCache(data: z.input<typeof genesSchema>): JsonObsFeatureMatrixData {
     if (this.cachedResult) {
       return this.cachedResult;
     }
@@ -31,9 +29,8 @@ export default class GenesJsonAsObsFeatureMatrixLoader extends JsonLoader {
     return this.cachedResult;
   }
 
-  async load() {
-    const payload = await super.load();
-    const { data, url } = payload;
+  async load(): Promise<LoaderResult<JsonObsFeatureMatrixData>> {
+    const { data, url } = await this.getSourceData();
     const result = this.loadFromCache(data);
     return new LoaderResult(
       result,

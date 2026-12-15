@@ -1,62 +1,38 @@
 import { LoaderResult } from '@vitessce/abstract';
-import { initializeCellSetColor, lazyTreeToMembershipMap, dataToCellSetsTree } from '@vitessce/sets-utils';
+import { initializeCellSetColor } from '@vitessce/sets-utils';
+import type { z, obsSetsCsvSchema } from '@vitessce/schemas';
+import type { ObsSetsData } from '@vitessce/types';
+import type { DSVRowArray } from 'd3-dsv';
 import CsvLoader from './CsvLoader.js';
+import { rowsToSets } from './sets.js';
 
-export default class ObsSetsCsvLoader extends CsvLoader {
-  options: { obsIndex: any; obsSets: any; };
-
-  cachedResult: any;
-
-  loadFromCache(data) {
+export default class ObsSetsCsvLoader extends CsvLoader<
+  z.infer<typeof obsSetsCsvSchema>, ObsSetsData
+> {
+  loadFromCache(data: DSVRowArray): ObsSetsData {
     if (this.cachedResult) {
       return this.cachedResult;
     }
     const { obsIndex: indexCol, obsSets: setsArr } = this.options;
-    const obsIndex = data.map(d => String(d[indexCol]));
-
-    const setsCols = setsArr.map(({ column }) => column);
-    const cellSetIds = setsCols.map(setCol => (Array.isArray(setCol)
-      ? setCol.map(subCol => data.map(d => d[subCol]))
-      : data.map(d => d[setCol])
-    ));
-    const scoresCols = setsArr.map(option => option.scorePath || undefined);
-    const cellSetScores = scoresCols.map(scoreCol => (
-      scoreCol ? data.map(d => d[scoreCol]) : undefined
-    ));
-    const obsIndices = cellSetIds.map(() => obsIndex);
-    const cellSetsTree = dataToCellSetsTree([
-      obsIndices,
-      cellSetIds,
-      cellSetScores,
-    ], setsArr);
-    const obsSetsMembership = lazyTreeToMembershipMap(cellSetsTree, obsIndex);
-
-    const coordinationValues = {};
-    const { tree } = cellSetsTree;
-    const newAutoSetSelectionParentName = tree[0].name;
-    // Create a list of set paths to initally select.
-    const newAutoSetSelections = tree[0].children.map(node => [
-      newAutoSetSelectionParentName,
-      node.name,
-    ]);
-    // Create a list of cell set objects with color mappings.
-    const newAutoSetColors = initializeCellSetColor(cellSetsTree, []);
-    coordinationValues.obsSetSelection = newAutoSetSelections;
-    coordinationValues.obsSetColor = newAutoSetColors;
-    return [obsIndex, cellSetsTree, obsSetsMembership, coordinationValues];
+    const { index, sets, membership } = rowsToSets(data, indexCol, setsArr);
+    this.cachedResult = { obsIndex: index, obsSets: sets, obsSetsMembership: membership };
+    return this.cachedResult;
   }
 
-  async load() {
-    const payload = await this.getSourceData();
-    const { data, url } = payload;
-    const [
-      obsIndex,
-      cellSetsTree,
-      obsSetsMembership,
-      coordinationValues,
-    ] = this.loadFromCache(data);
-    return new LoaderResult({
-      obsIndex, obsSets: cellSetsTree, obsSetsMembership,
-    }, url, coordinationValues);
+  async load(): Promise<LoaderResult<ObsSetsData>> {
+    const { data, url } = await this.getSourceData();
+    const result = this.loadFromCache(data);
+    const { tree } = result.obsSets;
+    const newAutoSetSelectionParentName = tree[0].name;
+    const coordinationValues = {
+      // Create a list of set paths to initally select.
+      obsSetSelection: tree[0].children.map(node => [
+        newAutoSetSelectionParentName,
+        node.name,
+      ]),
+      // Create a list of cell set objects with color mappings.
+      obsSetColor: initializeCellSetColor(result.obsSets, []),
+    };
+    return new LoaderResult(result, url, coordinationValues);
   }
 }

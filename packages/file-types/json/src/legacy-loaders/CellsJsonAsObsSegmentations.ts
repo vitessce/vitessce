@@ -1,7 +1,14 @@
 import { LoaderResult } from '@vitessce/abstract';
 import { DEFAULT_CELLS_LAYER } from '@vitessce/constants-internal';
+import type { z } from '@vitessce/schemas';
+import type { ObsSegmentationsPolygons } from '@vitessce/types';
 import { cellsSchema } from './schemas/cells.js';
 import JsonLoader from '../json-loaders/JsonLoader.js';
+
+type CellsJsonObsSegmentations = {
+  obsIndex: string[];
+  obsSegmentations: ObsSegmentationsPolygons['obsSegmentations'];
+};
 
 /**
  *
@@ -13,17 +20,13 @@ export function square(x: number, y: number, r: number) {
   return [[x, y + r], [x + r, y], [x, y - r], [x - r, y]];
 }
 
-export default class CellsJsonAsObsSegmentationsLoader extends JsonLoader {
-  cachedResult: any;
+export default class CellsJsonAsObsSegmentationsLoader extends JsonLoader<typeof cellsSchema> {
+  schema = cellsSchema;
 
-  constructor(dataSource, params) {
-    super(dataSource, params);
+  cachedResult: CellsJsonObsSegmentations | null | undefined;
 
-    this.schema = cellsSchema;
-  }
-
-  loadFromCache(data) {
-    if (this.cachedResult) {
+  loadFromCache(data: z.input<typeof cellsSchema>): CellsJsonObsSegmentations | null {
+    if (this.cachedResult !== undefined) {
       return this.cachedResult;
     }
     const obsIndex = Object.keys(data);
@@ -32,15 +35,15 @@ export default class CellsJsonAsObsSegmentationsLoader extends JsonLoader {
       // This cells.json file does not have segmentations.
       this.cachedResult = null;
     } else {
-      let cellPolygons;
+      let cellPolygons: number[][][];
       if (!Array.isArray(cellObjs[0].poly) || !cellObjs[0].poly?.length) {
         // This cells.json file has xy positions but not segmentation polygons.
         const radius = 50;
         // If you want to use a different radius value,
         // then create the polygons upstream and pass them in via .poly
-        cellPolygons = cellObjs.map(cellObj => square(cellObj.xy[0], cellObj.xy[1], radius));
+        cellPolygons = cellObjs.map(({ xy = [NaN, NaN] }) => square(xy[0], xy[1], radius));
       } else {
-        cellPolygons = cellObjs.map(cellObj => cellObj.poly);
+        cellPolygons = cellObjs.map(cellObj => cellObj.poly ?? []);
       }
       const obsSegmentations = {
         data: cellPolygons,
@@ -51,9 +54,10 @@ export default class CellsJsonAsObsSegmentationsLoader extends JsonLoader {
     return this.cachedResult;
   }
 
-  async load() {
-    const payload = await super.load();
-    const { data, url } = payload;
+  async load(): Promise<LoaderResult<
+    (CellsJsonObsSegmentations & { obsSegmentationsType: 'polygon' }) | { obsSegmentationsType: 'polygon' }
+  >> {
+    const { data, url } = await this.getSourceData();
     const result = this.loadFromCache(data);
     const coordinationValues = {
       spatialSegmentationLayer: DEFAULT_CELLS_LAYER,

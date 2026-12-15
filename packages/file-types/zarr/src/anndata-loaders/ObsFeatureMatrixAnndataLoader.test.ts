@@ -3,6 +3,7 @@ import {
   describe, it, expect, vi, afterEach,
 } from 'vitest';
 import { root as zarrRoot, create as zarrCreate } from 'zarrita';
+import type { AsyncReadable } from 'zarrita';
 import { createStoreFromMapContents } from '@vitessce/zarr-utils';
 import { log } from '@vitessce/globals';
 import { MatrixTooLargeError } from '@vitessce/error';
@@ -31,13 +32,13 @@ import mudata_0_2_CscFixture from '../json-fixtures/mudata-0.2/mudata-csc.json';
 import mudata_0_2_CsrFixture from '../json-fixtures/mudata-0.2/mudata-csr.json';
 import mudata_0_2_DenseFixture from '../json-fixtures/mudata-0.2/mudata-dense.json';
 
-const toArray = typedArr => Array.from(typedArr).map(Number);
-const toBigInt = value => BigInt(value); // eslint-disable-line no-undef
+const toArray = (typedArr: Iterable<number | bigint>) => Array.from(typedArr, Number);
 
-function createAnndataLoader(url, mapContents, path = 'X') {
+function createAnndataLoader(url: string, mapContents: string[][], path = 'X') {
   const store = createStoreFromMapContents(mapContents);
   const config = {
     url,
+    type: 'obsFeatureMatrix',
     fileType: 'obsFeatureMatrix.anndata.zarr',
     options: { path },
   };
@@ -45,10 +46,11 @@ function createAnndataLoader(url, mapContents, path = 'X') {
   return new ObsFeatureMatrixAnndataLoader(source, config);
 }
 
-const createMudataLoader = (url, mapContents) => {
+const createMudataLoader = (url: string, mapContents: string[][]) => {
   const store = createStoreFromMapContents(mapContents);
   const config = {
     url,
+    type: 'obsFeatureMatrix',
     fileType: 'obsFeatureMatrix.mudata.zarr',
     options: {
       path: 'mod/rna/X',
@@ -56,6 +58,16 @@ const createMudataLoader = (url, mapContents) => {
   };
   const source = new MuDataSource({ ...config, store });
   return new ObsFeatureMatrixAnndataLoader(source, config);
+};
+
+type WriteDataType = 'int32' | 'int64' | 'float32' | 'float64' | 'uint8';
+
+type SparseOverlayOptions = {
+  encoding: 'csr_matrix' | 'csc_matrix';
+  chunkSize: number;
+  indexDtype?: 'int32' | 'int64';
+  dataDtype?: 'int32' | 'int64' | 'float32' | 'float64';
+  varFilter?: boolean[] | null;
 };
 
 describe('loaders/ObsFeatureMatrixAnndataLoader', () => {
@@ -99,7 +111,7 @@ describe('loaders/ObsFeatureMatrixAnndataLoader', () => {
         const csrMatrix = await loaderCsr.loadCellXGene();
         const denseMatrix = await loaderDense.loadCellXGene();
         const cscMatrix = await loaderCsc.loadCellXGene();
-        const getDataFromDtype = async (dtype) => {
+        const getDataFromDtype = async (dtype: string) => {
           const loaderCsrDtype = createAnndataLoader(
             `@fixtures/zarr/anndata-${version}/anndata-csr${version !== '0.7' ? '.adata' : ''}.zarr`,
             csrFixture,
@@ -127,12 +139,12 @@ describe('loaders/ObsFeatureMatrixAnndataLoader', () => {
         const dataInt32 = await getDataFromDtype('int32');
         const dataInt64 = await getDataFromDtype('int64');
 
-        expect(toArray(cscMatrix)).toEqual(toArray(dataInt32.cscMatrix));
-        expect(toArray(csrMatrix)).toEqual(toArray(dataInt32.csrMatrix));
-        expect(toArray(denseMatrix)).toEqual(toArray(dataInt32.denseMatrix));
-        expect(toArray(cscMatrix)).toEqual(toArray(dataInt64.cscMatrix));
-        expect(toArray(csrMatrix)).toEqual(toArray(dataInt64.csrMatrix));
-        expect(toArray(denseMatrix)).toEqual(toArray(dataInt64.denseMatrix));
+        expect(toArray(cscMatrix.data)).toEqual(toArray(dataInt32.cscMatrix.data));
+        expect(toArray(csrMatrix.data)).toEqual(toArray(dataInt32.csrMatrix.data));
+        expect(toArray(denseMatrix.data)).toEqual(toArray(dataInt32.denseMatrix.data));
+        expect(toArray(cscMatrix.data)).toEqual(toArray(dataInt64.cscMatrix.data));
+        expect(toArray(csrMatrix.data)).toEqual(toArray(dataInt64.csrMatrix.data));
+        expect(toArray(denseMatrix.data)).toEqual(toArray(dataInt64.denseMatrix.data));
       });
 
       it('loadCellXGeneSelection matches across dtypes', async () => {
@@ -140,7 +152,7 @@ describe('loaders/ObsFeatureMatrixAnndataLoader', () => {
         const csrMatrix = await loaderCsr.loadGeneSelection(selection);
         const denseMatrix = await loaderDense.loadGeneSelection(selection);
         const cscMatrix = await loaderCsc.loadGeneSelection(selection);
-        const getDataFromDtype = async (dtype) => {
+        const getDataFromDtype = async (dtype: string) => {
           const loaderCsrDtype = createAnndataLoader(
             `@fixtures/zarr/anndata-${version}/anndata-csr${version !== '0.7' ? '.adata' : ''}.zarr`,
             csrFixture,
@@ -168,12 +180,12 @@ describe('loaders/ObsFeatureMatrixAnndataLoader', () => {
         const dataInt32 = await getDataFromDtype('int32');
         const dataInt64 = await getDataFromDtype('int64');
 
-        expect(toArray(cscMatrix)).toEqual(toArray(dataInt32.cscMatrix));
-        expect(toArray(csrMatrix)).toEqual(toArray(dataInt32.csrMatrix));
-        expect(toArray(denseMatrix)).toEqual(toArray(dataInt32.denseMatrix));
-        expect(toArray(cscMatrix)).toEqual(toArray(dataInt64.cscMatrix));
-        expect(toArray(csrMatrix)).toEqual(toArray(dataInt64.csrMatrix));
-        expect(toArray(denseMatrix)).toEqual(toArray(dataInt64.denseMatrix));
+        expect(cscMatrix.data.map(toArray)).toEqual(dataInt32.cscMatrix.data.map(toArray));
+        expect(csrMatrix.data.map(toArray)).toEqual(dataInt32.csrMatrix.data.map(toArray));
+        expect(denseMatrix.data.map(toArray)).toEqual(dataInt32.denseMatrix.data.map(toArray));
+        expect(cscMatrix.data.map(toArray)).toEqual(dataInt64.cscMatrix.data.map(toArray));
+        expect(csrMatrix.data.map(toArray)).toEqual(dataInt64.csrMatrix.data.map(toArray));
+        expect(denseMatrix.data.map(toArray)).toEqual(dataInt64.denseMatrix.data.map(toArray));
       });
     });
   });
@@ -243,16 +255,22 @@ describe('loaders/ObsFeatureMatrixAnndataLoader', () => {
       () => Array.from({ length: NUM_GENES }, (_, j) => j),
     );
 
-    const decodeJson = (fixture, key) => JSON.parse(atob(new Map(fixture).get(key)));
+    const decodeJson = (fixture: string[][], key: string) => JSON.parse(
+      atob(fixture.find(([k]) => k === key)?.[1] ?? ''),
+    );
 
     // Replace one metadata document of a fixture, e.g. to fake a shape.
-    function withOverride(fixture, key, value) {
+    function withOverride(fixture: string[][], key: string, value: unknown) {
       return [...fixture.filter(([k]) => k !== key), [key, btoa(JSON.stringify(value))]];
     }
 
-    function createLoaderFromStore(store, options = { path: 'X' }) {
+    function createLoaderFromStore(
+      store: AsyncReadable,
+      options: ObsFeatureMatrixAnndataLoader['options'] = { path: 'X' },
+    ) {
       const config = {
         url: '@fixtures/zarr/custom.zarr',
+        type: 'obsFeatureMatrix',
         fileType: 'obsFeatureMatrix.anndata.zarr',
         options,
       };
@@ -262,12 +280,11 @@ describe('loaders/ObsFeatureMatrixAnndataLoader', () => {
 
     // A fixture store that records every key read, optionally holding reads of
     // matching keys until released.
-    function createCountingStore(mapContents, gatePattern = null) {
+    function createCountingStore(mapContents: string[][], gatePattern: RegExp | null = null) {
       const inner = createStoreFromMapContents(mapContents);
-      const reads = [];
-      let release = () => {};
-      const gate = new Promise((resolve) => { release = resolve; });
-      const store = {
+      const reads: string[] = [];
+      const { promise: gate, resolve: release } = Promise.withResolvers<void>();
+      const store: AsyncReadable = {
         async get(key) {
           reads.push(key);
           if (gatePattern && gatePattern.test(key)) {
@@ -283,14 +300,14 @@ describe('loaders/ObsFeatureMatrixAnndataLoader', () => {
     // fixture, with a chosen chunk size and pointer dtype, so that multi-chunk
     // and int64 code paths can be tested without new fixture files. Optionally
     // adds a uint8 var column usable as a feature filter.
-    async function createSparseOverlayStore(baseFixture, {
+    async function createSparseOverlayStore(baseFixture: string[][], {
       encoding, matrix, chunkSize, indexDtype = 'int32', dataDtype = 'float32', varFilter = null,
-    }) {
+    }: SparseOverlayOptions & { matrix: number[][] }): Promise<AsyncReadable> {
       const numRows = matrix.length;
       const numCols = matrix[0].length;
       const indptr = [0];
-      const indices = [];
-      const data = [];
+      const indices: number[] = [];
+      const data: number[] = [];
       if (encoding === 'csr_matrix') {
         matrix.forEach((rowValues) => {
           rowValues.forEach((value, col) => {
@@ -312,19 +329,25 @@ describe('loaders/ObsFeatureMatrixAnndataLoader', () => {
           indptr.push(indices.length);
         }
       }
-      const overlay = new Map();
+      const overlay = new Map<string, Uint8Array>();
       const root = zarrRoot(overlay);
       await zarrCreate(root.resolve('X'), {
         attributes: { 'encoding-type': encoding, 'encoding-version': '0.1.0', shape: [numRows, numCols] },
       });
-      const TYPED = {
-        int32: Int32Array,
-        int64: BigInt64Array, // eslint-disable-line no-undef
-        float32: Float32Array,
-        float64: Float64Array,
-        uint8: Uint8Array,
+      // Encode values as the little-endian raw bytes of one chunk.
+      const toChunkBytes = (values: number[], dataType: WriteDataType, chunk: number) => {
+        const padded = Array.from({ length: chunk }, (_, i) => values[i] ?? 0);
+        switch (dataType) {
+          case 'int64': return new Uint8Array(BigInt64Array.from(padded, BigInt).buffer);
+          case 'int32': return new Uint8Array(Int32Array.from(padded).buffer);
+          case 'float64': return new Uint8Array(Float64Array.from(padded).buffer);
+          case 'uint8': return Uint8Array.from(padded);
+          default: return new Uint8Array(Float32Array.from(padded).buffer);
+        }
       };
-      const writeArray = async (path, values, dataType, chunk) => {
+      const writeArray = async (
+        path: string, values: number[], dataType: WriteDataType, chunk: number,
+      ) => {
         await zarrCreate(root.resolve(path), {
           shape: [values.length],
           chunkShape: [chunk],
@@ -334,13 +357,9 @@ describe('loaders/ObsFeatureMatrixAnndataLoader', () => {
         });
         // Write the chunk bytes directly (the bytes codec is little-endian raw
         // bytes), padding the trailing chunk the way a zarr writer would.
-        const Ctor = TYPED[dataType];
         for (let c = 0; c * chunk < values.length; c += 1) {
-          const typed = new Ctor(chunk);
-          values.slice(c * chunk, (c + 1) * chunk).forEach((value, i) => {
-            typed[i] = dataType === 'int64' ? toBigInt(value) : value;
-          });
-          overlay.set(`/${path}/c/${c}`, new Uint8Array(typed.buffer));
+          const chunkValues = values.slice(c * chunk, (c + 1) * chunk);
+          overlay.set(`/${path}/c/${c}`, toChunkBytes(chunkValues, dataType, chunk));
         }
       };
       await writeArray('X/indptr', indptr, indexDtype, indptr.length);
@@ -359,11 +378,11 @@ describe('loaders/ObsFeatureMatrixAnndataLoader', () => {
 
     afterEach(() => {
       vi.restoreAllMocks();
-      delete window.performance.memory;
+      Reflect.deleteProperty(window.performance, 'memory');
     });
 
     it('selects all-zero, repeated, and unknown features consistently across encodings', async () => {
-      const warn = vi.spyOn(log, 'warn').mockImplementation(() => {});
+      const warn = vi.spyOn(log, 'warn').mockReturnValue(undefined);
       const selection = { selection: ['gene_0', 'gene_14', 'gene_5', 'gene_5', 'not_a_gene'] };
       const [csr, csc, dense] = await Promise.all([
         createAnndataLoader(CSR_URL, anndata_0_11_CsrFixture).loadGeneSelection(selection),
@@ -437,14 +456,14 @@ describe('loaders/ObsFeatureMatrixAnndataLoader', () => {
       const loader = createAnndataLoader(CSR_URL, anndata_0_11_CsrFixture);
       await expect(loader.loadGeneSelection({ selection: ['gene_1'] }))
         .rejects.toThrow(MatrixTooLargeError);
-      delete window.performance.memory;
+      Reflect.deleteProperty(window.performance, 'memory');
       // The same loader answers once the budget allows; nothing stuck in flight.
       const { data } = await loader.loadGeneSelection({ selection: ['gene_1'] });
       expect(toArray(data[0])).toEqual([1, 1, 1]);
     });
 
     it('warns, but still loads, a full matrix whose estimate exceeds the budget', async () => {
-      const warn = vi.spyOn(log, 'warn').mockImplementation(() => {});
+      const warn = vi.spyOn(log, 'warn').mockReturnValue(undefined);
       Object.defineProperty(window.performance, 'memory', {
         value: { jsHeapSizeLimit: 64 }, configurable: true,
       });
@@ -464,7 +483,7 @@ describe('loaders/ObsFeatureMatrixAnndataLoader', () => {
     });
 
     it('reports a failed full-matrix allocation as a MatrixTooLargeError', async () => {
-      vi.spyOn(log, 'warn').mockImplementation(() => {});
+      vi.spyOn(log, 'warn').mockReturnValue(undefined);
       const fixture = withOverride(anndata_0_11_CsrFixture, '/X/.zattrs', {
         'encoding-type': 'csr_matrix', 'encoding-version': '0.1.0', shape: [2 ** 20, 2 ** 20],
       });
@@ -482,7 +501,7 @@ describe('loaders/ObsFeatureMatrixAnndataLoader', () => {
     it('does not cache a failed full-matrix load', async () => {
       const inner = createStoreFromMapContents(anndata_0_11_CsrFixture);
       let failed = false;
-      const store = {
+      const store: AsyncReadable = {
         async get(key) {
           if (!failed && key === '/X/data/0') {
             failed = true;
@@ -497,12 +516,13 @@ describe('loaders/ObsFeatureMatrixAnndataLoader', () => {
       expect(await loader.loadCellXGene()).toEqual(dense);
     });
 
-    [
+    const variants: SparseOverlayOptions[] = [
       { encoding: 'csr_matrix', chunkSize: 4 },
       { encoding: 'csr_matrix', chunkSize: 5, indexDtype: 'int64', dataDtype: 'float64' },
       { encoding: 'csr_matrix', chunkSize: 1 },
       { encoding: 'csc_matrix', chunkSize: 4, indexDtype: 'int64' },
-    ].forEach((variant) => {
+    ];
+    variants.forEach((variant) => {
       const label = `${variant.encoding} with ${variant.indexDtype || 'int32'} pointers in chunks of ${variant.chunkSize}`;
       it(`matches the dense matrix for ${label}`, async () => {
         const store = await createSparseOverlayStore(anndata_0_12_DenseFixture, {
