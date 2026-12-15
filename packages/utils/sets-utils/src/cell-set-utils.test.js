@@ -18,6 +18,7 @@ import {
   treeToSetSizesBySetNames,
   treeToCellColorsBySetNames,
   treeToSelectedSetMap,
+  treeToObsIdsInSampleSets,
   treeToCellSetColorIndicesBySetNames,
   treeToObjectsBySetNames,
   treeToColorIndicesArray,
@@ -665,6 +666,41 @@ describe('Positional set indices', () => {
     ];
     unresolvable.forEach((selectedNamePaths) => {
       expect(setIndicesFromCodes({ columns, obsIndex, selectedNamePaths })).toEqual(null);
+    });
+  });
+
+  describe('treeToObsIdsInSampleSets', () => {
+    const sampleSets = {
+      version: '0.1.3',
+      datatype: 'sample',
+      tree: [{
+        name: 'Disease',
+        children: [
+          { name: 'AKI', set: [['s1', null], ['s2', null]] },
+          { name: 'CKD', set: [['s3', null]] },
+          { name: 'Healthy', set: [['s4', null]] },
+        ],
+      }],
+    };
+    const sampleEdges = new Map([
+      ['c1', 's1'], ['c2', 's2'], ['c3', 's3'], ['c4', 's4'], ['c5', 's1'],
+    ]);
+
+    it('returns the observations from samples in the selected sample sets', () => {
+      const obsIds = treeToObsIdsInSampleSets(
+        sampleSets, [['Disease', 'AKI'], ['Disease', 'CKD']], sampleEdges,
+      );
+      expect([...obsIds].sort()).toEqual(['c1', 'c2', 'c3', 'c5']);
+    });
+
+    it('returns null when there is no sample set selection', () => {
+      expect(treeToObsIdsInSampleSets(sampleSets, null, sampleEdges)).toBeNull();
+      expect(treeToObsIdsInSampleSets(sampleSets, [], sampleEdges)).toBeNull();
+    });
+
+    it('returns null when sample data is unavailable', () => {
+      expect(treeToObsIdsInSampleSets(null, [['Disease', 'AKI']], sampleEdges)).toBeNull();
+      expect(treeToObsIdsInSampleSets(sampleSets, [['Disease', 'AKI']], null)).toBeNull();
     });
   });
 });

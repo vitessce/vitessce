@@ -461,6 +461,32 @@ export function treeToSelectedSetMap(currTree, selectedNamePaths) {
 }
 
 /**
+ * Get the IDs of the observations that belong to the selected sample sets.
+ * @param {object} sampleSets A sample sets tree object.
+ * @param {string[][]|null} sampleSetSelection The selected sample set paths.
+ * @param {Map<string, string>} sampleEdges Mapping from observation ID to sample ID.
+ * @returns {Set<string>|null} The observation IDs, or null when there is no
+ * sample set selection (or the data needed to resolve it is not available),
+ * meaning that no observations should be filtered out.
+ */
+export function treeToObsIdsInSampleSets(sampleSets, sampleSetSelection, sampleEdges) {
+  if (
+    !Array.isArray(sampleSetSelection) || sampleSetSelection.length === 0
+    || !sampleSets || !sampleEdges
+  ) {
+    return null;
+  }
+  const selectedSampleIds = treeToSelectedSetMap(sampleSets, sampleSetSelection);
+  const obsIds = new Set();
+  sampleEdges.forEach((sampleId, obsId) => {
+    if (selectedSampleIds.has(sampleId)) {
+      obsIds.add(obsId);
+    }
+  });
+  return obsIds;
+}
+
+/**
  * Given a tree with state, get a mapping from cell ID to cell set color index,
  * based on the nodes currently marked as "visible".
  * @param {object} currTree A tree object.
