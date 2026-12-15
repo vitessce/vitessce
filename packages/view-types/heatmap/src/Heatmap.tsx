@@ -29,7 +29,6 @@ import {
   cleanFeatureId,
 } from '@vitessce/utils';
 
-
 import {
   layerFilter,
   getAxisSizes,
@@ -45,55 +44,54 @@ const paddedExpressionContainer = new Uint8Array(DATA_TEXTURE_SIZE * DATA_TEXTUR
  * Should the "padded" implementation
  * be used? Only works if the number of heatmap values is
  * <=  4096^2 = ~16 million.
- * @param {number|null} dataLength The number of heatmap values.
- * @returns {boolean} Whether the more efficient implementation should be used.
+ * @param dataLength The number of heatmap values.
+ * @returns Whether the more efficient implementation should be used.
  */
-function shouldUsePaddedImplementation(dataLength) {
+function shouldUsePaddedImplementation(dataLength: number | null): boolean {
   return dataLength <= DATA_TEXTURE_SIZE ** 2;
 }
 
 /**
  * A heatmap component for cell x gene matrices.
- * @param {object} props
- * @param {string} props.uuid The uuid of this component,
+ * @param props.uuid The uuid of this component,
  * used by tooltips to determine whether to render a tooltip or
  * a crosshair.
- * @param {string} props.theme The current theme name.
- * @param {object} props.viewState The viewState for
+ * @param props.theme The current theme name.
+ * @param props.viewState The viewState for
  * DeckGL.
- * @param {function} props.setViewState The viewState setter
+ * @param props.setViewState The viewState setter
  * for DeckGL.
- * @param {number} props.width The width of the canvas.
- * @param {number} props.height The height of the canvas.
- * @param {null|Uint8Array} props.uint8ObsFeatureMatrix A flat Uint8Array
+ * @param props.width The width of the canvas.
+ * @param props.height The height of the canvas.
+ * @param props.uint8ObsFeatureMatrix A flat Uint8Array
  * containing the expression data.
- * @param {Map} props.cellColors Map of cell ID to color. Optional.
+ * @param props.cellColors Map of cell ID to color. Optional.
  * If defined, the key ordering is used to order the cell axis of the heatmap.
- * @param {array} props.cellColorLabels array of labels to place beside cell color
+ * @param props.cellColorLabels array of labels to place beside cell color
  * tracks. Only works for transpose=true.
- * @param {function} props.setCellHighlight Callback function called on
+ * @param props.setCellHighlight Callback function called on
  * hover with the cell ID. Optional.
- * @param {function} props.setGeneHighlight Callback function called on
+ * @param props.setGeneHighlight Callback function called on
  * hover with the gene ID. Optional.
- * @param {function} props.updateViewInfo Callback function that gets called with an
+ * @param props.updateViewInfo Callback function that gets called with an
  * object { uuid, project(), projectFromId() } where
  * project is the DeckGL Viewport.project function, and
  * projectFromId is a wrapper around project that
  * takes (cellId, geneId) as parameters and returns
  * canvas (x,y) pixel coordinates. Used to show tooltips. Optional.
- * @param {boolean} props.transpose By default, false.
- * @param {string} props.variablesTitle By default, 'Genes'.
- * @param {string} props.observationsTitle By default, 'Cells'.
- * @param {number} props.useDevicePixels By default, 1. Higher values
+ * @param props.transpose By default, false.
+ * @param props.variablesTitle By default, 'Genes'.
+ * @param props.observationsTitle By default, 'Cells'.
+ * @param props.useDevicePixels By default, 1. Higher values
  * e.g. 2 increase text sharpness.
- * @param {boolean} props.hideObservationLabels By default false.
- * @param {boolean} props.hideVariableLabels By default false.
- * @param {string} props.colormap The name of the colormap function to use.
- * @param {array} props.colormapRange A tuple [lower, upper] to adjust the color scale.
- * @param {function} props.setColormapRange The setter function for colormapRange.
- * @param {string[]} props.obsIndex The cell ID list.
- * @param {string[]} props.featureIndex The gene ID list.
- * @param {null|Map<string,string>} props.featureLabelsMap A map of featureIndex to featureLabel.
+ * @param props.hideObservationLabels By default false.
+ * @param props.hideVariableLabels By default false.
+ * @param props.colormap The name of the colormap function to use.
+ * @param props.colormapRange A tuple [lower, upper] to adjust the color scale.
+ * @param props.setColormapRange The setter function for colormapRange.
+ * @param props.obsIndex The cell ID list.
+ * @param props.featureIndex The gene ID list.
+ * @param props.featureLabelsMap A map of featureIndex to featureLabel.
  */
 const Heatmap = forwardRef((props, deckRef) => {
   const {
@@ -148,7 +146,6 @@ const Heatmap = forwardRef((props, deckRef) => {
   const [axisTopLabels, setAxisTopLabels] = useState([]);
   const [numCellColorTracks, setNumCellColorTracks] = useState([]);
   const [cursorType, setCursorType] = useState('default');
-
 
   // Since we are storing the tile data in a ref,
   // and updating it asynchronously when the worker finishes,
@@ -294,7 +291,6 @@ const Heatmap = forwardRef((props, deckRef) => {
     });
   }, [uuid, updateViewInfo, transpose, axisTopLabels, axisLeftLabels, offsetLeft,
     offsetTop, viewState, scaleFactor, matrixWidth, matrixHeight, height, width]);
-
 
   // Listen for viewState changes.
   // Do not allow the user to zoom and pan outside of the initial window.
@@ -627,7 +623,6 @@ const Heatmap = forwardRef((props, deckRef) => {
     setNumCellColorTracks(cellColorLabels.length);
   }, [cellColorLabels]);
 
-
   // Create the left color bar with a BitmapLayer.
   // TODO: find a way to do aggregation for this as well.
   const cellColorsTilesList = useMemo(() => {
@@ -679,7 +674,6 @@ const Heatmap = forwardRef((props, deckRef) => {
   }, [cellColors, transpose, axisTopLabels, axisLeftLabels,
     numCellColorTracks, xTiles, yTiles, theme]);
 
-
   const cellColorsLayersList = useMemo(() => {
     if (!cellColorsTilesList) {
       return [];
@@ -706,7 +700,6 @@ const Heatmap = forwardRef((props, deckRef) => {
     return (result);
   }, [cellColorsTilesList, matrixTop, matrixLeft, matrixHeight,
     matrixWidth, tileWidth, tileHeight, transpose]);
-
 
   const showText = width > 0 && height > 0;
   const layers = heatmapLayers

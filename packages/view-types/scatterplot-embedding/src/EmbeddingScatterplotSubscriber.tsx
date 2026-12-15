@@ -54,20 +54,19 @@ const DEFAULT_FEATURE_AGGREGATION_STRATEGY = 'first';
 
 /**
  * A subscriber component for the scatterplot.
- * @param {object} props
- * @param {number} props.uuid The unique identifier for this component.
- * @param {string} props.viewUid The uid of the corresponding view in the view config layout,
+ * @param props.uuid The unique identifier for this component.
+ * @param props.viewUid The uid of the corresponding view in the view config layout,
  * used for looking up its coordination mapping via `useViewMapping`.
  * Optional, defaults to `uuid`. Differs from `uuid` when rendered by a parent
  * (e.g., the dual scatterplot) that renders multiple child scatterplots for one view.
- * @param {string} props.theme The current theme name.
- * @param {function} props.removeGridComponent The callback function to pass to TitleInfo,
+ * @param props.theme The current theme name.
+ * @param props.removeGridComponent The callback function to pass to TitleInfo,
  * to call when the component has been removed from the grid.
- * @param {string} props.title An override value for the component title.
- * @param {number} props.averageFillDensity Override the average fill density calculation
+ * @param props.title An override value for the component title.
+ * @param props.averageFillDensity Override the average fill density calculation
  * when using dynamic opacity mode.
  */
-export function EmbeddingScatterplotSubscriber(props) {
+export function EmbeddingScatterplotSubscriber(props: { uuid: number; viewUid: string; theme: string; removeGridComponent: ((...args: unknown[]) => unknown); title: string; averageFillDensity: number; }) {
   const {
     uuid,
     viewUid: viewUidFromProps,
@@ -217,7 +216,6 @@ export function EmbeddingScatterplotSubscriber(props) {
   const [width, height, deckRef] = useDeckCanvasSize();
 
   const title = titleOverride || `Scatterplot (${mapping})`;
-
 
   // The loaded story is only used to initialize the annotationStory
   // coordination value (when it is currently null), so the data is not needed here.
@@ -413,7 +411,6 @@ export function EmbeddingScatterplotSubscriber(props) {
   }, [cellSetPolygonsVisible, cellSetPolygonCache, cellSetLabelsVisible, theme,
     obsEmbeddingIndex, obsEmbedding, mergedCellSets, deferredCellSetSelection,
     deferredCellSetColor]);
-
 
   const [xRange, yRange, xExtent, yExtent, numCells] = useMemo(() => {
     if (obsEmbedding && obsEmbedding.data && obsEmbedding.shape) {

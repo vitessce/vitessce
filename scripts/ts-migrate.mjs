@@ -3,7 +3,8 @@
 // This script is temporary: it will be removed once no JavaScript remains in the build.
 //
 // Usage (from the repository root, after `pnpm run build-tsc`):
-//   node ./scripts/ts-migrate.mjs packages/<package-dir>
+//   node ./scripts/ts-migrate.mjs packages/<package-dir> [excluded path prefix...]
+// Files under an excluded path prefix (such as vendored code) are left unchanged.
 //
 // Steps:
 // 1. Rewrite JSDoc types that mean `any` in JavaScript (object, Function, *, bare
@@ -23,8 +24,9 @@ import { join, resolve } from 'node:path';
 import ts from 'typescript';
 
 const packageDir = process.argv[2];
+const excludedPrefixes = process.argv.slice(3);
 if (!packageDir || !existsSync(join(packageDir, 'tsconfig.json'))) {
-  console.error('Usage: node ./scripts/ts-migrate.mjs <package directory with a tsconfig.json>');
+  console.error('Usage: node ./scripts/ts-migrate.mjs <package directory with a tsconfig.json> [excluded path prefix...]');
   process.exit(1);
 }
 
@@ -32,7 +34,8 @@ const git = (...args) => execFileSync('git', args, { encoding: 'utf8' });
 
 const jsFiles = git('ls-files', '--', join(packageDir, 'src'))
   .split('\n')
-  .filter(f => /\.jsx?$/.test(f));
+  .filter(f => /\.jsx?$/.test(f))
+  .filter(f => !excludedPrefixes.some(prefix => f.startsWith(prefix)));
 if (jsFiles.length === 0) {
   console.info(`No .js or .jsx files in ${packageDir}/src.`);
   process.exit(0);

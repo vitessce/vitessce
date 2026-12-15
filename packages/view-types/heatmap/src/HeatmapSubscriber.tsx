@@ -26,19 +26,17 @@ import Heatmap from './Heatmap.js';
 import HeatmapTooltipSubscriber from './HeatmapTooltipSubscriber.js';
 import HeatmapOptions from './HeatmapOptions.js';
 
-
 /**
- * @param {object} props
- * @param {number} props.uuid The unique identifier for this component.
- * @param {object} props.coordinationScopes The mapping from coordination types to coordination
+ * @param props.uuid The unique identifier for this component.
+ * @param props.coordinationScopes The mapping from coordination types to coordination
  * scopes.
- * @param {function} props.removeGridComponent The callback function to pass to TitleInfo,
+ * @param props.removeGridComponent The callback function to pass to TitleInfo,
  * to call when the component has been removed from the grid.
- * @param {string} props.title The component title.
- * @param {boolean} props.transpose Whether to
+ * @param props.title The component title.
+ * @param props.transpose Whether to
  * render as cell-by-gene or gene-by-cell.
  */
-export function HeatmapSubscriber(props) {
+export function HeatmapSubscriber(props: { uuid: number; coordinationScopes: Record<string, unknown>; removeGridComponent: ((...args: unknown[]) => unknown); title: string; transpose: boolean; }) {
   const {
     uuid,
     coordinationScopes: coordinationScopesRaw,

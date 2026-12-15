@@ -3,13 +3,13 @@ import { range } from 'lodash-es';
 
 /**
  * Create a d3-quadtree object for cells data points.
- * @param {array} cellsEntries Array of [cellId, cell] tuples,
+ * @param cellsEntries Array of [cellId, cell] tuples,
  * resulting from running Object.entries on the cells object.
- * @param {function} getCellCoords Given a cell object, return the
+ * @param getCellCoords Given a cell object, return the
  * spatial/scatterplot coordinates [x, y].
- * @returns {object} Quadtree instance.
+ * @returns Quadtree instance.
  */
-export function createQuadTree(obsEmbedding, getCellCoords) {
+export function createQuadTree(obsEmbedding, getCellCoords: ((...args: unknown[]) => unknown)): Record<string, unknown> {
   // Use the cellsEntries variable since it is already
   // an array, converted by Object.entries().
   // Only use cellsEntries in quadtree calculation if there is

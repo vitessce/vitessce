@@ -14,7 +14,7 @@ const { View, Viewport, OrbitController } = deck;
 
 // View is cast to any since its props reference deck.gl types that cannot be named
 // in declaration files.
-export class RawView extends /** @type {any} */ (View) {
+export class RawView extends /** @type */ (View) {
   static displayName = 'RawView';
 
   // eslint-disable-next-line class-methods-use-this
