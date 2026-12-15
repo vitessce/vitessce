@@ -4,7 +4,27 @@ import { Camera } from './Camera.js';
 
 class OrthographicCamera extends Camera {
 
-	constructor( left = - 1, right = 1, top = 1, bottom = - 1, near = 0.1, far = 2000 ) {
+	declare isOrthographicCamera: true;
+	declare type: string | "OrthographicCamera";
+	declare zoom: number;
+	declare view: null | {
+        enabled: boolean;
+        fullWidth: number;
+        fullHeight: number;
+        offsetX: number;
+        offsetY: number;
+        width: number;
+        height: number;
+    };
+	declare left: number;
+	declare right: number;
+	declare top: number;
+	declare bottom: number;
+	declare near: number;
+	declare far: number;
+
+
+	constructor( left: number = - 1, right: number = 1, top: number = 1, bottom: number = - 1, near: number = 0.1, far: number = 2000 ) {
 
 		super();
 
@@ -27,7 +47,7 @@ class OrthographicCamera extends Camera {
 
 	}
 
-	copy( source, recursive ) {
+	copy( source: this, recursive?: boolean ): this {
 
 		super.copy( source, recursive );
 
@@ -45,7 +65,7 @@ class OrthographicCamera extends Camera {
 
 	}
 
-	setViewOffset( fullWidth, fullHeight, x, y, width, height ) {
+	setViewOffset( fullWidth: number, fullHeight: number, x: number, y: number, width: number, height: number ): void {
 
 		if ( this.view === null ) {
 
@@ -73,7 +93,7 @@ class OrthographicCamera extends Camera {
 
 	}
 
-	clearViewOffset() {
+	clearViewOffset(): void {
 
 		if ( this.view !== null ) {
 
@@ -85,7 +105,7 @@ class OrthographicCamera extends Camera {
 
 	}
 
-	updateProjectionMatrix() {
+	updateProjectionMatrix(): void {
 
 		const dx = ( this.right - this.left ) / ( 2 * this.zoom );
 		const dy = ( this.top - this.bottom ) / ( 2 * this.zoom );
@@ -112,24 +132,6 @@ class OrthographicCamera extends Camera {
 		this.projectionMatrix.makeOrthographic( left, right, top, bottom, this.near, this.far, this.coordinateSystem );
 
 		this.projectionMatrixInverse.copy( this.projectionMatrix ).invert();
-
-	}
-
-	toJSON( meta ) {
-
-		const data = super.toJSON( meta );
-
-		data.object.zoom = this.zoom;
-		data.object.left = this.left;
-		data.object.right = this.right;
-		data.object.top = this.top;
-		data.object.bottom = this.bottom;
-		data.object.near = this.near;
-		data.object.far = this.far;
-
-		if ( this.view !== null ) data.object.view = Object.assign( {}, this.view );
-
-		return data;
 
 	}
 

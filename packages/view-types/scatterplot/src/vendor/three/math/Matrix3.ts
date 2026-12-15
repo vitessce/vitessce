@@ -1,8 +1,68 @@
-/* eslint-disable */
-// Vendored from three@0.162.0 (src/math/Matrix3.js). MIT License, see ../LICENSE.
-class Matrix3 {
 
-	constructor( n11, n12, n13, n21, n22, n23, n31, n32, n33 ) {
+import type { Vector3 } from './Vector3.js';
+import type { Matrix4 } from './Matrix4.js';
+import type { Vector2 } from './Vector2.js';/* eslint-disable */
+// Vendored from three@0.162.0 (src/math/Matrix3.js). MIT License, see ../LICENSE.
+export type Matrix3Tuple = [number, number, number, number, number, number, number, number, number];
+
+export interface Matrix {
+    /**
+     * Array with matrix values.
+     */
+    elements: number[];
+
+    /**
+     * identity():T;
+     */
+    identity(): Matrix;
+
+    /**
+     * copy(m:T):T;
+     */
+    copy(m: this): this;
+
+    /**
+     * multiplyScalar(s:number):T;
+     */
+    multiplyScalar(s: number): Matrix;
+
+    determinant(): number;
+
+    /**
+     * transpose():T;
+     */
+    transpose(): Matrix;
+
+    /**
+     * invert():T;
+     */
+    invert(): Matrix;
+
+    /**
+     * clone():T;
+     */
+    clone(): Matrix;
+}
+
+class Matrix3 implements Matrix {
+
+	declare isMatrix3: true;
+	declare elements: number[];
+
+
+	constructor();
+	constructor(
+        n11: number,
+        n12: number,
+        n13: number,
+        n21: number,
+        n22: number,
+        n23: number,
+        n31: number,
+        n32: number,
+        n33: number,
+    );
+	constructor( n11?: number, n12?: number, n13?: number, n21?: number, n22?: number, n23?: number, n31?: number, n32?: number, n33?: number ) {
 
 		Matrix3.prototype.isMatrix3 = true;
 
@@ -16,13 +76,14 @@ class Matrix3 {
 
 		if ( n11 !== undefined ) {
 
-			this.set( n11, n12, n13, n21, n22, n23, n31, n32, n33 );
+			// The overloads take either no elements or all of them.
+			this.set( n11, n12!, n13!, n21!, n22!, n23!, n31!, n32!, n33! );
 
 		}
 
 	}
 
-	set( n11, n12, n13, n21, n22, n23, n31, n32, n33 ) {
+	set( n11: number, n12: number, n13: number, n21: number, n22: number, n23: number, n31: number, n32: number, n33: number ): Matrix3 {
 
 		const te = this.elements;
 
@@ -34,7 +95,7 @@ class Matrix3 {
 
 	}
 
-	identity() {
+	identity(): Matrix3 {
 
 		this.set(
 
@@ -48,7 +109,7 @@ class Matrix3 {
 
 	}
 
-	copy( m ) {
+	copy( m: Matrix3 ): this {
 
 		const te = this.elements;
 		const me = m.elements;
@@ -61,7 +122,7 @@ class Matrix3 {
 
 	}
 
-	extractBasis( xAxis, yAxis, zAxis ) {
+	extractBasis( xAxis: Vector3, yAxis: Vector3, zAxis: Vector3 ): Matrix3 {
 
 		xAxis.setFromMatrix3Column( this, 0 );
 		yAxis.setFromMatrix3Column( this, 1 );
@@ -71,7 +132,7 @@ class Matrix3 {
 
 	}
 
-	setFromMatrix4( m ) {
+	setFromMatrix4( m: Matrix4 ): Matrix3 {
 
 		const me = m.elements;
 
@@ -87,19 +148,19 @@ class Matrix3 {
 
 	}
 
-	multiply( m ) {
+	multiply( m: Matrix3 ): Matrix3 {
 
 		return this.multiplyMatrices( this, m );
 
 	}
 
-	premultiply( m ) {
+	premultiply( m: Matrix3 ): Matrix3 {
 
 		return this.multiplyMatrices( m, this );
 
 	}
 
-	multiplyMatrices( a, b ) {
+	multiplyMatrices( a: Matrix3, b: Matrix3 ): Matrix3 {
 
 		const ae = a.elements;
 		const be = b.elements;
@@ -129,7 +190,7 @@ class Matrix3 {
 
 	}
 
-	multiplyScalar( s ) {
+	multiplyScalar( s: number ): Matrix3 {
 
 		const te = this.elements;
 
@@ -141,7 +202,7 @@ class Matrix3 {
 
 	}
 
-	determinant() {
+	determinant(): number {
 
 		const te = this.elements;
 
@@ -153,7 +214,7 @@ class Matrix3 {
 
 	}
 
-	invert() {
+	invert(): Matrix3 {
 
 		const te = this.elements,
 
@@ -187,7 +248,7 @@ class Matrix3 {
 
 	}
 
-	transpose() {
+	transpose(): Matrix3 {
 
 		let tmp;
 		const m = this.elements;
@@ -200,13 +261,13 @@ class Matrix3 {
 
 	}
 
-	getNormalMatrix( matrix4 ) {
+	getNormalMatrix( matrix4: Matrix4 ): Matrix3 {
 
 		return this.setFromMatrix4( matrix4 ).invert().transpose();
 
 	}
 
-	transposeIntoArray( r ) {
+	transposeIntoArray( r: number[] ): Matrix3 {
 
 		const m = this.elements;
 
@@ -224,7 +285,7 @@ class Matrix3 {
 
 	}
 
-	setUvTransform( tx, ty, sx, sy, rotation, cx, cy ) {
+	setUvTransform( tx: number, ty: number, sx: number, sy: number, rotation: number, cx: number, cy: number ): Matrix3 {
 
 		const c = Math.cos( rotation );
 		const s = Math.sin( rotation );
@@ -241,7 +302,7 @@ class Matrix3 {
 
 	//
 
-	scale( sx, sy ) {
+	scale( sx: number, sy: number ): Matrix3 {
 
 		this.premultiply( _m3.makeScale( sx, sy ) );
 
@@ -249,7 +310,7 @@ class Matrix3 {
 
 	}
 
-	rotate( theta ) {
+	rotate( theta: number ): Matrix3 {
 
 		this.premultiply( _m3.makeRotation( - theta ) );
 
@@ -257,7 +318,7 @@ class Matrix3 {
 
 	}
 
-	translate( tx, ty ) {
+	translate( tx: number, ty: number ): Matrix3 {
 
 		this.premultiply( _m3.makeTranslation( tx, ty ) );
 
@@ -267,9 +328,11 @@ class Matrix3 {
 
 	// for 2D Transforms
 
-	makeTranslation( x, y ) {
+	makeTranslation(v: Vector2): this;
+	makeTranslation(x: number, y: number): this;
+	makeTranslation( x: Vector2 | number, y?: number ): this {
 
-		if ( x.isVector2 ) {
+		if ( typeof x !== 'number' ) {
 
 			this.set(
 
@@ -284,7 +347,7 @@ class Matrix3 {
 			this.set(
 
 				1, 0, x,
-				0, 1, y,
+				0, 1, y!,
 				0, 0, 1
 
 			);
@@ -295,7 +358,9 @@ class Matrix3 {
 
 	}
 
-	makeRotation( theta ) {
+	makeRotation(theta: number): this;
+	makeRotation(theta: number): Matrix3;
+	makeRotation( theta: number ): this | Matrix3 {
 
 		// counterclockwise
 
@@ -314,7 +379,9 @@ class Matrix3 {
 
 	}
 
-	makeScale( x, y ) {
+	makeScale(x: number, y: number): this;
+	makeScale(x: number, y: number): Matrix3;
+	makeScale( x: number, y: number ): this | Matrix3 {
 
 		this.set(
 
@@ -330,7 +397,7 @@ class Matrix3 {
 
 	//
 
-	equals( matrix ) {
+	equals( matrix: Matrix3 ): boolean {
 
 		const te = this.elements;
 		const me = matrix.elements;
@@ -345,7 +412,7 @@ class Matrix3 {
 
 	}
 
-	fromArray( array, offset = 0 ) {
+	fromArray( array: number[] | ArrayLike<number>, offset: number = 0 ): this {
 
 		for ( let i = 0; i < 9; i ++ ) {
 
@@ -357,7 +424,10 @@ class Matrix3 {
 
 	}
 
-	toArray( array = [], offset = 0 ) {
+	toArray(array?: number[], offset?: number): number[];
+	toArray(array?: Matrix3Tuple, offset?: 0): Matrix3Tuple;
+	toArray(array?: ArrayLike<number>, offset?: number): ArrayLike<number>;
+	toArray( array: number[] = [], offset: number = 0 ): number[] {
 
 		const te = this.elements;
 
@@ -377,9 +447,9 @@ class Matrix3 {
 
 	}
 
-	clone() {
+	clone(): this {
 
-		return new this.constructor().fromArray( this.elements );
+		return new ( this.constructor as new () => this )().fromArray( this.elements );
 
 	}
 

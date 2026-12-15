@@ -8,10 +8,16 @@
  */
 
 import * as MathUtils from './MathUtils.js';
+import type { Vector3 } from './Vector3.js';
 
 class Spherical {
 
-	constructor( radius = 1, phi = 0, theta = 0 ) {
+	declare radius: number;
+	declare phi: number;
+	declare theta: number;
+
+
+	constructor( radius: number = 1, phi: number = 0, theta: number = 0 ) {
 
 		this.radius = radius;
 		this.phi = phi; // polar angle
@@ -21,7 +27,7 @@ class Spherical {
 
 	}
 
-	set( radius, phi, theta ) {
+	set( radius: number, phi: number, theta: number ): this {
 
 		this.radius = radius;
 		this.phi = phi;
@@ -31,7 +37,7 @@ class Spherical {
 
 	}
 
-	copy( other ) {
+	copy( other: Spherical ): this {
 
 		this.radius = other.radius;
 		this.phi = other.phi;
@@ -42,7 +48,7 @@ class Spherical {
 	}
 
 	// restrict phi to be between EPS and PI-EPS
-	makeSafe() {
+	makeSafe(): this {
 
 		const EPS = 0.000001;
 		this.phi = Math.max( EPS, Math.min( Math.PI - EPS, this.phi ) );
@@ -51,13 +57,13 @@ class Spherical {
 
 	}
 
-	setFromVector3( v ) {
+	setFromVector3( v: Vector3 ): this {
 
 		return this.setFromCartesianCoords( v.x, v.y, v.z );
 
 	}
 
-	setFromCartesianCoords( x, y, z ) {
+	setFromCartesianCoords( x: number, y: number, z: number ): this {
 
 		this.radius = Math.sqrt( x * x + y * y + z * z );
 
@@ -77,9 +83,9 @@ class Spherical {
 
 	}
 
-	clone() {
+	clone(): this {
 
-		return new this.constructor().copy( this );
+		return new ( this.constructor as new () => this )().copy( this );
 
 	}
 

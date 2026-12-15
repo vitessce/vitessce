@@ -2,10 +2,31 @@
 // Vendored from three@0.162.0 (src/math/Vector3.js). MIT License, see ../LICENSE.
 import * as MathUtils from './MathUtils.js';
 import { Quaternion } from './Quaternion.js';
+import type { Euler } from './Euler.js';
+import type { Matrix3 } from './Matrix3.js';
+import type { Matrix4 } from './Matrix4.js';
+import type { QuaternionLike } from './Quaternion.js';
+import type { Camera } from '../cameras/Camera.js';
+import type { Spherical } from './Spherical.js';
+
+export type Vector3Tuple = [number, number, number];
+
+export interface Vector3Like {
+    readonly x: number;
+    readonly y: number;
+    readonly z: number;
+}
+
 
 class Vector3 {
 
-	constructor( x = 0, y = 0, z = 0 ) {
+	declare x: number;
+	declare y: number;
+	declare z: number;
+	declare isVector3: true;
+
+
+	constructor( x: number = 0, y: number = 0, z: number = 0 ) {
 
 		Vector3.prototype.isVector3 = true;
 
@@ -15,7 +36,7 @@ class Vector3 {
 
 	}
 
-	set( x, y, z ) {
+	set( x: number, y: number, z: number ): this {
 
 		if ( z === undefined ) z = this.z; // sprite.scale.set(x,y)
 
@@ -27,7 +48,7 @@ class Vector3 {
 
 	}
 
-	setScalar( scalar ) {
+	setScalar( scalar: number ): this {
 
 		this.x = scalar;
 		this.y = scalar;
@@ -37,7 +58,7 @@ class Vector3 {
 
 	}
 
-	setX( x ) {
+	setX( x: number ): this {
 
 		this.x = x;
 
@@ -45,7 +66,7 @@ class Vector3 {
 
 	}
 
-	setY( y ) {
+	setY( y: number ): this {
 
 		this.y = y;
 
@@ -53,7 +74,7 @@ class Vector3 {
 
 	}
 
-	setZ( z ) {
+	setZ( z: number ): this {
 
 		this.z = z;
 
@@ -61,7 +82,7 @@ class Vector3 {
 
 	}
 
-	setComponent( index, value ) {
+	setComponent( index: number, value: number ): this {
 
 		switch ( index ) {
 
@@ -76,7 +97,7 @@ class Vector3 {
 
 	}
 
-	getComponent( index ) {
+	getComponent( index: number ): number {
 
 		switch ( index ) {
 
@@ -89,13 +110,13 @@ class Vector3 {
 
 	}
 
-	clone() {
+	clone(): this {
 
-		return new this.constructor( this.x, this.y, this.z );
+		return new ( this.constructor as new ( ...args: ConstructorParameters<typeof Vector3> ) => this )( this.x, this.y, this.z );
 
 	}
 
-	copy( v ) {
+	copy( v: Vector3Like ): this {
 
 		this.x = v.x;
 		this.y = v.y;
@@ -105,7 +126,7 @@ class Vector3 {
 
 	}
 
-	add( v ) {
+	add( v: Vector3Like ): this {
 
 		this.x += v.x;
 		this.y += v.y;
@@ -115,7 +136,7 @@ class Vector3 {
 
 	}
 
-	addScalar( s ) {
+	addScalar( s: number ): this {
 
 		this.x += s;
 		this.y += s;
@@ -125,7 +146,7 @@ class Vector3 {
 
 	}
 
-	addVectors( a, b ) {
+	addVectors( a: Vector3Like, b: Vector3Like ): this {
 
 		this.x = a.x + b.x;
 		this.y = a.y + b.y;
@@ -135,7 +156,7 @@ class Vector3 {
 
 	}
 
-	addScaledVector( v, s ) {
+	addScaledVector( v: Vector3, s: number ): this {
 
 		this.x += v.x * s;
 		this.y += v.y * s;
@@ -145,7 +166,7 @@ class Vector3 {
 
 	}
 
-	sub( v ) {
+	sub( v: Vector3Like ): this {
 
 		this.x -= v.x;
 		this.y -= v.y;
@@ -155,7 +176,7 @@ class Vector3 {
 
 	}
 
-	subScalar( s ) {
+	subScalar( s: number ): this {
 
 		this.x -= s;
 		this.y -= s;
@@ -165,7 +186,7 @@ class Vector3 {
 
 	}
 
-	subVectors( a, b ) {
+	subVectors( a: Vector3Like, b: Vector3Like ): this {
 
 		this.x = a.x - b.x;
 		this.y = a.y - b.y;
@@ -175,7 +196,7 @@ class Vector3 {
 
 	}
 
-	multiply( v ) {
+	multiply( v: Vector3Like ): this {
 
 		this.x *= v.x;
 		this.y *= v.y;
@@ -185,7 +206,7 @@ class Vector3 {
 
 	}
 
-	multiplyScalar( scalar ) {
+	multiplyScalar( scalar: number ): this {
 
 		this.x *= scalar;
 		this.y *= scalar;
@@ -195,7 +216,7 @@ class Vector3 {
 
 	}
 
-	multiplyVectors( a, b ) {
+	multiplyVectors( a: Vector3Like, b: Vector3Like ): this {
 
 		this.x = a.x * b.x;
 		this.y = a.y * b.y;
@@ -205,19 +226,19 @@ class Vector3 {
 
 	}
 
-	applyEuler( euler ) {
+	applyEuler( euler: Euler ): this {
 
 		return this.applyQuaternion( _quaternion.setFromEuler( euler ) );
 
 	}
 
-	applyAxisAngle( axis, angle ) {
+	applyAxisAngle( axis: Vector3, angle: number ): this {
 
 		return this.applyQuaternion( _quaternion.setFromAxisAngle( axis, angle ) );
 
 	}
 
-	applyMatrix3( m ) {
+	applyMatrix3( m: Matrix3 ): this {
 
 		const x = this.x, y = this.y, z = this.z;
 		const e = m.elements;
@@ -230,13 +251,13 @@ class Vector3 {
 
 	}
 
-	applyNormalMatrix( m ) {
+	applyNormalMatrix( m: Matrix3 ): this {
 
 		return this.applyMatrix3( m ).normalize();
 
 	}
 
-	applyMatrix4( m ) {
+	applyMatrix4( m: Matrix4 ): this {
 
 		const x = this.x, y = this.y, z = this.z;
 		const e = m.elements;
@@ -251,7 +272,7 @@ class Vector3 {
 
 	}
 
-	applyQuaternion( q ) {
+	applyQuaternion( q: QuaternionLike ): this {
 
 		// quaternion q is assumed to have unit length
 
@@ -272,19 +293,19 @@ class Vector3 {
 
 	}
 
-	project( camera ) {
+	project( camera: Camera ): this {
 
 		return this.applyMatrix4( camera.matrixWorldInverse ).applyMatrix4( camera.projectionMatrix );
 
 	}
 
-	unproject( camera ) {
+	unproject( camera: Camera ): this {
 
 		return this.applyMatrix4( camera.projectionMatrixInverse ).applyMatrix4( camera.matrixWorld );
 
 	}
 
-	transformDirection( m ) {
+	transformDirection( m: Matrix4 ): this {
 
 		// input: THREE.Matrix4 affine matrix
 		// vector interpreted as a direction
@@ -300,7 +321,7 @@ class Vector3 {
 
 	}
 
-	divide( v ) {
+	divide( v: Vector3Like ): this {
 
 		this.x /= v.x;
 		this.y /= v.y;
@@ -310,13 +331,13 @@ class Vector3 {
 
 	}
 
-	divideScalar( scalar ) {
+	divideScalar( scalar: number ): this {
 
 		return this.multiplyScalar( 1 / scalar );
 
 	}
 
-	min( v ) {
+	min( v: Vector3Like ): this {
 
 		this.x = Math.min( this.x, v.x );
 		this.y = Math.min( this.y, v.y );
@@ -326,7 +347,7 @@ class Vector3 {
 
 	}
 
-	max( v ) {
+	max( v: Vector3Like ): this {
 
 		this.x = Math.max( this.x, v.x );
 		this.y = Math.max( this.y, v.y );
@@ -336,7 +357,7 @@ class Vector3 {
 
 	}
 
-	clamp( min, max ) {
+	clamp( min: Vector3Like, max: Vector3Like ): this {
 
 		// assumes min < max, componentwise
 
@@ -348,7 +369,7 @@ class Vector3 {
 
 	}
 
-	clampScalar( minVal, maxVal ) {
+	clampScalar( minVal: number, maxVal: number ): this {
 
 		this.x = Math.max( minVal, Math.min( maxVal, this.x ) );
 		this.y = Math.max( minVal, Math.min( maxVal, this.y ) );
@@ -358,7 +379,7 @@ class Vector3 {
 
 	}
 
-	clampLength( min, max ) {
+	clampLength( min: number, max: number ): this {
 
 		const length = this.length();
 
@@ -366,7 +387,7 @@ class Vector3 {
 
 	}
 
-	floor() {
+	floor(): this {
 
 		this.x = Math.floor( this.x );
 		this.y = Math.floor( this.y );
@@ -376,7 +397,7 @@ class Vector3 {
 
 	}
 
-	ceil() {
+	ceil(): this {
 
 		this.x = Math.ceil( this.x );
 		this.y = Math.ceil( this.y );
@@ -386,7 +407,7 @@ class Vector3 {
 
 	}
 
-	round() {
+	round(): this {
 
 		this.x = Math.round( this.x );
 		this.y = Math.round( this.y );
@@ -396,7 +417,7 @@ class Vector3 {
 
 	}
 
-	roundToZero() {
+	roundToZero(): this {
 
 		this.x = Math.trunc( this.x );
 		this.y = Math.trunc( this.y );
@@ -406,7 +427,7 @@ class Vector3 {
 
 	}
 
-	negate() {
+	negate(): this {
 
 		this.x = - this.x;
 		this.y = - this.y;
@@ -416,7 +437,7 @@ class Vector3 {
 
 	}
 
-	dot( v ) {
+	dot( v: Vector3Like ): number {
 
 		return this.x * v.x + this.y * v.y + this.z * v.z;
 
@@ -424,37 +445,37 @@ class Vector3 {
 
 	// TODO lengthSquared?
 
-	lengthSq() {
+	lengthSq(): number {
 
 		return this.x * this.x + this.y * this.y + this.z * this.z;
 
 	}
 
-	length() {
+	length(): number {
 
 		return Math.sqrt( this.x * this.x + this.y * this.y + this.z * this.z );
 
 	}
 
-	manhattanLength() {
+	manhattanLength(): number {
 
 		return Math.abs( this.x ) + Math.abs( this.y ) + Math.abs( this.z );
 
 	}
 
-	normalize() {
+	normalize(): this {
 
 		return this.divideScalar( this.length() || 1 );
 
 	}
 
-	setLength( length ) {
+	setLength( length: number ): this {
 
 		return this.normalize().multiplyScalar( length );
 
 	}
 
-	lerp( v, alpha ) {
+	lerp( v: Vector3Like, alpha: number ): this {
 
 		this.x += ( v.x - this.x ) * alpha;
 		this.y += ( v.y - this.y ) * alpha;
@@ -464,7 +485,7 @@ class Vector3 {
 
 	}
 
-	lerpVectors( v1, v2, alpha ) {
+	lerpVectors( v1: Vector3Like, v2: Vector3Like, alpha: number ): this {
 
 		this.x = v1.x + ( v2.x - v1.x ) * alpha;
 		this.y = v1.y + ( v2.y - v1.y ) * alpha;
@@ -474,13 +495,13 @@ class Vector3 {
 
 	}
 
-	cross( v ) {
+	cross( v: Vector3Like ): this {
 
 		return this.crossVectors( this, v );
 
 	}
 
-	crossVectors( a, b ) {
+	crossVectors( a: Vector3Like, b: Vector3Like ): this {
 
 		const ax = a.x, ay = a.y, az = a.z;
 		const bx = b.x, by = b.y, bz = b.z;
@@ -493,7 +514,7 @@ class Vector3 {
 
 	}
 
-	projectOnVector( v ) {
+	projectOnVector( v: Vector3 ): this {
 
 		const denominator = v.lengthSq();
 
@@ -505,7 +526,7 @@ class Vector3 {
 
 	}
 
-	projectOnPlane( planeNormal ) {
+	projectOnPlane( planeNormal: Vector3 ): this {
 
 		_vector.copy( this ).projectOnVector( planeNormal );
 
@@ -513,7 +534,7 @@ class Vector3 {
 
 	}
 
-	reflect( normal ) {
+	reflect( normal: Vector3Like ): this {
 
 		// reflect incident vector off plane orthogonal to normal
 		// normal is assumed to have unit length
@@ -522,7 +543,7 @@ class Vector3 {
 
 	}
 
-	angleTo( v ) {
+	angleTo( v: Vector3 ): number {
 
 		const denominator = Math.sqrt( this.lengthSq() * v.lengthSq() );
 
@@ -536,13 +557,13 @@ class Vector3 {
 
 	}
 
-	distanceTo( v ) {
+	distanceTo( v: Vector3Like ): number {
 
 		return Math.sqrt( this.distanceToSquared( v ) );
 
 	}
 
-	distanceToSquared( v ) {
+	distanceToSquared( v: Vector3Like ): number {
 
 		const dx = this.x - v.x, dy = this.y - v.y, dz = this.z - v.z;
 
@@ -550,19 +571,19 @@ class Vector3 {
 
 	}
 
-	manhattanDistanceTo( v ) {
+	manhattanDistanceTo( v: Vector3Like ): number {
 
 		return Math.abs( this.x - v.x ) + Math.abs( this.y - v.y ) + Math.abs( this.z - v.z );
 
 	}
 
-	setFromSpherical( s ) {
+	setFromSpherical( s: Spherical ): this {
 
 		return this.setFromSphericalCoords( s.radius, s.phi, s.theta );
 
 	}
 
-	setFromSphericalCoords( radius, phi, theta ) {
+	setFromSphericalCoords( radius: number, phi: number, theta: number ): this {
 
 		const sinPhiRadius = Math.sin( phi ) * radius;
 
@@ -574,13 +595,7 @@ class Vector3 {
 
 	}
 
-	setFromCylindrical( c ) {
-
-		return this.setFromCylindricalCoords( c.radius, c.theta, c.y );
-
-	}
-
-	setFromCylindricalCoords( radius, theta, y ) {
+	setFromCylindricalCoords( radius: number, theta: number, y: number ): this {
 
 		this.x = radius * Math.sin( theta );
 		this.y = y;
@@ -590,7 +605,7 @@ class Vector3 {
 
 	}
 
-	setFromMatrixPosition( m ) {
+	setFromMatrixPosition( m: Matrix4 ): this {
 
 		const e = m.elements;
 
@@ -602,7 +617,7 @@ class Vector3 {
 
 	}
 
-	setFromMatrixScale( m ) {
+	setFromMatrixScale( m: Matrix4 ): this {
 
 		const sx = this.setFromMatrixColumn( m, 0 ).length();
 		const sy = this.setFromMatrixColumn( m, 1 ).length();
@@ -616,19 +631,19 @@ class Vector3 {
 
 	}
 
-	setFromMatrixColumn( m, index ) {
+	setFromMatrixColumn( m: Matrix4, index: number ): this {
 
 		return this.fromArray( m.elements, index * 4 );
 
 	}
 
-	setFromMatrix3Column( m, index ) {
+	setFromMatrix3Column( m: Matrix3, index: number ): this {
 
 		return this.fromArray( m.elements, index * 3 );
 
 	}
 
-	setFromEuler( e ) {
+	setFromEuler( e: Euler ): this {
 
 		this.x = e._x;
 		this.y = e._y;
@@ -638,23 +653,13 @@ class Vector3 {
 
 	}
 
-	setFromColor( c ) {
-
-		this.x = c.r;
-		this.y = c.g;
-		this.z = c.b;
-
-		return this;
-
-	}
-
-	equals( v ) {
+	equals( v: Vector3Like ): boolean {
 
 		return ( ( v.x === this.x ) && ( v.y === this.y ) && ( v.z === this.z ) );
 
 	}
 
-	fromArray( array, offset = 0 ) {
+	fromArray( array: number[] | ArrayLike<number>, offset: number = 0 ): this {
 
 		this.x = array[ offset ];
 		this.y = array[ offset + 1 ];
@@ -664,7 +669,10 @@ class Vector3 {
 
 	}
 
-	toArray( array = [], offset = 0 ) {
+	toArray(array?: number[], offset?: number): number[];
+	toArray(array?: Vector3Tuple, offset?: 0): Vector3Tuple;
+	toArray(array: ArrayLike<number>, offset?: number): ArrayLike<number>;
+	toArray( array: { [ index: number ]: number; length: number } = [], offset: number = 0 ): ArrayLike<number> {
 
 		array[ offset ] = this.x;
 		array[ offset + 1 ] = this.y;
@@ -674,17 +682,7 @@ class Vector3 {
 
 	}
 
-	fromBufferAttribute( attribute, index ) {
-
-		this.x = attribute.getX( index );
-		this.y = attribute.getY( index );
-		this.z = attribute.getZ( index );
-
-		return this;
-
-	}
-
-	random() {
+	random(): this {
 
 		this.x = Math.random();
 		this.y = Math.random();
@@ -694,7 +692,7 @@ class Vector3 {
 
 	}
 
-	randomDirection() {
+	randomDirection(): this {
 
 		// https://mathworld.wolfram.com/SpherePointPicking.html
 
@@ -710,7 +708,7 @@ class Vector3 {
 
 	}
 
-	*[ Symbol.iterator ]() {
+	*[ Symbol.iterator ](): Iterator<number> {
 
 		yield this.x;
 		yield this.y;

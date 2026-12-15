@@ -4,9 +4,32 @@
  * https://github.com/mrdoob/eventdispatcher.js/
  */
 
-class EventDispatcher {
+export interface BaseEvent<TEventType extends string = string> {
+    readonly type: TEventType;
+}
 
-	addEventListener( type, listener ) {
+export interface Event<TEventType extends string = string, TTarget = unknown> {
+    readonly type: TEventType;
+    readonly target: TTarget;
+}
+
+export type EventListener<TEventData, TEventType extends string, TTarget> = (
+    event: TEventData & Event<TEventType, TTarget>,
+) => void;
+
+// A listener of any event, which the implementations of the overloaded methods accept.
+type AnyEventListener = ( event: never ) => void;
+
+class EventDispatcher<TEventMap extends {} = {}> {
+
+	_listeners?: Record<string, AnyEventListener[]>;
+
+	addEventListener<T extends Extract<keyof TEventMap, string>>(
+        type: T,
+        listener: EventListener<TEventMap[T], T, this>,
+    ): void;
+	addEventListener<T extends string>(type: T, listener: EventListener<{}, T, this>): void;
+	addEventListener( type: string, listener: AnyEventListener ): void {
 
 		if ( this._listeners === undefined ) this._listeners = {};
 
@@ -26,7 +49,12 @@ class EventDispatcher {
 
 	}
 
-	hasEventListener( type, listener ) {
+	hasEventListener<T extends Extract<keyof TEventMap, string>>(
+        type: T,
+        listener: EventListener<TEventMap[T], T, this>,
+    ): boolean;
+	hasEventListener<T extends string>(type: T, listener: EventListener<{}, T, this>): boolean;
+	hasEventListener( type: string, listener: AnyEventListener ): boolean {
 
 		if ( this._listeners === undefined ) return false;
 
@@ -36,7 +64,12 @@ class EventDispatcher {
 
 	}
 
-	removeEventListener( type, listener ) {
+	removeEventListener<T extends Extract<keyof TEventMap, string>>(
+        type: T,
+        listener: EventListener<TEventMap[T], T, this>,
+    ): void;
+	removeEventListener<T extends string>(type: T, listener: EventListener<{}, T, this>): void;
+	removeEventListener( type: string, listener: AnyEventListener ): void {
 
 		if ( this._listeners === undefined ) return;
 
@@ -57,7 +90,7 @@ class EventDispatcher {
 
 	}
 
-	dispatchEvent( event ) {
+	dispatchEvent<T extends Extract<keyof TEventMap, string>>( event: BaseEvent<T> & TEventMap[T] ): void {
 
 		if ( this._listeners === undefined ) return;
 
@@ -66,18 +99,19 @@ class EventDispatcher {
 
 		if ( listenerArray !== undefined ) {
 
-			event.target = this;
+			const eventWithTarget = event as typeof event & { target: unknown };
+			eventWithTarget.target = this;
 
 			// Make a copy, in case listeners are removed while iterating.
 			const array = listenerArray.slice( 0 );
 
 			for ( let i = 0, l = array.length; i < l; i ++ ) {
 
-				array[ i ].call( this, event );
+				( array[ i ] as ( event: typeof eventWithTarget ) => void ).call( this, eventWithTarget );
 
 			}
 
-			event.target = null;
+			eventWithTarget.target = null;
 
 		}
 
