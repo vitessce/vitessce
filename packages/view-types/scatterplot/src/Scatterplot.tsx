@@ -78,7 +78,6 @@ const getPosition = (object, { index, data, target }) => {
   return target;
 };
 
-
 const contourGetWeight = (object, { index, data }) => data.src.featureValues?.[index];
 
 const contourGetPosition = (object, { index, data, target }) => {
@@ -90,40 +89,53 @@ const contourGetPosition = (object, { index, data, target }) => {
 
 /**
  * React component which renders a scatterplot from cell data.
- * @param {object} props
- * @param {string} props.uuid A unique identifier for this component.
- * @param {string} props.theme The current vitessce theme.
- * @param {object} props.viewState The deck.gl view state.
- * @param {function} props.setViewState Function to call to update the deck.gl view state.
- * @param {object} props.cells
- * @param {string} props.mapping The name of the coordinate mapping field,
+ * @param props.uuid A unique identifier for this component.
+ * @param props.theme The current vitessce theme.
+ * @param props.viewState The deck.gl view state.
+ * @param props.setViewState Function to call to update the deck.gl view state.
+ * @param props.mapping The name of the coordinate mapping field,
  * for each cell, for example "PCA" or "t-SNE".
- * @param {Map} props.cellColors Mapping of cell IDs to colors. Its keys are also
+ * @param props.cellColors Mapping of cell IDs to colors. Its keys are also
  * the set of selected cell IDs. Ignored when props.obsColorIndices is provided.
- * @param {object} props.obsColorIndices Positional set-color encoding aligned to
+ * @param props.obsColorIndices Positional set-color encoding aligned to
  * props.obsEmbeddingIndex, as returned by treeToColorIndicesArray. Preferred over
  * props.cellColors, which costs a string hash lookup per point.
- * @param {array} props.cellFilter Array of filtered cell IDs. By default, null.
- * @param {number} props.cellRadius The value for `radiusScale` to pass
+ * @param props.cellFilter Array of filtered cell IDs. By default, null.
+ * @param props.cellRadius The value for `radiusScale` to pass
  * to the deck.gl cells ScatterplotLayer.
- * @param {number} props.cellOpacity The value for `opacity` to pass
+ * @param props.cellOpacity The value for `opacity` to pass
  * to the deck.gl cells ScatterplotLayer.
- * @param {function} props.getCellCoords Getter function for cell coordinates
+ * @param props.getCellCoords Getter function for cell coordinates
  * (used by the selection layer).
- * @param {function} props.getCellPosition Getter function for cell [x, y, z] position.
- * @param {function} props.getCellColor Getter function for cell color as [r, g, b] array.
- * @param {function} props.getExpressionValue Getter function for cell expression value.
- * @param {function} props.getCellIsSelected Getter function for cell layer isSelected.
- * @param {function} props.setCellSelection
- * @param {function} props.setCellHighlight
- * @param {function} props.updateViewInfo
- * @param {function} props.onToolChange Callback for tool changes
+ * @param props.getCellPosition Getter function for cell [x, y, z] position.
+ * @param props.getCellColor Getter function for cell color as [r, g, b] array.
+ * @param props.getExpressionValue Getter function for cell expression value.
+ * @param props.getCellIsSelected Getter function for cell layer isSelected.
+ * @param props.onToolChange Callback for tool changes
  * (lasso/pan selection tools).
- * @param {function} props.onCellClick Getter function for cell layer onClick.
- * @param {object} props.originalViewState A viewState object to pass to
+ * @param props.onCellClick Getter function for cell layer onClick.
+ * @param props.originalViewState A viewState object to pass to
  * setViewState upon clicking the recenter button.
  */
 class Scatterplot extends AbstractSpatialOrScatterplot {
+  annotationLayer: null;
+
+  contourLayers: never[];
+
+  cellSetsLayers: never[];
+
+  cellSetsLabelPrevZoom: null;
+
+  cellSetsForceSimulation: { (): void; initialize(v: any): void; iterations(...v: any[]): number | /* elided */ any; strength(...v: any[]): number | /* elided */ any; size(...v: any[]): () => any; };
+
+  stratifiedData: null;
+
+  cellsData: null;
+
+  cellsLayer: null;
+
+  cellsQuadTree: null;
+
   constructor(props) {
     super(props);
 
@@ -461,9 +473,9 @@ class Scatterplot extends AbstractSpatialOrScatterplot {
    * The quadtree over the embedding coordinates, used for lasso and rectangle
    * selection. Built lazily: at millions of points it costs about a second, and
    * most renders never select.
-   * @returns {object|null} The d3-quadtree, or null without embedding data.
+   * @returns The d3-quadtree, or null without embedding data.
    */
-  getCellsQuadTree() {
+  getCellsQuadTree(): Record<string, unknown> | null {
     const { obsEmbedding } = this.props;
     if (!this.cellsQuadTree && obsEmbedding) {
       const getCellCoords = makeDefaultGetObsCoords(obsEmbedding);
@@ -598,9 +610,9 @@ class Scatterplot extends AbstractSpatialOrScatterplot {
    * it is only implemented this way to try to squeeze out
    * performance.
    * TODO: can this be replaced by React.memo with custom arePropsEqual?
-   * @param {object} prevProps The previous props to diff against.
+   * @param prevProps The previous props to diff against.
    */
-  componentDidUpdate(prevProps) {
+  componentDidUpdate(prevProps: Record<string, unknown>) {
     this.viewInfoDidUpdate();
 
     const shallowDiff = propName => (prevProps[propName] !== this.props[propName]);

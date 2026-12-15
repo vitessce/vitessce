@@ -22,6 +22,32 @@ function isSameZoomAndTarget(viewStateA, viewStateB) {
  * and common render function.
  */
 export default class AbstractSpatialOrScatterplot extends PureComponent {
+  obsLocationsData: any;
+
+  obsSegmentationsData: null;
+
+  isApplyingLocalChange: boolean;
+
+  isApplyingExternalSync: boolean;
+
+  lastPublishedSnapshot: null;
+
+  lastSyncedSnapshot: null;
+
+  canvasCheckIntervalId: null;
+
+  orbitControls: null;
+
+  threeCamera: null;
+
+  viewport: null;
+
+  finishedTransitionEndViewState: null;
+
+  transitionEndViewState: null;
+
+  lastApplied: null;
+
   constructor(props) {
     super(props);
 
@@ -69,10 +95,9 @@ export default class AbstractSpatialOrScatterplot extends PureComponent {
    * for example zoom or pan interaction.
    * Emit the new viewState to the `setViewState`
    * handler prop.
-   * @param {object} params
-   * @param {object} params.viewState The next deck.gl viewState.
+   * @param params.viewState The next deck.gl viewState.
    */
-  onViewStateChange({ viewState: nextViewState }) {
+  onViewStateChange({ viewState: nextViewState }: { viewState: Record<string, unknown>; }) {
     const {
       setViewState, viewState, spatialAxisFixed,
     } = this.props;
@@ -153,9 +178,9 @@ export default class AbstractSpatialOrScatterplot extends PureComponent {
 
   /**
    * Get the viewState to pass to DeckGL.
-   * @returns {object} The viewState.
+   * @returns The viewState.
    */
-  getDeckViewState() {
+  getDeckViewState(): Record<string, unknown> {
     const { viewState } = this.props;
     const { transitionViewState } = this.state;
     if (
@@ -198,10 +223,8 @@ export default class AbstractSpatialOrScatterplot extends PureComponent {
   /**
    * Called by DeckGL upon viewport
    * initialization.
-   * @param {object} viewState
-   * @param {object} viewState.viewport
    */
-  onInitializeViewInfo({ viewport }) {
+  onInitializeViewInfo({ viewport }: { viewport: Record<string, unknown>; }) {
     this.viewport = viewport;
   }
 
@@ -209,9 +232,9 @@ export default class AbstractSpatialOrScatterplot extends PureComponent {
    * Called by DeckGL upon initialization,
    * helps to understand when to pass layers
    * to the DeckGL component.
-   * @param {object} device The luma.gl device.
+   * @param device The luma.gl device.
    */
-  onDeviceInitialized(device) {
+  onDeviceInitialized(device: Record<string, unknown>) {
     this.setState({ device });
   }
 
@@ -219,9 +242,9 @@ export default class AbstractSpatialOrScatterplot extends PureComponent {
    * Called by the ToolMenu buttons.
    * Emits the new tool value to the
    * `onToolChange` prop.
-   * @param {string} tool Name of tool.
+   * @param tool Name of tool.
    */
-  onToolChange(tool) {
+  onToolChange(tool: string) {
     const { onToolChange: onToolChangeProp } = this.props;
     this.setState({ tool });
     if (onToolChangeProp) {
@@ -231,12 +254,12 @@ export default class AbstractSpatialOrScatterplot extends PureComponent {
 
   /**
    * Create the DeckGL layers.
-   * @returns {object[]} Array of
+   * @returns Array of
    * DeckGL layer objects.
    * Intended to be overriden by descendants.
    */
   // eslint-disable-next-line class-methods-use-this
-  getLayers() {
+  getLayers(): Record<string, unknown>[] {
     return [];
   }
 
@@ -244,9 +267,9 @@ export default class AbstractSpatialOrScatterplot extends PureComponent {
    * Called by DeckGL upon a click.
    * When an annotation drawing tool is active,
    * emit the clicked position to the `onAnnotationVertexAdd` prop.
-   * @param {object} info The deck.gl picking info.
+   * @param info The deck.gl picking info.
    */
-  onClick(info) {
+  onClick(info: Record<string, unknown>) {
     const { annotationActiveTool, onAnnotationVertexAdd } = this.props;
     if (annotationActiveTool && onAnnotationVertexAdd && info.coordinate) {
       onAnnotationVertexAdd(info.coordinate);
@@ -256,9 +279,9 @@ export default class AbstractSpatialOrScatterplot extends PureComponent {
   /**
    * Get the AnnotationLayer props that are related to editing,
    * which are shared by the Spatial and Scatterplot components.
-   * @returns {object} The props.
+   * @returns The props.
    */
-  getAnnotationEditingLayerProps() {
+  getAnnotationEditingLayerProps(): Record<string, unknown> {
     const { annotationInProgressShape, annotationSelectedShapeUid } = this.props;
     const { annotationHoverCoord } = this.state;
     return {
@@ -390,9 +413,9 @@ export default class AbstractSpatialOrScatterplot extends PureComponent {
   /**
    * Move the local three.js camera and orbit target to match
    * an external camera snapshot.
-   * @param {object} snapshot A spatialCameraSnapshot coordination value.
+   * @param snapshot A spatialCameraSnapshot coordination value.
    */
-  applyCameraSnapshot(snapshot) {
+  applyCameraSnapshot(snapshot: Record<string, unknown>) {
     const { position: pivot, quaternion, projectionScale, fovDegrees } = snapshot;
     const fovyRad = (fovDegrees * Math.PI) / 180;
     const distance = projectionScale / (2 * Math.tan(fovyRad / 2)) || 1;
@@ -500,10 +523,10 @@ export default class AbstractSpatialOrScatterplot extends PureComponent {
 
   /**
    * Intended to be overridden by descendants.
-   * @returns {boolean} Whether or not any layers are 3D.
+   * @returns Whether or not any layers are 3D.
    */
   // eslint-disable-next-line class-methods-use-this
-  use3d() {
+  use3d(): boolean {
     return false;
   }
 

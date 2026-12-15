@@ -38,18 +38,17 @@ import GatingScatterplotOptions from './GatingScatterplotOptions.js';
 
 /**
    * A subscriber component for the gating scatterplot.
-   * @param {object} props
-   * @param {number} props.uuid The unique identifier for this component.
-   * @param {string} props.theme The current theme name.
-   * @param {object} props.coordinationScopes The mapping from coordination types to coordination
+   * @param props.uuid The unique identifier for this component.
+   * @param props.theme The current theme name.
+   * @param props.coordinationScopes The mapping from coordination types to coordination
    * scopes.
-   * @param {boolean} props.disableTooltip Should the tooltip be disabled?
-   * @param {function} props.removeGridComponent The callback function to pass to TitleInfo,
+   * @param props.disableTooltip Should the tooltip be disabled?
+   * @param props.removeGridComponent The callback function to pass to TitleInfo,
    * to call when the component has been removed from the grid.
-   * @param {number} props.averageFillDensity Override the average fill density calculation
+   * @param props.averageFillDensity Override the average fill density calculation
    * when using dynamic opacity mode.
    */
-export function GatingSubscriber(props) {
+export function GatingSubscriber(props: { uuid: number; theme: string; coordinationScopes: Record<string, unknown>; disableTooltip: boolean; removeGridComponent: ((...args: unknown[]) => unknown); averageFillDensity: number; }) {
   const {
     uuid,
     coordinationScopes: coordinationScopesRaw,
@@ -203,7 +202,6 @@ export function GatingSubscriber(props) {
     matrixIndicesError,
   ];
 
-
   const cellsCount = obsIndex?.length || 0;
 
   const isReady = useReady([
@@ -334,7 +332,6 @@ export function GatingSubscriber(props) {
     return cacheGet(cellSetPolygonCache, deferredCellSetSelection) || [];
   }, [cellSetPolygonsVisible, cellSetPolygonCache, cellSetLabelsVisible, theme,
     obsIndex, obsXY, mergedCellSets, deferredCellSetSelection, deferredCellSetColor]);
-
 
   const [xRange, yRange, xExtent, yExtent, numCells] = useMemo(() => {
     if (obsXY && obsXY.data && obsXY.shape) {

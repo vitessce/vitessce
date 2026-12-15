@@ -10,12 +10,12 @@ import {
 /**
  * Called before a layer is drawn to determine whether it should be rendered.
  * Reference: https://deck.gl/docs/api-reference/core/deck#layerfilter
- * @param {object} params A viewport, layer pair.
- * @param {object} params.layer The layer to check.
- * @param {object} params.viewport The viewport to check.
- * @returns {boolean} Should this layer be rendered in this viewport?
+ * @param params A viewport, layer pair.
+ * @param params.layer The layer to check.
+ * @param params.viewport The viewport to check.
+ * @returns Should this layer be rendered in this viewport?
  */
-export function layerFilter({ layer, viewport }) {
+export function layerFilter({ layer, viewport }: { layer: Record<string, unknown>; viewport: Record<string, unknown>; }): boolean {
   if (viewport.id === 'axisLeft') {
     return layer.id.startsWith('axisLeft');
   }
@@ -49,13 +49,13 @@ export function layerFilter({ layer, viewport }) {
  * Uses canvas.measureText to compute and return the width of the given text
  * of given font in pixels.
  *
- * @param {String} text The text to be rendered.
- * @param {String} font The css font descriptor that text is to be rendered
+ * @param text The text to be rendered.
+ * @param font The css font descriptor that text is to be rendered
  * with (e.g. "bold 14px verdana").
  *
  * @see https://stackoverflow.com/questions/118241/calculate-text-width-with-javascript/21015393#21015393
  */
-function getTextWidth(text, font) {
+function getTextWidth(text: string, font: string) {
   // re-use canvas object for better performance
   const canvas = getTextWidth.canvas || (getTextWidth.canvas = document.createElement('canvas'));
   const context = canvas.getContext('2d');
@@ -67,18 +67,18 @@ function getTextWidth(text, font) {
 /**
  * Get the size of the left and top heatmap axes,
  * taking into account the maximum label string lengths.
- * @param {boolean} transpose Is the heatmap transposed?
- * @param {String} longestGeneLabel longest gene label
- * @param {String} longestCellLabel longest cell label
- * @param {boolean} hideObservationLabels are cell labels hidden?
- * @param {boolean} hideVariableLabels are gene labels hidden?
+ * @param transpose Is the heatmap transposed?
+ * @param longestGeneLabel longest gene label
+ * @param longestCellLabel longest cell label
+ * @param hideObservationLabels are cell labels hidden?
+ * @param hideVariableLabels are gene labels hidden?
  * Increases vertical space for heatmap
- * @returns {number[]} [axisOffsetLeft, axisOffsetTop]
+ * @returns [axisOffsetLeft, axisOffsetTop]
  */
 export function getAxisSizes(
-  transpose, longestGeneLabel, longestCellLabel,
-  hideObservationLabels, hideVariableLabels,
-) {
+  transpose: boolean, longestGeneLabel: string, longestCellLabel: string,
+  hideObservationLabels: boolean, hideVariableLabels: boolean,
+): number[] {
   const font = `${AXIS_LABEL_TEXT_SIZE}pt ${AXIS_FONT_FAMILY}`;
   const geneLabelMaxWidth = hideVariableLabels
     ? 0 : getTextWidth(longestGeneLabel, font) + AXIS_PADDING;
@@ -100,14 +100,14 @@ export function getAxisSizes(
 
 /**
  * Convert a mouse coordinate (x, y) to a heatmap coordinate (col index, row index).
- * @param {number} mouseX The mouse X of interest.
- * @param {number} mouseY The mouse Y of interest.
- * @param {object} param2 An object containing current sizes and scale factors.
- * @returns {number[]} [colI, rowI]
+ * @param mouseX The mouse X of interest.
+ * @param mouseY The mouse Y of interest.
+ * @param param2 An object containing current sizes and scale factors.
+ * @returns [colI, rowI]
  */
-export function mouseToHeatmapPosition(mouseX, mouseY, {
+export function mouseToHeatmapPosition(mouseX: number, mouseY: number, {
   offsetLeft, offsetTop, targetX, targetY, scaleFactor, matrixWidth, matrixHeight, numRows, numCols,
-}) {
+}: Record<string, unknown>): number[] {
   // TODO: use linear algebra
   const viewMouseX = mouseX - offsetLeft;
   const viewMouseY = mouseY - offsetTop;
@@ -140,14 +140,14 @@ export function mouseToHeatmapPosition(mouseX, mouseY, {
 
 /**
  * Convert a heatmap coordinate (col index, row index) to a mouse coordinate (x, y).
- * @param {number} colI The column index of interest.
- * @param {number} rowI The row index of interest.
- * @param {object} param2 An object containing current sizes and scale factors.
- * @returns {number[]} [x, y]
+ * @param colI The column index of interest.
+ * @param rowI The row index of interest.
+ * @param param2 An object containing current sizes and scale factors.
+ * @returns [x, y]
  */
-export function heatmapToMousePosition(colI, rowI, {
+export function heatmapToMousePosition(colI: number, rowI: number, {
   offsetLeft, offsetTop, targetX, targetY, scaleFactor, matrixWidth, matrixHeight, numRows, numCols,
-}) {
+}: Record<string, unknown>): number[] {
   // TODO: use linear algebra
   let zoomedMouseY = null;
   let zoomedMouseX = null;
@@ -189,12 +189,12 @@ export function heatmapToMousePosition(colI, rowI, {
 
 /**
  * Convert a mouse coordinate (x, y) to a heatmap color bar coordinate (cell index, track index).
- * @param {number} mouseX The mouse X of interest.
- * @param {number} mouseY The mouse Y of interest.
- * @param {object} param2 An object containing current sizes and scale factors.
- * @returns {number[]} [cellI, trackI]
+ * @param mouseX The mouse X of interest.
+ * @param mouseY The mouse Y of interest.
+ * @param param2 An object containing current sizes and scale factors.
+ * @returns [cellI, trackI]
  */
-export function mouseToCellColorPosition(mouseX, mouseY, {
+export function mouseToCellColorPosition(mouseX: number, mouseY: number, {
   axisOffsetTop,
   axisOffsetLeft,
   offsetTop,
@@ -209,7 +209,7 @@ export function mouseToCellColorPosition(mouseX, mouseY, {
   matrixHeight,
   numRows,
   numCols,
-}) {
+}: Record<string, unknown>): number[] {
   const cellPosition = transpose ? mouseX - offsetLeft : mouseY - offsetTop;
   const trackPosition = transpose ? mouseY - axisOffsetTop : mouseX - axisOffsetLeft;
 

@@ -9,16 +9,16 @@ const TRANSITION_INTERPOLATOR = new deck.LinearInterpolator(['target', 'zoom']);
  * of a view when they change as a result of applying an annotation frame.
  * Changes which are not caused by the frame (e.g., the user panning/zooming,
  * or a linked view) are not animated.
- * @param {object} viewState The current { zoom, targetX, targetY }
+ * @param viewState The current { zoom, targetX, targetY }
  * values from the coordination space.
- * @param {object|null|undefined} frameViewState The { zoom, targetX, targetY }
+ * @param frameViewState The { zoom, targetX, targetY }
  * values that the current annotation frame defines for the view
  * (values which the frame does not define should be undefined).
- * @param {number|null|undefined} transitionDuration The transition duration, in milliseconds.
- * @returns {object|null} The { transitionDuration, transitionInterpolator }
+ * @param transitionDuration The transition duration, in milliseconds.
+ * @returns The { transitionDuration, transitionInterpolator }
  * props to add to the deck.gl viewState, or null.
  */
-export function useAnnotationFrameTransition(viewState, frameViewState, transitionDuration) {
+export function useAnnotationFrameTransition(viewState: Record<string, unknown>, frameViewState: Record<string, unknown> | null | undefined, transitionDuration: number | null | undefined): Record<string, unknown> | null {
   const { zoom, targetX, targetY } = viewState;
   // The view state values as of the previous commit.
   const prevViewStateRef = useRef(viewState);
