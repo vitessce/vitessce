@@ -97,16 +97,41 @@ export function getTreeItems(tree, setColor, defaultColor) {
  * union of its descendants' members, so an observation in two child sets
  * is counted once.
  * @param {object[]} tree The level zero nodes of a set hierarchy.
+ * @param {Set<string>|null} [includedObsIds] When provided, only these
+ * observations are counted (e.g. those in the selected sample sets).
  * @returns {Map<string, number>} Map from item id to size.
  */
-export function getSetSizes(tree) {
+export function getSetSizes(tree, includedObsIds = null) {
   const sizes = new Map();
+  function countLeaf(node) {
+    if (!includedObsIds) {
+      // Without a filter, leaves only need the length, so set members are not read.
+      return node.set?.length ?? 0;
+    }
+    let count = 0;
+    node.set?.forEach(([obsId]) => {
+      if (includedObsIds.has(obsId)) {
+        count += 1;
+      }
+    });
+    return count;
+  }
+  function countNode(node) {
+    const obsIds = new Set(nodeToSet(node).map(([obsId]) => obsId));
+    if (!includedObsIds) {
+      return obsIds.size;
+    }
+    let count = 0;
+    obsIds.forEach((obsId) => {
+      if (includedObsIds.has(obsId)) {
+        count += 1;
+      }
+    });
+    return count;
+  }
   function visit(node, path) {
     if (path.length > 1) {
-      sizes.set(pathToKey(path), node.children
-        ? new Set(nodeToSet(node).map(([obsId]) => obsId)).size
-        // Leaves only need the length, so set members are not read.
-        : (node.set?.length ?? 0));
+      sizes.set(pathToKey(path), node.children ? countNode(node) : countLeaf(node));
     }
     node.children?.forEach(child => visit(child, [...path, child.name]));
   }

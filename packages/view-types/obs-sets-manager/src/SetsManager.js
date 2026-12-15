@@ -31,6 +31,7 @@ function SetsTree(props) {
     editingKey,
     theme,
     checkedLevel,
+    includedObsIds,
     ...itemProps
   } = props;
 
@@ -42,7 +43,10 @@ function SetsTree(props) {
     () => getExpandedItemIds(tree, setExpansion),
     [tree, setExpansion],
   );
-  const sizes = useMemo(() => getSetSizes(tree), [tree]);
+  const sizes = useMemo(
+    () => getSetSizes(tree, includedObsIds),
+    [tree, includedObsIds],
+  );
   const items = useMemo(
     () => getTreeItems(tree, setColor, getDefaultColor(theme)),
     [tree, setColor, theme],
@@ -162,6 +166,10 @@ function SetsTree(props) {
  * complement of the (union of the) sets associated with the currently-checked nodes.
  * @prop {function} onView Function to call when a user wants to view the sets
  * associated with the currently-checked nodes.
+ * @prop {Set<string>|null} includedObsIds When provided, set sizes only count
+ * these observations (e.g. those in the selected sample sets).
+ * @prop {boolean} isFilteredBySampleSets Whether set sizes only count
+ * the observations in the selected sample sets (used in tooltips).
  * @prop {string} theme "light" or "dark" for the vitessce theme
  */
 export default function SetsManager(props) {
@@ -204,6 +212,8 @@ export default function SetsManager(props) {
     hasCheckedSetsToUnion,
     hasCheckedSetsToIntersect,
     hasCheckedSetsToComplement,
+    includedObsIds = null,
+    isFilteredBySampleSets = false,
   } = props;
 
   // The path of the item being dragged (also hides tooltips while dragging).
@@ -250,6 +260,8 @@ export default function SetsManager(props) {
     onDragStartItem: setDragPath,
     onNodeSetIsEditing: setEditingPath,
     editingKey: editingPath ? pathToKey(editingPath) : null,
+    includedObsIds,
+    isFilteredBySampleSets,
   };
 
   const { classes } = useStyles();

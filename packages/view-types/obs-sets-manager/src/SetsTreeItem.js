@@ -182,6 +182,7 @@ function NodeRow(props) {
     datatype,
     checkedLevel,
     hasColorEncoding,
+    isFilteredBySampleSets,
     onCheckNode,
     onCheckGroup,
     onCheckLevel,
@@ -208,7 +209,8 @@ function NodeRow(props) {
   if (shouldCheckNextLevel) {
     tooltipText = getLevelTooltipText(nextLevelToCheck);
   } else if (isLeaf || !isExpanded) {
-    tooltipText = `Color individual set (${niceSize} ${datatype}${(size === 1 ? '' : 's')})`;
+    const sizeText = `${niceSize} ${datatype}${(size === 1 ? '' : 's')}`;
+    tooltipText = `Color individual set (${sizeText}${isFilteredBySampleSets ? ' in selected sample sets' : ''})`;
   } else {
     tooltipText = 'Color by expanded descendants';
   }

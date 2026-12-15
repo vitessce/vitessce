@@ -10,6 +10,8 @@ import {
   TitleInfo,
   useUrls, useReady,
   useObsSetsData,
+  useSampleSetsData,
+  useSampleEdgesData,
   useCoordinationScopes,
 } from '@vitessce/vit-s';
 import { COMPONENT_COORDINATION_TYPES, ViewType, ViewHelpMapping } from '@vitessce/constants-internal';
@@ -46,6 +48,7 @@ import {
   setObsSelection,
   mergeObsSets,
   getNextNumberedNodeName,
+  treeToObsIdsInSampleSets,
 } from '@vitessce/sets-utils';
 import { capitalize } from '@vitessce/utils';
 import SetsManager from './SetsManager.js';
@@ -90,6 +93,8 @@ export function ObsSetsManagerSubscriber(props) {
     obsSetColor,
     additionalObsSets,
     obsColorEncoding,
+    sampleType,
+    sampleSetSelection,
   }, {
     setObsSetSelection,
     setObsColorEncoding,
@@ -110,11 +115,31 @@ export function ObsSetsManagerSubscriber(props) {
     { obsSetSelection, obsSetColor, obsSetExpansion },
     { obsType },
   );
+  // Sample sets and edges are optional. When the user selects sample sets
+  // (e.g. sample groups in a comparative view), the set sizes only count
+  // the observations from samples in the selected sample sets.
+  const [{ sampleSets }, sampleSetsStatus, sampleSetsUrls, sampleSetsError] = useSampleSetsData(
+    loaders, dataset, false, {}, {},
+    { sampleType },
+  );
+  const [
+    { sampleEdges }, sampleEdgesStatus, sampleEdgesUrls, sampleEdgesError,
+  ] = useSampleEdgesData(
+    loaders, dataset, false, {}, {},
+    { obsType, sampleType },
+  );
   const errors = [
     obsSetsError,
+    sampleSetsError,
+    sampleEdgesError,
   ];
-  const isReady = useReady([obsSetsStatus]);
-  const urls = useUrls([obsSetsUrls]);
+  const isReady = useReady([obsSetsStatus, sampleSetsStatus, sampleEdgesStatus]);
+  const urls = useUrls([obsSetsUrls, sampleSetsUrls, sampleEdgesUrls]);
+
+  const obsIdsInSampleSets = useMemo(
+    () => treeToObsIdsInSampleSets(sampleSets, sampleSetSelection, sampleEdges),
+    [sampleSets, sampleSetSelection, sampleEdges],
+  );
 
   // Config parsing and file imports already validate and upgrade additionalObsSets.
   // Repeating that here scans and copies every saved selection on each lasso.
@@ -642,9 +667,12 @@ export function ObsSetsManagerSubscriber(props) {
       hasCheckedSetsToUnion={obsSetSelection?.length > 1}
       hasCheckedSetsToIntersect={obsSetSelection?.length > 1}
       hasCheckedSetsToComplement={obsSetSelection?.length > 0}
+      includedObsIds={obsIdsInSampleSets}
+      isFilteredBySampleSets={Boolean(obsIdsInSampleSets)}
       theme={theme}
     />
-  ), [additionalObsSets, obsColorEncoding, obsSetColor, obsSetExpansion, obsSetSelection,
+  ), [additionalObsSets, obsColorEncoding, obsIdsInSampleSets,
+    obsSetColor, obsSetExpansion, obsSetSelection,
     cellSets, checkedLevel, onCheckGroup, onCheckLevel, onCheckNode, onComplement,
     onCreateLevelZeroNode, onDropNode, onExpandNode, onExportLevelZeroNodeJSON,
     onExportLevelZeroNodeTabular, onExportSetJSON, onImportTree, onIntersection,
