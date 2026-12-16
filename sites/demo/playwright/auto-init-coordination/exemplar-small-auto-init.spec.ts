@@ -1,5 +1,4 @@
-// @ts-check
-const { test, expect } = require('@playwright/test');
+import { test, expect } from '@playwright/test';
 
 // WebGL-heavy page: capturing a stable screenshot on the macOS runner can exceed
 // the default 5s expect timeout with Playwright >= 1.61 / Chromium 158.
