@@ -36,6 +36,12 @@ node scripts/directory-to-memory-store.mjs packages/file-types/zarr/fixtures/spa
 # spatialdata-0.7
 node scripts/directory-to-memory-store.mjs packages/file-types/zarr/fixtures/spatialdata-0.7/blobs.sdata.zarr packages/file-types/spatial-zarr/src/json-fixtures/spatialdata-0.7/blobs.sdata.json
 
+# spatialdata-0.9
+node scripts/directory-to-memory-store.mjs packages/file-types/zarr/fixtures/spatialdata-0.9/blobs.sdata.zarr packages/file-types/spatial-zarr/src/json-fixtures/spatialdata-0.9/blobs.sdata.json
+
+# ome-ngff-0.6
+node scripts/directory-to-memory-store.mjs packages/file-types/zarr/fixtures/ome-ngff-0.6/image.ome.zarr packages/file-types/spatial-zarr/src/json-fixtures/ome-ngff-0.6/image.ome.json
+
 # mudata-0.2
 node scripts/directory-to-memory-store.mjs packages/file-types/zarr/fixtures/mudata-0.2/mudata-csc.zarr packages/file-types/zarr/src/json-fixtures/mudata-0.2/mudata-csc.json
 node scripts/directory-to-memory-store.mjs packages/file-types/zarr/fixtures/mudata-0.2/mudata-csr.zarr packages/file-types/zarr/src/json-fixtures/mudata-0.2/mudata-csr.json

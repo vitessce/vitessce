@@ -1228,7 +1228,7 @@ It uses a Zarr-based on-disk format which is a container for [AnnData-Zarr](#ann
 
 The on-disk format is relatively stable but still in the early days, so we will be following any changes to the on-disk representation closely so that we can support the most up-to-date version in Vitessce.
 For example, support for multiple tables is [currently under discussion](https://github.com/scverse/spatialdata/issues/298),
-coordinate transformations use a [proposed format](https://github.com/ome/ngff/pull/138) that is not yet incorporated into OME-NGFF,
+coordinate transformations use a pre-release of the [named coordinate systems](https://ngff.openmicroscopy.org/specifications/0.6/index.html#coordinate-systems-md) of OME-NGFF v0.6 (Vitessce supports both),
 and channel metadata is temporarily using a [non-NGFF property](https://github.com/ome/ngff/issues/192).
 
 SpatialData defines several spatial elements: `points`, `shapes`, `labels`, `images`, and `tables`. These can be mapped to Vitessce data types:
@@ -1646,10 +1646,15 @@ options={`{
 ## `image.ome-zarr`
 
 Points to an image in OME-NGFF format that has been saved to a Zarr store.
+OME-NGFF versions up to and including [v0.6](https://ngff.openmicroscopy.org/specifications/0.6/index.html) are supported.
 See [OME-NGFF data troubleshooting](/docs/data-troubleshooting/#ome-ngff) for more details.
 
 Optionally, `options.coordinateTransformations` can be defined according to the OME-NGFF v0.4 [coordinateTransformations](https://ngff.openmicroscopy.org/0.4/#trafo-md) spec ([Zod schema](https://github.com/vitessce/vitessce/blob/25f61fa52ab5b10daf84afe9b8e4a8514189f404/packages/schemas/src/file-def-options.ts#L153)).
 These will be applied after any `coordinateTransformations` contained within the Zarr store's OME-NGFF metadata.
+
+OME-NGFF v0.6 images declare named [coordinate systems](https://ngff.openmicroscopy.org/specifications/0.6/index.html#coordinate-systems-md).
+By default, the image is displayed in its "intrinsic" coordinate system (the output of the transformations of its resolution levels).
+Optionally, `options.coordinateSystem` can specify the name of another coordinate system of the image, to which the image will be transformed using its `coordinateTransformations`.
 
 <FileDefTabs
 fileName="my_image.ome.zarr"

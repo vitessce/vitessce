@@ -1,7 +1,25 @@
 /* eslint-disable no-unused-vars */
-import { flattenOmeAttrs } from '@vitessce/zarr-utils';
+import { normalizeOmeNgffAttrs, getIntrinsicCoordinateSystemName } from '@vitessce/zarr-utils';
 import { hconcat, vconcat } from './VitessceConfig.js';
 import { AbstractAutoConfig } from './generate-config-helpers.js';
+
+/**
+ * Get the name of the first coordinate system (other than the intrinsic one)
+ * that the transformations of a SpatialData image or labels element link to.
+ * @param {object} attrs Attributes of a SpatialData element.
+ * @returns {string|undefined} The coordinate system name.
+ */
+function getFirstLinkedCoordinateSystem(attrs) {
+  // Images and labels, in the OME-NGFF v0.6 shape.
+  const multiscale = normalizeOmeNgffAttrs(attrs ?? {})?.multiscales?.[0];
+  if (!multiscale) return undefined;
+  const intrinsicName = getIntrinsicCoordinateSystemName(multiscale);
+  const names = (multiscale.coordinateTransformations ?? [])
+    .flatMap(ct => [ct.input, ct.output])
+    .filter(ref => ref && !ref.path)
+    .map(ref => ref.name);
+  return names.find(name => name !== intrinsicName);
+}
 
 export class SpatialDataAutoConfig extends AbstractAutoConfig {
   getOptions() {
@@ -16,11 +34,7 @@ export class SpatialDataAutoConfig extends AbstractAutoConfig {
     availableElements.forEach(({ path, attrs }) => {
       const relPath = path.substring(1);
 
-      const omeAttrs = flattenOmeAttrs(attrs);
-      const firstCoordinateSystem = omeAttrs
-        ?.multiscales?.[0]
-        ?.coordinateTransformations?.[0]
-        ?.output?.name;
+      const firstCoordinateSystem = getFirstLinkedCoordinateSystem(attrs);
 
       // Handle image elements.
       if (relPath.match(/^(images)\/([^/]*)$/)) {

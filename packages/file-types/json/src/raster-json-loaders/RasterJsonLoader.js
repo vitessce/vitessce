@@ -3,7 +3,8 @@ import { log } from '@vitessce/globals';
 import {
   initializeRasterLayersAndChannels,
   coordinateTransformationsToMatrix,
-  getNgffAxes,
+  coordinateSystemTransformToMatrix,
+  getIntrinsicCoordinateSystem,
   loadOmeZarr,
   guessTileSize,
   ZarritaPixelSource,
@@ -96,16 +97,14 @@ async function initLoader(imageData, queryClient) {
         if (!Array.isArray(multiscales) || multiscales.length === 0) {
           throw new Error('Multiscales array must exist and have at least one element');
         }
-        const { coordinateTransformations } = multiscales[0];
-        // Axes in v0.4 format.
-        const axes = getNgffAxes(multiscales[0].axes);
+        // The metadata has the OME-NGFF v0.6 shape (see normalizeOmeNgffAttrs).
+        const axes = getIntrinsicCoordinateSystem(multiscales[0])?.axes ?? [];
 
         const transformMatrixFromOptions = coordinateTransformationsToMatrix(
           coordinateTransformationsFromOptions, axes,
         );
-        const transformMatrixFromFile = coordinateTransformationsToMatrix(
-          coordinateTransformations, axes,
-        );
+        // Transformations to the "intrinsic" coordinate system.
+        const transformMatrixFromFile = coordinateSystemTransformToMatrix(multiscales[0]);
 
         const transformMatrix = transformMatrixFromFile.multiplyLeft(transformMatrixFromOptions);
         const { channels, name: omeroName } = omero;

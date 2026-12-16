@@ -5,7 +5,8 @@ import { UnknownSpatialDataFormatError } from '@vitessce/error';
 import { isEqual } from 'lodash-es';
 import { CoordinationLevel as CL } from '@vitessce/config';
 import {
-  coordinateTransformationsToMatrixForSpatialData,
+  coordinateSystemTransformToMatrix,
+  normalizeSpatialDataElementTransformations,
 } from '@vitessce/spatial-utils';
 
 
@@ -37,8 +38,9 @@ export default class SpatialDataObsPointsLoader extends AbstractTwoStepLoader {
       throw new Error('The coordinate transformations metadata must be defined for point elements.');
     }
 
-    this.modelMatrix = coordinateTransformationsToMatrixForSpatialData(
-      { axes, coordinateTransformations },
+    // Convert to the OME-NGFF v0.6 shape (named coordinate systems).
+    this.modelMatrix = coordinateSystemTransformToMatrix(
+      normalizeSpatialDataElementTransformations({ axes, coordinateTransformations }),
       coordinateSystem,
     );
     return this.modelMatrix;

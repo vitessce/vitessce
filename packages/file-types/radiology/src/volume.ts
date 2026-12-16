@@ -195,21 +195,30 @@ export function toNgffMetadata(
     ? [['Red', 'FF0000'], ['Green', '00FF00'], ['Blue', '0000FF']]
     : [[volume.channelName, 'FFFFFF']];
   return {
+    // OME-NGFF v0.6 shape, as ImageWrapper expects.
     multiscales: [{
       name: volume.name,
-      axes: [
-        { name: 't', type: 'time' },
-        { name: 'c', type: 'channel' },
-        { name: 'z', type: 'space', unit: 'micrometer' },
-        { name: 'y', type: 'space', unit: 'micrometer' },
-        { name: 'x', type: 'space', unit: 'micrometer' },
-      ],
+      coordinateSystems: [{
+        name: 'physical',
+        axes: [
+          { name: 't', type: 'time' },
+          { name: 'c', type: 'channel' },
+          { name: 'z', type: 'space', unit: 'micrometer' },
+          { name: 'y', type: 'space', unit: 'micrometer' },
+          { name: 'x', type: 'space', unit: 'micrometer' },
+        ],
+      }],
       datasets: [{
         path: '0',
-        coordinateTransformations: [
-          { type: 'scale', scale: [1, 1, sz, sy, sx] },
-          { type: 'translation', translation: [0, 0, tz, ty, tx] },
-        ],
+        coordinateTransformations: [{
+          type: 'sequence',
+          transformations: [
+            { type: 'scale', scale: [1, 1, sz, sy, sx] },
+            { type: 'translation', translation: [0, 0, tz, ty, tx] },
+          ],
+          input: { path: '0' },
+          output: { name: 'physical' },
+        }],
       }],
     }],
     omero: {

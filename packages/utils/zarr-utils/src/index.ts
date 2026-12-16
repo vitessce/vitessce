@@ -22,4 +22,22 @@ export {
   flattenOmeAttrs,
   getOmeNgffVersion,
 } from './ome-ngff-version.js';
+export {
+  normalizeOmeNgffAttrs,
+  toNgffV06Multiscale,
+  normalizeNgffAxes,
+  lowercaseNgffAxisNames,
+  getIntrinsicCoordinateSystemName,
+  getIntrinsicCoordinateSystem,
+  normalizeSpatialDataElementTransformations,
+  isSpatialDataRasterElement,
+} from './ome-ngff-normalize.js';
+export type {
+  NgffAxis,
+  NgffCoordinateSystem,
+  NgffCoordinateSystemRef,
+  NgffCoordinateTransformation,
+  NgffDataset,
+  NgffMultiscale,
+} from './ome-ngff-normalize.js';
 export { getBytesPerElement } from './dtype.js';
