@@ -1,5 +1,4 @@
 /* eslint-disable jsx-a11y/label-has-associated-control */
-/* eslint-disable no-unused-vars */
 // eslint gets confused by the "id" being within MUI's inputProps.
 import React, { useState, useMemo, useCallback } from 'react';
 import { useId } from 'react-aria';
@@ -20,7 +19,7 @@ import {
 } from '@vitessce/styles';
 import { PopperMenu } from '@vitessce/vit-s';
 import { SpotsIconSVG } from '@vitessce/icons';
-import { capitalize } from '@vitessce/utils';
+import { capitalize, type Theme } from '@vitessce/utils';
 import { GLSL_COLORMAPS } from '@vitessce/gl';
 import {
   useControllerSectionStyles,
@@ -29,6 +28,13 @@ import {
 } from './styles.js';
 import ChannelColorPickerMenu from './ChannelColorPickerMenu.js';
 import { SingleFeatureSelect } from './SingleFeatureSelect.js';
+import {
+  isObsColorEncoding,
+  type Setter,
+  type SpotLayerSetters,
+  type SpotLayerValues,
+  type Value,
+} from './coordination-parameters.js';
 
 const useStyles = makeStyles()(() => ({
   layerTypeSpotIcon: {
@@ -41,13 +47,29 @@ const useStyles = makeStyles()(() => ({
   },
 }));
 
-function SpotLayerEllipsisMenu(props) {
+function SpotLayerEllipsisMenu(props: {
+  strokeWidth: number;
+  setStrokeWidth: Setter<'spatialSpotStrokeWidth'>;
+  filled: boolean;
+  setFilled: Setter<'spatialSpotFilled'>;
+  obsColorEncoding: Value<'obsColorEncoding'>;
+  setObsColorEncoding: Setter<'obsColorEncoding'>;
+  featureValueColormap: string | null;
+  setFeatureValueColormap: Setter<'featureValueColormap'>;
+  featureValueColormapRange: number[];
+  setFeatureValueColormapRange: Setter<'featureValueColormapRange'>;
+  tooltipsVisible: boolean;
+  setTooltipsVisible: Setter<'tooltipsVisible'>;
+  tooltipCrosshairsVisible: boolean;
+  setTooltipCrosshairsVisible: Setter<'tooltipCrosshairsVisible'>;
+  legendVisible: boolean;
+  setLegendVisible: Setter<'legendVisible'>;
+}) {
   const {
     strokeWidth,
     setStrokeWidth,
     filled,
     setFilled,
-    featureSelection,
     obsColorEncoding,
     setObsColorEncoding,
     featureValueColormap,
@@ -62,7 +84,6 @@ function SpotLayerEllipsisMenu(props) {
     setLegendVisible,
   } = props;
   const [open, setOpen] = useState(false);
-  const { classes } = useStyles();
   const { classes: selectClasses } = useSelectStyles();
   const { classes: menuClasses } = useEllipsisMenuStyles();
 
@@ -119,7 +140,9 @@ function SpotLayerEllipsisMenu(props) {
           Color Encoding:&nbsp;
         </label>
         <NativeSelect
-          onChange={e => setObsColorEncoding(e.target.value)}
+          onChange={(e) => {
+            if (isObsColorEncoding(e.target.value)) setObsColorEncoding(e.target.value);
+          }}
           value={obsColorEncoding}
           inputProps={{ id: colorEncodingId, 'aria-label': 'Color encoding selector' }}
           classes={{ root: selectClasses.selectRoot }}
@@ -136,7 +159,7 @@ function SpotLayerEllipsisMenu(props) {
         {/* TODO: disable the Select when obsColorEncoding is not 'geneSelection'? */}
         <NativeSelect
           onChange={e => setFeatureValueColormap(e.target.value)}
-          value={featureValueColormap}
+          value={featureValueColormap ?? undefined}
           inputProps={{ id: quantitativeColormapId, 'aria-label': 'Colormap selector' }}
           classes={{ root: selectClasses.selectRoot }}
         >
@@ -202,10 +225,14 @@ function SpotLayerEllipsisMenu(props) {
   );
 }
 
-export default function SpotLayerController(props) {
+export default function SpotLayerController(props: {
+  theme: Theme;
+  layerCoordination: SpotLayerValues;
+  setLayerCoordination: SpotLayerSetters;
+  palette?: number[][] | null;
+}) {
   const {
     theme,
-    layerScope,
     layerCoordination,
     setLayerCoordination,
     palette = null,
@@ -216,7 +243,6 @@ export default function SpotLayerController(props) {
     spatialLayerVisible: visible,
     spatialLayerLabel,
     spatialLayerOpacity: opacity,
-    spatialSpotRadius: radius,
     spatialSpotFilled: filled,
     spatialSpotStrokeWidth: strokeWidth,
     spatialLayerColor: color,
@@ -233,12 +259,10 @@ export default function SpotLayerController(props) {
   const {
     setSpatialLayerVisible: setVisible,
     setSpatialLayerOpacity: setOpacity,
-    setSpatialSpotRadius: setRadius,
     setSpatialSpotFilled: setFilled,
     setSpatialSpotStrokeWidth: setStrokeWidth,
     setSpatialLayerColor: setColor,
     setObsColorEncoding,
-    setFeatureSelection,
     setFeatureAggregationStrategy,
     setFeatureValueColormap,
     setFeatureValueColormapRange,
@@ -271,7 +295,9 @@ export default function SpotLayerController(props) {
     setVisible(nextVisible);
   }, [visible, setVisible]);
 
-  const handleOpacityChange = useCallback((e, v) => setOpacity(v), [setOpacity]);
+  const handleOpacityChange = useCallback(
+    (e: Event, v: number) => setOpacity(v), [setOpacity],
+  );
 
   return (
     <>
@@ -328,7 +354,6 @@ export default function SpotLayerController(props) {
                 setFilled={setFilled}
                 strokeWidth={strokeWidth}
                 setStrokeWidth={setStrokeWidth}
-                featureSelection={featureSelection}
                 obsColorEncoding={obsColorEncoding}
                 setObsColorEncoding={setObsColorEncoding}
                 featureValueColormap={featureValueColormap}

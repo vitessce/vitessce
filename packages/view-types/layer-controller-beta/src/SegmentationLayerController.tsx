@@ -1,28 +1,31 @@
-/* eslint-disable no-unused-vars */
 import React, { useMemo } from 'react';
+import type { Theme } from '@vitessce/utils';
 import SegmentationChannelController from './SegmentationChannelController.js';
+import type {
+  SegmentationChannelSetters,
+  SegmentationChannelValues,
+  SegmentationLayerValues,
+} from './coordination-parameters.js';
 
-export default function SegmentationLayerController(props) {
+export default function SegmentationLayerController(props: {
+  theme: Theme;
+  layerScope: string;
+  layerCoordination: SegmentationLayerValues;
+  channelScopes: string[] | undefined;
+  channelCoordination: Record<string, SegmentationChannelValues>;
+  setChannelCoordination: Record<string, SegmentationChannelSetters>;
+}) {
   const {
     theme,
     layerScope,
     layerCoordination,
-    setLayerCoordination,
     channelScopes,
     channelCoordination,
     setChannelCoordination,
   } = props;
 
-  // TODO: support per-layer opacity controls?
-  const {
-    spatialLayerVisible,
-    spatialLayerOpacity,
-    spatialLayerLabel,
-  } = layerCoordination;
-  const {
-    setSpatialLayerVisible,
-    setSpatialLayerOpacity,
-  } = setLayerCoordination;
+  // TODO: support per-layer visibility and opacity controls?
+  const { spatialLayerLabel } = layerCoordination;
 
   const reversedChannelScopes = useMemo(() => (
     [...(channelScopes || [])].reverse()
@@ -33,8 +36,6 @@ export default function SegmentationLayerController(props) {
       {reversedChannelScopes.map((cScope) => {
         const {
           obsType,
-          featureType,
-          featureValueType,
           spatialChannelVisible,
           spatialChannelOpacity,
           spatialChannelColor: color,
@@ -70,11 +71,7 @@ export default function SegmentationLayerController(props) {
           <SegmentationChannelController
             key={`${layerScope}-${cScope}`}
             theme={theme}
-            layerScope={layerScope}
             label={obsTypeName}
-            obsType={obsType}
-            featureType={featureType}
-            featureValueType={featureValueType}
             opacity={spatialChannelOpacity}
             setOpacity={setSpatialChannelOpacity}
             visible={spatialChannelVisible}

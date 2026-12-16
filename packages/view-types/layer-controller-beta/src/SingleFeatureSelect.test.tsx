@@ -14,10 +14,10 @@ describe('SingleFeatureSelect.js', () => {
         <SingleFeatureSelect
           featureSelection={featureSelection}
           featureAggregationStrategy={null}
-          setFeatureAggregationStrategy={() => {}}
+          setFeatureAggregationStrategy={() => undefined}
         />,
       );
-      expect(screen.getByLabelText(LABEL).value).toEqual('CD4');
+      expect(screen.getByLabelText<HTMLSelectElement>(LABEL).value).toEqual('CD4');
     });
 
     it('shows the feature referred to by name or by index', () => {
@@ -25,18 +25,18 @@ describe('SingleFeatureSelect.js', () => {
         <SingleFeatureSelect
           featureSelection={featureSelection}
           featureAggregationStrategy="MS4A1"
-          setFeatureAggregationStrategy={() => {}}
+          setFeatureAggregationStrategy={() => undefined}
         />,
       );
-      expect(screen.getByLabelText(LABEL).value).toEqual('MS4A1');
+      expect(screen.getByLabelText<HTMLSelectElement>(LABEL).value).toEqual('MS4A1');
       rerender(
         <SingleFeatureSelect
           featureSelection={featureSelection}
           featureAggregationStrategy={1}
-          setFeatureAggregationStrategy={() => {}}
+          setFeatureAggregationStrategy={() => undefined}
         />,
       );
-      expect(screen.getByLabelText(LABEL).value).toEqual('CD8');
+      expect(screen.getByLabelText<HTMLSelectElement>(LABEL).value).toEqual('CD8');
     });
 
     it('shows strategies that combine features', () => {
@@ -44,10 +44,10 @@ describe('SingleFeatureSelect.js', () => {
         <SingleFeatureSelect
           featureSelection={featureSelection}
           featureAggregationStrategy="mean"
-          setFeatureAggregationStrategy={() => {}}
+          setFeatureAggregationStrategy={() => undefined}
         />,
       );
-      expect(screen.getByLabelText(LABEL).value).toEqual('mean');
+      expect(screen.getByLabelText<HTMLSelectElement>(LABEL).value).toEqual('mean');
     });
 
     it('only offers the difference strategy for exactly two features', () => {
@@ -55,21 +55,21 @@ describe('SingleFeatureSelect.js', () => {
         <SingleFeatureSelect
           featureSelection={featureSelection}
           featureAggregationStrategy="difference"
-          setFeatureAggregationStrategy={() => {}}
+          setFeatureAggregationStrategy={() => undefined}
         />,
       );
       // With three features, difference falls back to the first feature.
       expect(screen.queryByRole('option', { name: /Difference/ })).toBeNull();
-      expect(screen.getByLabelText(LABEL).value).toEqual('CD4');
+      expect(screen.getByLabelText<HTMLSelectElement>(LABEL).value).toEqual('CD4');
       rerender(
         <SingleFeatureSelect
           featureSelection={['CD4', 'CD8']}
           featureAggregationStrategy="difference"
-          setFeatureAggregationStrategy={() => {}}
+          setFeatureAggregationStrategy={() => undefined}
         />,
       );
       expect(screen.getByRole('option', { name: 'Difference (CD4 − CD8)' })).toBeDefined();
-      expect(screen.getByLabelText(LABEL).value).toEqual('difference');
+      expect(screen.getByLabelText<HTMLSelectElement>(LABEL).value).toEqual('difference');
     });
 
     it('sets the strategy to the selected combination', () => {
@@ -94,7 +94,7 @@ describe('SingleFeatureSelect.js', () => {
           setFeatureAggregationStrategy={setFeatureAggregationStrategy}
         />,
       );
-      expect(screen.getByLabelText(LABEL).value).toEqual('feature-index-1');
+      expect(screen.getByLabelText<HTMLSelectElement>(LABEL).value).toEqual('feature-index-1');
       fireEvent.change(screen.getByLabelText(LABEL), { target: { value: 'mean' } });
       expect(setFeatureAggregationStrategy).toHaveBeenCalledWith('mean');
       fireEvent.change(screen.getByLabelText(LABEL), { target: { value: 'feature-index-1' } });

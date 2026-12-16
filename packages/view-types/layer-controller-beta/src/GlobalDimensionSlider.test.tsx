@@ -2,17 +2,17 @@ import React from 'react';
 import { describe, it, expect } from 'vitest';
 import { render, screen } from '@testing-library/react';
 
-import GlobalDimensionSlider from './GlobalDimensionSlider.js';
+import GlobalDimensionSlider, { type GlobalDimensionSliderProps } from './GlobalDimensionSlider.js';
 
-function renderZSlider(props) {
+function renderZSlider(props: Partial<GlobalDimensionSliderProps> = {}) {
   return render(
     <GlobalDimensionSlider
       label="Z"
       targetValue={0}
-      setTargetValue={() => {}}
+      setTargetValue={() => undefined}
       max={10}
       spatialRenderingMode="2D"
-      setSpatialRenderingMode={() => {}}
+      setSpatialRenderingMode={() => undefined}
       {...props}
     />,
   );
@@ -38,7 +38,7 @@ describe('GlobalDimensionSlider.js', () => {
         <GlobalDimensionSlider
           label="T"
           targetValue={0}
-          setTargetValue={() => {}}
+          setTargetValue={() => undefined}
           max={3}
         />,
       );

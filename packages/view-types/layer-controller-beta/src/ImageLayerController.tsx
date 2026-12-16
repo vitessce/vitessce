@@ -1,6 +1,8 @@
 /* eslint-disable jsx-a11y/label-has-associated-control */
 // eslint gets confused by the "id" being within MUI's inputProps.
-import React, { useState, useMemo, useCallback, useEffect } from 'react';
+import React, {
+  useState, useMemo, useCallback, useEffect, type ChangeEvent, type FocusEvent, type RefObject,
+} from 'react';
 import { useId } from 'react-aria';
 import { CHANNELS_SORT_ORDER_OPTIONS } from '@vitessce/layer-controller';
 import {
@@ -29,7 +31,16 @@ import {
   useAddImageChannelInMetaCoordinationScopes,
   PopperMenu,
 } from '@vitessce/vit-s';
-import { COLORMAP_OPTIONS, formatBytes } from '@vitessce/utils';
+import { COLORMAP_OPTIONS, formatBytes, type Theme } from '@vitessce/utils';
+import type { AbstractImageWrapper, CoordinationScopes } from '@vitessce/types';
+import type {
+  ImageChannelSetters,
+  ImageChannelValues,
+  ImageLayerSetters,
+  ImageLayerValues,
+  Setter,
+  Value,
+} from './coordination-parameters.js';
 import {
   useControllerSectionStyles,
   useSelectStyles,
@@ -42,7 +53,8 @@ import {
 } from './styles.js';
 import ImageChannelController from './ImageChannelController.js';
 import ClippingSliders from './ClippingSliders.js';
-import LoadingStatusIndicator from './LoadingStatusIndicator.js';
+import LoadingStatusIndicator, { type LoadingProgress } from './LoadingStatusIndicator.js';
+import { getTargetResolution } from './utils.js';
 
 const useStyles = makeStyles()(() => ({
   imageLayerButton: {
@@ -85,12 +97,12 @@ const useStyles = makeStyles()(() => ({
 const LOD_SLIDER_DEFAULT = 75;
 const LOD_SLIDER_STEPS_PER_HALVING = 25;
 
-function convertLogarithmicSliderValueToLodFactor(sliderValue) {
+function convertLogarithmicSliderValueToLodFactor(sliderValue: number) {
   return 2 ** ((LOD_SLIDER_DEFAULT - sliderValue) / LOD_SLIDER_STEPS_PER_HALVING);
 }
 
 // LOD factors beyond the slider range (e.g. 0.1 in a view config) show at its end.
-function convertLodFactorToLogarithmicSliderValue(lodFactor) {
+function convertLodFactorToLogarithmicSliderValue(lodFactor: number) {
   const sliderValue = LOD_SLIDER_DEFAULT - LOD_SLIDER_STEPS_PER_HALVING * Math.log2(lodFactor);
   return Math.min(100, Math.max(0, sliderValue));
 }
@@ -101,7 +113,33 @@ const lodSliderRangeConfig = {
   step: 1,
 };
 
-function ImageLayerEllipsisMenu(props) {
+function ImageLayerEllipsisMenu(props: {
+  colormap: string | null;
+  setColormap: Setter<'spatialLayerColormap'>;
+  photometricInterpretation: Value<'photometricInterpretation'>;
+  setPhotometricInterpretation: Setter<'photometricInterpretation'>;
+  spatialTargetResolution: number | null;
+  setSpatialTargetResolution: Setter<'spatialTargetResolution'>;
+  spatialLodFactor: number;
+  setSpatialLodFactor: Setter<'spatialLodFactor'>;
+  volumetricRenderingAlgorithm: Value<'volumetricRenderingAlgorithm'>;
+  setVolumetricRenderingAlgorithm: Setter<'volumetricRenderingAlgorithm'>;
+  spatialLayerTransparentColor: number[] | null;
+  setSpatialLayerTransparentColor: Setter<'spatialLayerTransparentColor'>;
+  spatialRenderingMode: Value<'spatialRenderingMode'>;
+  image: AbstractImageWrapper | undefined;
+  channelScopes: string[];
+  tooltipsVisible: boolean;
+  setTooltipsVisible: Setter<'tooltipsVisible'>;
+  channelLabelsVisible: boolean;
+  setChannelLabelsVisible: Setter<'spatialChannelLabelsVisible'>;
+  channelLabelsOrientation: Value<'spatialChannelLabelsOrientation'>;
+  setChannelLabelsOrientation: Setter<'spatialChannelLabelsOrientation'>;
+  channelLabelSize: number;
+  setChannelLabelSize: Setter<'spatialChannelLabelSize'>;
+  channelsSortOrder: Value<'spatialChannelsSortOrder'>;
+  setChannelsSortOrder: Setter<'spatialChannelsSortOrder'>;
+}) {
   const {
     colormap,
     setColormap,
@@ -147,44 +185,47 @@ function ImageLayerEllipsisMenu(props) {
   const isMultiResolution = image?.isMultiResolution();
   const multiResolutionStats = image?.getMultiResolutionStats();
 
-  function handleColormapChange(event) {
+  function handleColormapChange(event: ChangeEvent<HTMLSelectElement>) {
     setColormap(event.target.value === '' ? null : event.target.value);
   }
 
-  function handleInterpretationChange(event) {
-    setPhotometricInterpretation(event.target.value);
+  function handleInterpretationChange(event: ChangeEvent<HTMLSelectElement>) {
+    setPhotometricInterpretation(event.target.value === 'RGB' ? 'RGB' : 'BlackIsZero');
   }
 
-  function handleVolumetricChange(event) {
-    setVolumetricRenderingAlgorithm(event.target.value);
-  }
-
-  function handleResolutionChange(event) {
-    setSpatialTargetResolution(
-      event.target.value !== null ? parseInt(event.target.value, 10) : null,
+  function handleVolumetricChange(event: ChangeEvent<HTMLSelectElement>) {
+    setVolumetricRenderingAlgorithm(
+      event.target.value === 'additive' ? 'additive' : 'maximumIntensityProjection',
     );
   }
 
-  function handleChannelLabelsOrientationChange(event) {
-    setChannelLabelsOrientation(event.target.value);
+  function handleResolutionChange(event: ChangeEvent<HTMLSelectElement>) {
+    setSpatialTargetResolution(getTargetResolution(event.target.value));
   }
 
-  function handleChannelsSortOrderChange(event) {
-    setChannelsSortOrder(event.target.value);
+  function handleChannelLabelsOrientationChange(event: ChangeEvent<HTMLSelectElement>) {
+    setChannelLabelsOrientation(event.target.value === 'vertical' ? 'vertical' : 'horizontal');
+  }
+
+  function handleChannelsSortOrderChange(event: ChangeEvent<HTMLSelectElement>) {
+    setChannelsSortOrder(event.target.value === 'alphabetical' ? 'alphabetical' : 'original');
   }
 
   // Update local LOD slider value immediately on drag
-  function handleLodFactorChange(event, value) {
+  function handleLodFactorChange(event: Event, value: number) {
     setLocalLodSliderValue(value);
   }
 
   // Update the actual LOD factor when user finishes sliding
-  function handleLodFactorChangeCommitted(event, value) {
+  function handleLodFactorChangeCommitted(event: Event | React.SyntheticEvent, value: number) {
     setLocalLodSliderValue(value);
     setSpatialLodFactor(convertLogarithmicSliderValueToLodFactor(value));
   }
 
-  function handleLodFactorInputChange(event) {
+  function handleLodFactorInputChange(
+    event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>
+      | FocusEvent<HTMLInputElement | HTMLTextAreaElement>,
+  ) {
     const value = event.target.value === '' ? 0 : Number(event.target.value);
     setLocalLodSliderValue(value);
   }
@@ -248,7 +289,7 @@ function ImageLayerEllipsisMenu(props) {
           />
         </MenuItem>
       )}
-      <MenuItem dense disableGutters classes={menuClasses.menuItem}>
+      <MenuItem dense disableGutters className={menuClasses.menuItem}>
         <label className={menuClasses.imageLayerMenuLabel} htmlFor={colormapId}>
           Colormap:&nbsp;
         </label>
@@ -267,7 +308,7 @@ function ImageLayerEllipsisMenu(props) {
           ))}
         </NativeSelect>
       </MenuItem>
-      <MenuItem dense disableGutters classes={menuClasses.menuItem}>
+      <MenuItem dense disableGutters className={menuClasses.menuItem}>
         <label className={menuClasses.imageLayerMenuLabel} htmlFor={interpretationId}>
           Photometric Interpretation:&nbsp;
         </label>
@@ -283,7 +324,7 @@ function ImageLayerEllipsisMenu(props) {
           ) : null}
         </NativeSelect>
       </MenuItem>
-      <MenuItem dense disableGutters classes={menuClasses.menuItem}>
+      <MenuItem dense disableGutters className={menuClasses.menuItem}>
         <label className={menuClasses.imageLayerMenuLabel} htmlFor={transparentId}>
           Zero Transparent:&nbsp;
         </label>
@@ -294,7 +335,7 @@ function ImageLayerEllipsisMenu(props) {
           slotProps={{ input: { id: transparentId, 'aria-label': 'Render zero-value pixels as transparent' } }}
         />
       </MenuItem>
-      <MenuItem dense disableGutters classes={menuClasses.menuItem}>
+      <MenuItem dense disableGutters className={menuClasses.menuItem}>
         <label className={menuClasses.imageLayerMenuLabel} htmlFor={volumetricId}>
           Volumetric Rendering:&nbsp;
         </label>
@@ -334,7 +375,7 @@ function ImageLayerEllipsisMenu(props) {
             ) : null)) : null}
         </NativeSelect>
       </MenuItem>
-      <MenuItem dense disableGutters classes={menuClasses.menuItem}>
+      <MenuItem dense disableGutters className={menuClasses.menuItem}>
         <label className={menuClasses.imageLayerMenuLabel} htmlFor={tooltipsVisibleId}>
           Tooltips Visible:&nbsp;
         </label>
@@ -345,7 +386,7 @@ function ImageLayerEllipsisMenu(props) {
           slotProps={{ input: { id: tooltipsVisibleId, 'aria-label': 'Render pixel value tooltips' } }}
         />
       </MenuItem>
-      <MenuItem dense disableGutters classes={menuClasses.menuItem}>
+      <MenuItem dense disableGutters className={menuClasses.menuItem}>
         <label className={menuClasses.imageLayerMenuLabel} htmlFor={channelLabelsVisibleId}>
           Channel Labels Visible:&nbsp;
         </label>
@@ -357,7 +398,7 @@ function ImageLayerEllipsisMenu(props) {
           slotProps={{ input: { id: channelLabelsVisibleId, 'aria-label': 'Render channel labels' } }}
         />
       </MenuItem>
-      <MenuItem dense disableGutters classes={menuClasses.menuItem}>
+      <MenuItem dense disableGutters className={menuClasses.menuItem}>
         <label className={menuClasses.imageLayerMenuLabel} htmlFor={channelLabelsOrientationId}>
           Channel Labels Orientation:&nbsp;
         </label>
@@ -372,7 +413,7 @@ function ImageLayerEllipsisMenu(props) {
           <option aria-label="Horizontal" value="horizontal">Horizontal</option>
         </NativeSelect>
       </MenuItem>
-      <MenuItem dense disableGutters classes={menuClasses.menuItem}>
+      <MenuItem dense disableGutters className={menuClasses.menuItem}>
         <label className={menuClasses.imageLayerMenuLabel} htmlFor={channelLabelSizeId}>
           Channel Labels Size:&nbsp;
         </label>
@@ -389,7 +430,7 @@ function ImageLayerEllipsisMenu(props) {
           aria-label="Channel labels text size slider"
         />
       </MenuItem>
-      <MenuItem dense disableGutters classes={menuClasses.menuItem}>
+      <MenuItem dense disableGutters className={menuClasses.menuItem}>
         <label className={menuClasses.imageLayerMenuLabel} htmlFor={channelsSortOrderId}>
           Channel Ordering:&nbsp;
         </label>
@@ -408,7 +449,25 @@ function ImageLayerEllipsisMenu(props) {
   );
 }
 
-export default function ImageLayerController(props) {
+export default function ImageLayerController(props: {
+  theme: Theme;
+  coordinationScopesRaw: CoordinationScopes;
+  layerScope: string;
+  layerCoordination: ImageLayerValues;
+  setLayerCoordination: ImageLayerSetters;
+  channelScopes: string[];
+  channelCoordination: Record<string, ImageChannelValues>;
+  setChannelCoordination: Record<string, ImageChannelSetters>;
+  image: AbstractImageWrapper | undefined;
+  featureIndex: string[] | undefined;
+  targetT: number | null;
+  targetZ: number | null;
+  spatialRenderingMode: Value<'spatialRenderingMode'>;
+  volumeLoadingProgress?: LoadingProgress | null;
+  onStopVolumeLoading?: () => void;
+  onRestartVolumeLoading?: () => void;
+  volumeStillRef?: RefObject<boolean> | null;
+}) {
   const {
     theme,
     coordinationScopesRaw,
@@ -425,8 +484,8 @@ export default function ImageLayerController(props) {
     spatialRenderingMode,
     // Volume loading status props (optional, will be undefined if not in 3D mode)
     volumeLoadingProgress = null,
-    onStopVolumeLoading = () => {},
-    onRestartVolumeLoading = () => {},
+    onStopVolumeLoading = () => undefined,
+    onRestartVolumeLoading = () => undefined,
     volumeStillRef = null,
   } = props;
 
@@ -495,7 +554,9 @@ export default function ImageLayerController(props) {
     setVisible(nextVisible);
   }, [visible, setVisible]);
 
-  const handleOpacityChange = useCallback((e, v) => setOpacity(v), [setOpacity]);
+  const handleOpacityChange = useCallback(
+    (e: Event, v: number) => setOpacity(v), [setOpacity],
+  );
   const handleOpenChange = useCallback(() => setOpen(prev => !prev), []);
 
   const { classes } = useStyles();
@@ -596,7 +657,6 @@ export default function ImageLayerController(props) {
               const {
                 spatialTargetC,
                 spatialChannelVisible,
-                spatialChannelOpacity,
                 spatialChannelColor,
                 spatialChannelWindow,
                 spatialMaxResolution,
@@ -604,14 +664,16 @@ export default function ImageLayerController(props) {
               const {
                 setSpatialTargetC,
                 setSpatialChannelVisible,
-                setSpatialChannelOpacity,
                 setSpatialChannelColor,
                 setSpatialChannelWindow,
                 setSpatialMaxResolution,
               } = setChannelCoordination[cScope];
 
-              const channelIndex = image?.getChannelIndex(spatialTargetC);
-              const numResolutions = image?.getNumResolutions();
+              const channelIndex = spatialTargetC !== null
+                ? image?.getChannelIndex(spatialTargetC)
+                : undefined;
+              // Before the image loads, there is a single resolution.
+              const numResolutions = image?.getNumResolutions() ?? 1;
 
               return (
                 <ImageChannelController
@@ -626,8 +688,6 @@ export default function ImageLayerController(props) {
                   setTargetC={setSpatialTargetC}
                   visible={spatialChannelVisible}
                   setVisible={setSpatialChannelVisible}
-                  opacity={spatialChannelOpacity}
-                  setOpacity={setSpatialChannelOpacity}
                   color={spatialChannelColor}
                   setColor={setSpatialChannelColor}
                   window={spatialChannelWindow}

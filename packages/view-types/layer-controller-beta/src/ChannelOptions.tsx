@@ -1,6 +1,6 @@
 /* eslint-disable jsx-a11y/label-has-associated-control */
 // eslint gets confused by the "id" being within MUI's inputProps.
-import React, { useState } from 'react';
+import React, { useState, type ChangeEvent } from 'react';
 import { useId } from 'react-aria';
 import { makeStyles, MenuItem, NativeSelect, Slider, MoreVert as MoreVertIcon } from '@vitessce/styles';
 import { PopperMenu } from '@vitessce/vit-s';
@@ -21,7 +21,15 @@ const useStyles = makeStyles()(() => ({
 /**
  * Dropdown for options for a channel on the three dots button.
  */
-export default function ChannelOptions(props) {
+export default function ChannelOptions(props: {
+  onRemove: () => void;
+  onResetWindowUsingIQR: () => void;
+  showValueExtent: boolean;
+  setShowValueExtent: (showValueExtent: boolean) => void;
+  numResolutions: number;
+  spatialMaxResolution: number | null;
+  setSpatialMaxResolution: (resolution: number) => void;
+}) {
   const {
     onRemove,
     onResetWindowUsingIQR,
@@ -42,7 +50,7 @@ export default function ChannelOptions(props) {
     onRemove();
   }
 
-  function handleDomainTypeChange(event) {
+  function handleDomainTypeChange(event: ChangeEvent<HTMLSelectElement>) {
     setShowValueExtent(event.target.value === 'Value Min/Max');
   }
 

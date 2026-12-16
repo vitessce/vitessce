@@ -1,4 +1,4 @@
-import React, { useCallback } from 'react';
+import React, { useCallback, type ChangeEvent } from 'react';
 import {
   Grid,
   Paper,
@@ -19,14 +19,16 @@ const FEATURE_INDEX_OPTION_PREFIX = 'feature-index-';
 // Features are referred to by name, unless the name collides with
 // a reserved featureAggregationStrategy value (e.g., a feature named "mean"),
 // in which case they are referred to by index.
-function getFeatureOptionValue(featureName, featureIndex) {
+function getFeatureOptionValue(featureName: string, featureIndex: number) {
   return RESERVED_FEATURE_AGGREGATION_STRATEGIES.includes(featureName)
     ? `${FEATURE_INDEX_OPTION_PREFIX}${featureIndex}`
     : featureName;
 }
 
 // Get the <option> value corresponding to a featureAggregationStrategy value.
-function getSelectedOptionValue(featureAggregationStrategy, featureSelection) {
+function getSelectedOptionValue(
+  featureAggregationStrategy: string | number | null, featureSelection: string[],
+) {
   // The spatial view falls back to 'first' when the strategy is null.
   const resolvedStrategy = resolveFeatureAggregationStrategy(
     featureAggregationStrategy, featureSelection,
@@ -51,7 +53,11 @@ function getSelectedOptionValue(featureAggregationStrategy, featureSelection) {
 // Sub-row for selecting which of the selected features
 // (or which combination of them) is used for colormap-based coloring
 // of a layer or channel.
-export function SingleFeatureSelect(props) {
+export function SingleFeatureSelect(props: {
+  featureSelection: string[];
+  featureAggregationStrategy: string | number | null;
+  setFeatureAggregationStrategy: (strategy: string | number) => void;
+}) {
   const {
     featureSelection,
     featureAggregationStrategy,
@@ -67,7 +73,7 @@ export function SingleFeatureSelect(props) {
 
   // Store the feature name rather than its index, so that the selection
   // remains valid when features are added to or removed from the featureSelection.
-  const handleChange = useCallback((e) => {
+  const handleChange = useCallback((e: ChangeEvent<HTMLSelectElement>) => {
     const { value } = e.target;
     if (value.startsWith(FEATURE_INDEX_OPTION_PREFIX)) {
       setFeatureAggregationStrategy(
