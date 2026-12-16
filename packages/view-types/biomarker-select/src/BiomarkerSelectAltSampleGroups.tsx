@@ -147,7 +147,7 @@ export function BiomarkerSelectAltSampleGroups(props: {
             {hasSampleSetOptions ? (
               <>
                 {lhsOptions.map(o => (
-                  <option value={o.name}>{o.name}</option>
+                  <option key={o.name} value={o.name}>{o.name}</option>
                 ))}
               </>
             ) : null}
@@ -169,7 +169,7 @@ export function BiomarkerSelectAltSampleGroups(props: {
             {hasSampleSetOptions ? (
               <>
                 {rhsOptions.map(o => (
-                  <option value={o.name}>{o.name}</option>
+                  <option key={o.stratificationId} value={o.name}>{o.name}</option>
                 ))}
               </>
             ) : null}
