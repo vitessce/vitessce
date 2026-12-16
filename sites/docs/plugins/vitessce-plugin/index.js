@@ -28,6 +28,10 @@ module.exports = function(context, options) {
           ],
         },
         resolve: {
+          // The TypeScript files in src/ import each other with .js specifiers.
+          extensionAlias: {
+            '.js': ['.ts', '.tsx', '.js'],
+          },
           fallback: {
             fs: false,
             path: false,
