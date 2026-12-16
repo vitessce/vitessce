@@ -4,8 +4,15 @@ import { Button, ButtonGroup, Grid, Tooltip } from '@vitessce/styles';
 import { ConfirmatoryStepper } from './stepper-confirmatory.js';
 import { ExploratoryStepper } from './stepper-exploratory.js';
 import { useStyles } from './styles.js';
+import type { BiomarkerStepProps } from './utils.js';
 
-export function ScmdUi(props) {
+export function ScmdUi(props: BiomarkerStepProps & {
+  mode: string | null;
+  setMode: (mode: string) => void;
+  step: string | null;
+  setStep: (step: string) => void;
+  onFinish: () => void;
+}) {
   const {
     mode: modeProp,
     setMode,

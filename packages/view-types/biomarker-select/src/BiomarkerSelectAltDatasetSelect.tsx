@@ -1,4 +1,5 @@
 import React from 'react';
+import type { ChangeEvent } from 'react';
 import { Grid, NativeSelect } from '@vitessce/styles';
 
 /**
@@ -7,7 +8,13 @@ import { Grid, NativeSelect } from '@vitessce/styles';
  * Renders nothing unless there are at least two dataset options.
  * @param props.dataset The uid of the currently-selected dataset.
  */
-export function BiomarkerSelectAltDatasetSelect(props: { datasetOptions: { uid: string; name: string; }[]; dataset: string; setDataset: ((...args: unknown[]) => unknown); }) {
+export type DatasetOption = { uid: string; name?: string };
+
+export function BiomarkerSelectAltDatasetSelect(props: {
+  datasetOptions: DatasetOption[];
+  dataset: string | null;
+  setDataset: (dataset: string) => void;
+}) {
   const {
     datasetOptions,
     dataset,
@@ -18,7 +25,7 @@ export function BiomarkerSelectAltDatasetSelect(props: { datasetOptions: { uid: 
     return null;
   }
 
-  function handleChange(event) {
+  function handleChange(event: ChangeEvent<HTMLSelectElement>) {
     setDataset(event.target.value);
   }
 

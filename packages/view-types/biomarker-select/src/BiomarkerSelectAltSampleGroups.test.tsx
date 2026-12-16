@@ -1,16 +1,22 @@
 import React from 'react';
+import type { ChangeEventHandler, ReactNode } from 'react';
+import type { KgStratification } from '@vitessce/types';
 import { describe, it, expect, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { BiomarkerSelectAltSampleGroups } from './BiomarkerSelectAltSampleGroups.js';
 
 vi.mock('@vitessce/styles', () => ({
-  Grid: ({ children }) => <div>{children}</div>,
-  NativeSelect: ({ children, value, onChange }) => (
+  Grid: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
+  NativeSelect: ({ children, value, onChange }: {
+    children?: ReactNode;
+    value?: string;
+    onChange?: ChangeEventHandler<HTMLSelectElement>;
+  }) => (
     <select value={value} onChange={onChange}>{children}</select>
   ),
 }));
 
-const stratifications = [
+const stratifications: KgStratification[] = [
   {
     stratificationId: 'ec_hr-vs-aki',
     name: 'Enrollment Category: Healthy Reference vs. AKI',
@@ -31,7 +37,7 @@ const stratifications = [
   },
 ];
 
-function renderSampleGroups(sampleSetSelection) {
+function renderSampleGroups(sampleSetSelection: string[][] | null) {
   const setSampleSetFilter = vi.fn();
   const setSampleSetSelection = vi.fn();
   render(
@@ -42,7 +48,7 @@ function renderSampleGroups(sampleSetSelection) {
       stratifications={stratifications}
     />,
   );
-  const [lhsSelect, rhsSelect] = screen.getAllByRole('combobox');
+  const [lhsSelect, rhsSelect] = screen.getAllByRole<HTMLSelectElement>('combobox');
   return {
     lhsSelect, rhsSelect, setSampleSetFilter, setSampleSetSelection,
   };

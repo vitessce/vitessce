@@ -12,7 +12,9 @@ import {
   useColumnNameMapping,
   useCoordinationScopes,
 } from '@vitessce/vit-s';
+import type { ViewProps } from '@vitessce/vit-s';
 import { ViewType, DataType, COMPONENT_COORDINATION_TYPES, ViewHelpMapping } from '@vitessce/constants-internal';
+import { getStratificationOptions } from './utils.js';
 
 const useStyles = makeStyles()(() => ({
   selectedPair: {
@@ -28,11 +30,14 @@ const useStyles = makeStyles()(() => ({
   },
 }));
 
-export function SampleSetPairManagerSubscriber(props) {
+export function SampleSetPairManagerSubscriber(props: ViewProps & {
+  title?: string;
+  closeButtonVisible?: boolean;
+  helpText?: string;
+}) {
   const {
     coordinationScopes: coordinationScopesRaw,
     removeGridComponent,
-    theme,
     title = 'Sample Sets',
     closeButtonVisible,
     helpText = ViewHelpMapping.SAMPLE_SET_PAIR_MANAGER,
@@ -75,42 +80,13 @@ export function SampleSetPairManagerSubscriber(props) {
     cmpMetadataStatus,
   ]);
 
-  const stratificationOptions = useMemo(() => {
-    /*
-      return array of objects like {
-        stratificationId: 'aki-vs-hr',
-        name: 'Acute kidney injury (AKI) vs. Healthy reference',
-        stratificationType: 'sampleSet',
-        sampleSets: [
-          ['Disease Type', 'AKI'],
-          ['Disease Type', 'Reference'],
-        ],
-      },
-    */
-    if (comparisonMetadata?.sample_group_pairs) {
-      return comparisonMetadata.sample_group_pairs.map((sampleGroupPair) => {
-        const [sampleGroupCol, sampleGroupValues] = sampleGroupPair;
-        const [sampleGroupCtrl, sampleGroupCase] = sampleGroupValues;
-        const groupName = sampleSetsColumnNameMappingReversed?.[sampleGroupCol];
-        return {
-          stratificationId: `${sampleGroupCol}_${sampleGroupCtrl}-vs-${sampleGroupCase}`,
-          name: `${groupName}: ${sampleGroupCtrl} vs. ${sampleGroupCase}`,
-          stratificationType: 'sampleSet',
-          sampleSets: [
-            // With sampleSets coming from the comparison_metadata,
-            // need to use loader options from obsSets and sampleSets to get mapping
-            // from column name to group name.
-            [groupName, sampleGroupCtrl],
-            [groupName, sampleGroupCase],
-          ],
-        };
-      });
-    }
-    return null;
-  }, [comparisonMetadata, sampleSetsColumnNameMappingReversed]);
+  const stratificationOptions = useMemo(
+    () => getStratificationOptions(comparisonMetadata, sampleSetsColumnNameMappingReversed),
+    [comparisonMetadata, sampleSetsColumnNameMappingReversed],
+  );
 
-  const onSelectPair = useCallback((sampleSetPair) => {
-    setSampleSetSelection(sampleSetPair);
+  const onSelectPair = useCallback((sampleSetPair: string[][] | undefined) => {
+    setSampleSetSelection(sampleSetPair ?? null);
   }, [sampleSetSelection, setSampleSetSelection]);
 
   return (
@@ -119,7 +95,6 @@ export function SampleSetPairManagerSubscriber(props) {
       closeButtonVisible={closeButtonVisible}
       removeGridComponent={removeGridComponent}
       isScroll
-      theme={theme}
       isReady={isReady}
       helpText={helpText}
       errors={errors}

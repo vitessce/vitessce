@@ -13,10 +13,16 @@ import {
   useColumnNameMapping,
   useCoordinationScopes,
 } from '@vitessce/vit-s';
+import type { ViewProps } from '@vitessce/vit-s';
+import type { KgNode, KgStratification } from '@vitessce/types';
 import { AsyncFunctionType, ViewType, COMPONENT_COORDINATION_TYPES, DataType } from '@vitessce/constants-internal';
 import { ScmdUi } from './scmd-ui.js';
+import { getStratificationOptions } from './utils.js';
+import type { AutocompleteNode, GetEdges } from './utils.js';
 
-export function BiomarkerSelectSubscriber(props: { stratificationOptions: { name: string; stratificationType: string; sampleSets: [string[], string[]]; }[]; }) {
+export function BiomarkerSelectSubscriber(props: ViewProps & {
+  stratificationOptions?: KgStratification[];
+}) {
   const {
     coordinationScopes: coordinationScopesRaw,
     stratificationOptions: stratificationOptionsProp, // TODO: Remove; Get from comparisonMetadata instead
@@ -57,20 +63,26 @@ export function BiomarkerSelectSubscriber(props: { stratificationOptions: { name
   // TODO: use store hooks from @vitessce/vit-s to update the view config based on the selections.
   const [isSelecting, setIsSelecting] = useState(true);
 
-  const [mode, setMode] = useState(null);
-  const [step, setStep] = useState(null);
-  const [currentModalityAgnosticSelection, setCurrentModalityAgnosticSelection] = useState(null);
-  const [currentModalitySpecificSelection, setCurrentModalitySpecificSelection] = useState(null);
-  const [currentStratificationSelection, setCurrentStratificationSelection] = useState(null);
+  const [mode, setMode] = useState<string | null>(null);
+  const [step, setStep] = useState<string | null>(null);
+  const [
+    currentModalityAgnosticSelection, setCurrentModalityAgnosticSelection,
+  ] = useState<KgNode[] | null>(null);
+  const [
+    currentModalitySpecificSelection, setCurrentModalitySpecificSelection,
+  ] = useState<KgNode[] | null>(null);
+  const [
+    currentStratificationSelection, setCurrentStratificationSelection,
+  ] = useState<KgStratification | null>(null);
 
-  const autocompleteFeature = useAsyncFunction(AsyncFunctionType.AUTOCOMPLETE_FEATURE);
-  const transformFeature = useAsyncFunction(AsyncFunctionType.TRANSFORM_FEATURE);
+  const autocompleteFeature = useAsyncFunction<KgNode[]>(AsyncFunctionType.AUTOCOMPLETE_FEATURE);
+  const transformFeature = useAsyncFunction<KgNode[]>(AsyncFunctionType.TRANSFORM_FEATURE);
 
-  const autocompleteNode = useCallback(
+  const autocompleteNode = useCallback<AutocompleteNode>(
     async inputValue => autocompleteFeature(inputValue),
     [autocompleteFeature],
   );
-  const getEdges = useCallback(
+  const getEdges = useCallback<GetEdges>(
     async (node, targetModality) => transformFeature(node, targetModality),
     [transformFeature],
   );
@@ -78,39 +90,10 @@ export function BiomarkerSelectSubscriber(props: { stratificationOptions: { name
   const [{ comparisonMetadata }, cmpMetadataStatus, cmpMetadataUrls] = useComparisonMetadata(
     loaders, dataset, false, {}, {}, { obsType, sampleType },
   );
-  const stratificationOptions = useMemo(() => {
-    /*
-      return array of objects like {
-        stratificationId: 'aki-vs-hr',
-        name: 'Acute kidney injury (AKI) vs. Healthy reference',
-        stratificationType: 'sampleSet', // key changed from 'groupType'. value changed from 'clinical'
-        sampleSets: [
-          ['Disease Type', 'AKI'],
-          ['Disease Type', 'Reference'],
-        ],
-      },
-    */
-    if (comparisonMetadata?.sample_group_pairs) {
-      return comparisonMetadata.sample_group_pairs.map((sampleGroupPair) => {
-        const [sampleGroupCol, sampleGroupValues] = sampleGroupPair;
-        const [sampleGroupCtrl, sampleGroupCase] = sampleGroupValues;
-        const groupName = sampleSetsColumnNameMappingReversed?.[sampleGroupCol];
-        return {
-          stratificationId: `${sampleGroupCol}_${sampleGroupCtrl}-vs-${sampleGroupCase}`,
-          name: `${groupName}: ${sampleGroupCtrl} vs. ${sampleGroupCase}`,
-          stratificationType: 'sampleSet',
-          sampleSets: [
-            // With sampleSets coming from the comparison_metadata,
-            // need to use loader options from obsSets and sampleSets to get mapping
-            // from column name to group name.
-            [groupName, sampleGroupCtrl],
-            [groupName, sampleGroupCase],
-          ],
-        };
-      });
-    }
-    return null;
-  }, [comparisonMetadata, sampleSetsColumnNameMappingReversed]);
+  const stratificationOptions = useMemo(
+    () => getStratificationOptions(comparisonMetadata, sampleSetsColumnNameMappingReversed),
+    [comparisonMetadata, sampleSetsColumnNameMappingReversed],
+  );
 
   return (
     <>
@@ -146,15 +129,15 @@ export function BiomarkerSelectSubscriber(props: { stratificationOptions: { name
               coordinationSpace: {
                 ...viewConfig.coordinationSpace,
                 sampleSetFilter: {
-                  ...viewConfig.coordinationSpace.sampleSetFilter,
+                  ...viewConfig.coordinationSpace?.sampleSetFilter,
                   __comparison__: currentStratificationSelection?.sampleSets,
                 },
                 sampleSetSelection: {
-                  ...viewConfig.coordinationSpace.sampleSetSelection,
+                  ...viewConfig.coordinationSpace?.sampleSetSelection,
                   __comparison__: currentStratificationSelection?.sampleSets,
                 },
                 featureSelection: {
-                  ...viewConfig.coordinationSpace.featureSelection,
+                  ...viewConfig.coordinationSpace?.featureSelection,
                   __comparison__: currentModalitySpecificSelection ? currentModalitySpecificSelection.map(d => d.label) : null,
                 },
               },

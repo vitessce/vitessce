@@ -1,6 +1,8 @@
 import React from 'react';
 import { describe, it, expect, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
+// The matchers are registered in vitest.setup.js. This import adds their types.
+import type {} from '@testing-library/jest-dom/vitest';
 import { BiomarkerSelectAltDatasetSelect } from './BiomarkerSelectAltDatasetSelect.js';
 
 const datasetOptions = [

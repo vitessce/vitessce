@@ -1,11 +1,31 @@
 import React from 'react';
 import { Grid } from '@vitessce/styles';
+import type { KgNode, KgStratification } from '@vitessce/types';
 import { BiomarkerSelectAltGeneAutocomplete } from './BiomarkerSelectAltGeneAutocomplete.js';
 import { BiomarkerSelectAltSampleGroups } from './BiomarkerSelectAltSampleGroups.js';
 import { BiomarkerSelectAltDatasetSelect } from './BiomarkerSelectAltDatasetSelect.js';
+import type { DatasetOption } from './BiomarkerSelectAltDatasetSelect.js';
+import type {
+  AutocompleteBiomarker, BiomarkerSelection,
+} from './BiomarkerSelectAltGeneAutocomplete.js';
 import { useStyles } from './styles.js';
+import type { GetEdges } from './utils.js';
 
-export function BiomarkerSelectAlt(props) {
+export function BiomarkerSelectAlt(props: {
+  setFeatureSelection: (featureSelection: string[] | null) => void;
+  setSampleSetFilter: (sampleSetFilter: string[][] | null) => void;
+  setSampleSetSelection: (sampleSetSelection: string[][] | null) => void;
+  sampleSetSelection: string[][] | null;
+  biomarkerSelection: BiomarkerSelection | null;
+  setBiomarkerSelection: (biomarkerSelection: BiomarkerSelection | null) => void;
+  resolvedBiomarker: KgNode | null;
+  autocompleteNode: AutocompleteBiomarker;
+  getEdges: GetEdges;
+  stratifications: KgStratification[] | null;
+  datasetOptions: DatasetOption[];
+  dataset: string | null;
+  setDataset: (dataset: string) => void;
+}) {
   const {
     setFeatureSelection,
     setSampleSetFilter,

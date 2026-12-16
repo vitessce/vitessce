@@ -1,8 +1,28 @@
 import React, { useMemo } from 'react';
+import type { ChangeEvent } from 'react';
+import type { KgStratification } from '@vitessce/types';
 import { Grid, NativeSelect } from '@vitessce/styles';
 import { isEqual } from 'lodash-es';
 
-export function BiomarkerSelectAltSampleGroups(props) {
+type RhsOption = {
+  name: string;
+  path: string[];
+  sampleSets: string[][];
+  stratificationId: string;
+};
+
+type LhsOption = {
+  name: string;
+  path: string[];
+  rhsOptions: RhsOption[];
+};
+
+export function BiomarkerSelectAltSampleGroups(props: {
+  setSampleSetFilter: (sampleSetFilter: string[][] | null) => void;
+  setSampleSetSelection: (sampleSetSelection: string[][] | null) => void;
+  sampleSetSelection: string[][] | null;
+  stratifications: KgStratification[] | null;
+}) {
   const {
     setSampleSetFilter,
     setSampleSetSelection,
@@ -16,19 +36,22 @@ export function BiomarkerSelectAltSampleGroups(props) {
 
   const lhsOptions = useMemo(() => {
     if (sampleSetOptions) {
-      const result = [];
-      const withDuplicates = sampleSetOptions.map(o => o.sampleSets).flat();
+      const result: LhsOption[] = [];
+      const withDuplicates = sampleSetOptions.flatMap(o => o.sampleSets ?? []);
       withDuplicates.forEach((setPath) => {
         if (!result.find(r => isEqual(r.path, setPath))) {
-          const rhsOptionsForLhs = [];
+          const rhsOptionsForLhs: RhsOption[] = [];
           sampleSetOptions.forEach((o) => {
             const pathPair = o.sampleSets;
+            if (!pathPair) {
+              return;
+            }
             if (isEqual(pathPair[0], setPath)) {
               const otherPath = pathPair[1];
               rhsOptionsForLhs.push({
                 name: `${otherPath[0]}: ${otherPath[1]}`,
                 path: otherPath,
-                sampleSets: o.sampleSets,
+                sampleSets: pathPair,
                 stratificationId: o.stratificationId,
               });
             } else if (isEqual(pathPair[1], setPath)) {
@@ -37,7 +60,7 @@ export function BiomarkerSelectAltSampleGroups(props) {
                 name: `${otherPath[0]}: ${otherPath[1]}`,
                 path: otherPath,
                 // Reverse the order.
-                sampleSets: [o.sampleSets[1], o.sampleSets[0]],
+                sampleSets: [pathPair[1], pathPair[0]],
                 stratificationId: o.stratificationId,
               });
             }
@@ -76,7 +99,7 @@ export function BiomarkerSelectAltSampleGroups(props) {
     return rhsOptions.find(o => isEqual(o.path, rhsPath))?.name ?? null;
   }, [rhsOptions, sampleSetSelection]);
 
-  function handleFirstGroupChange(event) {
+  function handleFirstGroupChange(event: ChangeEvent<HTMLSelectElement>) {
     // Update the sampleSetFilter and sampleSetSelection.
     if (event.target.value === '__all__') {
       setSampleSetFilter(null);
@@ -90,7 +113,7 @@ export function BiomarkerSelectAltSampleGroups(props) {
     }
   }
 
-  function handleSecondGroupChange(event) {
+  function handleSecondGroupChange(event: ChangeEvent<HTMLSelectElement>) {
     // Update the sampleSetFilter and sampleSetSelection.
     if (event.target.value === '__none__') {
       const lhsOption = lhsOptions.find(o => o.name === lhsSelectedGroup);
