@@ -10,6 +10,8 @@ import {
   createViewConfigStore,
   useComplexCoordinationSecondary,
   useCoordination,
+  useMultiCoordinationScopesNonNull,
+  useMultiCoordinationScopesSecondaryNonNull,
   ViewConfigProvider,
 } from './hooks.js';
 import type { ViewConfig } from '../view-config-types.js';
@@ -231,6 +233,39 @@ describe('vit-s/state/hooks.js', () => {
         'imageChannel',
       ), { wrapper });
       expect(result.current[0]).toEqual({ L0: { C0: { spatialTargetC: 2 } } });
+    });
+  });
+
+  describe('useMultiCoordinationScopesNonNull', () => {
+    // Another view uses spot and segmentation layers, but this view does not.
+    const config: ViewConfig = {
+      version: '1.0.16',
+      datasets: [],
+      coordinationSpace: {
+        spotLayer: { S0: '__dummy__' },
+        segmentationLayer: { L0: '__dummy__' },
+        segmentationChannel: { C0: '__dummy__' },
+      },
+      layout: [],
+    };
+    const wrapper = ({ children }: { children?: ReactNode }) => createElement(
+      ViewConfigProvider, { createStore: () => createViewConfigStore({}, config) }, children,
+    );
+
+    it('returns no scopes when the view has no scope for the parameter', () => {
+      const { result } = renderHook(() => useMultiCoordinationScopesNonNull(
+        'spotLayer', {},
+      ), { wrapper });
+      expect(result.current).toEqual([]);
+    });
+
+    it('returns no secondary scopes when the layer has no scope for the parameter', () => {
+      const { result } = renderHook(() => useMultiCoordinationScopesSecondaryNonNull(
+        'segmentationChannel', 'segmentationLayer',
+        { segmentationLayer: 'L0', segmentationChannel: [] },
+        { segmentationLayer: { segmentationChannel: {} } },
+      ), { wrapper });
+      expect(result.current).toEqual([['L0'], { L0: [] }]);
     });
   });
 

@@ -3053,6 +3053,9 @@ importers:
 
   packages/view-types/spatial-beta:
     dependencies:
+      '@deck.gl/core':
+        specifier: catalog:deck.gl
+        version: 9.4.2(@luma.gl/webgpu@9.4.2(@luma.gl/core@9.4.2)(@luma.gl/shadertools@9.4.2(@luma.gl/core@9.4.2)))
       '@tanstack/react-query':
         specifier: 'catalog:'
         version: 5.80.2(react@19.2.6)
@@ -3071,6 +3074,9 @@ importers:
       '@vitessce/scatterplot':
         specifier: workspace:*
         version: link:../scatterplot
+      '@vitessce/schemas':
+        specifier: workspace:*
+        version: link:../../schemas
       '@vitessce/sets-utils':
         specifier: workspace:*
         version: link:../../utils/sets-utils
@@ -3089,6 +3095,9 @@ importers:
       '@vitessce/tooltip':
         specifier: workspace:*
         version: link:../../tooltip
+      '@vitessce/types':
+        specifier: workspace:*
+        version: link:../../types
       '@vitessce/utils':
         specifier: workspace:*
         version: link:../../utils/other-utils

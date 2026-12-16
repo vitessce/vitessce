@@ -1,14 +1,19 @@
-/* eslint-disable no-unused-vars */
 /* eslint-disable prefer-destructuring */
-import React, { forwardRef } from 'react';
+import React from 'react';
+import type { RefObject } from 'react';
 import { isEqual } from 'lodash-es';
 import { Matrix4 } from 'math.gl';
+import type {
+  AccessorContext, AccessorFunction, Color, Layer, LayersList, PickingInfo,
+} from '@deck.gl/core';
 import {
   deck, viv, getSelectionLayer, ScaledExpressionExtension, AnnotationLayer, SpotLayer,
   ScaleBarLayer,
 } from '@vitessce/gl';
+import type { ScaledExpressionExtensionProps } from '@vitessce/gl';
 import { filterSelection } from '@vitessce/spatial-utils';
 import { PALETTE, getDefaultColor } from '@vitessce/utils';
+import type { Theme } from '@vitessce/utils';
 import {
   setObsSelection as setObsSelectionHelper,
   treeToCellSetColorIndicesBySetNames,
@@ -16,11 +21,41 @@ import {
   getCellColors,
 } from '@vitessce/sets-utils';
 import { AbstractSpatialOrScatterplot, createQuadTree } from '@vitessce/scatterplot';
+import type { AbstractSpatialOrScatterplotProps, DeckRef, ViewState } from '@vitessce/scatterplot';
 import { CoordinationType, ViewType } from '@vitessce/constants-internal';
+import type { CoordinationValueOf } from '@vitessce/schemas';
+import type { MatrixResult, SetColor, VivLoaderDataType } from '@vitessce/types';
 import { log } from '@vitessce/globals';
 import {
   getLayerLoaderTuple, getVivLayerExtensions, isLayerVisible, renderSubBitmaskLayers,
 } from './utils.js';
+import type {
+  ByChannel,
+  ByLayer,
+  DelegateHover,
+  ExpressionData,
+  ImageChannelCoordination,
+  ImageChannelValues,
+  ImageLayerCoordination,
+  ImageLayerData,
+  ImageLayerValues,
+  MatrixIndicesData,
+  ObsLabelsData,
+  ObsLocationsData,
+  ObsSetsData,
+  PointLayerCoordination,
+  PointLayerValues,
+  PointsInRect,
+  PointsLayerData,
+  SegmentationChannelCoordination,
+  SegmentationChannelValues,
+  SegmentationLayerCoordination,
+  SegmentationLayerValues,
+  SegmentationsLayerData,
+  SpotLayerCoordination,
+  SpotLayerValues,
+  SpotsLayerData,
+} from './types.js';
 
 const POINT_LAYER_PREFIX = 'point-layer-';
 const SPOT_LAYER_PREFIX = 'spot-layer-';
@@ -30,9 +65,81 @@ const VOLUME_LAYER_PREFIX = 'volume-layer-';
 
 const AUTO_HIGHLIGHT = false;
 
+type RGBA = [number, number, number, number];
+
+/** A Viv pixel source. */
+type PixelSource = VivLoaderDataType[number];
+
+/** A channel selection of a Viv layer, e.g., { z: 0, t: 0, c: 1 }. */
+type Selection = Record<string, number>;
+
+/** A texture of RGB colors, or of expression values, indexed by bitmask cell ID. */
+type CellTexture = { data: Uint8Array; height: number; width: number };
+
+export type TileLoadingStatus = 'loading' | 'aborted' | 'success';
+
+type PolygonSegmentations = { data: number[][][]; shape: number[] };
+
+/** The binary data of a polygon segmentation layer. */
+type PolygonsBinaryData = { src: { obsSegmentations: PolygonSegmentations }; length: number };
+
+/** The binary data of a spot layer. */
+type SpotsBinaryData = { src: { obsSpots: MatrixResult }; length: number };
+
+/** The binary data of a point layer. These are null when the points are tiled. */
+type PointsBinaryData = {
+  src: {
+    obsPointsTilingType: PointsLayerData['obsPointsTilingType'];
+    obsIndex: string[] | null | undefined;
+    obsPoints: MatrixResult | null;
+    featureIndices: number[] | null;
+    obsPointsModelMatrix: Matrix4 | null | undefined;
+    obsLabelsMap: Map<string, string> | null;
+    uniqueObsLabels: string[] | null;
+    PALETTE: number[][] | null;
+    loadPointsInRect?: PointsLayerData['loadPointsInRect'];
+  };
+  length: number;
+};
+
+/** The binary data of a tile of a tiled point layer. */
+type PointsTileData = { src: PointsInRect['data']; length: number };
+
+/** The binary data that the point layer accessors read. */
+type PointsAccessorData = { src: { featureIndices: ArrayLike<number> | null } };
+
+/** The set colors of a segmentation channel, indexed by obs ID. */
+type SegmentationSetColors = {
+  // The Map from cell ID to color index.
+  setColorIndices: Map<string, number | undefined>;
+  // The array with [{ path, color: [r, g, b] }, ...].
+  setColors: SetColor[] | null | undefined;
+  obsIndex: string[];
+};
+
+type Quadtrees = Record<string, ReturnType<typeof createQuadTree> | undefined>;
+
+type ExpressionGetter = AccessorFunction<unknown, number>;
+
+type AnnotationShapes = CoordinationValueOf<'annotationShapes'>;
+
+/** The props of data by layer scope, which componentDidUpdate diffs by layer. */
+type LayerDataPropName = 'obsSegmentations' | 'obsSpots' | 'obsSpotsSets' | 'spotMatrixIndices'
+  | 'spotMultiExpressionData' | 'obsPoints' | 'pointMultiObsLabels' | 'pointMatrixIndices';
+
+/** The props of data by layer and channel scope, which componentDidUpdate diffs by channel. */
+type ChannelDataPropName = 'obsSegmentationsLocations' | 'obsSegmentationsSets'
+  | 'segmentationMatrixIndices' | 'segmentationMultiExpressionData';
+
+/** A layer whose observations can be selected, as the selection layer takes it. */
+type ObsLayer = Parameters<typeof getSelectionLayer>[3][number];
+
 // A camera snapshot in 3D rendering mode indicates that
 // the view is synced with a Neuroglancer view.
-const isNeuroglancerSynced = (spatialRenderingMode, spatialCameraSnapshot) => (
+const isNeuroglancerSynced = (
+  spatialRenderingMode: SpatialProps['spatialRenderingMode'],
+  spatialCameraSnapshot: SpatialProps['spatialCameraSnapshot'],
+) => (
   spatialRenderingMode === '3D' && Boolean(spatialCameraSnapshot)
 );
 
@@ -42,34 +149,94 @@ const VIV_RENDERING_MODES = {
   additive: 'Additive',
 };
 
+export type SpatialProps = AbstractSpatialOrScatterplotProps & {
+  theme: Theme;
+  width?: number;
+  height?: number;
+  delegateHover: DelegateHover;
+  targetT?: number | null;
+  targetZ?: number | null;
+  spatialRenderingMode?: CoordinationValueOf<'spatialRenderingMode'>;
+  onSelectionBusy?: ((isBusy: boolean) => void) | null;
+  originalViewState?: ViewState | null;
+  onRequestCameraReset?: () => void;
+  setTiledPointsLoadingProgress: (status: Record<string, TileLoadingStatus>) => void;
+  // TODO: get this from the layer coordination.
+  bitmaskValueIsIndex?: boolean;
+
+  // Images
+  images?: ByLayer<ImageLayerData> | null;
+  imageLayerScopes: string[];
+  imageLayerCoordination: ImageLayerCoordination;
+  imageChannelScopesByLayer: Record<string, string[]>;
+  imageChannelCoordination: ImageChannelCoordination;
+
+  // Segmentations
+  obsSegmentations?: ByLayer<SegmentationsLayerData> | null;
+  obsSegmentationsLocations?: ByChannel<ObsLocationsData> | null;
+  obsSegmentationsSets?: ByChannel<ObsSetsData> | null;
+  segmentationMatrixIndices?: ByChannel<MatrixIndicesData> | null;
+  segmentationMultiExpressionData?: ByChannel<ExpressionData | null> | null;
+  segmentationLayerScopes: string[];
+  segmentationLayerCoordination: SegmentationLayerCoordination;
+  segmentationChannelScopesByLayer: Record<string, string[]>;
+  segmentationChannelCoordination: SegmentationChannelCoordination;
+
+  // Spots
+  obsSpots?: ByLayer<SpotsLayerData> | null;
+  obsSpotsSets?: ByLayer<ObsSetsData> | null;
+  spotMatrixIndices?: ByLayer<MatrixIndicesData> | null;
+  spotMultiExpressionData?: ByLayer<ExpressionData | null> | null;
+  spotLayerScopes: string[];
+  spotLayerCoordination: SpotLayerCoordination;
+
+  // Points
+  obsPoints?: ByLayer<PointsLayerData> | null;
+  pointMultiObsLabels?: ByLayer<ObsLabelsData> | null;
+  pointMatrixIndices?: ByLayer<MatrixIndicesData> | null;
+  pointLayerScopes: string[];
+  pointLayerCoordination: PointLayerCoordination;
+
+  // Annotations
+  annotationShapes?: AnnotationShapes;
+  annotationOverlayVisible?: boolean;
+  annotationSemanticZoom?: boolean;
+};
+
 // Default getter function props.
-const makeDefaultGetCellColors = (cellColors, obsIndex, theme) => (object, { index }) => {
+const makeDefaultGetCellColors = (
+  cellColors: Map<string, number[]> | null | undefined,
+  obsIndex: string[] | null | undefined,
+  theme: Theme,
+): AccessorFunction<unknown, RGBA> => (object, { index }) => {
   const [r, g, b, a] = (
     cellColors && obsIndex && cellColors.get(obsIndex[index])
   ) || getDefaultColor(theme);
   return [r, g, b, 255 * (a || 1)];
 };
 const makeDefaultGetCellColorsFromIndices = (
-  setColorObj, obsIndex, theme,
-) => (object, { index }) => {
+  setColorObj: SegmentationSetColors | null | undefined,
+  obsIndex: string[] | null | undefined,
+  theme: Theme,
+): AccessorFunction<unknown, RGBA> => (object, { index }) => {
   // setColorIndices is a JS Map() from cell ID to color index.
   // setColors is an array of { path, color: [r, g, b] }.
   const { setColorIndices, setColors } = setColorObj || {};
+  const colorIndex = obsIndex ? setColorIndices?.get(obsIndex[index]) : undefined;
   const [r, g, b, a] = (
-    setColorIndices && obsIndex && setColors?.[setColorIndices?.get(obsIndex[index])]?.color
+    colorIndex !== undefined && setColors?.[colorIndex]?.color
   ) || getDefaultColor(theme);
   return [r, g, b, 255 * (a || 1)];
 };
-const makeDefaultGetCellIsSelected = (cellSelection) => {
-  if (cellSelection) {
-    // For performance, convert the Array to a Set instance.
-    // Set.has() is faster than Array.includes().
-    const cellSelectionSet = new Set(cellSelection);
-    return cellEntry => (cellSelectionSet.has(cellEntry[0]) ? 1.0 : 0.0);
-  }
-  return () => 0.0;
-};
-const makeDefaultGetObsCoords = obsLocations => i => ([
+/**
+ * The feature index of each point, from the binary data of a point layer
+ * or of a tile of a tiled point layer.
+ */
+function getPointFeatureIndices(data: unknown): ArrayLike<number> {
+  // deck.gl types the data of accessors as the data of the layer, rather than its binary data.
+  return (data as PointsAccessorData).src.featureIndices ?? [];
+}
+const makeDefaultGetObsCoords = (obsLocations: MatrixResult) => (i: number) => ([
   obsLocations.data[0][i],
   obsLocations.data[1][i],
   0,
@@ -86,97 +253,81 @@ const makeDefaultGetObsCoords = obsLocations => i => ([
  * @param props.viewState The DeckGL viewState object.
  * @param props.setViewState A handler for updating the DeckGL
  * viewState object.
- * @param props.molecules Molecules data.
- * @param props.cells Cells data.
- * @param props.neighborhoods Neighborhoods data.
- * @param props.lineWidthScale Width of cell border in view space (deck.gl).
- * @param props.lineWidthMaxPixels Max width of the cell border in pixels (deck.gl).
- * @param props.cellColors Map from cell IDs to colors [r, g, b].
- * @param props.getCellCoords Getter function for cell coordinates
- * (used by the selection layer).
- * @param props.getCellColor Getter function for cell color as [r, g, b] array.
- * @param props.getCellPolygon Getter function for cell polygons.
- * @param props.getCellIsSelected Getter function for cell layer isSelected.
  * @param props.updateViewInfo Handler for DeckGL viewport updates,
  * used when rendering tooltips and crosshairs.
- * @param props.onCellClick Getter function for cell layer onClick.
  * @param props.theme "light" or "dark" for the vitessce theme
  */
-class Spatial extends AbstractSpatialOrScatterplot {
-  imageLayerLoaders: any;
+// Exported for tests; the wrapper below is the component to render.
+// eslint-disable-next-line react-refresh/only-export-components
+export class Spatial extends AbstractSpatialOrScatterplot<SpatialProps> {
+  imageLayerLoaders: Record<string, PixelSource | PixelSource[]>;
 
-  expression: {
-    data: Uint8Array<ArrayBuffer>;
-    // This buffer should be able to hold colors for 2048 x 2048 ~ 4 million cells.
-    height: number; width: number;
-  };
+  expression: CellTexture;
 
-  color: any;
+  color: CellTexture;
 
-  randomColorData: {
-    data: Uint8Array<ArrayBuffer>;
-    // This buffer should be able to hold colors for 2048 x 2048 ~ 4 million cells.
-    height: number; width: number;
-  };
+  randomColorData: CellTexture;
 
-  segmentationLayerLoaderSelections: {};
+  segmentationLayerLoaderSelections: Record<string, Selection[]>;
 
-  imageLayerLoaderSelections: {};
+  imageLayerLoaderSelections: Record<string, Selection[]>;
 
-  prevSegmentationSetSelection: {};
+  prevSegmentationSetSelection: ByChannel<SegmentationChannelValues['obsSetSelection']>;
 
-  prevSegmentationSetColor: {};
+  prevSegmentationSetColor: ByChannel<SegmentationChannelValues['obsSetColor']>;
 
-  segmentationExpressionGetters: {};
+  segmentationExpressionGetters: ByChannel<ExpressionGetter>;
 
-  segmentationColors: {};
+  segmentationColors: ByChannel<SegmentationSetColors>;
 
-  segmentationToMatrixIndexArr: {};
+  segmentationToMatrixIndexArr: ByChannel<string[]>;
 
-  segmentationToMatrixIndexMap: {};
+  segmentationToMatrixIndexMap: ByChannel<(number | undefined)[]>;
 
-  prevSpotSetSelection: {};
+  prevSpotSetSelection: ByLayer<SpotLayerValues['obsSetSelection']>;
 
-  prevSpotSetColor: {};
+  prevSpotSetColor: ByLayer<SpotLayerValues['obsSetColor']>;
 
-  spotExpressionGetters: {};
+  spotExpressionGetters: ByLayer<ExpressionGetter>;
 
-  spotColors: {};
+  spotColors: ByLayer<Map<string, number[]>>;
 
-  spotToMatrixIndexMap: {};
+  spotToMatrixIndexMap: ByLayer<(number | undefined)[]>;
 
-  obsPointsLabelsData: {};
+  annotationLayer: Layer | null;
 
-  annotationLayer: null;
+  obsPointsLayers: (Layer | null)[];
 
-  obsPointsLayers: never[];
+  obsSpotsLayers: (Layer | null)[];
 
-  obsSpotsLayers: never[];
+  obsSegmentationsLayers: (Layer | null)[];
 
-  obsSegmentationsLayers: never[];
+  imageLayers: (Layer | null)[];
 
-  imageLayers: never[];
+  obsPointsLoadingStatus: Record<string, TileLoadingStatus>;
 
-  obsPointsLoadingStatus: {};
+  obsPointsQuadTree: Quadtrees;
 
-  obsPointsQuadTree: {};
+  obsPointsData: ByLayer<PointsBinaryData>;
 
-  obsPointsData: {};
+  obsSpotsQuadTree: Quadtrees;
 
-  obsSpotsQuadTree: {};
+  obsSpotsData: ByLayer<SpotsBinaryData>;
 
-  obsSpotsData: {};
+  obsSegmentationsQuadTree: ByLayer<Quadtrees>;
 
-  obsSegmentationsQuadTree: {};
+  // Not named obsSegmentationsData, which AbstractSpatialOrScatterplot reads
+  // as the data of a single layer (to decide whether to use device pixels).
+  obsSegmentationsBinaryData: ByLayer<PolygonsBinaryData>;
 
-  constructor(props) {
+  constructor(props: SpatialProps) {
     super(props);
 
     // To avoid storing large arrays/objects
     // in React state, this component
     // uses instance variables.
     // All instance variables used in this class:
-    this.obsSegmentationsData = {}; // Keys: segmentationLayer scopes
+    this.obsSegmentationsBinaryData = {}; // Keys: segmentationLayer scopes
     this.obsSegmentationsQuadTree = {}; // Keys: segmentationLayer.segmentationChannel scopes
     this.obsSpotsData = {}; // Keys: spotLayer scopes
     this.obsSpotsQuadTree = {}; // Keys: spotLayer scopes
@@ -189,8 +340,6 @@ class Spatial extends AbstractSpatialOrScatterplot {
     this.obsSpotsLayers = [];
     this.obsPointsLayers = [];
     this.annotationLayer = null;
-
-    this.obsPointsLabelsData = {}; // Keys: pointLayer scopes.
 
     this.spotToMatrixIndexMap = {}; // Keys: spotLayer scopes
     this.spotColors = {}; // Keys: spotLayer scopes
@@ -205,6 +354,7 @@ class Spatial extends AbstractSpatialOrScatterplot {
     this.prevSegmentationSetColor = {}; // Keys: segmentationLayer.segmentationChannel scopes
     this.prevSegmentationSetSelection = {}; // Keys: segmentationLayer.segmentationChannel scopes
 
+    this.imageLayerLoaders = {};
     this.imageLayerLoaderSelections = {};
     this.segmentationLayerLoaderSelections = {};
 
@@ -245,15 +395,18 @@ class Spatial extends AbstractSpatialOrScatterplot {
   }
 
   createPolygonSegmentationLayer(
-    layerScope, layerCoordination, channelScopes, channelCoordinations,
-    layerObsSegmentations, layerFeatureValues,
+    layerScope: string,
+    layerCoordination: SegmentationLayerValues,
+    channelScopes: string[],
+    channelCoordinations: Record<string, SegmentationChannelValues | undefined>,
+    layerObsSegmentations: SegmentationsLayerData,
   ) {
     const { theme, delegateHover } = this.props;
     const layerVisible = layerCoordination[CoordinationType.SPATIAL_LAYER_VISIBLE];
     const layerOpacity = layerCoordination[CoordinationType.SPATIAL_LAYER_OPACITY];
 
     // Assume there is a single channel for polygon-based segmentations.
-    if (!channelScopes.length === 1) {
+    if (channelScopes.length === 0) {
       return null;
     }
     const channelScope = channelScopes[0];
@@ -274,7 +427,10 @@ class Spatial extends AbstractSpatialOrScatterplot {
     } = channelCoordination;
 
     const { obsIndex } = layerObsSegmentations;
-    const layerData = this.obsSegmentationsData?.[layerScope];
+    const layerData = this.obsSegmentationsBinaryData[layerScope];
+    if (!layerData) {
+      return null;
+    }
 
     const layerColors = this.segmentationColors?.[layerScope]?.[channelScope];
     const getExpressionValue = this.segmentationExpressionGetters?.[layerScope]?.[channelScope];
@@ -288,9 +444,16 @@ class Spatial extends AbstractSpatialOrScatterplot {
       : getDefaultColor(theme);
 
     const getCellColor = makeDefaultGetCellColorsFromIndices(layerColors, obsIndex, theme);
-    const getPolygon = (object, { index, data }) => data.src.obsSegmentations.data[index];
+    const getPolygon = (object: unknown, { index }: AccessorContext<unknown>) => (
+      layerData.src.obsSegmentations.data[index]
+    );
+    // A new array, so that setting the alpha does not change the
+    // coordination value (or the default color) of the static color.
+    const getColor = (object: unknown, info: AccessorContext<unknown>): RGBA => (isStaticColor
+      ? [staticColor[0], staticColor[1], staticColor[2], 255]
+      : getCellColor(object, info));
 
-    return new deck.PolygonLayer({
+    return new deck.PolygonLayer<unknown, ScaledExpressionExtensionProps>({
       // We do not include channelScope in the ID so that it matches the ID
       // of the equivalent bitmask-based segmentation layer. We also assume
       // only one polygon-based segmentation channel per layer.
@@ -301,23 +464,17 @@ class Spatial extends AbstractSpatialOrScatterplot {
       autoHighlight: AUTO_HIGHLIGHT,
       filled: true,
       stroked: !spatialSegmentationFilled,
-      backgroundColor: [0, 0, 0],
       // isSelected: getCellIsSelected,
       getPolygon,
-      getFillColor: (object, { index }) => {
-        const color = isStaticColor ? staticColor : getCellColor(object, { index });
+      getFillColor: (object, info) => {
+        const color = getColor(object, info);
         color[3] = spatialSegmentationFilled ? opacity * 255 : 0;
         return color;
       },
-      getLineColor: (object, { index }) => {
-        const color = isStaticColor ? staticColor : getCellColor(object, { index });
+      getLineColor: (object, info) => {
+        const color = getColor(object, info);
         color[3] = spatialSegmentationFilled ? 0 : opacity * 255;
         return color;
-      },
-      onClick: (info) => {
-        /* if (onCellClick) {
-          onCellClick(info);
-        } */
       },
       onHover: info => delegateHover(info, 'segmentation-polygon', layerScope),
       visible,
@@ -330,7 +487,7 @@ class Spatial extends AbstractSpatialOrScatterplot {
       colorScaleLo: featureValueColormapRange[0],
       colorScaleHi: featureValueColormapRange[1],
       isExpressionMode: obsColorEncoding === 'geneSelection',
-      colormap: featureValueColormap,
+      colormap: featureValueColormap ?? undefined,
       updateTriggers: {
         getFillColor: [
           opacity,
@@ -358,7 +515,9 @@ class Spatial extends AbstractSpatialOrScatterplot {
     });
   }
 
-  createSpotLayer(layerScope, layerCoordination, layerObsSpots, layerFeatureData) {
+  createSpotLayer(
+    layerScope: string, layerCoordination: SpotLayerValues, layerObsSpots: SpotsLayerData,
+  ) {
     const {
       theme,
       delegateHover,
@@ -383,13 +542,18 @@ class Spatial extends AbstractSpatialOrScatterplot {
     } = layerCoordination;
 
     const isStaticColor = obsColorEncoding === 'spatialLayerColor';
-    const staticColor = Array.isArray(spatialLayerColor) && spatialLayerColor.length === 3
+    const [r, g, b] = Array.isArray(spatialLayerColor) && spatialLayerColor.length === 3
       ? spatialLayerColor
       : getDefaultColor(theme);
+    const staticColor: Color = [r, g, b];
 
-    return new SpotLayer({
+    const layerData = this.obsSpotsData[layerScope];
+    if (!layerData) {
+      return null;
+    }
+    return new SpotLayer<unknown, ScaledExpressionExtensionProps>({
       id: `${SPOT_LAYER_PREFIX}${layerScope}`,
-      data: this.obsSpotsData[layerScope],
+      data: layerData,
       coordinateSystem: deck.COORDINATE_SYSTEM.CARTESIAN,
       pickable: true,
       autoHighlight: AUTO_HIGHLIGHT,
@@ -398,16 +562,16 @@ class Spatial extends AbstractSpatialOrScatterplot {
       stroked: !spatialSpotFilled,
       getLineWidth: !spatialSpotFilled ? spatialSpotStrokeWidth : 0,
       visible: spatialLayerVisible,
-      getRadius: spatialSpotRadius,
-      spotShape: spatialSpotShape,
-      getPosition: (object, { data, index, target }) => {
+      getRadius: spatialSpotRadius ?? undefined,
+      spotShape: spatialSpotShape ?? undefined,
+      getPosition: (object, { index, target }) => {
         // eslint-disable-next-line no-param-reassign
-        target[0] = data.src.obsSpots.data[0][index];
+        target[0] = layerData.src.obsSpots.data[0][index];
         // eslint-disable-next-line no-param-reassign
-        target[1] = data.src.obsSpots.data[1][index];
+        target[1] = layerData.src.obsSpots.data[1][index];
         // eslint-disable-next-line no-param-reassign
         target[2] = 0;
-        return target;
+        return target as [number, number, number];
       },
       getLineColor: isStaticColor ? staticColor : getSpotColor,
       getFillColor: isStaticColor ? staticColor : getSpotColor,
@@ -418,7 +582,7 @@ class Spatial extends AbstractSpatialOrScatterplot {
       colorScaleLo: featureValueColormapRange[0],
       colorScaleHi: featureValueColormapRange[1],
       isExpressionMode: obsColorEncoding === 'geneSelection',
-      colormap: featureValueColormap,
+      colormap: featureValueColormap ?? undefined,
 
       updateTriggers: {
         getRadius: [spatialSpotRadius],
@@ -429,7 +593,7 @@ class Spatial extends AbstractSpatialOrScatterplot {
     });
   }
 
-  createPointLayer(layerScope, layerCoordination, layerObsPoints) {
+  createPointLayer(layerScope: string, layerCoordination: PointLayerValues) {
     const {
       theme,
       delegateHover,
@@ -463,7 +627,7 @@ class Spatial extends AbstractSpatialOrScatterplot {
     // (of the table that annotates the points).
     const pointFeatureIndex = pointMatrixIndices?.[layerScope]?.featureIndex;
 
-    let featureIndices = [];
+    let featureIndices: number[] = [];
     if (Array.isArray(featureSelection) && featureSelection.length >= 1) {
       if (pointFeatureIndex) {
         featureIndices = featureSelection
@@ -521,7 +685,11 @@ class Spatial extends AbstractSpatialOrScatterplot {
     //   featureFilterMode 'featureSelection': random color for selected
     //   points, do not show unselected points
 
-    let getFillColor = null;
+    // Sets the color of a point in the target array, given the
+    // feature index of each point of the layer (or of the tile).
+    let setFillColor: ((
+      index: number, pointFeatureIndices: ArrayLike<number>, target: number[],
+    ) => number[]) | null = null;
     const hasFeatureSelection = (
       Array.isArray(featureSelection) && featureSelection.length > 0
     );
@@ -538,11 +706,11 @@ class Spatial extends AbstractSpatialOrScatterplot {
 
     if (obsColorEncoding === 'spatialLayerColor') {
       // Case 1: spatialLayerColor.
-      getFillColor = (object, { index, data, target }) => {
+      setFillColor = (index, pointFeatureIndices, target) => {
         // TODO: is the index still correct when using the filter extension? or are they shifted?
         if (
           !hasFeatureSelection
-          || featureIndices.includes(data.src.featureIndices[index])
+          || featureIndices.includes(pointFeatureIndices[index])
         ) {
           // eslint-disable-next-line no-param-reassign
           target[0] = staticColor[0];
@@ -551,7 +719,7 @@ class Spatial extends AbstractSpatialOrScatterplot {
           // eslint-disable-next-line no-param-reassign
           target[2] = staticColor[2];
 
-          const featureName = pointFeatureIndex?.[data.src.featureIndices[index]];
+          const featureName = pointFeatureIndex?.[pointFeatureIndices[index]];
           const featureColorAndOpacityMatch = Array.isArray(featureColor)
             ? featureColor.find(fc => fc.name === featureName)
             : null;
@@ -582,7 +750,7 @@ class Spatial extends AbstractSpatialOrScatterplot {
       };
     } else if (obsColorEncoding === 'geneSelection') {
       // Case 2: geneSelection.
-      getFillColor = (object, { index, data, target }) => {
+      setFillColor = (index, pointFeatureIndices, target) => {
         if (!hasFeatureSelection) {
           // No feature selection: use static color for all points.
           // eslint-disable-next-line no-param-reassign
@@ -596,10 +764,10 @@ class Spatial extends AbstractSpatialOrScatterplot {
           return target;
         }
         // There is a featureSelection.
-        const isSelected = featureIndices.includes(data.src.featureIndices[index]);
+        const isSelected = featureIndices.includes(pointFeatureIndices[index]);
         if (isSelected) {
           // Find the color for this feature.
-          const featureName = pointFeatureIndex?.[data.src.featureIndices[index]];
+          const featureName = pointFeatureIndex?.[pointFeatureIndices[index]];
           const featureColorAndOpacityMatch = Array.isArray(featureColor)
             ? featureColor.find(fc => fc.name === featureName)
             : null;
@@ -653,17 +821,18 @@ class Spatial extends AbstractSpatialOrScatterplot {
       if (preferFeatureColor) {
         // TODO: implement this case
       } else {
-        getFillColor = (object, { index, data, target }) => {
+        setFillColor = (index, pointFeatureIndices, target) => {
           if (
             !hasFeatureSelection
-            || featureIndices.includes(data.src.featureIndices[index])
+            || featureIndices.includes(pointFeatureIndices[index])
           ) {
             // No feature selection: use random color by feature for all points.
 
             // The index of the gene corresponding to the transcript,
             // relative to the var dataframe index values.
-            const varIndex = data.src.featureIndices[index];
-            const color = PALETTE[varIndex % PALETTE.length];
+            const varIndex = pointFeatureIndices[index];
+            // Points without feature IDs get the default color.
+            const color = PALETTE[varIndex % PALETTE.length] ?? defaultColor;
             // eslint-disable-next-line no-param-reassign
             target[0] = color[0];
             // eslint-disable-next-line no-param-reassign
@@ -671,7 +840,7 @@ class Spatial extends AbstractSpatialOrScatterplot {
             // eslint-disable-next-line no-param-reassign
             target[2] = color[2];
 
-            const featureName = pointFeatureIndex?.[data.src.featureIndices[index]];
+            const featureName = pointFeatureIndex?.[pointFeatureIndices[index]];
             const featureColorMatch = Array.isArray(featureColor)
               ? featureColor.find(fc => fc.name === featureName)
               : null;
@@ -707,10 +876,10 @@ class Spatial extends AbstractSpatialOrScatterplot {
       if (preferFeatureColor) {
         // TODO: implement this case
       } else {
-        getFillColor = (object, { index, data, target }) => {
+        setFillColor = (index, pointFeatureIndices, target) => {
           if (
             !hasFeatureSelection
-            || featureIndices.includes(data.src.featureIndices[index])
+            || featureIndices.includes(pointFeatureIndices[index])
           ) {
             // No feature selection: use random color by feature for all points.
 
@@ -749,10 +918,19 @@ class Spatial extends AbstractSpatialOrScatterplot {
       }
     }
 
-    const getLineColor = (object, { index, data, target }) => {
-      // Here, we call getFillColor so that we can reuse its opacity logic,
+    // Without a fill color for the obsColorEncoding, points get deck.gl's default fill color.
+    // (An undefined accessor would throw.)
+    const getFillColor: AccessorFunction<unknown, Color> | Color = setFillColor
+      ? (object, { index, data, target }) => (
+        setFillColor(index, getPointFeatureIndices(data), target) as RGBA
+      )
+      : [0, 0, 0, 255];
+
+    const getLineColor: AccessorFunction<unknown, Color> = (object, { index, data, target }) => {
+      // Here, we call setFillColor so that we can reuse its opacity logic,
       // which also effectively filters out the un-selected points.
-      getFillColor(object, { index, data, target });
+      // There is no fill color for the other obsColorEncoding values.
+      setFillColor?.(index, getPointFeatureIndices(data), target);
       // Below, we give every point the same line color,
       // to match the behavior of points in the Neuroglancer view.
       // eslint-disable-next-line no-param-reassign
@@ -761,16 +939,17 @@ class Spatial extends AbstractSpatialOrScatterplot {
       target[1] = pointLineColor[1];
       // eslint-disable-next-line no-param-reassign
       target[2] = pointLineColor[2];
-      return target;
+      return target as RGBA;
     };
 
+    const layerData = this.obsPointsData[layerScope];
     const {
       obsPointsModelMatrix,
       obsPoints,
       // featureIndices: obsPointsFeatureIndices,
       obsPointsTilingType,
       loadPointsInRect,
-    } = this.obsPointsData?.[layerScope]?.src ?? {};
+    } = layerData?.src ?? {};
     const hasZ = obsPoints?.shape?.[0] === 3;
     const modelMatrix = obsPointsModelMatrix?.clone();
 
@@ -795,15 +974,15 @@ class Spatial extends AbstractSpatialOrScatterplot {
 
     // TODO: can be improved using newer deckgl/extensions version
     // that supports filterCategories.
-    const featureIndicesMinMax = (
+    const featureIndicesMinMax: [number, number] = (
       hasFeatureIndicesMinMax
         ? [featureIndices[0], featureIndices[0]]
         : [FILTER_PLACEHOLDER, FILTER_PLACEHOLDER]
     );
 
-    if (obsPointsTilingType === 'tiled') {
+    if (obsPointsTilingType === 'tiled' && loadPointsInRect) {
       // Tiled; use TileLayer.
-      return new deck.TileLayer({
+      return new deck.TileLayer<PointsTileData | null, { pointStyleKey: string }>({
         id: `Tiled-${POINT_LAYER_PREFIX}${layerScope}`,
         coordinateSystem: deck.COORDINATE_SYSTEM.CARTESIAN,
         // NOTE: picking is not working due to https://github.com/vitessce/vitessce/issues/2039
@@ -833,9 +1012,12 @@ class Spatial extends AbstractSpatialOrScatterplot {
         tileSize: 512,
         // refinementStrategy: 'no-overlap',
         getTileData: async (tileInfo) => {
-          const { index, signal, bbox, zoom } = tileInfo;
+          const { index, signal, bbox } = tileInfo;
           const { z, x, y } = index;
-          // const { left, top, right, bottom } = bbox;
+          // The bounds of tiles are left/top/right/bottom in non-geospatial views.
+          if (!('left' in bbox)) {
+            return null;
+          }
 
           this.obsPointsLoadingStatus = {
             ...this.obsPointsLoadingStatus,
@@ -844,7 +1026,7 @@ class Spatial extends AbstractSpatialOrScatterplot {
           setTiledPointsLoadingProgress(this.obsPointsLoadingStatus);
 
           // Listen for abort signal.
-          signal.addEventListener('abort', () => {
+          signal?.addEventListener('abort', () => {
             this.obsPointsLoadingStatus = {
               ...this.obsPointsLoadingStatus,
               [`${layerScope}-${z}-${x}-${y}`]: 'aborted',
@@ -867,10 +1049,12 @@ class Spatial extends AbstractSpatialOrScatterplot {
         },
         renderSubLayers: (subLayerProps) => {
           const { bbox, content: tileData } = subLayerProps.tile;
+          if (!('left' in bbox) || !tileData) {
+            return null;
+          }
           const { left, top, right, bottom } = bbox;
           // Render scatterplot layer as sublayer of the TileLayer.
-          return new deck.ScatterplotLayer(subLayerProps, {
-            bounds: [left, top, right, bottom],
+          return new deck.ScatterplotLayer<unknown, deck.DataFilterExtensionProps>(subLayerProps, {
             data: tileData,
             getRadius: pointRadius,
             radiusMaxPixels: pointRadiusMaxPixels,
@@ -879,14 +1063,14 @@ class Spatial extends AbstractSpatialOrScatterplot {
             getLineColor,
             // getPosition: d => d,
             // getFillColor: [255, 0, 0],
-            getPosition: (object, { data, index, target }) => {
+            getPosition: (object, { index, target }) => {
               // eslint-disable-next-line no-param-reassign
-              target[0] = data.src.x[index];
+              target[0] = tileData.src.x[index];
               // eslint-disable-next-line no-param-reassign
-              target[1] = data.src.y[index];
+              target[1] = tileData.src.y[index];
               // eslint-disable-next-line no-param-reassign
               target[2] = 0; // TODO
-              return target;
+              return target as [number, number, number];
             },
             getFillColor,
             // TODO: Is the picking stuff needed here in the Sublayer, or in the parent TileLayer?
@@ -899,14 +1083,14 @@ class Spatial extends AbstractSpatialOrScatterplot {
             // but it is not available until post-v9 deck.gl/extensions.
             filterRange: [[left, right], [top, bottom], featureIndicesMinMax],
             getFilterValue: hasFeatureIndicesMinMax
-              ? (object, { data, index }) => ([
-                data.src.x[index],
-                data.src.y[index],
-                data.src.featureIndices[index],
+              ? (object: unknown, { index }: AccessorContext<unknown>) => ([
+                tileData.src.x[index],
+                tileData.src.y[index],
+                tileData.src.featureIndices[index],
               ])
-              : (object, { data, index }) => ([
-                data.src.x[index],
-                data.src.y[index],
+              : (object: unknown, { index }: AccessorContext<unknown>) => ([
+                tileData.src.x[index],
+                tileData.src.y[index],
                 FILTER_PLACEHOLDER,
               ]),
             extensions: [
@@ -942,10 +1126,13 @@ class Spatial extends AbstractSpatialOrScatterplot {
       });
     }
 
+    if (!layerData || !obsPoints) {
+      return null;
+    }
     // Not tiled; Use ScatterplotLayer directly.
-    return new deck.ScatterplotLayer({
+    return new deck.ScatterplotLayer<unknown, deck.DataFilterExtensionProps>({
       id: `${POINT_LAYER_PREFIX}${layerScope}`,
-      data: this.obsPointsData[layerScope],
+      data: layerData,
       coordinateSystem: deck.COORDINATE_SYSTEM.CARTESIAN,
       pickable: true,
       autoHighlight: AUTO_HIGHLIGHT,
@@ -957,14 +1144,14 @@ class Spatial extends AbstractSpatialOrScatterplot {
       stroked: arePointsStroked,
       getLineWidth: pointLineWidth,
       getLineColor,
-      getPosition: (object, { data, index, target }) => {
+      getPosition: (object, { index, target }) => {
         // eslint-disable-next-line no-param-reassign
-        target[0] = data.src.obsPoints.data[0][index];
+        target[0] = obsPoints.data[0][index];
         // eslint-disable-next-line no-param-reassign
-        target[1] = data.src.obsPoints.data[1][index];
+        target[1] = obsPoints.data[1][index];
         // eslint-disable-next-line no-param-reassign
         target[2] = 0; // TODO
-        return target;
+        return target as [number, number, number];
       },
       getFillColor,
       onHover: info => delegateHover(info, 'point', layerScope),
@@ -974,10 +1161,10 @@ class Spatial extends AbstractSpatialOrScatterplot {
       // but it is not available until post-v9 deck.gl/extensions.
       filterRange: [featureIndicesMinMax],
       getFilterValue: hasFeatureIndicesMinMax
-        ? (object, { data, index }) => ([
-          data.src.featureIndices[index],
+        ? (object: unknown, { index }: AccessorContext<unknown>) => ([
+          layerData.src.featureIndices?.[index] ?? FILTER_PLACEHOLDER,
         ])
-        : (object, { data, index }) => ([
+        : () => ([
           FILTER_PLACEHOLDER,
         ]),
       extensions: [
@@ -1024,7 +1211,8 @@ class Spatial extends AbstractSpatialOrScatterplot {
     // (before or after selection?)
     return getSelectionLayer(
       tool,
-      viewState.zoom,
+      // Before the view state is initialized, the null zoom acts as zero.
+      viewState.zoom ?? 0,
       'nothing',
       [
         ...pointLayerScopes
@@ -1032,48 +1220,46 @@ class Spatial extends AbstractSpatialOrScatterplot {
             pointLayerCoordination?.[0]
               ?.[layerScope]?.[CoordinationType.SPATIAL_LAYER_VISIBLE]
           ))
-          .map(layerScope => ({
-            getObsCoords: makeDefaultGetObsCoords(obsPoints?.[layerScope]?.obsPoints),
-            obsIndex: obsPoints?.[layerScope]?.obsIndex,
-            obsQuadTree: {
-              visit: callback => this.getObsPointsQuadTree(layerScope)?.visit(callback),
-            },
-            // eslint-disable-next-line no-unused-vars
-            onSelect: (obsIds) => {
-              // TODO: should points be selectable?
-              // console.log('point', layerScope, obsIds)
-            },
-          })),
+          .flatMap((layerScope): ObsLayer[] => {
+            // Tiled points have neither, so they are not selectable.
+            const { obsPoints: layerObsPoints, obsIndex } = obsPoints?.[layerScope] ?? {};
+            if (!layerObsPoints || !obsIndex) return [];
+            return [{
+              getObsCoords: makeDefaultGetObsCoords(layerObsPoints),
+              obsIndex,
+              obsQuadTree: {
+                visit: callback => this.getObsPointsQuadTree(layerScope)?.visit(callback),
+              },
+              onSelect: () => {
+                // TODO: should points be selectable?
+              },
+            }];
+          }),
         ...spotLayerScopes
           .filter(layerScope => (
             spotLayerCoordination?.[0]
               ?.[layerScope]?.[CoordinationType.SPATIAL_LAYER_VISIBLE]
           ))
-          .map(layerScope => ({
-            getObsCoords: makeDefaultGetObsCoords(obsSpots?.[layerScope]?.obsSpots),
-            obsIndex: obsSpots?.[layerScope]?.obsIndex,
-            obsQuadTree: {
-              visit: callback => this.getObsSpotsQuadTree(layerScope)?.visit(callback),
-            },
-            onSelect: (obsIds) => {
-              const {
-                obsSetColor,
-                additionalObsSets,
-              } = spotLayerCoordination?.[0]?.[layerScope] || {};
-              const {
-                setObsSetSelection,
-                setObsColorEncoding,
-                setObsSetColor,
-                setAdditionalObsSets,
-              } = spotLayerCoordination?.[1]?.[layerScope] || {};
-
-              setObsSelectionHelper(
-                obsIds, additionalObsSets, obsSetColor,
-                setObsSetSelection, setAdditionalObsSets, setObsSetColor,
-                setObsColorEncoding,
-              );
-            },
-          })),
+          .flatMap((layerScope): ObsLayer[] => {
+            const { obsSpots: layerObsSpots, obsIndex } = obsSpots?.[layerScope] ?? {};
+            if (!layerObsSpots || !obsIndex) return [];
+            return [{
+              getObsCoords: makeDefaultGetObsCoords(layerObsSpots),
+              obsIndex,
+              obsQuadTree: {
+                visit: callback => this.getObsSpotsQuadTree(layerScope)?.visit(callback),
+              },
+              onSelect: (obsIds: string[]) => {
+                const values = spotLayerCoordination[0][layerScope];
+                const setters = spotLayerCoordination[1][layerScope];
+                setObsSelectionHelper(
+                  obsIds, values.additionalObsSets, values.obsSetColor,
+                  setters.setObsSetSelection, setters.setAdditionalObsSets, setters.setObsSetColor,
+                  setters.setObsColorEncoding,
+                );
+              },
+            }];
+          }),
         ...segmentationLayerScopes
           .filter(layerScope => (
             segmentationLayerCoordination?.[0]
@@ -1083,39 +1269,32 @@ class Spatial extends AbstractSpatialOrScatterplot {
             .filter(channelScope => (
               segmentationChannelCoordination?.[0]
                 ?.[layerScope]?.[channelScope]?.[CoordinationType.SPATIAL_CHANNEL_VISIBLE]
-              && obsSegmentationsLocations?.[layerScope]?.[channelScope]
             ))
-            .map(channelScope => ({
-              getObsCoords: makeDefaultGetObsCoords(
-                obsSegmentationsLocations?.[layerScope]?.[channelScope]?.obsLocations,
-              ),
-              obsIndex: obsSegmentationsLocations?.[layerScope]?.[channelScope]?.obsIndex,
-              obsQuadTree: {
-                visit: callback => this
-                  .getObsSegmentationsQuadTree(layerScope, channelScope)?.visit(callback),
-              },
-              onSelect: (obsIds) => {
-                const {
-                  obsSetColor,
-                  additionalObsSets,
-                } = segmentationChannelCoordination?.[0]?.[layerScope]?.[channelScope] || {};
-                const {
-                  setObsSetSelection,
-                  setObsColorEncoding,
-                  setObsSetColor,
-                  setAdditionalObsSets,
-                } = segmentationChannelCoordination?.[1]?.[layerScope]?.[channelScope] || {};
-
-                setObsSelectionHelper(
-                  obsIds, additionalObsSets, obsSetColor,
-                  setObsSetSelection, setAdditionalObsSets, setObsSetColor,
-                  setObsColorEncoding,
-                );
-              },
-            }))),
+            .flatMap((channelScope): ObsLayer[] => {
+              const { obsLocations, obsIndex } = obsSegmentationsLocations
+                ?.[layerScope]?.[channelScope] ?? {};
+              if (!obsLocations || !obsIndex) return [];
+              return [{
+                getObsCoords: makeDefaultGetObsCoords(obsLocations),
+                obsIndex,
+                obsQuadTree: {
+                  visit: callback => this
+                    .getObsSegmentationsQuadTree(layerScope, channelScope)?.visit(callback),
+                },
+                onSelect: (obsIds: string[]) => {
+                  const values = segmentationChannelCoordination[0][layerScope][channelScope];
+                  const setters = segmentationChannelCoordination[1][layerScope][channelScope];
+                  setObsSelectionHelper(
+                    obsIds, values.additionalObsSets, values.obsSetColor,
+                    setters.setObsSetSelection, setters.setAdditionalObsSets,
+                    setters.setObsSetColor, setters.setObsColorEncoding,
+                  );
+                },
+              }];
+            })),
       ],
       false,
-      this.props.onSelectionBusy,
+      this.props.onSelectionBusy ?? null,
     );
   }
 
@@ -1129,13 +1308,16 @@ class Spatial extends AbstractSpatialOrScatterplot {
     // Just get the first layer/loader since they should all be spatially
     // resolved and therefore have the same unit size scale.
     if (!viewState || !width || !height || use3d) return null;
+    const { target: [targetX, targetY], zoom } = viewState;
+    // No layers are rendered until the view state is initialized.
+    if (typeof targetX !== 'number' || typeof targetY !== 'number' || zoom === null) return null;
     return new ScaleBarLayer({
       id: 'scalebar-layer',
       unit: 'um',
       size: 1,
       snap: true,
       // Drawn in screen pixels: see ScaleBarLayer in @vitessce/gl.
-      imageViewState: { ...viewState, width, height },
+      imageViewState: { ...viewState, target: [targetX, targetY], zoom, width, height },
       width,
       height,
     });
@@ -1150,8 +1332,14 @@ class Spatial extends AbstractSpatialOrScatterplot {
 
   // New createImageLayer function.
   createBitmaskSegmentationLayer(
-    layerScope, layerCoordination, channelScopes, channelCoordination,
-    image, layerFeatureValues, layerMatrixObsIndices, bitmaskValueIsIndex,
+    layerScope: string,
+    layerCoordination: SegmentationLayerValues,
+    channelScopes: string[],
+    channelCoordination: Record<string, SegmentationChannelValues>,
+    image: SegmentationsLayerData,
+    layerFeatureValues: ByLayer<ExpressionData | null> | undefined,
+    layerMatrixObsIndices: ByLayer<string[]> | undefined,
+    bitmaskValueIsIndex: boolean | undefined,
   ) {
     const {
       delegateHover,
@@ -1159,43 +1347,47 @@ class Spatial extends AbstractSpatialOrScatterplot {
       targetZ,
     } = this.props;
 
-    const data = image?.obsSegmentations?.instance?.getData();
-    if (!data) {
+    const instance = image.obsSegmentationsType === 'bitmask'
+      ? image.obsSegmentations?.instance
+      : undefined;
+    const data = instance?.getData();
+    if (!instance || !data) {
       return null;
     }
 
     const visible = layerCoordination[CoordinationType.SPATIAL_LAYER_VISIBLE];
 
     // TODO(CoordinationType): per-layer modelMatrix
-    const layerDefModelMatrix = image?.obsSegmentations?.instance?.getModelMatrix();
+    const layerDefModelMatrix = new Matrix4(instance.getModelMatrix());
 
     // We need to keep the same selections array reference,
     // otherwise the Viv layer will not be re-used as we want it to,
     // since selections is one of its `updateTriggers`.
     // Reference: https://github.com/hms-dbmi/viv/blob/ad86d0f/src/layers/MultiscaleImageLayer/MultiscaleImageLayer.js#L127
-    let selections;
+    let selections: Selection[];
 
-    const hasChannelDimension = image?.obsSegmentations?.instance?.hasDimC();
-    const zIndex = image?.obsSegmentations?.instance?.getClampedZIndex(targetZ) ?? 0;
+    const hasChannelDimension = instance.hasDimC();
+    const zIndex = instance.getClampedZIndex(targetZ);
     const nextLoaderSelection = channelScopes
       .map(cScope => filterSelection(data, {
         z: zIndex,
-        t: targetT,
-        c: (hasChannelDimension
-          ? image?.obsSegmentations?.instance?.getChannelIndex(
-            channelCoordination[cScope][CoordinationType.SPATIAL_TARGET_C],
-          )
-          : undefined),
+        t: targetT ?? 0,
+        ...(hasChannelDimension ? {
+          c: instance.getChannelIndex(
+            channelCoordination[cScope][CoordinationType.SPATIAL_TARGET_C] ?? 0,
+          ),
+        } : {}),
       }));
     const prevLoaderSelection = this.segmentationLayerLoaderSelections[layerScope];
-    if (isEqual(prevLoaderSelection, nextLoaderSelection)) {
+    if (prevLoaderSelection && isEqual(prevLoaderSelection, nextLoaderSelection)) {
       selections = prevLoaderSelection;
     } else {
       selections = nextLoaderSelection;
       this.segmentationLayerLoaderSelections[layerScope] = nextLoaderSelection;
     }
 
-    return new viv.MultiscaleImageLayer({
+    // The props after loader are passed on to the BitmaskLayer of each tile.
+    const bitmaskProps = {
       // `bitmask` is used by the AbstractSpatialOrScatterplot
       // https://github.com/vitessce/vitessce/pull/927/files#diff-9cab35a2ca0c5b6d9754b177810d25079a30ca91efa062d5795181360bc3ff2cR111
       id: `${SEGMENTATION_LAYER_PREFIX}${layerScope}`,
@@ -1246,7 +1438,10 @@ class Spatial extends AbstractSpatialOrScatterplot {
         )),
       renderSubLayers: renderSubBitmaskLayers,
       loader: data,
+      dtype: data[0].dtype,
       selections,
+      // Viv's default; the BitmaskLayer does not use contrast limits.
+      contrastLimits: [],
       // For some reason, deck.gl doesn't recognize the prop diffing
       // unless these are separated out.  I don't think it's a bug, just
       // has to do with the fact that we don't have it in the `defaultProps`,
@@ -1255,7 +1450,8 @@ class Spatial extends AbstractSpatialOrScatterplot {
       cellTexHeight: this.color.height,
       cellTexWidth: this.color.width,
       excludeBackground: true,
-      onViewportLoad: () => { }, // layerProps.callback, // TODO: figure out callback implementation
+      // TODO: figure out callback implementation (layerProps.callback).
+      onViewportLoad: () => undefined,
       colorScaleLo: 0, // TODO: check if these can be removed?
       colorScaleHi: 1, // TODO: check if these can be removed?
       isExpressionMode: false, // TODO: check if these can be removed?
@@ -1264,13 +1460,18 @@ class Spatial extends AbstractSpatialOrScatterplot {
       // There is no onHover here,
       // see the onHover method of AbstractSpatialOrScatterplot.
       pickable: true,
-      onHover: info => delegateHover(info, 'segmentation-bitmask', layerScope),
-    });
+      onHover: (info: PickingInfo) => delegateHover(info, 'segmentation-bitmask', layerScope),
+    };
+    return new viv.MultiscaleImageLayer(bitmaskProps);
   }
 
   // New createImageLayer function.
   createImageLayer(
-    layerScope, layerCoordination, channelScopes, channelCoordination, image,
+    layerScope: string,
+    layerCoordination: ImageLayerValues,
+    channelScopes: string[],
+    channelCoordination: Record<string, ImageChannelValues>,
+    image: ImageLayerData | undefined,
   ) {
     const {
       delegateHover,
@@ -1281,28 +1482,26 @@ class Spatial extends AbstractSpatialOrScatterplot {
     } = this.props;
     // TODO: always using 0th loader here, create joint file type to split existing multi-image
     // raster.json when necessary.
-    const data = image?.image?.instance?.getData();
-    if (!data) {
+    const imageWrapperInstance = image?.image?.instance;
+    const data = imageWrapperInstance?.getData();
+    if (!imageWrapperInstance || !data) {
       return null;
     }
-
-    const imageWrapperInstance = image.image.instance;
 
     const is3dMode = spatialRenderingMode === '3D';
     const isRgb = layerCoordination[CoordinationType.PHOTOMETRIC_INTERPRETATION] === 'RGB';
 
-    const [Layer, nextLayerLoader] = getLayerLoaderTuple(data, is3dMode);
+    const [Layer, nextLayerLoader] = getLayerLoaderTuple<PixelSource>(data, is3dMode);
     // getLayerLoaderTuple wraps `loader` in a fresh array on every call for
     // the 3D/VolumeLayer case (`Array.isArray(loader) ? loader : [loader]`),
     // even when the underlying loader is unchanged -- viv treats `loader`
     // as an identity-checked trigger (same as `selections`, below), so a
     // new wrapper array every render was causing a full volume reprocess
     // on every camera-driven re-render, not just real data changes.
-    const prevLayerLoader = this.imageLayerLoaders?.[layerScope];
-    const layerLoader = isEqual(prevLayerLoader, nextLayerLoader)
+    const prevLayerLoader = this.imageLayerLoaders[layerScope];
+    const layerLoader = prevLayerLoader && isEqual(prevLayerLoader, nextLayerLoader)
       ? prevLayerLoader
       : nextLayerLoader;
-    if (!this.imageLayerLoaders) this.imageLayerLoaders = {};
     this.imageLayerLoaders[layerScope] = layerLoader;
 
     const colormap = isRgb ? null : layerCoordination[CoordinationType.SPATIAL_LAYER_COLORMAP];
@@ -1327,12 +1526,12 @@ class Spatial extends AbstractSpatialOrScatterplot {
     );
 
     // Safer to only use this prop when we have an interleaved image i.e not multiple channels.
-    const rgbInterleavedProps = {};
+    const rgbInterleavedProps: { visible?: boolean } = {};
     if (imageWrapperInstance.isInterleaved()) {
       rgbInterleavedProps.visible = visible;
     }
 
-    const rawModelMatrix = image?.image?.instance?.getModelMatrix() || new Matrix4().identity();
+    const rawModelMatrix = new Matrix4(imageWrapperInstance.getModelMatrix());
     let layerDefModelMatrix = rawModelMatrix;
     if (isNeuroglancerSynced(spatialRenderingMode, spatialCameraSnapshot)) {
       // Mirror along Y: negate Y, then translate back by the volume's full Y
@@ -1342,36 +1541,36 @@ class Spatial extends AbstractSpatialOrScatterplot {
       // this compensates for that. Only applied when synced with Neuroglancer,
       // since otherwise the image would be misaligned with the other layers
       // (e.g., bitmask segmentations), which are not mirrored.
-      const yLabelIndex = data?.['0']?.labels?.indexOf('y') ?? -1;
-      const yExtent = yLabelIndex >= 0 ? (data['0'].shape[yLabelIndex] ?? 0) : 0;
+      const yLabelIndex = data[0]?.labels?.indexOf('y') ?? -1;
+      const yExtent = yLabelIndex >= 0 ? (data[0].shape[yLabelIndex] ?? 0) : 0;
       const yMirror = new Matrix4()
         .translate([0, yExtent, 0])
         .scale([1, -1, 1]);
       layerDefModelMatrix = new Matrix4(rawModelMatrix).multiplyRight(yMirror);
     }
 
-    const zIndex = image?.image?.instance?.getClampedZIndex(targetZ) ?? 0;
+    const zIndex = imageWrapperInstance.getClampedZIndex(targetZ);
     // We need to keep the same selections array reference,
     // otherwise the Viv layer will not be re-used as we want it to,
     // since selections is one of its `updateTriggers`.
     // Reference: https://github.com/hms-dbmi/viv/blob/ad86d0f/src/layers/MultiscaleImageLayer/MultiscaleImageLayer.js#L127
-    let selections;
+    let selections: Selection[];
     // If RGB, we ignore the channelScopes and use RGB channels (R=0, G=1, B=2).
     const nextLoaderSelection = isRgb ? ([0, 1, 2])
       .map(targetC => filterSelection(data, {
         z: zIndex,
-        t: targetT,
+        t: targetT ?? 0,
         c: targetC,
       })) : channelScopes
       .map(cScope => filterSelection(data, {
         z: zIndex,
-        t: targetT,
-        c: image?.image?.instance?.getChannelIndex(
-          channelCoordination[cScope][CoordinationType.SPATIAL_TARGET_C],
+        t: targetT ?? 0,
+        c: imageWrapperInstance.getChannelIndex(
+          channelCoordination[cScope][CoordinationType.SPATIAL_TARGET_C] ?? 0,
         ),
       }));
     const prevLoaderSelection = this.imageLayerLoaderSelections[layerScope];
-    if (isEqual(prevLoaderSelection, nextLoaderSelection)) {
+    if (prevLoaderSelection && isEqual(prevLoaderSelection, nextLoaderSelection)) {
       selections = prevLoaderSelection;
     } else {
       selections = nextLoaderSelection;
@@ -1383,17 +1582,19 @@ class Spatial extends AbstractSpatialOrScatterplot {
       [0, 255, 0],
       [0, 0, 255],
     ]) : channelScopes.map(cScope => (
-      channelCoordination[cScope][CoordinationType.SPATIAL_CHANNEL_COLOR]
+      // Viv's default color for each channel.
+      channelCoordination[cScope][CoordinationType.SPATIAL_CHANNEL_COLOR] ?? [255, 255, 255]
     ));
     // TODO: is [0, 255] the right fallback?
-    const contrastLimits = isRgb ? ([
+    const contrastLimits: [number, number][] = isRgb ? ([
       [0, 255],
       [0, 255],
       [0, 255],
-    ]) : channelScopes.map(cScope => (
-      channelCoordination[cScope][CoordinationType.SPATIAL_CHANNEL_WINDOW]
-      || ([0, 255])
-    ));
+    ]) : channelScopes.map((cScope) => {
+      const [low, high] = channelCoordination[cScope][CoordinationType.SPATIAL_CHANNEL_WINDOW]
+        || ([0, 255]);
+      return [low, high];
+    });
 
     const channelsVisible = isRgb ? ([
       // Layer visible AND channel visible
@@ -1407,19 +1608,19 @@ class Spatial extends AbstractSpatialOrScatterplot {
 
     // The clipping planes are in physical units (see ImageWrapper.getBoundingCube),
     // but viv's VolumeLayer clips in voxels, because getData() strips the physical sizes.
-    const [xSlice, ySlice, zSlice] = [
+    const [xSlice, ySlice, zSlice] = ([
       CoordinationType.SPATIAL_SLICE_X,
       CoordinationType.SPATIAL_SLICE_Y,
       CoordinationType.SPATIAL_SLICE_Z,
-    ].map((sliceType, axis) => layerCoordination[sliceType]
+    ] as const).map((sliceType, axis) => layerCoordination[sliceType]
       ?.map(value => value / rawModelMatrix[axis * 5]));
 
     const autoTargetResolution = imageWrapperInstance.getAutoTargetResolution();
     const targetResolution = layerCoordination[CoordinationType.SPATIAL_TARGET_RESOLUTION];
 
-    return new Layer({
-      loader: layerLoader,
+    const vivProps = {
       id: `${is3dMode ? VOLUME_LAYER_PREFIX : IMAGE_LAYER_PREFIX}${layerScope}`,
+      dtype: data[0].dtype,
       colors,
       contrastLimits,
       selections,
@@ -1430,12 +1631,14 @@ class Spatial extends AbstractSpatialOrScatterplot {
       modelMatrix: layerDefModelMatrix,
       transparentColor,
       useTransparentColor,
-      resolution: targetResolution === null ? autoTargetResolution : targetResolution,
+      resolution: (targetResolution === null ? autoTargetResolution : targetResolution)
+        ?? undefined,
       renderingMode: VIV_RENDERING_MODES[renderingMode],
       xSlice,
       ySlice,
       zSlice,
-      onViewportLoad: () => { }, // layerProps.callback, // TODO: figure out callback implementation
+      // TODO: figure out callback implementation (layerProps.callback).
+      onViewportLoad: () => undefined,
       excludeBackground: useTransparentColor,
       extensions,
       // Picking / onHover on the root DeckGL component
@@ -1447,16 +1650,25 @@ class Spatial extends AbstractSpatialOrScatterplot {
       // having transparent / zero-valued pixels.
       // Instead, we can get the hover info from the layer:
       pickable: true,
-      onHover: info => delegateHover(info, 'image', layerScope),
+      onHover: (info: PickingInfo) => delegateHover(info, 'image', layerScope),
       ...rgbInterleavedProps,
+    };
+    if (Layer === viv.VolumeLayer) {
+      return new viv.VolumeLayer({
+        ...vivProps, loader: Array.isArray(layerLoader) ? layerLoader : [layerLoader],
+      });
+    }
+    if (Layer === viv.MultiscaleImageLayer && Array.isArray(layerLoader)) {
+      return new viv.MultiscaleImageLayer({ ...vivProps, loader: layerLoader });
+    }
+    return new viv.ImageLayer({
+      ...vivProps, loader: Array.isArray(layerLoader) ? layerLoader[0] : layerLoader,
     });
   }
 
   createImageLayers() {
     const {
-      imageLayerCallbacks = [],
-
-      images = {},
+      images,
       imageLayerScopes,
       imageLayerCoordination,
 
@@ -1468,25 +1680,23 @@ class Spatial extends AbstractSpatialOrScatterplot {
       imageLayerCoordination[0][layerScope],
       imageChannelScopesByLayer[layerScope],
       imageChannelCoordination[0][layerScope],
-      images[layerScope],
+      images?.[layerScope],
     ));
   }
 
   createSpotLayers() {
     const {
-      obsSpots = {},
+      obsSpots,
       spotLayerScopes,
       spotLayerCoordination,
-
-      spotMultiExpressionData,
     } = this.props;
     return spotLayerScopes.map((layerScope) => {
-      if (obsSpots[layerScope]) {
+      const layerObsSpots = obsSpots?.[layerScope];
+      if (layerObsSpots) {
         return this.createSpotLayer(
           layerScope,
           spotLayerCoordination[0][layerScope],
-          obsSpots[layerScope],
-          spotMultiExpressionData?.[layerScope],
+          layerObsSpots,
         );
       }
       return null;
@@ -1495,16 +1705,15 @@ class Spatial extends AbstractSpatialOrScatterplot {
 
   createPointLayers() {
     const {
-      obsPoints = {},
+      obsPoints,
       pointLayerScopes,
       pointLayerCoordination,
     } = this.props;
     return pointLayerScopes.map((layerScope) => {
-      if (obsPoints[layerScope]) {
+      if (obsPoints?.[layerScope]) {
         return this.createPointLayer(
           layerScope,
           pointLayerCoordination[0][layerScope],
-          obsPoints[layerScope],
         );
       }
       return null;
@@ -1513,30 +1722,29 @@ class Spatial extends AbstractSpatialOrScatterplot {
 
   createSegmentationLayers() {
     const {
-      obsSegmentations = {},
+      obsSegmentations,
       segmentationLayerScopes,
       segmentationLayerCoordination,
 
       segmentationChannelScopesByLayer,
       segmentationChannelCoordination,
 
-      segmentationLayerCallbacks = [],
-
       segmentationMultiExpressionData,
       bitmaskValueIsIndex,
     } = this.props;
     return segmentationLayerScopes.map((layerScope) => {
-      if (obsSegmentations[layerScope]) {
-        const { obsSegmentationsType } = obsSegmentations[layerScope];
+      const layerObsSegmentations = obsSegmentations?.[layerScope];
+      if (layerObsSegmentations) {
+        const { obsSegmentationsType } = layerObsSegmentations;
         if (obsSegmentationsType === 'bitmask') {
           return this.createBitmaskSegmentationLayer(
             layerScope,
             segmentationLayerCoordination[0][layerScope],
             segmentationChannelScopesByLayer[layerScope],
             segmentationChannelCoordination[0][layerScope],
-            obsSegmentations[layerScope],
+            layerObsSegmentations,
             segmentationMultiExpressionData?.[layerScope],
-            this.segmentationToMatrixIndexArr?.[layerScope],
+            this.segmentationToMatrixIndexArr[layerScope],
             // TODO: get this from the layer coordination.
             bitmaskValueIsIndex,
           );
@@ -1547,8 +1755,7 @@ class Spatial extends AbstractSpatialOrScatterplot {
             segmentationLayerCoordination[0][layerScope],
             segmentationChannelScopesByLayer[layerScope],
             segmentationChannelCoordination[0][layerScope],
-            obsSegmentations[layerScope],
-            segmentationMultiExpressionData?.[layerScope],
+            layerObsSegmentations,
           );
         }
       }
@@ -1556,7 +1763,7 @@ class Spatial extends AbstractSpatialOrScatterplot {
     });
   }
 
-  getLayers() {
+  getLayers(): LayersList {
     const {
       imageLayers,
       obsSpotsLayers,
@@ -1584,9 +1791,8 @@ class Spatial extends AbstractSpatialOrScatterplot {
   // onUpdate functions:
 
   // - Spots data onUpdate functions:
-  onUpdateSpotsSetsData(layerScope) {
+  onUpdateSpotsSetsData(layerScope: string) {
     const {
-      obsSpots,
       obsSpotsSets,
       spotLayerCoordination,
       theme,
@@ -1595,7 +1801,6 @@ class Spatial extends AbstractSpatialOrScatterplot {
     if (layerSets && layerIndex) {
       const {
         obsSetColor,
-        obsColorEncoding,
         obsSetSelection,
         additionalObsSets,
       } = spotLayerCoordination[0][layerScope];
@@ -1605,7 +1810,6 @@ class Spatial extends AbstractSpatialOrScatterplot {
       if (obsSetColor !== prevSetColor || obsSetSelection !== prevSetSelection) {
         // The set array reference changed, so update the color data.
         const obsColors = getCellColors({
-          cellColorEncoding: obsColorEncoding,
           cellSets: mergedLayerSets,
           cellSetColor: obsSetColor,
           cellSetSelection: obsSetSelection,
@@ -1614,7 +1818,7 @@ class Spatial extends AbstractSpatialOrScatterplot {
         });
         this.spotColors[layerScope] = obsColors;
         this.prevSpotSetColor[layerScope] = obsSetColor;
-        this.prevSpotSetColor[layerScope] = obsSetSelection;
+        this.prevSpotSetSelection[layerScope] = obsSetSelection;
       }
     }
   }
@@ -1629,7 +1833,7 @@ class Spatial extends AbstractSpatialOrScatterplot {
   }
 
   // Dependencies: `obsSpots`, `spotMatrixIndices`
-  onUpdateSpotsIndexData(layerScope) {
+  onUpdateSpotsIndexData(layerScope: string) {
     const {
       obsSpots,
       spotMatrixIndices,
@@ -1660,7 +1864,7 @@ class Spatial extends AbstractSpatialOrScatterplot {
   }
 
   // Dependencies: same as `this.onUpdateSpotsIndexData()` plus `spotMultiExpressionData`
-  onUpdateSpotsExpressionData(layerScope) {
+  onUpdateSpotsExpressionData(layerScope: string) {
     const {
       spotMultiExpressionData,
     } = this.props;
@@ -1669,9 +1873,9 @@ class Spatial extends AbstractSpatialOrScatterplot {
 
     // Set up a getter function for gene expression values, to be used
     // by the DeckGL layer to obtain values for instanced attributes.
-    const getExpressionValue = (entry, { index: instanceIndex }) => {
-      if (toMatrixIndexMap && expressionData && expressionData[0]) {
-        const rowIndex = toMatrixIndexMap[instanceIndex];
+    const getExpressionValue: ExpressionGetter = (entry, { index: instanceIndex }) => {
+      const rowIndex = toMatrixIndexMap?.[instanceIndex];
+      if (rowIndex !== undefined && expressionData && expressionData[0]) {
         const val = expressionData[0][rowIndex];
         return val;
       }
@@ -1695,7 +1899,7 @@ class Spatial extends AbstractSpatialOrScatterplot {
    * Built lazily on first use and invalidated when the layer's data changes.
    * @returns The d3-quadtree, or undefined without data.
    */
-  getObsSpotsQuadTree(layerScope: string): Record<string, unknown> | undefined {
+  getObsSpotsQuadTree(layerScope: string): ReturnType<typeof createQuadTree> | undefined {
     if (!this.obsSpotsQuadTree[layerScope]) {
       const { obsSpots } = this.props;
       const { obsSpots: layerObsSpots } = obsSpots?.[layerScope] || {};
@@ -1712,7 +1916,7 @@ class Spatial extends AbstractSpatialOrScatterplot {
    * The quadtree over a (non-tiled) point layer's coordinates.
    * @returns The d3-quadtree, or undefined without data.
    */
-  getObsPointsQuadTree(layerScope: string): Record<string, unknown> | undefined {
+  getObsPointsQuadTree(layerScope: string): ReturnType<typeof createQuadTree> | undefined {
     if (!this.obsPointsQuadTree[layerScope]) {
       const { obsPoints } = this.props;
       const {
@@ -1732,7 +1936,9 @@ class Spatial extends AbstractSpatialOrScatterplot {
    * The quadtree over a polygon segmentation channel's per-observation locations.
    * @returns The d3-quadtree, or undefined without locations.
    */
-  getObsSegmentationsQuadTree(layerScope: string, channelScope: string): Record<string, unknown> | undefined {
+  getObsSegmentationsQuadTree(
+    layerScope: string, channelScope: string,
+  ): ReturnType<typeof createQuadTree> | undefined {
     if (!this.obsSegmentationsQuadTree[layerScope]?.[channelScope]) {
       const { obsSegmentations, obsSegmentationsLocations } = this.props;
       const {
@@ -1756,7 +1962,7 @@ class Spatial extends AbstractSpatialOrScatterplot {
     return this.obsSegmentationsQuadTree[layerScope]?.[channelScope];
   }
 
-  onUpdateSpotsData(layerScope) {
+  onUpdateSpotsData(layerScope: string) {
     const {
       obsSpots,
     } = this.props;
@@ -1784,20 +1990,16 @@ class Spatial extends AbstractSpatialOrScatterplot {
 
   // - Segmentations data onUpdate functions:
 
-  onUpdateSegmentationsSetsData(layerScope, channelScope) {
+  onUpdateSegmentationsSetsData(layerScope: string, channelScope: string) {
     const {
-      obsSegmentations,
       obsSegmentationsSets,
-      segmentationLayerCoordination,
       segmentationChannelCoordination,
-      theme,
     } = this.props;
     const { obsSets: layerSets, obsIndex: layerIndex } = obsSegmentationsSets
       ?.[layerScope]?.[channelScope] || {};
     if (layerSets && layerIndex) {
       const {
         obsSetColor,
-        obsColorEncoding,
         obsSetSelection,
         additionalObsSets,
       } = segmentationChannelCoordination[0][layerScope][channelScope];
@@ -1847,7 +2049,7 @@ class Spatial extends AbstractSpatialOrScatterplot {
   }
 
   // Dependencies: `obsSegmentations`, `segmentationMatrixIndices`
-  onUpdateSegmentationsIndexData(layerScope, channelScope) {
+  onUpdateSegmentationsIndexData(layerScope: string, channelScope: string) {
     const {
       obsSegmentations,
       segmentationMatrixIndices,
@@ -1892,18 +2094,19 @@ class Spatial extends AbstractSpatialOrScatterplot {
   }
 
   // Dependencies: same as `this.onUpdateSpotsIndexData()` plus `spotMultiExpressionData`
-  onUpdateSegmentationsExpressionData(layerScope, channelScope) {
+  onUpdateSegmentationsExpressionData(layerScope: string, channelScope: string) {
     const {
       segmentationMultiExpressionData,
     } = this.props;
     const expressionData = segmentationMultiExpressionData?.[layerScope]?.[channelScope];
-    const toMatrixIndexMap = this.segmentationToMatrixIndexMap?.[layerScope]?.[channelScope];
+    const toMatrixIndexMap = this.segmentationToMatrixIndexMap[layerScope]?.[channelScope];
 
     // Set up a getter function for gene expression values, to be used
     // by the DeckGL layer to obtain values for instanced attributes.
-    const getExpressionValue = (entry, { index: instanceIndex }) => {
-      if (expressionData && expressionData[0]) {
-        const rowIndex = toMatrixIndexMap[instanceIndex];
+    const getExpressionValue: ExpressionGetter = (entry, { index: instanceIndex }) => {
+      // Without the matrix indices (e.g., while they load), there are no values.
+      const rowIndex = toMatrixIndexMap?.[instanceIndex];
+      if (rowIndex !== undefined && expressionData && expressionData[0]) {
         const val = expressionData[0][rowIndex];
         return val;
       }
@@ -1928,7 +2131,7 @@ class Spatial extends AbstractSpatialOrScatterplot {
     });
   }
 
-  onUpdateSegmentationsLocationsData(layerScope, channelScope) {
+  onUpdateSegmentationsLocationsData(layerScope: string, channelScope: string) {
     const {
       obsSegmentations,
       obsSegmentationsLocations,
@@ -1961,14 +2164,14 @@ class Spatial extends AbstractSpatialOrScatterplot {
     });
   }
 
-  onUpdateSegmentationsData(layerScope) {
+  onUpdateSegmentationsData(layerScope: string) {
     const {
       obsSegmentations,
     } = this.props;
     const { obsSegmentations: layerObsSegmentations, obsSegmentationsType } = obsSegmentations
       ?.[layerScope] || {};
     if (layerObsSegmentations && obsSegmentationsType === 'polygon') {
-      this.obsSegmentationsData[layerScope] = {
+      this.obsSegmentationsBinaryData[layerScope] = {
         src: {
           obsSegmentations: layerObsSegmentations,
         },
@@ -1994,7 +2197,7 @@ class Spatial extends AbstractSpatialOrScatterplot {
     this.obsSegmentationsLayers = this.createSegmentationLayers();
   }
 
-  onUpdatePointsData(layerScope) {
+  onUpdatePointsData(layerScope: string) {
     const {
       obsPoints,
       pointMultiObsLabels,
@@ -2023,7 +2226,8 @@ class Spatial extends AbstractSpatialOrScatterplot {
           PALETTE: null,
           loadPointsInRect,
         },
-        length: null,
+        // Unused, since each tile has its own data.
+        length: 0,
       };
     } else {
       // Not tiled.
@@ -2032,15 +2236,15 @@ class Spatial extends AbstractSpatialOrScatterplot {
         // The quadtree is built lazily on first selection; see getObsPointsQuadTree.
         delete this.obsPointsQuadTree[layerScope];
 
-        let pointFeatureIndex = pointMatrixIndices?.[layerScope]?.featureIndex;
-        if (!pointFeatureIndex) {
-          // If no featureIndex is available, compute our own based on unique values
-          // in layerObsPointsFeatureIds.
-          pointFeatureIndex = Array.from(new Set(layerObsPointsFeatureIds));
-        }
+        const featureIds = layerObsPointsFeatureIds ?? [];
+        // If no featureIndex is available, compute our own based on unique values
+        // in layerObsPointsFeatureIds.
+        const pointFeatureIndex: unknown[] = pointMatrixIndices?.[layerScope]?.featureIndex
+          ?? Array.from(new Set(Array.from(featureIds)));
         // Map feature IDs to integer indices.
-        const featureIndices = layerObsPointsFeatureIds
-          .map(featureId => pointFeatureIndex?.indexOf(featureId));
+        const featureIndices = Array.from(
+          featureIds, featureId => pointFeatureIndex.indexOf(featureId),
+        );
 
         this.obsPointsData[layerScope] = {
           src: {
@@ -2056,7 +2260,7 @@ class Spatial extends AbstractSpatialOrScatterplot {
           length: layerObsPoints.shape[1],
         };
 
-        if (obsLabels) {
+        if (obsLabels && obsLabelsIndex) {
           const obsLabelsMap = new Map(obsLabelsIndex.map((key, i) => ([key, obsLabels[i]])));
           const uniqueObsLabels = Array.from(new Set(obsLabels));
           this.obsPointsData[layerScope].src.obsLabelsMap = obsLabelsMap;
@@ -2157,24 +2361,32 @@ class Spatial extends AbstractSpatialOrScatterplot {
    * performance.
    * @param prevProps The previous props to diff against.
    */
-  componentDidUpdate(prevProps: Record<string, unknown>) {
+  componentDidUpdate(prevProps: SpatialProps) {
     this.viewInfoDidUpdate();
 
-    const shallowDiff = propName => prevProps[propName] !== this.props[propName];
-    const shallowDiffByLayer = (propName, scopeName) => (
-      prevProps?.[propName]?.[scopeName] !== this.props?.[propName]?.[scopeName]
+    const shallowDiff = (propName: keyof SpatialProps) => (
+      prevProps[propName] !== this.props[propName]
     );
-    const shallowDiffByChannel = (propName, firstName, secondName) => (
-      prevProps?.[propName]?.[firstName]?.[secondName]
-      !== this.props?.[propName]?.[firstName]?.[secondName]
+    const shallowDiffByLayer = (propName: LayerDataPropName, scopeName: string) => (
+      prevProps[propName]?.[scopeName] !== this.props[propName]?.[scopeName]
     );
-    const shallowDiffByLayerCoordination = (propName, layerScope) => (
-      prevProps?.[propName]?.[0]?.[layerScope]
-      !== this.props?.[propName]?.[0]?.[layerScope]
+    const shallowDiffByChannel = (
+      propName: ChannelDataPropName, firstName: string, secondName: string,
+    ) => (
+      prevProps[propName]?.[firstName]?.[secondName]
+      !== this.props[propName]?.[firstName]?.[secondName]
     );
-    const shallowDiffByChannelCoordination = (propName, layerScope, channelScope) => (
-      prevProps?.[propName]?.[0]?.[layerScope]?.[channelScope]
-      !== this.props?.[propName]?.[0]?.[layerScope]?.[channelScope]
+    const shallowDiffByLayerCoordination = (
+      propName: 'spotLayerCoordination', layerScope: string,
+    ) => (
+      prevProps[propName]?.[0]?.[layerScope]
+      !== this.props[propName]?.[0]?.[layerScope]
+    );
+    const shallowDiffByChannelCoordination = (
+      propName: 'segmentationChannelCoordination', layerScope: string, channelScope: string,
+    ) => (
+      prevProps[propName]?.[0]?.[layerScope]?.[channelScope]
+      !== this.props[propName]?.[0]?.[layerScope]?.[channelScope]
     );
     let forceUpdate = false;
 
@@ -2196,7 +2408,7 @@ class Spatial extends AbstractSpatialOrScatterplot {
     }
 
     // Segmentations locations data.
-    if (['segmentationLayerScopes', 'segmentationChannelScopesByLayer'].some(shallowDiff)) {
+    if ((['segmentationLayerScopes', 'segmentationChannelScopesByLayer'] as const).some(shallowDiff)) {
       // Force update for all layers since the layerScopes array changed.
       this.onUpdateAllSegmentationsLocationsData();
       forceUpdate = true;
@@ -2214,7 +2426,7 @@ class Spatial extends AbstractSpatialOrScatterplot {
     }
 
     // Segmentation sets data.
-    if (['segmentationLayerScopes', 'segmentationChannelScopesByLayer'].some(shallowDiff)) {
+    if ((['segmentationLayerScopes', 'segmentationChannelScopesByLayer'] as const).some(shallowDiff)) {
       // Force update for all layers since the layerScopes array changed.
       this.onUpdateAllSegmentationsSetsData();
       forceUpdate = true;
@@ -2233,7 +2445,7 @@ class Spatial extends AbstractSpatialOrScatterplot {
     }
 
     // Segmentation index data (pre-requisite for below Segmentation expression data).
-    if (['segmentationLayerScopes', 'segmentationChannelScopesByLayer'].some(shallowDiff)) {
+    if ((['segmentationLayerScopes', 'segmentationChannelScopesByLayer'] as const).some(shallowDiff)) {
       // Force update for all layers since the layerScopes array changed.
       this.onUpdateAllSegmentationsIndexData();
       forceUpdate = true;
@@ -2251,7 +2463,7 @@ class Spatial extends AbstractSpatialOrScatterplot {
     }
 
     // Segmentation expression data.
-    if (['segmentationLayerScopes', 'segmentationChannelScopesByLayer'].some(shallowDiff)) {
+    if ((['segmentationLayerScopes', 'segmentationChannelScopesByLayer'] as const).some(shallowDiff)) {
       // Force update for all layers since the layerScopes array changed.
       this.onUpdateAllSegmentationsExpressionData();
       forceUpdate = true;
@@ -2270,7 +2482,7 @@ class Spatial extends AbstractSpatialOrScatterplot {
     }
 
     if (
-      [
+      ([
         // Data props.
         'obsSegmentations',
         'obsSegmentationsSets',
@@ -2282,7 +2494,7 @@ class Spatial extends AbstractSpatialOrScatterplot {
         'segmentationLayerCoordination',
         'segmentationChannelScopesByLayer',
         'segmentationChannelCoordination',
-      ].some(shallowDiff)
+      ] as const).some(shallowDiff)
     ) {
       // Cells layer props changed.
       this.onUpdateSegmentationsLayer();
@@ -2360,7 +2572,7 @@ class Spatial extends AbstractSpatialOrScatterplot {
     }
 
     if (
-      [
+      ([
         // Data props.
         'obsSpots',
         'obsSpotsSets',
@@ -2369,7 +2581,7 @@ class Spatial extends AbstractSpatialOrScatterplot {
         // Coordination props.
         'spotLayerScopes',
         'spotLayerCoordination',
-      ].some(shallowDiff)
+      ] as const).some(shallowDiff)
     ) {
       // Expression data prop changed.
       // Must come before onUpdateSegmentationsLayer
@@ -2397,7 +2609,7 @@ class Spatial extends AbstractSpatialOrScatterplot {
     }
 
     if (
-      [
+      ([
         // Data props.
         'obsPoints',
         'pointMultiObsLabels',
@@ -2405,14 +2617,14 @@ class Spatial extends AbstractSpatialOrScatterplot {
         // Coordination props.
         'pointLayerScopes',
         'pointLayerCoordination',
-      ].some(shallowDiff)
+      ] as const).some(shallowDiff)
     ) {
       this.onUpdatePointsLayer();
       forceUpdate = true;
     }
 
     if (
-      [
+      ([
         // Data props.
         'images',
         // Coordination props.
@@ -2420,7 +2632,7 @@ class Spatial extends AbstractSpatialOrScatterplot {
         'imageLayerCoordination',
         'imageChannelScopesByLayer',
         'imageChannelCoordination',
-      ].some(shallowDiff)
+      ] as const).some(shallowDiff)
       // Compare the boolean rather than the snapshot itself,
       // to avoid re-creating image layers upon every camera change.
       || isNeuroglancerSynced(prevProps.spatialRenderingMode, prevProps.spatialCameraSnapshot)
@@ -2431,11 +2643,11 @@ class Spatial extends AbstractSpatialOrScatterplot {
       forceUpdate = true;
     }
 
-    if ([
+    if (([
       'annotationShapes', 'annotationOverlayVisible',
       'annotationSemanticZoom', 'annotationSelectedShapeUid',
       'annotationInProgressShape',
-    ].some(shallowDiff)) {
+    ] as const).some(shallowDiff)) {
       // Annotation info changed.
       this.onUpdateAnnotationLayer();
       forceUpdate = true;
@@ -2451,12 +2663,19 @@ class Spatial extends AbstractSpatialOrScatterplot {
 
 /**
  * Need this wrapper function here,
- * since we want to pass a forwardRef
+ * since we want to pass a ref
  * so that outer components can
  * access the grandchild DeckGL ref,
  * but we are using a class component.
  */
-const SpatialWrapper = forwardRef((props, deckRef) => (
-  <Spatial {...props} deckRef={deckRef} />
-));
-export default SpatialWrapper;
+export default function SpatialWrapper(
+  props: Omit<SpatialProps, 'deckRef'> & { ref?: RefObject<DeckRef | null> },
+) {
+  const { ref, ...otherProps } = props;
+  return (
+    <Spatial
+      {...otherProps}
+      deckRef={ref}
+    />
+  );
+}

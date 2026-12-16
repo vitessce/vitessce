@@ -1,7 +1,18 @@
 import React from 'react';
+import type { ReactNode } from 'react';
 
-export class ErrorBoundary extends React.Component {
-  constructor(props) {
+type ErrorBoundaryProps = {
+  children?: ReactNode;
+  fallback: ReactNode;
+};
+
+type ErrorBoundaryState = {
+  hasError: boolean;
+};
+
+// React only supports error boundaries as class components.
+export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoundaryState> {
+  constructor(props: ErrorBoundaryProps) {
     super(props);
     this.state = { hasError: false };
   }
@@ -12,7 +23,7 @@ export class ErrorBoundary extends React.Component {
   }
 
   // eslint-disable-next-line class-methods-use-this
-  componentDidCatch(error) {
+  componentDidCatch(error: unknown) {
     console.warn('Spatial view failed to load:', error);
   }
 

@@ -1,11 +1,40 @@
 /* eslint-disable no-return-assign */
 import React from 'react';
 import { Tooltip2D, TooltipContent } from '@vitessce/tooltip';
+import type { TooltipInfo } from '@vitessce/tooltip';
 import { useComponentHover, useComponentViewInfo } from '@vitessce/vit-s';
+import type { ViewInfo } from '@vitessce/scatterplot';
+import type { MatrixResult } from '@vitessce/types';
 import { capitalize } from '@vitessce/utils';
 import { filterObsMembershipForTooltip } from '@vitessce/sets-utils';
+import type {
+  ByChannel,
+  ByLayer,
+  ImageLayerCoordination,
+  ObsLocationsData,
+  ObsSetsData,
+  PointLayerCoordination,
+  PointsLayerData,
+  SegmentationChannelCoordination,
+  SpotLayerCoordination,
+  SpotsLayerData,
+} from './types.js';
 
-function TooltipChild(props) {
+type TooltipChildProps = {
+  x: number | null;
+  y: number | null;
+  parentUuid: string;
+  sourceUuid?: string | null;
+  width: number;
+  height: number;
+  info: TooltipInfo;
+  tooltipsVisible?: boolean;
+  tooltipCrosshairsVisible?: boolean;
+  featureType?: string | null;
+  featureLabelsMap?: Map<string, string> | null;
+};
+
+function TooltipChild(props: TooltipChildProps) {
   const {
     x, y,
     parentUuid,
@@ -39,23 +68,32 @@ function TooltipChild(props) {
 }
 
 function getXY(
-  obsHighlight, viewInfo, obsIndex, obsLocations,
-  useHoverInfoForTooltip, projectedHoverCoord,
-) {
+  obsHighlight: string,
+  viewInfo: ViewInfo | undefined,
+  obsIndex: string[] | null | undefined,
+  obsLocations: MatrixResult | null | undefined,
+  useHoverInfoForTooltip: boolean,
+  projectedHoverCoord: number[] | null | undefined,
+): [number, number] | null {
   const hasObsCoordinates = useHoverInfoForTooltip ? true : (obsIndex && obsLocations);
   if (!hasObsCoordinates) return null;
-  const obsI = obsIndex?.indexOf(obsHighlight);
-  if (obsI < 0) return null;
-  if (useHoverInfoForTooltip) {
-    return [projectedHoverCoord?.[0], projectedHoverCoord?.[1]];
-  }
+  const obsI = obsIndex?.indexOf(obsHighlight) ?? -1;
+  if (obsIndex && obsI < 0) return null;
   const obsCoord = [obsLocations?.data[0][obsI] || 0, obsLocations?.data[1][obsI] || 0, 0];
-  const projectedObsCoord = viewInfo?.project(obsCoord);
-  return [projectedObsCoord?.[0], projectedObsCoord?.[1]];
+  const xy = useHoverInfoForTooltip ? projectedHoverCoord : viewInfo?.project(obsCoord);
+  // Without a projection, there is no position for the tooltip.
+  if (!xy) return null;
+  return [xy[0], xy[1]];
 }
 
-function getObsInfo(obsSetsData, obsType, obsId, obsSetSelection, tooltipObsSetsMode) {
-  let result = {
+function getObsInfo(
+  obsSetsData: ObsSetsData | undefined,
+  obsType: string | undefined,
+  obsId: string,
+  obsSetSelection: string[][] | null | undefined,
+  tooltipObsSetsMode: 'all' | 'selected' | undefined,
+): TooltipInfo {
+  let result: TooltipInfo = {
     [`${capitalize(obsType)} ID`]: obsId,
   };
   if (obsSetsData?.obsSetsMembership) {
@@ -65,7 +103,7 @@ function getObsInfo(obsSetsData, obsType, obsId, obsSetSelection, tooltipObsSets
         ...result,
         ...Object.fromEntries(
           filterObsMembershipForTooltip(
-            obsMembership, obsSetSelection, tooltipObsSetsMode,
+            obsMembership, obsSetSelection ?? null, tooltipObsSetsMode,
           ).flatMap(path => path.slice(1).map((pathEl, elLevel) => [
             `${path[0]}${path.length > 2 ? ` L${elLevel + 1}` : ''}`,
             pathEl,
@@ -77,7 +115,37 @@ function getObsInfo(obsSetsData, obsType, obsId, obsSetSelection, tooltipObsSets
   return result;
 }
 
-export default function SpatialTooltipSubscriber(props) {
+type SpatialTooltipSubscriberProps = {
+  parentUuid: string;
+  width: number;
+  height: number;
+  hoverCoord: number[] | null;
+  featureType?: string | null;
+  featureLabelsMap?: Map<string, string> | null;
+
+  // Points
+  obsPoints?: ByLayer<PointsLayerData>;
+  pointLayerScopes?: string[];
+  pointLayerCoordination?: PointLayerCoordination;
+
+  // Spots
+  obsSpots?: ByLayer<SpotsLayerData>;
+  spotLayerScopes?: string[];
+  spotLayerCoordination?: SpotLayerCoordination;
+
+  // Segmentations
+  obsSegmentationsLocations?: ByChannel<ObsLocationsData>;
+  segmentationLayerScopes?: string[];
+  segmentationChannelScopesByLayer?: Record<string, string[]>;
+  segmentationChannelCoordination?: SegmentationChannelCoordination;
+  obsSegmentationsSetsData?: ByChannel<ObsSetsData>;
+
+  // Images
+  imageLayerScopes?: string[];
+  imageLayerCoordination?: ImageLayerCoordination;
+};
+
+export default function SpatialTooltipSubscriber(props: SpatialTooltipSubscriberProps) {
   const {
     parentUuid,
     width,
@@ -109,14 +177,17 @@ export default function SpatialTooltipSubscriber(props) {
   } = props;
 
   const sourceUuid = useComponentHover();
-  const viewInfo = useComponentViewInfo(parentUuid);
+  // The spatial view sets its view info in AbstractSpatialOrScatterplot.viewInfoDidUpdate.
+  const viewInfo = useComponentViewInfo(parentUuid) as ViewInfo | undefined;
 
   // Should hover position be used for tooltips?
   // If there are centroids for each observation, then we can use those
   // to position tooltips. However if there are not centroids,
   // the other option is to use the mouse location.
-  const useHoverInfoForTooltip = sourceUuid === parentUuid && hoverCoord;
-  const projectedHoverCoord = useHoverInfoForTooltip ? viewInfo?.project(hoverCoord) : null;
+  const useHoverInfoForTooltip = sourceUuid === parentUuid && !!hoverCoord;
+  const projectedHoverCoord = useHoverInfoForTooltip && hoverCoord
+    ? viewInfo?.project(hoverCoord)
+    : null;
 
   let yOffset = -30;
 
@@ -136,8 +207,8 @@ export default function SpatialTooltipSubscriber(props) {
             info={{
               'Pixel Value': JSON.stringify(pixelHighlight),
             }}
-            x={projectedHoverCoord?.[0]}
-            y={projectedHoverCoord?.[1] + (yOffset += 30)}
+            x={projectedHoverCoord[0]}
+            y={projectedHoverCoord[1] + (yOffset += 30)}
             featureType={featureType}
             featureLabelsMap={featureLabelsMap}
           />
@@ -150,15 +221,15 @@ export default function SpatialTooltipSubscriber(props) {
             obsSetSelection, tooltipObsSetsMode,
           } = segmentationChannelCoordination?.[0]
             ?.[layerScope]?.[channelScope] || {};
-          const obsSetsData = obsSegmentationsSetsData?.[layerScope]?.[channelScope];
-          const obsInfo = getObsInfo(
-            obsSetsData, obsType, obsHighlight, obsSetSelection, tooltipObsSetsMode,
-          );
           if (
             !obsHighlight
             || !spatialChannelVisible
             || (!tooltipsVisible && !tooltipCrosshairsVisible)
           ) return null;
+          const obsSetsData = obsSegmentationsSetsData?.[layerScope]?.[channelScope];
+          const obsInfo = getObsInfo(
+            obsSetsData, obsType, obsHighlight, obsSetSelection, tooltipObsSetsMode,
+          );
           const { obsIndex, obsLocations } = obsSegmentationsLocations
             ?.[layerScope]?.[channelScope] || {};
           const xy = getXY(

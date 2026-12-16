@@ -143,7 +143,7 @@ export const getMultiSelectionStats = async (
  * @param loader PixelSource
  * @returns matrix
  */
-export function getPhysicalSizeScalingMatrix(loader: RasterSource): Matrix4 {
+export function getPhysicalSizeScalingMatrix(loader: Pick<RasterSource, 'meta'>): Matrix4 {
   const { x, y, z } = loader?.meta?.physicalSizes ?? {};
   if (x?.size && y?.size && z?.size) {
     const min = Math.min(z.size, x.size, y.size);

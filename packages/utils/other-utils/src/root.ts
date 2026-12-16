@@ -15,7 +15,7 @@ export function commaNumber(n: number) {
  * @param {string} word A string to capitalize.
  * @returns {string} The word parameter with the first letter capitalized.
  */
-export function capitalize(word: string | null) {
+export function capitalize(word: string | null | undefined) {
   return word ? word.charAt(0).toUpperCase() + word.slice(1) : '';
 }
 
