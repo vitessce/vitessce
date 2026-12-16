@@ -1,13 +1,13 @@
 import React, { useState } from 'react';
-// TODO: no longer exported by vit-s package
-import { SCHEMA_HANDLERS, LATEST_VERSION } from '@vitessce/vit-s';
+import type { ChangeEvent } from 'react';
+import { VERSIONED_CONFIG_SCHEMAS } from '@vitessce/schemas';
 
-const viewConfigVersions = Object.keys(SCHEMA_HANDLERS);
-const defaultPrev = viewConfigVersions[viewConfigVersions.indexOf(LATEST_VERSION) - 1];
-const defaultNext = LATEST_VERSION;
+const viewConfigVersions = Object.keys(VERSIONED_CONFIG_SCHEMAS);
+const defaultPrev = viewConfigVersions[viewConfigVersions.length - 2];
+const defaultNext = viewConfigVersions[viewConfigVersions.length - 1];
 const defaultRef = 'main';
 
-function getCompareUrl(prevVersion, nextVersion) {
+function getCompareUrl(prevVersion: string, nextVersion: string) {
   return `https://observablehq.com/@keller-mark/vitessce-config-version-diff?ref=${defaultRef}&prev=${prevVersion}&next=${nextVersion}`;
 }
 
@@ -15,11 +15,11 @@ export default function DiffViewConfigSchema() {
   const [prev, setPrev] = useState(defaultPrev);
   const [next, setNext] = useState(defaultNext);
 
-  function handlePrevChange(event) {
+  function handlePrevChange(event: ChangeEvent<HTMLSelectElement>) {
     setPrev(event.target.value);
   }
 
-  function handleNextChange(event) {
+  function handleNextChange(event: ChangeEvent<HTMLSelectElement>) {
     setNext(event.target.value);
   }
 

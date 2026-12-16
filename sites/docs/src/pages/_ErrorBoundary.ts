@@ -1,19 +1,21 @@
 import React from 'react';
+import type { ReactNode } from 'react';
 
-export default class ErrorBoundary extends React.Component {
-  constructor(props) {
+type ErrorBoundaryProps = { children?: ReactNode };
+
+export default class ErrorBoundary
+  extends React.Component<ErrorBoundaryProps, { hasError: boolean }> {
+  constructor(props: ErrorBoundaryProps) {
     super(props);
     this.state = { hasError: false };
   }
 
-  // eslint-disable-next-line no-unused-vars
-  static getDerivedStateFromError(error) {
+  static getDerivedStateFromError() {
     // Update state so the next render will show the fallback UI.
     return { hasError: true };
   }
 
-  // eslint-disable-next-line no-unused-vars
-  componentDidCatch(error, errorInfo) {
+  componentDidCatch() {
     // eslint-disable-next-line no-console
     console.log('Error rendering demo markdown description.');
   }

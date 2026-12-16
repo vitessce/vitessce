@@ -1,5 +1,6 @@
 /* eslint-disable react/no-array-index-key */
 import React, { useMemo } from 'react';
+import type { ComponentType } from 'react';
 import clsx from 'clsx';
 import useDocusaurusContext from '@docusaurus/useDocusaurusContext';
 import useBaseUrl from '@docusaurus/useBaseUrl';
@@ -156,11 +157,15 @@ const FEATURED_COUNT = 6;
 /**
  * Shuffle an array by sorting with a random comparator (returns new array).
  */
-function shuffle(arr) {
+function shuffle<T>(arr: T[]) {
   return [...arr].sort(() => Math.random() - 0.5);
 }
 
-function FeatureCard({ icon: Icon, title, description }) {
+function FeatureCard({ icon: Icon, title, description }: {
+  icon: ComponentType<{ className?: string }>;
+  title: string;
+  description: string;
+}) {
   return (
     <div className={styles.featureCard}>
       <div className={styles.featureCardHeader}>
@@ -172,7 +177,14 @@ function FeatureCard({ icon: Icon, title, description }) {
   );
 }
 
-function PlatformCard({ filename, title, description, anchor, introUrl, isDarkTheme }) {
+function PlatformCard({ filename, title, description, anchor, introUrl, isDarkTheme }: {
+  filename: string;
+  title: string;
+  description: string;
+  anchor: string;
+  introUrl: string;
+  isDarkTheme: boolean;
+}) {
   const theme = isDarkTheme ? 'dark' : 'light';
   const imgSrc = useBaseUrl(`/img/screenshots/${theme}/${filename}`);
   return (
@@ -186,7 +198,12 @@ function PlatformCard({ filename, title, description, anchor, introUrl, isDarkTh
   );
 }
 
-function ExampleCard({ configKey, title, description, isDarkTheme }) {
+function ExampleCard({ configKey, title, description, isDarkTheme }: {
+  configKey: string;
+  title: string;
+  description: string;
+  isDarkTheme: boolean;
+}) {
   const theme = isDarkTheme ? 'dark' : 'light';
   const imgSrc = useBaseUrl(`/img/examples/${theme}/${configKey}.png`);
   const href = useBaseUrl(`/#?dataset=${configKey}`);
@@ -208,7 +225,7 @@ function ExampleCard({ configKey, title, description, isDarkTheme }) {
 }
 
 export default function Home() {
-  const { siteConfig = {} } = useDocusaurusContext();
+  const { siteConfig } = useDocusaurusContext();
   const { colorMode } = useColorMode();
   const isDarkTheme = (colorMode === 'dark');
   const theme = isDarkTheme ? 'dark' : 'light';
@@ -279,7 +296,13 @@ export default function Home() {
             </div>
             <div className={styles.examplesMosaic}>
               {featuredExamples.map(e => (
-                <ExampleCard key={e.key} configKey={e.key} {...e} isDarkTheme={isDarkTheme} />
+                <ExampleCard
+                  key={e.key}
+                  configKey={e.key}
+                  title={e.title}
+                  description={e.description}
+                  isDarkTheme={isDarkTheme}
+                />
               ))}
             </div>
           </div>
@@ -297,7 +320,15 @@ export default function Home() {
             </p>
             <div className={styles.platformsRow}>
               {platforms.map(p => (
-                <PlatformCard key={p.key} {...p} introUrl={introUrl} isDarkTheme={isDarkTheme} />
+                <PlatformCard
+                  key={p.key}
+                  filename={p.filename}
+                  title={p.title}
+                  description={p.description}
+                  anchor={p.anchor}
+                  introUrl={introUrl}
+                  isDarkTheme={isDarkTheme}
+                />
               ))}
             </div>
           </div>

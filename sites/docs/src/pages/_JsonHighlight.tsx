@@ -7,7 +7,7 @@ import { JSON_TRANSLATION_KEY } from './_editor-utils.js';
 
 import styles from './styles.module.css';
 
-export default function JsonHighlight(props) {
+export default function JsonHighlight(props: { json: unknown }) {
   const { json } = props;
   const { colorMode } = useColorMode();
   const isDarkTheme = (colorMode === 'dark');

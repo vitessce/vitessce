@@ -1,6 +1,6 @@
 import React from 'react';
 
-export function MultiModalIcon({ className }) {
+export function MultiModalIcon({ className }: { className?: string }) {
   return (
     <svg className={className} viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
       <circle cx="20" cy="20" r="12" stroke="currentColor" strokeWidth="2.5" opacity="0.6" />
@@ -10,7 +10,7 @@ export function MultiModalIcon({ className }) {
   );
 }
 
-export function SpatialIcon({ className }) {
+export function SpatialIcon({ className }: { className?: string }) {
   return (
     <svg className={className} viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
       <rect x="4" y="4" width="40" height="40" rx="4" stroke="currentColor" strokeWidth="2.5" opacity="0.4" />
@@ -29,7 +29,7 @@ export function SpatialIcon({ className }) {
   );
 }
 
-export function ThreeDIcon({ className }) {
+export function ThreeDIcon({ className }: { className?: string }) {
   return (
     <svg className={className} viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
       <path d="M24 4L42 14V34L24 44L6 34V14L24 4Z" stroke="currentColor" strokeWidth="2.5" strokeLinejoin="round" />
@@ -41,7 +41,7 @@ export function ThreeDIcon({ className }) {
   );
 }
 
-export function ServerlessIcon({ className }) {
+export function ServerlessIcon({ className }: { className?: string }) {
   return (
     <svg className={className} viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
       <path d="M12 32C7.58 32 4 28.42 4 24C4 20.28 6.52 17.16 10 16.26C10 16.18 10 16.08 10 16C10 11.58 13.58 8 18 8C21.2 8 23.98 9.94 25.26 12.72C26.12 12.26 27.1 12 28.14 12C31.92 12 34.98 15.06 34.98 18.84L34.98 19.02C38.96 19.42 42 22.78 42 26.86C42 31.22 38.42 34.74 34.06 34.74" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" />

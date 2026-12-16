@@ -1,5 +1,6 @@
 /* eslint-disable no-nested-ternary */
 import React, { useCallback, useState } from 'react';
+import type { ChangeEvent } from 'react';
 import useBaseUrl from '@docusaurus/useBaseUrl';
 import { useDropzone } from 'react-dropzone';
 import {
@@ -30,7 +31,7 @@ import styles from './styles.module.css';
 // the inner part of the createConfig() function,
 // because this code will wrap the user's code to
 // return a React component for react-live.
-function transformCode(code) {
+function transformCode(code: string) {
   return `function vitessceConfigEditor() {
     function createConfig() {
       ${code}
@@ -59,7 +60,19 @@ const scope = {
   Highlight: JsonHighlight,
 };
 
-export default function ViewConfigEditor(props) {
+/** Shown above the editor: an object from the page, or a validation message. */
+export type EditorError = { title: string; message: string } | string | null;
+
+export default function ViewConfigEditor(props: {
+  pendingJson: string;
+  setPendingJson: (json: string) => void;
+  pendingJs: string;
+  setPendingJs: (js: string) => void;
+  error: EditorError;
+  setError: (error: EditorError) => void;
+  loading: boolean;
+  setUrl: (url: string | undefined) => void;
+}) {
   const {
     pendingJson,
     setPendingJson,
@@ -78,55 +91,53 @@ export default function ViewConfigEditor(props) {
   const [pendingUrl, setPendingUrl] = useState('');
   const [datasetUrls, setDatasetUrls] = useState('');
   const [pendingFileContents, setPendingFileContents] = useState('');
-  const [generateConfigError, setGenerateConfigError] = useState(null);
+  const [generateConfigError, setGenerateConfigError] = useState<string | null>(null);
 
   const [syntaxType, setSyntaxType] = useState('JSON');
   const [loadFrom, setLoadFrom] = useState('editor');
 
   const exampleURL = 'https://assets.hubmapconsortium.org/a4be39d9c1606130450a011d2f1feeff/ometiff-pyramids/processedMicroscopy/VAN0012-RK-102-167-PAS_IMS_images/VAN0012-RK-102-167-PAS_IMS-registered.ome.tif';
 
-  const [hintOptions, setHintOptions] = useState([]);
+  const [hintOptions, setHintOptions] = useState<string[]>([]);
 
-  function sanitiseURLs(urls) {
+  function sanitiseURLs(urls: string) {
     return urls
       .split(/;/)
       .map(url => url.trim())
       .filter(url => url.match(/^http/g));
   }
 
-  const onDrop = useCallback((acceptedFiles) => {
+  const onDrop = useCallback((acceptedFiles: File[]) => {
     if (acceptedFiles.length === 1) {
       const reader = new FileReader();
       reader.addEventListener('load', () => {
         const { result } = reader;
-        setPendingFileContents(result);
-        setLoadFrom('file');
+        if (typeof result === 'string') {
+          setPendingFileContents(result);
+          setLoadFrom('file');
+        }
       });
       reader.readAsText(acceptedFiles[0]);
     }
   }, []);
   const { getRootProps, getInputProps, isDragActive } = useDropzone({ onDrop, maxFiles: 1 });
 
-  function validateConfig(nextConfig) {
-    let upgradeSuccess;
-    let failureReason;
+  function validateConfig(nextConfig: string): [boolean, string | null] {
     try {
-      failureReason = upgradeAndParse(JSON.parse(nextConfig));
-      upgradeSuccess = true;
+      upgradeAndParse(JSON.parse(nextConfig));
+      return [true, null];
     } catch (e) {
-      upgradeSuccess = false;
-      failureReason = e.message;
       console.error(e);
+      return [false, e instanceof Error ? e.message : String(e)];
     }
-    return [upgradeSuccess, failureReason];
   }
 
   function handleEditorGo() {
-    let nextUrl;
+    let nextUrl: string | undefined;
     if (loadFrom === 'editor') {
       let nextConfig = pendingJson;
       if (syntaxType === 'JS') {
-        nextConfig = window[JSON_TRANSLATION_KEY];
+        nextConfig = window[JSON_TRANSLATION_KEY] ?? '';
       }
       nextUrl = `data:,${encodeURIComponent(nextConfig)}`;
       const [valid, failureReason] = validateConfig(nextConfig);
@@ -142,7 +153,7 @@ export default function ViewConfigEditor(props) {
     setUrl(nextUrl);
   }
 
-  async function handleConfigGeneration(hintOption) {
+  async function handleConfigGeneration(hintOption: string) {
     setGenerateConfigError(null);
     const sanitisedUrls = sanitiseURLs(datasetUrls);
 
@@ -156,12 +167,12 @@ export default function ViewConfigEditor(props) {
       });
   }
 
-  function handleUrlChange(event) {
+  function handleUrlChange(event: ChangeEvent<HTMLInputElement>) {
     setPendingUrl(event.target.value);
     setLoadFrom('url');
   }
 
-  function handleDatasetUrlChange(newDatasetUrls) {
+  function handleDatasetUrlChange(newDatasetUrls: string) {
     setDatasetUrls(newDatasetUrls);
     const sanitisedUrls = sanitiseURLs(newDatasetUrls);
     if (sanitisedUrls.length === 0) return;
@@ -171,11 +182,11 @@ export default function ViewConfigEditor(props) {
       setPendingJson(baseJson);
       setHintOptions(newHintsOptions);
     } catch (e) {
-      setGenerateConfigError(e.message);
+      setGenerateConfigError(e instanceof Error ? e.message : String(e));
     }
   }
 
-  function handleSyntaxChange(event) {
+  function handleSyntaxChange(event: ChangeEvent<HTMLSelectElement>) {
     setSyntaxType(event.target.value);
   }
 
@@ -258,7 +269,6 @@ export default function ViewConfigEditor(props) {
                       </p>
                       <div className={styles.generateConfigInputUrl}>
                         <textarea
-                          type="text"
                           className={styles.viewConfigUrlTextarea}
                           placeholder="One or more file URLs (semicolon-separated)"
                           value={datasetUrls}

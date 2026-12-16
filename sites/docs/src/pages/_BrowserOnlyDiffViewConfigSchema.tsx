@@ -1,4 +1,4 @@
-/* eslint-disable global-require */
+/* eslint-disable global-require, @typescript-eslint/no-require-imports */
 import React from 'react';
 import BrowserOnly from '@docusaurus/BrowserOnly';
 
