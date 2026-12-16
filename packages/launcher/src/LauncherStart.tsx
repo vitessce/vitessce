@@ -17,7 +17,36 @@ import {
 import clsx from 'clsx';
 import { useStyles } from './launcher-styles.js';
 
-export function LauncherStart(props) {
+function errorMessage(err: unknown) {
+  return err instanceof Error ? err.message : String(err);
+}
+
+type DropSetters = Parameters<typeof createOnDrop>[0];
+
+type SpotlightCard = 'data-local' | 'data-remote' | 'config-local' | 'config-remote';
+
+// Non-standard attributes that let the file input select folders.
+// The React types do not include them.
+const directoryInputProps = {
+  directory: 'true',
+  webkitdirectory: 'true',
+  mozdirectory: 'true',
+};
+
+export type LauncherStartProps = {
+  setIsEditing: (isEditing: boolean) => void;
+  setIsUsingLocalFiles: (isUsingLocalFiles: boolean) => void;
+  configUrl: string | null | undefined;
+  setConfigUrl: (configUrl: string | undefined) => void;
+  sourceUrlArr: string[] | null | undefined;
+  setSourceUrlArr: (sourceUrls: string | undefined) => void;
+  setValidConfigFromDroppedData: DropSetters['setViewConfig'];
+  setStoresFromDroppedData: DropSetters['setStores'];
+  launcherError: string | null;
+  setLauncherError: (launcherError: string | null) => void;
+};
+
+export function LauncherStart(props: LauncherStartProps) {
   const {
     setIsEditing,
     setIsUsingLocalFiles,
@@ -31,13 +60,13 @@ export function LauncherStart(props) {
   } = props;
   const { classes } = useStyles();
 
-  const [spotlightCard, setSpotlightCard] = useState(null);
+  const [spotlightCard, setSpotlightCard] = useState<SpotlightCard | null>(null);
 
   // Single dropzone for both data files/folders and config files.
-  const dropzoneRef = useRef(null);
-  const localDataInputFoldersRef = useRef(null);
-  const localDataInputFilesRef = useRef(null);
-  const localConfigInputRef = useRef(null);
+  const dropzoneRef = useRef<HTMLDivElement>(null);
+  const localDataInputFoldersRef = useRef<HTMLInputElement>(null);
+  const localDataInputFilesRef = useRef<HTMLInputElement>(null);
+  const localConfigInputRef = useRef<HTMLInputElement>(null);
 
   // Handlers for drag-and-drop and file input changes.
   const onDropHandler = useMemo(() => createOnDrop(
@@ -60,18 +89,21 @@ export function LauncherStart(props) {
     const zoneDataInput1 = localDataInputFoldersRef.current;
     const zoneDataInput2 = localDataInputFilesRef.current;
     const zoneConfigInput = localConfigInputRef.current;
+    if (!zone || !zoneDataInput1 || !zoneDataInput2 || !zoneConfigInput) {
+      return undefined;
+    }
 
-    const onDragEnter = (e) => {
+    const onDragEnter = (e: DragEvent) => {
       e.preventDefault();
       setSpotlightCard('data-local');
     };
     const onDragLeave = () => {
       setSpotlightCard(null);
     };
-    const onDragOver = (e) => {
+    const onDragOver = (e: DragEvent) => {
       e.preventDefault();
     };
-    const onDrop = async (e) => {
+    const onDrop = async (e: DragEvent) => {
       e.preventDefault();
 
       setIsEditing(false);
@@ -84,13 +116,13 @@ export function LauncherStart(props) {
         await onDropHandler(e);
         setIsUsingLocalFiles(true);
       } catch (err) {
-        setLauncherError(`Error processing dropped files: ${err.message}`);
+        setLauncherError(`Error processing dropped files: ${errorMessage(err)}`);
         setIsEditing(true);
       }
       setSpotlightCard(null);
     };
 
-    const onDataInputChange = async (e) => {
+    const onDataInputChange = async (e: Event) => {
       // Reference: https://developer.mozilla.org/en-US/docs/Web/API/HTML_Drag_and_Drop_API/File_drag_and_drop
       e.preventDefault();
 
@@ -104,13 +136,13 @@ export function LauncherStart(props) {
         await onFileInputHandler(e);
         setIsUsingLocalFiles(true);
       } catch (err) {
-        setLauncherError(`Error processing selected files: ${err.message}`);
+        setLauncherError(`Error processing selected files: ${errorMessage(err)}`);
         setIsEditing(true);
       }
       setSpotlightCard(null);
     };
 
-    const onConfigInputChange = async (e) => {
+    const onConfigInputChange = async (e: Event) => {
       // Reference: https://developer.mozilla.org/en-US/docs/Web/API/HTML_Drag_and_Drop_API/File_drag_and_drop
       e.preventDefault();
 
@@ -124,7 +156,7 @@ export function LauncherStart(props) {
         await onFileInputHandler(e);
         setIsUsingLocalFiles(true);
       } catch (err) {
-        setLauncherError(`Error processing selected file: ${err.message}`);
+        setLauncherError(`Error processing selected file: ${errorMessage(err)}`);
         setIsEditing(true);
       }
       setSpotlightCard(null);
@@ -180,9 +212,7 @@ export function LauncherStart(props) {
                       ref={localDataInputFoldersRef}
                       className={classes.hiddenFileInput}
                       multiple
-                      directory="true"
-                      webkitdirectory="true"
-                      mozdirectory="true"
+                      {...directoryInputProps}
                     />
                   </Button>
                   &nbsp;

@@ -6,7 +6,20 @@ import { WindowHistoryAdapter } from 'use-query-params/adapters/window';
 import { useHashOrQueryParam } from './use-query-or-hash-param.js';
 import { ControlledLauncher } from './ControlledLauncher.js';
 
-function UncontrolledLauncherInner(props) {
+type UncontrolledLauncherInnerProps = {
+  marginTop?: number;
+  setIsFooterVisible?: ((isFooterVisible: boolean) => void) | null;
+  configUrlParamName?: string;
+  sourceUrlParamName?: string;
+  exampleIdParamName?: string;
+  isEditingParamName?: string;
+};
+
+export type UncontrolledLauncherProps = UncontrolledLauncherInnerProps & {
+  exampleConfigs?: Record<string, unknown> | null;
+};
+
+function UncontrolledLauncherInner(props: UncontrolledLauncherInnerProps) {
   const {
     marginTop = 0,
     setIsFooterVisible,
@@ -16,7 +29,7 @@ function UncontrolledLauncherInner(props) {
     isEditingParamName = 'edit',
   } = props;
 
-  const [launcherError, setLauncherError] = useState(null);
+  const [launcherError, setLauncherError] = useState<string | null>(null);
 
   // Logic for managing state and query/hash params.
   const [exampleId, setExampleId, exampleIdParamError] = useHashOrQueryParam(exampleIdParamName, undefined, 'string');
@@ -52,7 +65,6 @@ function UncontrolledLauncherInner(props) {
     <ControlledLauncher
       isEditing={isEditing}
       setIsEditing={setIsEditing}
-      isUsingLocalFiles={isUsingLocalFiles}
       setIsUsingLocalFiles={setIsUsingLocalFiles}
       configUrl={configUrl}
       setConfigUrl={setConfigUrl}
@@ -72,7 +84,7 @@ function UncontrolledLauncherInner(props) {
  * @param [props.setIsFooterVisible] Callback to set whether the footer is visible.
  * Used to hide the footer when Vitessce component is visible.
  */
-export function UncontrolledLauncher(props: Record<string, unknown>) {
+export function UncontrolledLauncher(props: UncontrolledLauncherProps) {
   const {
     marginTop = 0,
     setIsFooterVisible = null,

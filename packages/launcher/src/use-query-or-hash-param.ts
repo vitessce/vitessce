@@ -3,7 +3,12 @@ import {
   StringParam as StringQueryParam,
   ArrayParam as StringArrayQueryParam,
 } from 'use-query-params';
+import type { QueryParamConfig } from 'use-query-params';
 import { useHashParam } from './use-hash-param.js';
+import type { HashParamType, HashParamValue } from './use-hash-param.js';
+
+/** Sets the query or hash parameter. */
+type SetParam = (value: HashParamValue) => void;
 
 const DtypeToParamType = {
   string: StringQueryParam,
@@ -12,12 +17,18 @@ const DtypeToParamType = {
   boolean: StringQueryParam,
 };
 
-function isTruthyString(v) {
+function isTruthyString(v: unknown) {
   return ['1', 'true'].includes(String(v).toLowerCase());
 }
 
-function useHashOrQueryParamAux(paramName, defaultValue, dtype) {
-  const [valueQ, setValueQ] = useQueryParam(paramName, DtypeToParamType[dtype]);
+function useHashOrQueryParamAux(
+  paramName: string, defaultValue: HashParamValue, dtype: HashParamType,
+): [HashParamValue, SetParam] {
+  const [valueQ, setValueQ] = useQueryParam(
+    paramName,
+    // Each dtype has its own parameter type.
+    DtypeToParamType[dtype] as QueryParamConfig<HashParamValue>,
+  );
   const [valueH, setValueH] = useHashParam(paramName, undefined, dtype);
 
   if (dtype === 'boolean') {
@@ -52,11 +63,24 @@ function useHashOrQueryParamAux(paramName, defaultValue, dtype) {
   return valueQ ? [valueQ, setValueQ] : [valueH, setValueH];
 }
 
-export function useHashOrQueryParam(paramName, defaultValue, dtype) {
+type ParamResult<T> = [T, SetParam, string | false];
+
+export function useHashOrQueryParam(
+  paramName: string, defaultValue: undefined, dtype: 'string',
+): ParamResult<string | null | undefined>;
+export function useHashOrQueryParam(
+  paramName: string, defaultValue: undefined, dtype: 'string-array',
+): ParamResult<string[] | null | undefined>;
+export function useHashOrQueryParam(
+  paramName: string, defaultValue: undefined, dtype: 'boolean',
+): ParamResult<boolean | undefined>;
+export function useHashOrQueryParam(
+  paramName: string, defaultValue: HashParamValue, dtype: HashParamType,
+): ParamResult<HashParamValue> {
   const [value, setValue] = useHashOrQueryParamAux(paramName, defaultValue, dtype);
   try {
     return [value, setValue, false];
   } catch (error) {
-    return [value, setValue, error.message];
+    return [value, setValue, error instanceof Error ? error.message : String(error)];
   }
 }

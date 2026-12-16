@@ -4,6 +4,7 @@
 /* eslint-disable no-console */
 /* eslint-disable prefer-destructuring */
 import React, { useMemo, useState } from 'react';
+import type { ComponentType } from 'react';
 import { Vitessce } from '@vitessce/all';
 import { generateConfigAlt as generateConfig, parseUrls } from '@vitessce/config';
 import { Alert } from '@vitessce/styles';
@@ -11,8 +12,19 @@ import clsx from 'clsx';
 import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
 import { useStyles } from './launcher-styles.js';
 import { LauncherStart } from './LauncherStart.js';
+import type { LauncherStartProps } from './LauncherStart.js';
 
-function logConfigUpgrade(prevConfig, nextConfig) {
+type DroppedConfig = Parameters<LauncherStartProps['setValidConfigFromDroppedData']>[0];
+type DroppedStores = Parameters<LauncherStartProps['setStoresFromDroppedData']>[0];
+
+export type ControlledLauncherProps = Omit<
+  LauncherStartProps, 'setValidConfigFromDroppedData' | 'setStoresFromDroppedData'
+> & {
+  isEditing: boolean;
+  marginTop?: number;
+};
+
+function logConfigUpgrade(prevConfig: { version?: string }, nextConfig: { version?: string }) {
   // eslint-disable-next-line no-console
   console.log(`Upgrade view config schema from ${prevConfig.version} to ${nextConfig.version}`);
   // eslint-disable-next-line no-console
@@ -21,7 +33,7 @@ function logConfigUpgrade(prevConfig, nextConfig) {
   console.log(nextConfig);
 }
 
-function ControlledLauncherInner(props) {
+function ControlledLauncherInner(props: ControlledLauncherProps) {
   const {
     isEditing,
     setIsEditing,
@@ -37,15 +49,17 @@ function ControlledLauncherInner(props) {
 
   const { classes } = useStyles();
 
-  const [validConfigFromDroppedData, setValidConfigFromDroppedData] = useState(null);
-  const [storesFromDroppedData, setStoresFromDroppedData] = useState(null);
+  const [
+    validConfigFromDroppedData, setValidConfigFromDroppedData,
+  ] = useState<DroppedConfig>(null);
+  const [storesFromDroppedData, setStoresFromDroppedData] = useState<DroppedStores | null>(null);
 
   const configUrlQueryEnabled = !isEditing && !!configUrl;
   const configUrlResult = useQuery({
     enabled: configUrlQueryEnabled,
     queryKey: ['config-from-url', configUrl],
     queryFn: async () => {
-      const resp = await fetch(configUrl);
+      const resp = await fetch(configUrl ?? '');
       if (!resp.ok) {
         throw new Error(`Failed to fetch config from URL: ${resp.status} ${resp.statusText}`);
       }
@@ -59,7 +73,7 @@ function ControlledLauncherInner(props) {
     enabled: sourceUrlQueryEnabled,
     queryKey: ['data-metadata-from-urls', sourceUrlArr],
     queryFn: async () => {
-      const { config, stores } = await generateConfig(parseUrls(sourceUrlArr));
+      const { config, stores } = await generateConfig(parseUrls(sourceUrlArr ?? []));
       return { config, stores };
     },
   });
@@ -107,7 +121,7 @@ function ControlledLauncherInner(props) {
   // - Error if BOTH hash and query parameters are provided.
 
   const pageMode = false; // TODO
-  const PageComponent = null; // TODO
+  const PageComponent = null as ComponentType | null; // TODO
   const isExpanded = true; // TODO
 
   const onDropHandler = null; // TODO
@@ -187,7 +201,7 @@ function ControlledLauncherInner(props) {
   )));
 }
 
-export function ControlledLauncher(props) {
+export function ControlledLauncher(props: ControlledLauncherProps) {
   const queryClient = useMemo(() => new QueryClient({
     // Reference: https://tanstack.com/query/latest/docs/react/guides/window-focus-refetching
     defaultOptions: {
