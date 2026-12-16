@@ -4,7 +4,10 @@ import ErrorBoundary from './_ErrorBoundary.js';
 
 import styles from './styles.module.css';
 
-function DemoHeader(props) {
+function DemoHeader(props: {
+  demo: string;
+  config: { name?: string; description?: string };
+}) {
   const {
     demo,
     config,

@@ -1,6 +1,7 @@
 /* eslint-disable no-nested-ternary */
 /* eslint-disable no-console */
 import React, { useState, useEffect, useRef, useCallback } from 'react';
+import type { ComponentType } from 'react';
 import clsx from 'clsx';
 import useBaseUrl from '@docusaurus/useBaseUrl';
 import { configs, configPages } from '@vitessce/example-configs';
@@ -10,7 +11,13 @@ import Home from './_Home.js';
 import DemoHeader from './_DemoHeader.js';
 import ThemedVitessce from './_ThemedVitessce.js';
 import ViewConfigEditor from './_ViewConfigEditor.js';
+import type { EditorError } from './_ViewConfigEditor.js';
 import { baseJs, baseJson } from './_live-editor-examples.js';
+
+type DemoConfig = Record<string, unknown> & { name?: string; description?: string };
+
+const configsById: Record<string, DemoConfig> = configs;
+const pagesById: Record<string, ComponentType> = configPages;
 
 // TODO: remove this when ThreeJS-based XR spatial view is on main branch.
 const betaXrKeys = [
@@ -28,7 +35,7 @@ const betaMrKeys = [
 ];
 // End TODO
 
-function logConfigUpgrade(prevConfig, nextConfig) {
+function logConfigUpgrade(prevConfig: { version?: string }, nextConfig: { version?: string }) {
   // eslint-disable-next-line no-console
   console.log(`Upgrade view config schema from ${prevConfig.version} to ${nextConfig.version}`);
   // eslint-disable-next-line no-console
@@ -37,7 +44,7 @@ function logConfigUpgrade(prevConfig, nextConfig) {
   console.log(nextConfig);
 }
 
-function AppStyles(props) {
+function AppStyles(props: { dimNavbar?: boolean }) {
   const {
     dimNavbar = false,
   } = props;
@@ -87,18 +94,18 @@ function IndexWithHashParams() {
   const [isExpandedFromUrl] = useHashParam('expand', false, 'boolean');
   const [pageMode] = useHashParam('pageMode', false, 'boolean');
 
-  const [error, setError] = useState(null);
+  const [error, setError] = useState<EditorError>(null);
   const [loading, setLoading] = useState(true);
-  const [validConfig, setValidConfig] = useState(null);
+  const [validConfig, setValidConfig] = useState<Record<string, unknown> | null>(null);
 
   const [pendingJson, setPendingJson] = useState(baseJson);
   const [pendingJs, setPendingJs] = useState(baseJs);
 
   // Holds the most recent view config emitted by Vitessce's onConfigChange,
-  const liveConfigRef = useRef(null);
+  const liveConfigRef = useRef<unknown>(null);
 
   // Capture every live view config update without causing a re-render.
-  const handleConfigChange = useCallback((nextConfig) => {
+  const handleConfigChange = useCallback((nextConfig: unknown) => {
     liveConfigRef.current = nextConfig;
     if (debug) {
       // eslint-disable-next-line no-console
@@ -207,7 +214,7 @@ function IndexWithHashParams() {
         } catch (e) {
           setError({
             title: 'Fetch error',
-            message: e.message,
+            message: e instanceof Error ? e.message : String(e),
           });
           setLoading(false);
           clearConfigs();
@@ -219,7 +226,7 @@ function IndexWithHashParams() {
           if (unmounted) {
             return;
           }
-          const { configContents: responseText } = gistResult;
+          const responseText = gistResult.configContents ?? '';
           if (edit) {
             // User wants to edit the URL-based config.
             try {
@@ -247,14 +254,14 @@ function IndexWithHashParams() {
           console.log(e);
           setError({
             title: 'Fetch error',
-            message: e.message,
+            message: e instanceof Error ? e.message : String(e),
           });
           setLoading(false);
           clearConfigs();
         }
-      } else if (demo && configs[demo]) {
-        setValidConfig(configs[demo]);
-        setPendingJson(JSON.stringify(configs[demo], null, 2));
+      } else if (demo && configsById[demo]) {
+        setValidConfig(configsById[demo]);
+        setPendingJson(JSON.stringify(configsById[demo], null, 2));
         setError(null);
         setLoading(false);
       } else {
@@ -282,7 +289,7 @@ function IndexWithHashParams() {
     });
   }
 
-  function setUrlFromEditor(nextUrl) {
+  function setUrlFromEditor(nextUrl: string | undefined) {
     setHashParams({
       dataset: undefined,
       url: nextUrl,
@@ -291,7 +298,7 @@ function IndexWithHashParams() {
   }
 
   // PageMode
-  const PageComponent = isDemo ? configPages?.[demo] : null;
+  const PageComponent = isDemo ? pagesById[demo] : null;
 
   return (edit ? (
     <>
@@ -304,7 +311,6 @@ function IndexWithHashParams() {
         error={error}
         setError={setError}
         loading={loading}
-        setLoading={setLoading}
         setUrl={setUrlFromEditor}
       />
     </>
@@ -315,7 +321,7 @@ function IndexWithHashParams() {
           <DemoStyles />
           <DemoHeader
             demo={demo}
-            config={configs[demo]}
+            config={configsById[demo]}
           />
         </div>
       ) : (

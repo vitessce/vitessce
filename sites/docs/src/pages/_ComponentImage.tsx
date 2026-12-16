@@ -2,7 +2,7 @@ import React from 'react';
 import useBaseUrl from '@docusaurus/useBaseUrl';
 import { useColorMode } from '@docusaurus/theme-common';
 
-export default function ComponentImage(props) {
+export default function ComponentImage(props: { alt?: string; filename: string }) {
   const {
     alt = '',
     filename,

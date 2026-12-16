@@ -5,7 +5,9 @@ import { useColorMode } from '@docusaurus/theme-common';
 
 import styles from './styles.module.css';
 
-const configAttrs = {
+type DemoConfig = { name?: string; description?: string };
+
+const configAttrs: Record<string, string[]> = {
   'codeluppi-2018': ['imaging', 'CSV'],
   'codeluppi-2018-via-zarr': ['imaging', 'Zarr', 'AnnData'],
   'eng-2019': ['spatial', 'CSV'],
@@ -31,7 +33,7 @@ const configAttrs = {
   'sorger-2024-4': ['imaging', 'spatial', 'ome-tiff', '3D', 'meshes', 'XR'],
 };
 
-function cleanAttr(attrVal) {
+function cleanAttr(attrVal: string) {
   let val = attrVal;
   if (val.match(/^\d/)) {
     val = `_${val}`;
@@ -39,7 +41,12 @@ function cleanAttr(attrVal) {
   return val.toLowerCase().replace('-', '');
 }
 
-function ExampleCard({ configKey, config, baseUrl, theme }) {
+function ExampleCard({ configKey, config, baseUrl, theme }: {
+  configKey: string;
+  config: DemoConfig;
+  baseUrl: string;
+  theme: string;
+}) {
   const imgSrc = useBaseUrl(`/img/examples/${theme}/${configKey}.png`);
   const attrs = configAttrs[configKey] || [];
 
@@ -69,7 +76,11 @@ function ExampleCard({ configKey, config, baseUrl, theme }) {
   );
 }
 
-function DemoList(props) {
+function DemoList(props: {
+  configs: Record<string, DemoConfig>;
+  small?: boolean;
+  subset?: string[];
+}) {
   const { colorMode } = useColorMode();
   const theme = colorMode === 'dark' ? 'dark' : 'light';
   const {
@@ -105,16 +116,16 @@ function DemoList(props) {
 
   // Collect all unique tags from the subset.
   const allTags = useMemo(() => {
-    const tagSet = new Set();
+    const tagSet = new Set<string>();
     subset.forEach((key) => {
       (configAttrs[key] || []).forEach(t => tagSet.add(t));
     });
     return Array.from(tagSet).sort();
   }, [subset]);
 
-  const [activeTags, setActiveTags] = useState([]);
+  const [activeTags, setActiveTags] = useState<string[]>([]);
 
-  const toggleTag = (tag) => {
+  const toggleTag = (tag: string | null) => {
     if (tag === null) {
       setActiveTags([]);
       return;

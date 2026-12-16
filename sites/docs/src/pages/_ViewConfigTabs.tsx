@@ -11,7 +11,12 @@ const jsonSuffix = ',\n  ...';
 
 const jsPrefix = 'const vc = new VitessceConfig({ schemaVersion: "1.0.9", name: "My config" });\n';
 
-export default function ViewConfigTabs(props) {
+export default function ViewConfigTabs(props: {
+  json: string;
+  js: string;
+  forData?: boolean;
+  withJsonLink?: boolean;
+}) {
   const {
     json,
     js,

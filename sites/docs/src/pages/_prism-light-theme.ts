@@ -1,8 +1,10 @@
 /* eslint-disable */
 
 // Reference: require('prism-react-renderer/themes/github')
-// Imported by Node using require() in docusaurus.config.js
-// and also used by src/pages/_highlight-theme.js.
+// Imported by docusaurus.config.ts
+// and also used by src/pages/_highlight-theme.ts.
+
+import type { PrismTheme } from 'prism-react-renderer';
 
 export default {
   plain: {
@@ -56,4 +58,4 @@ export default {
       color: "#00009f"
     }
   }]
-};
+} satisfies PrismTheme;

@@ -2,7 +2,8 @@
 /* eslint-disable react/no-array-index-key */
 import React from 'react';
 import Link from '@docusaurus/Link';
-import { useThemeConfig } from '@docusaurus/theme-common';
+import { useThemeConfig, isMultiColumnFooterLinks } from '@docusaurus/theme-common';
+import type { FooterLinkItem } from '@docusaurus/theme-common';
 import useBaseUrl from '@docusaurus/useBaseUrl';
 import isInternalUrl from '@docusaurus/isInternalUrl';
 import IconExternalLink from '@theme/Icon/ExternalLink';
@@ -17,7 +18,7 @@ const PAPER_DOI_URL = 'https://doi.org/10.1038/s41592-024-02436-x';
 
 function FooterLink({
   to, href, label, prependBaseUrlToHref, ...props
-}) {
+}: FooterLinkItem) {
   const toUrl = useBaseUrl(to);
   const normalizedHref = useBaseUrl(href, {
     forcePrependBaseUrl: true,
@@ -55,8 +56,9 @@ function Footer() {
   }
 
   // Extract Ecosystem and Built with sections from config
-  const ecosystemLinks = links.find(l => l.title === 'Ecosystem');
-  const builtWithLinks = links.find(l => l.title === 'Built with');
+  const columns = isMultiColumnFooterLinks(links) ? links : [];
+  const ecosystemLinks = columns.find(l => l.title === 'Ecosystem');
+  const builtWithLinks = columns.find(l => l.title === 'Built with');
 
   return (
     <footer className={styles.footer}>

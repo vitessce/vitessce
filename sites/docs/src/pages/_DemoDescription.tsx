@@ -1,7 +1,7 @@
 import React, { Suspense, lazy, useMemo } from 'react';
 import registry from '@generated/registry';
 
-function DemoDescription(props) {
+function DemoDescription(props: { demo: string }) {
   const { demo } = props;
 
   // Try to get the Description component from the markdown file in

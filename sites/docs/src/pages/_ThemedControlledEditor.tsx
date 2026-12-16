@@ -2,9 +2,10 @@ import React from 'react';
 // Loads Monaco from a CDN (jsDelivr) on first use, so it needs no bundler configuration.
 // Reference: https://github.com/suren-atoyan/monaco-react#loader-config
 import Editor from '@monaco-editor/react';
+import type { BeforeMount, OnMount } from '@monaco-editor/react';
 import { useColorMode } from '@docusaurus/theme-common';
 
-function beforeMount(monaco) {
+const beforeMount: BeforeMount = (monaco) => {
   // We want to use custom syntax highlighting themes
   // which match closest to our custom Prism highlighting theme,
   // but the built-in JS tokenizer for Monaco is very coarse.
@@ -41,13 +42,17 @@ function beforeMount(monaco) {
       { token: 'number', foreground: '36acaa' },
     ],
   });
-}
+};
 
-function onMount(editor) {
+const onMount: OnMount = (editor) => {
   editor.focus();
-}
+};
 
-function ThemedControlledEditor(props) {
+function ThemedControlledEditor(props: {
+  value: string;
+  onChange: (value: string) => void;
+  language: string;
+}) {
   const { value, onChange, language } = props;
   const { colorMode } = useColorMode();
   const isDarkTheme = (colorMode === 'dark');
@@ -55,7 +60,7 @@ function ThemedControlledEditor(props) {
     <Editor
       value={value}
       // Called with (value, event); pass only the value.
-      onChange={newValue => onChange(newValue)}
+      onChange={newValue => onChange(newValue ?? '')}
       language={language}
       beforeMount={beforeMount}
       onMount={onMount}

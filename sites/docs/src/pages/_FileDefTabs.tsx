@@ -5,7 +5,7 @@ import CodeBlock from '@theme/CodeBlock';
 
 import styles from './styles.module.css';
 
-function getJsonPrefix(fileType, fileName) {
+function getJsonPrefix(fileType: string, fileName?: string) {
   const urlPart = fileName ? `,
   "url": "https://example.com/${fileName}"` : '';
   return `...,
@@ -18,7 +18,9 @@ const jsonSuffix = `
 
 const jsPrefix = 'const vc = new VitessceConfig({ schemaVersion: "1.0.15", name: "My config" });';
 
-function getJsSuffix(options, cv, fileConst, fileName) {
+function getJsSuffix(
+  options: string | undefined, cv: string | undefined, fileConst: string, fileName?: string,
+) {
   const cvPart = cv ? `,
     coordinationValues` : '';
   const optionsPart = options ? `,
@@ -33,34 +35,33 @@ const dataset = vc
   });`;
 }
 
-function indentObject(obj) {
+function indentObject(obj: string) {
   return obj.split('\n').map((l, i) => (i > 0 ? `  ${l}` : l)).join('\n');
 }
 
-function jsonToJs(obj) {
-  // eslint-disable-next-line no-unused-vars
-  function replacer(match, p1, offset, string) {
+function jsonToJs(obj: string) {
+  function replacer(_match: string, p1: string) {
     // p1 is non-digits
     return `${p1.substring(1, p1.length - 3)}: `;
   }
   return obj.split('\n').map(l => l.replace(/("[^\d]*": )/, replacer)).join('\n');
 }
 
-function formatJsonCv(obj) {
+function formatJsonCv(obj?: string) {
   if (!obj) {
     return '';
   }
   return `,\n  "coordinationValues": ${indentObject(obj)}`;
 }
 
-function formatJsonOptions(obj) {
+function formatJsonOptions(obj?: string) {
   if (!obj) {
     return '';
   }
   return `,\n  "options": ${indentObject(obj.trim())}`;
 }
 
-function formatJsCv(obj) {
+function formatJsCv(obj?: string) {
   if (!obj) {
     return '';
   }
@@ -68,7 +69,7 @@ function formatJsCv(obj) {
 const coordinationValues = ${jsonToJs(obj)};`;
 }
 
-function formatJsOptions(obj) {
+function formatJsOptions(obj?: string) {
   if (!obj) {
     return '';
   }
@@ -76,7 +77,15 @@ function formatJsOptions(obj) {
 const options = ${jsonToJs(obj)};`;
 }
 
-export default function FileDefTabs(props) {
+export default function FileDefTabs(props: {
+  fileName?: string;
+  fileType: string;
+  fileConst: string;
+  /** JSON text. */
+  options?: string;
+  /** JSON text. */
+  coordinationValues?: string;
+}) {
   const {
     fileName,
     fileType,

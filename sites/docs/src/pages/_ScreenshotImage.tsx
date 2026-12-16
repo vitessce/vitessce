@@ -2,7 +2,11 @@ import React from 'react';
 import useBaseUrl from '@docusaurus/useBaseUrl';
 import { useColorMode } from '@docusaurus/theme-common';
 
-export default function ScreenshotImage(props) {
+export default function ScreenshotImage(props: {
+  alt?: string;
+  filename: string;
+  noTitle?: boolean;
+}) {
   const {
     alt = '',
     filename,

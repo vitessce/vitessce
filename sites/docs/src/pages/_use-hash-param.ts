@@ -2,39 +2,40 @@
 // Adapted from https://github.com/hejmsdz/use-hash-param/blob/3fd6818/src/index.js
 import { useState, useEffect, useCallback } from 'react';
 
-const getHashSearchParams = (location) => {
+type HashParamType = 'string' | 'boolean';
+type SetHashParam = (value: unknown) => void;
+
+const getHashSearchParams = (location: Location): [string, URLSearchParams] => {
   const hash = location.hash.slice(1);
   const [prefix, query] = hash.split('?');
 
   return [prefix, new URLSearchParams(query)];
 };
 
-const getHashParam = (key, location = window.location) => {
-  // eslint-disable-next-line no-unused-vars
-  const [_, searchParams] = getHashSearchParams(location);
+const getHashParam = (key: string, location = window.location) => {
+  const [, searchParams] = getHashSearchParams(location);
   return searchParams.get(key);
 };
 
-const getTypedHashParam = (key, varType) => {
+const getTypedHashParam = (key: string, varType: HashParamType) => {
   const val = getHashParam(key);
-  let typedVal = val;
   if (varType === 'boolean') {
     try {
-      typedVal = JSON.parse(val);
+      return Boolean(JSON.parse(String(val)));
     } catch (e) {
-      typedVal = false;
+      return false;
     }
   }
-  return typedVal;
+  return val;
 };
 
-const setHashParam = (key, value, location = window.location) => {
+const setHashParam = (key: string, value: unknown, location = window.location) => {
   const [prefix, searchParams] = getHashSearchParams(location);
 
   if (typeof value === 'undefined' || value === '') {
     searchParams.delete(key);
   } else {
-    searchParams.set(key, value);
+    searchParams.set(key, String(value));
   }
 
   const search = searchParams.toString();
@@ -47,28 +48,33 @@ const setHashParam = (key, value, location = window.location) => {
 // methods of the window.history object and dispatching
 // as custom events.
 // Reference: https://stackoverflow.com/a/25673911
-const wrapHistoryMethod = (methodName) => {
+const wrapHistoryMethod = (methodName: 'pushState' | 'replaceState') => {
   const orig = window.history[methodName];
-  window.history.wrapped = true;
-  // eslint-disable-next-line func-names
-  return function () {
-    // eslint-disable-next-line prefer-rest-params
-    const rv = orig.apply(this, arguments);
-    const e = new Event(methodName);
-    // eslint-disable-next-line prefer-rest-params
-    e.arguments = arguments;
-    window.dispatchEvent(e);
+  (window.history as WrappedHistory).wrapped = true;
+  return function wrapped(this: History, ...args: Parameters<History['pushState']>) {
+    const rv = orig.apply(this, args);
+    window.dispatchEvent(new Event(methodName));
     return rv;
   };
 };
 
-export const useHashParam = (key, defaultValue, varType) => {
+type WrappedHistory = History & { wrapped?: boolean };
+
+export function useHashParam(
+  key: string, defaultValue: string | undefined, varType: 'string',
+): [string | undefined, SetHashParam];
+export function useHashParam(
+  key: string, defaultValue: boolean, varType: 'boolean',
+): [boolean, SetHashParam];
+export function useHashParam(
+  key: string, defaultValue: string | boolean | undefined, varType: HashParamType,
+): [string | boolean | undefined, SetHashParam] {
   const [innerValue, setInnerValue] = useState(getTypedHashParam(key, varType));
 
   useEffect(() => {
     let unmounted = false;
 
-    if (window.history && !window.history.wrapped) {
+    if (window.history && !(window.history as WrappedHistory).wrapped) {
       window.history.pushState = wrapHistoryMethod('pushState');
     }
 
@@ -88,7 +94,7 @@ export const useHashParam = (key, defaultValue, varType) => {
     };
   }, [key, varType]);
 
-  const setValue = useCallback((value) => {
+  const setValue = useCallback((value: unknown) => {
     if (typeof value === 'function') {
       setHashParam(key, value(getHashParam(key)));
     } else {
@@ -96,17 +102,19 @@ export const useHashParam = (key, defaultValue, varType) => {
     }
   }, [key]);
 
-  return [innerValue === undefined ? defaultValue : innerValue, setValue];
-};
+  return [innerValue ?? defaultValue, setValue];
+}
 
-export const useSetHashParams = () => (values, location = window.location) => {
+export const useSetHashParams = () => (
+  values: Record<string, unknown>, location = window.location,
+) => {
   const [prefix, searchParams] = getHashSearchParams(location);
 
   Object.entries(values).forEach(([key, value]) => {
     if (typeof value === 'undefined' || value === '') {
       searchParams.delete(key);
     } else {
-      searchParams.set(key, value);
+      searchParams.set(key, String(value));
     }
   });
 
