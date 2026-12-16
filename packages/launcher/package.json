@@ -45,6 +45,7 @@
   "devDependencies": {
     "react": "catalog:",
     "vite": "catalog:",
+    "@testing-library/react": "catalog:",
     "vitest": "catalog:",
     "@types/react": "catalog:"
   },

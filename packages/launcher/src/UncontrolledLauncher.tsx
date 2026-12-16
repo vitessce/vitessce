@@ -45,15 +45,26 @@ function UncontrolledLauncherInner(props: UncontrolledLauncherInnerProps) {
   const [isUsingLocalFiles, setIsUsingLocalFiles] = useState(false);
 
   // Check for parameter errors (e.g., both hash+query for same value) and conflicting parameters.
-  const hasNoParamError = !exampleIdParamError && !configUrlParamError && !sourceUrlArrParamError && !isEditingParamError;
   const hasNoConflictingParams = (
     (exampleId ? 1 : 0)
     + (configUrl ? 1 : 0)
     + (sourceUrlArr && sourceUrlArr.length > 0 ? 1 : 0)
   ) <= 1;
+  const paramError = exampleIdParamError || configUrlParamError || sourceUrlArrParamError || isEditingParamError || (
+    hasNoConflictingParams
+      ? null
+      : `Provide only one of the "${exampleIdParamName}", "${configUrlParamName}" and "${sourceUrlParamName}" parameters.`
+  );
   const needsStart = !exampleId && !configUrl && (!sourceUrlArr || (Array.isArray(sourceUrlArr) && sourceUrlArr.length === 0));
 
-  const isEditing = !isUsingLocalFiles && (isEditingParam === true || needsStart);
+  const isEditing = !isUsingLocalFiles && (isEditingParam === true || needsStart || !!paramError);
+
+  // Show parameter errors in the launcher, where they can be dismissed.
+  useEffect(() => {
+    if (paramError) {
+      setLauncherError(paramError);
+    }
+  }, [paramError]);
 
   useEffect(() => {
     if (typeof setIsFooterVisible === 'function') {
