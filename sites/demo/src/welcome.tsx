@@ -1,7 +1,13 @@
 import React from 'react';
 import { META_VERSION } from '@vitessce/constants-internal';
+import type { DemoConfigListItem } from './api.js';
 
-function DatasetList(props) {
+type WelcomeProps = {
+  configs: DemoConfigListItem[];
+  theme: string;
+};
+
+function DatasetList(props: WelcomeProps) {
   const { configs, theme } = props;
   const aClassName = 'list-group-item list-group-item-action flex-column align-items-start bg-secondary';
   const links = configs.map(
@@ -30,7 +36,7 @@ function DatasetList(props) {
   );
 }
 
-function Form(props) {
+function Form(props: WelcomeProps) {
   const { configs, theme } = props;
   return (
     <form method="GET">
@@ -104,7 +110,7 @@ function Info() {
   );
 }
 
-export function Welcome(props) {
+export function Welcome(props: WelcomeProps) {
   const { configs, theme } = props;
   return (
     <div className={`welcome-theme-${theme} welcome-container`}>

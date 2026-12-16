@@ -3,6 +3,7 @@ import React, {
   useEffect, useRef, useState, useMemo,
   useCallback,
 } from 'react';
+import type { ComponentProps, ComponentType } from 'react';
 import {
   Vitessce,
   hasAnnotationControllerView,
@@ -21,23 +22,25 @@ import { Warning } from './warning.js';
 
 import './index.scss';
 
-function AwaitResponse(props) {
+type VitessceProps = ComponentProps<typeof Vitessce>;
+
+function AwaitResponse(props: { response: Promise<ComponentType>; theme: string }) {
   const {
     response,
     theme,
   } = props;
   const [isLoading, setIsLoading] = useState(true);
-  const responseRef = useRef();
+  const responseRef = useRef<ComponentType | null>(null);
   useEffect(() => {
     response.then((c) => {
       responseRef.current = c;
       setIsLoading(false);
     });
   }, [response]);
-  return (!isLoading ? React.createElement(responseRef.current) : <Warning title="Loading..." theme={theme} />);
+  return (!isLoading && responseRef.current ? React.createElement(responseRef.current) : <Warning title="Loading..." theme={theme} />);
 }
 
-function preformattedDetails(response) {
+function preformattedDetails(response: Response) {
   return `
     ok: ${response.ok}
     status: ${response.status}
@@ -47,7 +50,7 @@ function preformattedDetails(response) {
     url: ${response.url}`; // TODO: headers
 }
 
-function logConfigUpgrade(prevConfig, nextConfig) {
+function logConfigUpgrade(prevConfig: { version?: string }, nextConfig: { version?: string }) {
   // eslint-disable-next-line no-console
   console.log(`Upgrade view config schema from ${prevConfig.version} to ${nextConfig.version}`);
   // eslint-disable-next-line no-console
@@ -56,7 +59,7 @@ function logConfigUpgrade(prevConfig, nextConfig) {
   console.log(nextConfig);
 }
 
-function tryConfigText(configText, theme, debug) {
+function tryConfigText(configText: string, theme: string, debug: boolean) {
   try {
     const config = JSON.parse(configText);
     return Promise.resolve(() => (
@@ -73,14 +76,14 @@ function tryConfigText(configText, theme, debug) {
       <Warning
         title="Error parsing JSON"
         preformatted="Error parsing config JSON."
-        unformatted={`${e.message}: ${configText}`}
+        unformatted={`${e instanceof Error ? e.message : String(e)}: ${configText}`}
         theme={theme}
       />
     ));
   }
 }
 
-function checkResponse(response, theme, debug) {
+function checkResponse(response: Response, theme: string, debug: boolean) {
   if (!response.ok) {
     return Promise.resolve(
       () => (
@@ -100,8 +103,8 @@ function checkResponse(response, theme, debug) {
  * @param theme A potentially invalid theme name.
  * @returns A valid theme name.
  */
-function validateTheme(theme: string): string {
-  return (['light', 'dark', 'light2'].includes(theme) ? theme : 'dark');
+function validateTheme(theme: string | null): string {
+  return (theme && ['light', 'dark', 'light2'].includes(theme) ? theme : 'dark');
 }
 
 /**
@@ -109,17 +112,13 @@ function validateTheme(theme: string): string {
  * @param logLevel A potentially invalid value.
  * @returns .
  */
-function validateLogLevel(logLevel: string): string {
-  if (logLevel && typeof logLevel === 'string') {
-    const upperLogLevel = logLevel.toUpperCase();
-    if (Object.keys(LogLevel).includes(upperLogLevel)) {
-      return LogLevel[upperLogLevel];
-    }
-  }
-  return DEFAULT_LOG_LEVEL;
+function validateLogLevel(logLevel: string | null): string {
+  const upperLogLevel = logLevel?.toUpperCase();
+  const match = Object.entries(LogLevel).find(([key]) => key === upperLogLevel);
+  return match ? match[1] : DEFAULT_LOG_LEVEL;
 }
 
-function AnnotatableVitessce(props) {
+function AnnotatableVitessce(props: VitessceProps) {
   const {
     config: initialConfig,
   } = props;
@@ -275,7 +274,7 @@ export function VitessceDemo() {
               debugMode={debugMode}
               logLevel={logLevel}
             >
-              {pageMode ? <PageComponent /> : null}
+              {pageMode && PageComponent ? <PageComponent /> : null}
             </Vitessce>
           )}
         </ContainerComponent>
@@ -286,8 +285,8 @@ export function VitessceDemo() {
         datasetUrl
           ? fetch(datasetUrl)
             .then(response => checkResponse(response, theme, debug))
-          : fetchConfigFromGist(datasetGist)
-            .then(gistResult => tryConfigText(gistResult.configContents, theme, debug))
+          : fetchConfigFromGist(datasetGist ?? '')
+            .then(gistResult => tryConfigText(gistResult.configContents ?? '', theme, debug))
       ).catch(error => Promise.resolve(() => (
         <Warning
           title="Error fetching"

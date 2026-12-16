@@ -1,6 +1,12 @@
 import React from 'react';
+import type { ReactNode } from 'react';
 
-export function Warning(props) {
+export function Warning(props: {
+  title: string;
+  preformatted?: string | null;
+  unformatted?: ReactNode;
+  theme: string;
+}) {
   const {
     title,
     preformatted,
