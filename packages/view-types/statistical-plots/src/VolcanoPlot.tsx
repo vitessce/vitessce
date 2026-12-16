@@ -6,18 +6,44 @@ import { axisBottom, axisLeft } from 'd3-axis';
 import { extent as d3_extent } from 'd3-array';
 import { select } from 'd3-selection';
 import { capitalize, getDefaultForegroundColor } from '@vitessce/utils';
+import type { Theme } from '@vitessce/utils';
 import { colorArrayToString } from '@vitessce/sets-utils';
+import type { FeatureStatsData, SetColor } from '@vitessce/types';
 import { getColorScale, useFilteredVolcanoData } from './utils.js';
+
+type VolcanoPlotProps = {
+  theme: Theme;
+  width: number | undefined;
+  height: number | undefined;
+  obsType: string;
+  featureType: string;
+  obsSetsColumnNameMappingReversed: Record<string, string>;
+  sampleSetsColumnNameMappingReversed: Record<string, string>;
+  sampleSetSelection: string[][] | null;
+  obsSetSelection: string[][] | null;
+  obsSetColor: SetColor[] | null;
+  sampleSetColor: SetColor[] | null;
+  data: FeatureStatsData['featureStats'];
+  marginTop?: number;
+  marginRight?: number;
+  marginLeft?: number;
+  marginBottom?: number;
+  onFeatureClick: (featureId: string) => void;
+  featurePointSignificanceThreshold: number | null;
+  featurePointFoldChangeThreshold: number | null;
+  featureLabelSignificanceThreshold: number | null;
+  featureLabelFoldChangeThreshold: number | null;
+};
 
 // Deterministic jitter for points clamped at the top of the y-axis.
 // Uses the golden-ratio sequence (index * φ mod 1) which is optimally
 // equidistributed — no clustering regardless of how many points there are.
 const GOLDEN_RATIO = 0.6180339887498948;
-function topJitter(index, rangePixels) {
+function topJitter(index: number, rangePixels: number) {
   return ((index * GOLDEN_RATIO) % 1) * rangePixels;
 }
 
-export default function VolcanoPlot(props) {
+export default function VolcanoPlot(props: VolcanoPlotProps) {
   const {
     theme,
     width,
@@ -42,7 +68,7 @@ export default function VolcanoPlot(props) {
     featureLabelFoldChangeThreshold,
   } = props;
 
-  const svgRef = useRef();
+  const svgRef = useRef<SVGSVGElement>(null);
 
   const [computedData, filteredData] = useFilteredVolcanoData({
     data,
@@ -57,15 +83,19 @@ export default function VolcanoPlot(props) {
     if (!computedData) {
       return [null, null];
     }
-    let xExtentResult = d3_extent(
-      computedData.flatMap(d => d3_extent(d.df.logFoldChange.filter(v => Number.isFinite(v)))),
+    // The extent of the per-comparison extents (d3.extent skips undefined values).
+    const [xMin = NaN, xMax = NaN] = d3_extent(
+      computedData.flatMap(d => d3_extent(d.df.logFoldChange.filter(v => Number.isFinite(v))))
+        .filter(v => v !== undefined),
     );
-    const xAbsMax = Math.max(Math.abs(xExtentResult[0]), Math.abs(xExtentResult[1]));
-    xExtentResult = [-xAbsMax, xAbsMax];
+    const xAbsMax = Math.max(Math.abs(xMin), Math.abs(xMax));
+    const xExtentResult: [number, number] = [-xAbsMax, xAbsMax];
 
-    const yExtentResult = d3_extent(
-      computedData.flatMap(d => d3_extent(d.df.minusLog10p.filter(v => Number.isFinite(v)))),
+    const [yMin = NaN, yMax = NaN] = d3_extent(
+      computedData.flatMap(d => d3_extent(d.df.minusLog10p.filter(v => Number.isFinite(v))))
+        .filter(v => v !== undefined),
     );
+    const yExtentResult: [number, number] = [yMin, yMax];
     return [xExtentResult, yExtentResult];
   }, [computedData]);
 
@@ -79,6 +109,10 @@ export default function VolcanoPlot(props) {
 
     const svg = select(domElement);
     svg.selectAll('g').remove();
+    if (width === undefined || height === undefined) {
+      // The container has not been measured yet.
+      return;
+    }
     svg
       .attr('width', width)
       .attr('height', height)
@@ -146,15 +180,15 @@ export default function VolcanoPlot(props) {
     const ruleColor = 'silver';
     const ruleDash = '2,2';
     titleG.append('line')
-      .attr('x1', xScale(featurePointFoldChangeThreshold))
-      .attr('x2', xScale(featurePointFoldChangeThreshold))
+      .attr('x1', xScale(featurePointFoldChangeThreshold ?? 0))
+      .attr('x2', xScale(featurePointFoldChangeThreshold ?? 0))
       .attr('y1', yScale.range()[0])
       .attr('y2', yScale.range()[1])
       .style('stroke', ruleColor)
       .style('stroke-dasharray', ruleDash);
     titleG.append('line')
-      .attr('x1', xScale(-featurePointFoldChangeThreshold))
-      .attr('x2', xScale(-featurePointFoldChangeThreshold))
+      .attr('x1', xScale(-(featurePointFoldChangeThreshold ?? 0)))
+      .attr('x2', xScale(-(featurePointFoldChangeThreshold ?? 0)))
       .attr('y1', yScale.range()[0])
       .attr('y2', yScale.range()[1])
       .style('stroke', ruleColor)
@@ -163,8 +197,8 @@ export default function VolcanoPlot(props) {
     titleG.append('line')
       .attr('x1', xScale.range()[0])
       .attr('x2', xScale.range()[1])
-      .attr('y1', yScale(-Math.log10(featurePointSignificanceThreshold)))
-      .attr('y2', yScale(-Math.log10(featurePointSignificanceThreshold)))
+      .attr('y1', yScale(-Math.log10(featurePointSignificanceThreshold ?? 0)))
+      .attr('y2', yScale(-Math.log10(featurePointSignificanceThreshold ?? 0)))
       .style('stroke', ruleColor)
       .style('stroke-dasharray', ruleDash);
 
@@ -216,11 +250,11 @@ export default function VolcanoPlot(props) {
 
       const rawObsSetPath = coordinationValues.obsSetFilter
         ? coordinationValues.obsSetFilter[0]
-        : coordinationValues.obsSetSelection[0];
+        : coordinationValues.obsSetSelection?.[0] ?? [];
       const obsSetPath = [...rawObsSetPath];
       obsSetPath[0] = obsSetsColumnNameMappingReversed[rawObsSetPath[0]];
 
-      const color = obsSetColorScale(obsSetPath);
+      const color = obsSetColorScale(obsSetPath) ?? null;
 
       obsSetG.append('g')
         .selectAll('circle')
@@ -246,7 +280,7 @@ export default function VolcanoPlot(props) {
           .style('display', d => ((
             Math.abs(d.logFoldChange) < (featureLabelFoldChangeThreshold ?? 5.0)
             || (d.featureSignificance >= (featureLabelSignificanceThreshold ?? 0.01))
-          ) ? 'none' : undefined))
+          ) ? 'none' : null))
           .attr('fill', color)
           .on('click', (event, d) => {
             onFeatureClick(d.featureId);

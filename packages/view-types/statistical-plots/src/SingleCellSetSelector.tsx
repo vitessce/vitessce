@@ -1,22 +1,29 @@
 import React, { useCallback } from 'react';
+import type { ChangeEvent } from 'react';
 import { Grid, NativeSelect } from '@vitessce/styles';
 
-function pathToKey(pathArr) {
+type SingleCellSetSelectorProps = {
+  multiObsSetSelection: string[][];
+  singleObsSetSelection: string[] | undefined;
+  setSingleObsSetSelection: (selection: string[][] | null) => void;
+};
+
+function pathToKey(pathArr: string[]) {
   return pathArr.join('___');
 }
 
-function keyToPath(keyStr) {
+function keyToPath(keyStr: string) {
   return keyStr.split('___');
 }
 
-export default function SingleCellSetSelector(props) {
+export default function SingleCellSetSelector(props: SingleCellSetSelectorProps) {
   const {
     multiObsSetSelection,
     singleObsSetSelection,
     setSingleObsSetSelection,
   } = props;
 
-  const handleChange = useCallback((event) => {
+  const handleChange = useCallback((event: ChangeEvent<HTMLSelectElement>) => {
     if (event.target.value === '__none__') {
       setSingleObsSetSelection(null);
     } else {

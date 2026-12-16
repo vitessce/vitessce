@@ -1,8 +1,28 @@
 import React, { useCallback } from 'react';
 import { clamp } from 'lodash-es';
 import { VegaPlot, VEGA_THEMES } from '@vitessce/vega';
+import type { VegaPlotProps } from '@vitessce/vega';
 import { colorArrayToString } from '@vitessce/sets-utils';
+import type { treeToSetSizesBySetNames } from '@vitessce/sets-utils';
 import { capitalize, getDefaultColor } from '@vitessce/utils';
+import type { Theme } from '@vitessce/utils';
+
+type SetSize = ReturnType<typeof treeToSetSizesBySetNames>[number];
+type SetSizeBar = SetSize & { keyName: string; colorString: string };
+
+type CellSetSizesPlotProps = {
+  data: SetSize[];
+  theme: Theme;
+  width: number | undefined;
+  height: number | undefined;
+  marginRight?: number;
+  marginBottom?: number;
+  keyLength?: number;
+  obsType: string;
+  onBarSelect: (
+    setNamePath: string[], wasGrayedOut: boolean, selectOnlyEnabled?: boolean,
+  ) => void;
+};
 
 // The maximum length (in pixels) of an x-axis label, and the maximum
 // fraction of the view height that a label may take up. Longer labels
@@ -29,12 +49,12 @@ const MAX_LABEL_HEIGHT_FRACTION = 0.4;
  * each data point. Assumes all key strings have the same length.
  * By default, 36.
  */
-export default function CellSetSizesPlot(props: { data: Record<string, unknown>[]; theme: string; width: number; height: number; marginRight: number; marginBottom: number; keyLength: number; }) {
+export default function CellSetSizesPlot(props: CellSetSizesPlotProps) {
   const {
     data: rawData,
     theme,
-    width,
-    height,
+    width = 0,
+    height = 0,
     marginRight = 90,
     marginBottom = 8,
     keyLength = 36,
@@ -47,7 +67,7 @@ export default function CellSetSizesPlot(props: { data: Record<string, unknown>[
   // back to the name by taking a substring.
   // Add a property `colorString` which contains the `[r, g, b]` color
   // after converting to a color hex string.
-  const data = rawData.map(d => ({
+  const data = rawData.map((d): SetSizeBar => ({
     ...d,
     keyName: d.key + d.name,
     colorString: colorArrayToString(d.color),
@@ -74,7 +94,7 @@ export default function CellSetSizesPlot(props: { data: Record<string, unknown>[
     height * MAX_LABEL_HEIGHT_FRACTION,
   ));
 
-  const spec = {
+  const spec: VegaPlotProps['spec'] = {
     mark: { type: 'bar', stroke: 'black', cursor: 'pointer' },
     params: [
       {
@@ -94,7 +114,6 @@ export default function CellSetSizesPlot(props: { data: Record<string, unknown>[
           type: 'point',
           on: 'click[event.shiftKey === false]',
           fields: ['setNamePath', 'isGrayedOut'],
-          empty: 'none',
         },
       },
       {
@@ -103,7 +122,6 @@ export default function CellSetSizesPlot(props: { data: Record<string, unknown>[
           type: 'point',
           on: 'click[event.shiftKey]',
           fields: ['setNamePath', 'isGrayedOut'],
-          empty: 'none',
         },
       },
     ],
@@ -165,7 +183,8 @@ export default function CellSetSizesPlot(props: { data: Record<string, unknown>[
     config: VEGA_THEMES[theme],
   };
 
-  const handleSignal = (name, value) => {
+  // Vega flattens the array-valued setNamePath field into the selection value.
+  const handleSignal = (name: string, value: { setNamePath: string[]; isGrayedOut: boolean[] }) => {
     if (name === 'bar_select') {
       onBarSelect(value.setNamePath, value.isGrayedOut[0]);
     } else if (name === 'shift_bar_select') {
@@ -176,7 +195,7 @@ export default function CellSetSizesPlot(props: { data: Record<string, unknown>[
   };
 
   const signalListeners = { bar_select: handleSignal, shift_bar_select: handleSignal };
-  const getTooltipText = useCallback(item => ({
+  const getTooltipText = useCallback((item: { datum: SetSizeBar }) => ({
     [`${captializedObsType} Set`]: item.datum.name,
     [`${captializedObsType} Set Size`]: item.datum.size,
   }

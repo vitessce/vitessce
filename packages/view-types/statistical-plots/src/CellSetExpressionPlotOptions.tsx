@@ -1,19 +1,43 @@
-import React from 'react';
+import React, { useState } from 'react';
+import type { ChangeEvent } from 'react';
 import { useId } from 'react-aria';
 import { TableCell, TableRow, TextField, Slider } from '@vitessce/styles';
 import { usePlotOptionsStyles, OptionsContainer, OptionSelect } from '@vitessce/vit-s';
 import { GLSL_COLORMAPS } from '@vitessce/gl';
 import { capitalize } from '@vitessce/utils';
+import type { CoordinationValueOf } from '@vitessce/schemas';
+
+type ValueTransform = CoordinationValueOf<'featureValueTransform'>;
+type AggregationStrategy = CoordinationValueOf<'featureAggregationStrategy'>;
+type OutlierMode = CoordinationValueOf<'featureValueOutlierMode'>;
+
+type CellSetExpressionPlotOptionsProps = {
+  featureValueTransform: ValueTransform;
+  setFeatureValueTransform: (transform: ValueTransform) => void;
+  featureValueTransformCoefficient: number;
+  setFeatureValueTransformCoefficient: (coefficient: number) => void;
+  transformOptions: readonly { name: string; value: ValueTransform }[];
+  featureValuePositivityThreshold?: number;
+  setFeatureValuePositivityThreshold?: (threshold: number) => void;
+  featureValueColormap?: string | null;
+  setFeatureValueColormap?: (colormap: string | null) => void;
+  featureAggregationStrategy?: AggregationStrategy;
+  setFeatureAggregationStrategy?: (strategy: AggregationStrategy) => void;
+  featureValueOutlierMode?: OutlierMode;
+  setFeatureValueOutlierMode?: (mode: OutlierMode) => void;
+};
 
 const FEATURE_AGGREGATION_STRATEGIES = ['first', 'last', 'sum', 'mean'];
 
-const FEATURE_VALUE_OUTLIER_MODES = [
+const FEATURE_VALUE_OUTLIER_MODES: { value: NonNullable<OutlierMode>; name: string }[] = [
   { value: 'keepWithinTukeyInnerFences', name: 'Keep within inner Tukey fences' },
   { value: 'keepWithinChauvenetFences', name: 'Keep within Chauvenet fences' },
   { value: 'keepAll', name: 'Keep all values' },
 ];
 
-export default function CellSetExpressionPlotOptions(props) {
+export default function CellSetExpressionPlotOptions(
+  props: CellSetExpressionPlotOptionsProps,
+) {
   const {
     featureValueTransform,
     setFeatureValueTransform,
@@ -32,39 +56,47 @@ export default function CellSetExpressionPlotOptions(props) {
 
   const cellSetExpressionPlotOptionsId = useId();
 
+  // The text of the coefficient input while it is being edited,
+  // which can be empty or not yet a number.
+  const [coefficientText, setCoefficientText] = useState<string | null>(null);
+
   const { classes } = usePlotOptionsStyles();
 
-  function handleFeatureValueColormapChange(event) {
-    setFeatureValueColormap(event.target.value);
+  function handleFeatureValueColormapChange(event: ChangeEvent<HTMLSelectElement>) {
+    setFeatureValueColormap?.(event.target.value);
   }
 
-  function handleTransformChange(event) {
-    setFeatureValueTransform(event.target.value === '' ? null : event.target.value);
-  }
-
-  function handleFeatureAggregationStrategyChange(event) {
-    setFeatureAggregationStrategy(event.target.value);
-  }
-
-  function handleFeatureValueOutlierModeChange(event) {
-    setFeatureValueOutlierMode(event.target.value);
-  }
-
-  function handlePositivityThresholdChange(event, value) {
-    setFeatureValuePositivityThreshold(value);
-  }
-
-  // Feels a little hacky, but I think this is the best way to handle
-  // the limitations of the v4 material-ui number input.
-  const handleTransformCoefficientChange = (event) => {
+  function handleTransformChange(event: ChangeEvent<HTMLSelectElement>) {
     const { value } = event.target;
-    if (!value) {
-      setFeatureValueTransformCoefficient(value);
-    } else {
-      const newCoefficient = Number(value);
-      if (!Number.isNaN(newCoefficient) && newCoefficient >= 0) {
-        setFeatureValueTransformCoefficient(value);
-      }
+    const option = transformOptions.find(opt => (opt.value ?? '') === value);
+    if (option) {
+      setFeatureValueTransform(option.value);
+    }
+  }
+
+  function handleFeatureAggregationStrategyChange(event: ChangeEvent<HTMLSelectElement>) {
+    setFeatureAggregationStrategy?.(event.target.value);
+  }
+
+  function handleFeatureValueOutlierModeChange(event: ChangeEvent<HTMLSelectElement>) {
+    const mode = FEATURE_VALUE_OUTLIER_MODES.find(opt => opt.value === event.target.value);
+    if (mode) {
+      setFeatureValueOutlierMode?.(mode.value);
+    }
+  }
+
+  function handlePositivityThresholdChange(event: Event, value: number | number[]) {
+    if (typeof value === 'number') {
+      setFeatureValuePositivityThreshold?.(value);
+    }
+  }
+
+  const handleTransformCoefficientChange = (event: ChangeEvent<HTMLInputElement>) => {
+    const { value } = event.target;
+    setCoefficientText(value);
+    const newCoefficient = Number(value);
+    if (value && !Number.isNaN(newCoefficient) && newCoefficient >= 0) {
+      setFeatureValueTransformCoefficient(newCoefficient);
     }
   };
 
@@ -132,8 +164,9 @@ export default function CellSetExpressionPlotOptions(props) {
             label="Transform Coefficient"
             type="number"
             onChange={handleTransformCoefficientChange}
-            value={featureValueTransformCoefficient}
-            slotProps={{ input: { shrink: true } }}
+            onBlur={() => setCoefficientText(null)}
+            value={coefficientText ?? String(featureValueTransformCoefficient)}
+            slotProps={{ inputLabel: { shrink: true } }}
             id={`cellset-expression-transform-coeff-${cellSetExpressionPlotOptionsId}`}
           />
         </TableCell>

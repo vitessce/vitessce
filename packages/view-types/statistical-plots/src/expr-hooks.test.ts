@@ -1,8 +1,11 @@
-import { describe, it, expect } from 'vitest';
+import {
+  assert, describe, it, expect,
+} from 'vitest';
 import {
   stratifyExpressionData,
   aggregateStratifiedExpressionData,
 } from '@vitessce/sets-utils';
+import type { SetsTree } from '@vitessce/types';
 import {
   summarizeStratifiedExpressionData,
   histogramStratifiedExpressionData,
@@ -22,7 +25,8 @@ describe('Utility functions for processing expression data for statistical plots
         ['cell2-3', 'donor2'],
         ['cell2-4', 'donor2'],
       ]);
-      const sampleSets = {
+      const sampleSets: SetsTree = {
+        version: '0.1.3',
         tree: [
           {
             name: 'Clinical groups',
@@ -48,7 +52,8 @@ describe('Utility functions for processing expression data for statistical plots
         [10, 20, 30, 40, 11, 21, 31, 41],
       ];
       const obsIndex = ['cell1-1', 'cell1-2', 'cell1-3', 'cell1-4', 'cell2-1', 'cell2-2', 'cell2-3', 'cell2-4'];
-      const mergedCellSets = {
+      const mergedCellSets: SetsTree = {
+        version: '0.1.3',
         tree: [
           {
             name: 'Cell type',
@@ -86,14 +91,19 @@ describe('Utility functions for processing expression data for statistical plots
         geneSelection, cellSetSelection, cellSetColor,
         featureValueTransform, featureValueTransformCoefficient,
       );
+      assert(result);
       const aggregateData = aggregateStratifiedExpressionData(
         result, geneSelection, featureAggregationStrategy,
       );
       const summaryResult = summarizeStratifiedExpressionData(aggregateData, true);
 
       expect(Array.from(summaryResult.keys())).toEqual([['Cell type', 'T cell'], ['Cell type', 'B cell']]);
-      expect(Array.from(summaryResult.get(['Cell type', 'T cell']).keys())).toEqual([['Clinical groups', 'AKI'], ['Clinical groups', 'CKD']]);
-      expect(Object.keys(summaryResult.get(['Cell type', 'T cell']).get(['Clinical groups', 'AKI']))).toEqual([
+      const tCellSummaries = summaryResult.get(['Cell type', 'T cell']);
+      assert(tCellSummaries);
+      expect(Array.from(tCellSummaries.keys())).toEqual([['Clinical groups', 'AKI'], ['Clinical groups', 'CKD']]);
+      const akiSummary = tCellSummaries.get(['Clinical groups', 'AKI']);
+      assert(akiSummary);
+      expect(Object.keys(akiSummary)).toEqual([
         'quartiles',
         'range',
         'whiskers',
@@ -121,9 +131,12 @@ describe('Utility functions for processing expression data for statistical plots
     const stratified = new Map([
       [['Cell type', 'T cell'], new Map([[['all'], values]])],
     ]);
-    const getNonOutliers = outlierMode => summarizeStratifiedExpressionData(
-      stratified, true, outlierMode,
-    ).get(['Cell type', 'T cell']).get(['all']).nonOutliers;
+    const getNonOutliers = (outlierMode: string | null | undefined) => {
+      const summary = summarizeStratifiedExpressionData(stratified, true, outlierMode)
+        .get(['Cell type', 'T cell'])?.get(['all']);
+      assert(summary);
+      return summary.nonOutliers;
+    };
 
     it('removes values beyond mean +/- 3 SD by default', () => {
       const defaultResult = getNonOutliers(undefined);

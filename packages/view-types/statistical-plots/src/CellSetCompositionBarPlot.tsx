@@ -3,20 +3,56 @@ import { clamp, isEqual } from 'lodash-es';
 import { v4 as uuidv4 } from 'uuid';
 import { extent } from 'd3-array';
 import { VegaPlot, VEGA_THEMES } from '@vitessce/vega';
+import type { VegaPlotProps } from '@vitessce/vega';
 import { capitalize } from '@vitessce/utils';
+import type { Theme } from '@vitessce/utils';
+import type { ObsSetStatsData, SetColor } from '@vitessce/types';
 import { getColorScale } from './utils.js';
+
+type CellSetCompositionBarPlotProps = {
+  data: ObsSetStatsData['obsSetStats'];
+  theme: Theme;
+  width: number | undefined;
+  height: number | undefined;
+  marginRight?: number;
+  marginBottom?: number;
+  keyLength?: number;
+  obsType: string;
+  onBarSelect: (setNamePath: string[], isShiftDown?: boolean) => void;
+  obsSetsColumnNameMappingReversed: Record<string, string>;
+  sampleSetsColumnNameMappingReversed: Record<string, string>;
+  sampleSetSelection: string[][] | null;
+  obsSetSelection: string[][] | null;
+  obsSetColor: SetColor[] | null;
+  sampleSetColor: SetColor[] | null;
+};
+
+type CompositionBar = {
+  name: string;
+  obsSetPath: string[];
+  color: string;
+  key: string;
+  keyName: string;
+  obsSetFoldChange: number;
+  logFoldChange: number;
+  interceptExpectedSample: number;
+  effectExpectedSample: number;
+  isCredibleEffect: unknown;
+  significanceText: string;
+  isReferenceSet: boolean;
+};
 
 const MAX_BAR_SIZE = 40;
 
 /**
  * Cell set composition results displayed using a bar chart.
  */
-export default function CellSetCompositionBarPlot(props) {
+export default function CellSetCompositionBarPlot(props: CellSetCompositionBarPlotProps) {
   const {
     data,
     theme,
-    width,
-    height: heightProp,
+    width = 0,
+    height: heightProp = 0,
     marginRight = 200,
     marginBottom = 60,
     keyLength = 36,
@@ -52,23 +88,27 @@ export default function CellSetCompositionBarPlot(props) {
       const covariateValue = metadata?.analysis_params?.covariate_value;
       const coordinationValues = metadata?.coordination_values;
       const obsSetColumnName = coordinationValues?.obsSetSelection?.[0]?.[0];
-      const obsSetGroupName = obsSetsColumnNameMappingReversed?.[obsSetColumnName];
+      // Without a group name, no bar matches the selection, so none are shown.
+      const obsSetGroupName = obsSetColumnName
+        ? obsSetsColumnNameMappingReversed[obsSetColumnName] : '';
 
       const sampleSetColumnName = coordinationValues?.sampleSetFilter?.[0]?.[0];
-      const sampleSetGroupName = sampleSetsColumnNameMappingReversed?.[sampleSetColumnName];
+      const sampleSetGroupName = sampleSetColumnName
+        ? sampleSetsColumnNameMappingReversed[sampleSetColumnName] : undefined;
       const covariateSetPath = [sampleSetGroupName, covariateValue];
 
       let shouldSwapFoldChangeDirection = false;
-      if (isEqual(covariateSetPath, sampleSetSelection[0])) {
+      if (isEqual(covariateSetPath, sampleSetSelection?.[0])) {
         shouldSwapFoldChangeDirection = true;
       }
 
-      return df.obsSetId.map((obsSetId, i) => {
+      return df.obsSetId.map((obsSetId, i): CompositionBar => {
         const key = uuidv4();
         const isReferenceSet = (obsSetId === referenceCellType);
         const name = `${obsSetId}${(isReferenceSet ? ' (reference set)' : '')}`;
         const obsSetPath = [obsSetGroupName, obsSetId];
-        const color = obsSetColorScale(obsSetPath);
+        // The bars not in the selection, which have no color, are filtered out below.
+        const color = obsSetColorScale(obsSetPath) ?? 'black';
         return {
           name,
           // Reconstruct set path array.
@@ -123,7 +163,7 @@ export default function CellSetCompositionBarPlot(props) {
 
   const xExtent = useMemo(() => {
     if (computedData) {
-      const [min, max] = extent(computedData.map(d => d.logFoldChange));
+      const [min = 0, max = 0] = extent(computedData.map(d => d.logFoldChange));
       const buffer = 1.05; // Ensure some extra space
       const minAbs = Math.abs(min) * buffer;
       const maxAbs = Math.abs(max) * buffer;
@@ -135,10 +175,10 @@ export default function CellSetCompositionBarPlot(props) {
     return undefined;
   }, [computedData]);
 
-  const nsTextAlign = useMemo(() => {
+  const nsTextAlign = useMemo((): 'left' | 'right' | 'center' => {
     if (computedData) {
       const firstNotSig = computedData.find(d => !d.isCredibleEffect);
-      return firstNotSig?.logFoldChange < 0 ? 'right' : 'left';
+      return (firstNotSig?.logFoldChange ?? 0) < 0 ? 'right' : 'left';
     }
     return 'center';
   }, [computedData]);
@@ -151,7 +191,7 @@ export default function CellSetCompositionBarPlot(props) {
     domain: xExtent,
   };
 
-  const spec = {
+  const spec: VegaPlotProps['spec'] = {
     layer: [
       {
         params: [
@@ -161,7 +201,6 @@ export default function CellSetCompositionBarPlot(props) {
               type: 'point',
               on: 'click[event.shiftKey === false]',
               fields: ['obsSetPath'],
-              empty: 'none',
             },
           },
           {
@@ -170,7 +209,6 @@ export default function CellSetCompositionBarPlot(props) {
               type: 'point',
               on: 'click[event.shiftKey]',
               fields: ['obsSetPath'],
-              empty: 'none',
             },
           },
         ],
@@ -242,7 +280,7 @@ export default function CellSetCompositionBarPlot(props) {
     config: VEGA_THEMES[theme],
   };
 
-  const handleSignal = (name, value) => {
+  const handleSignal = (name: string, value: { obsSetPath: string[] }) => {
     if (name === 'bar_select') {
       onBarSelect(value.obsSetPath);
     } else if (name === 'shift_bar_select') {
@@ -251,7 +289,7 @@ export default function CellSetCompositionBarPlot(props) {
   };
 
   const signalListeners = { bar_select: handleSignal, shift_bar_select: handleSignal };
-  const getTooltipText = useCallback(item => ({
+  const getTooltipText = useCallback((item: { datum: CompositionBar }) => ({
     [`${captializedObsType} Set`]: item.datum.name,
     'Log fold-change': item.datum.logFoldChange,
     interceptExpectedSample: item.datum.interceptExpectedSample,

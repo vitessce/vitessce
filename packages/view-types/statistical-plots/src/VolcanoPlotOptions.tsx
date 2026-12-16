@@ -1,11 +1,24 @@
 import React from 'react';
+import type { ReactNode } from 'react';
 import { useId } from 'react-aria';
 import { TableCell, TableRow, Slider } from '@vitessce/styles';
 import {
   usePlotOptionsStyles, OptionsContainer,
 } from '@vitessce/vit-s';
 
-export default function VolcanoPlotOptions(props) {
+type VolcanoPlotOptionsProps = {
+  children?: ReactNode;
+  featurePointSignificanceThreshold: number | null;
+  featurePointFoldChangeThreshold: number | null;
+  featureLabelSignificanceThreshold: number | null;
+  featureLabelFoldChangeThreshold: number | null;
+  setFeaturePointSignificanceThreshold: (threshold: number | null) => void;
+  setFeaturePointFoldChangeThreshold: (threshold: number | null) => void;
+  setFeatureLabelSignificanceThreshold: (threshold: number | null) => void;
+  setFeatureLabelFoldChangeThreshold: (threshold: number | null) => void;
+};
+
+export default function VolcanoPlotOptions(props: VolcanoPlotOptionsProps) {
   const {
     children,
 
@@ -23,19 +36,23 @@ export default function VolcanoPlotOptions(props) {
   const volcanoOptionsId = useId();
   const { classes } = usePlotOptionsStyles();
 
-  function handlePointSignificanceChange(event, value) {
+  function handlePointSignificanceChange(event: Event, value: number | number[]) {
+    if (typeof value !== 'number') return;
     setFeaturePointSignificanceThreshold(10 ** -value);
   }
 
-  function handlePointFoldChangeChange(event, value) {
+  function handlePointFoldChangeChange(event: Event, value: number | number[]) {
+    if (typeof value !== 'number') return;
     setFeaturePointFoldChangeThreshold(value);
   }
 
-  function handleLabelSignificanceChange(event, value) {
+  function handleLabelSignificanceChange(event: Event, value: number | number[]) {
+    if (typeof value !== 'number') return;
     setFeatureLabelSignificanceThreshold(10 ** -value);
   }
 
-  function handleLabelFoldChangeChange(event, value) {
+  function handleLabelFoldChangeChange(event: Event, value: number | number[]) {
+    if (typeof value !== 'number') return;
     setFeatureLabelFoldChangeThreshold(value);
   }
 
@@ -56,7 +73,7 @@ export default function VolcanoPlotOptions(props) {
               root: { className: classes.slider },
               valueLabel: { className: classes.sliderValueLabel },
             }}
-            value={-Math.log10(featureLabelSignificanceThreshold)}
+            value={-Math.log10(featureLabelSignificanceThreshold ?? 0)}
             onChange={handleLabelSignificanceChange}
             aria-label="Volcano plot label significance threshold slider"
             id={`volcano-label-significance-${volcanoOptionsId}`}
@@ -81,7 +98,7 @@ export default function VolcanoPlotOptions(props) {
               root: { className: classes.slider },
               valueLabel: { className: classes.sliderValueLabel },
             }}
-            value={featureLabelFoldChangeThreshold}
+            value={featureLabelFoldChangeThreshold ?? 0}
             onChange={handleLabelFoldChangeChange}
             aria-label="Volcano plot label fold-change threshold slider"
             id={`volcano-label-fc-${volcanoOptionsId}`}
@@ -106,7 +123,7 @@ export default function VolcanoPlotOptions(props) {
               root: { className: classes.slider },
               valueLabel: { className: classes.sliderValueLabel },
             }}
-            value={-Math.log10(featurePointSignificanceThreshold)}
+            value={-Math.log10(featurePointSignificanceThreshold ?? 0)}
             onChange={handlePointSignificanceChange}
             aria-label="Volcano plot point significance threshold slider"
             id={`volcano-point-significance-${volcanoOptionsId}`}
@@ -131,7 +148,7 @@ export default function VolcanoPlotOptions(props) {
               root: { className: classes.slider },
               valueLabel: { className: classes.sliderValueLabel },
             }}
-            value={featurePointFoldChangeThreshold}
+            value={featurePointFoldChangeThreshold ?? 0}
             onChange={handlePointFoldChangeChange}
             aria-label="Volcano plot point fold-change threshold slider"
             id={`volcano-point-fc-${volcanoOptionsId}`}

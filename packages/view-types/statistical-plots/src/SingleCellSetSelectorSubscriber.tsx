@@ -11,6 +11,7 @@ import {
   useCoordinationScopes,
   useMultiCoordinationScopes,
 } from '@vitessce/vit-s';
+import type { ViewProps } from '@vitessce/vit-s';
 import {
   ViewType,
   COMPONENT_COORDINATION_TYPES,
@@ -21,13 +22,15 @@ import {
 import { isEqual } from 'lodash-es';
 import SingleCellSetSelector from './SingleCellSetSelector.js';
 
-export function SingleCellSetSelectorSubscriber(props) {
+export function SingleCellSetSelectorSubscriber(props: ViewProps & {
+  title?: string;
+  helpText?: string;
+}) {
   const {
     title = 'Cell Type of Interest',
     coordinationScopes: coordinationScopesRaw,
     removeGridComponent,
-    theme,
-    helpText = ViewHelpMapping.SINGLE_OBS_SET_SELECTOR,
+    helpText,
   } = props;
 
   const loaders = useLoaders();
@@ -91,7 +94,7 @@ export function SingleCellSetSelectorSubscriber(props) {
     }
   }, [multiObsSetSelection]);
 
-  const errors = [];
+  const errors: Error[] = [];
 
   const isReady = useReady([]);
 
@@ -99,7 +102,6 @@ export function SingleCellSetSelectorSubscriber(props) {
     <TitleInfo
       title={title}
       removeGridComponent={removeGridComponent}
-      theme={theme}
       isReady={isReady}
       helpText={helpText}
       errors={errors}
@@ -107,9 +109,6 @@ export function SingleCellSetSelectorSubscriber(props) {
     >
       {Array.isArray(multiObsSetSelection) && multiObsSetSelection.length > 0 ? (
         <SingleCellSetSelector
-          theme={theme}
-          obsType={obsType}
-          obsSetColor={obsSetColor}
           multiObsSetSelection={multiObsSetSelection}
           singleObsSetSelection={singleObsSetSelection}
           setSingleObsSetSelection={setSingleObsSetSelection}

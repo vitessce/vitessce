@@ -14,4 +14,9 @@ describe('coordination type schemas', () => {
     });
     expect(snapshot?.metersPerUnit).toEqual(1e-9);
   });
+
+  it('accepts the sampleSetSelection obsColorEncoding that the treemap sets', () => {
+    const { schema } = baseCoordinationTypeDefs[CoordinationType.OBS_COLOR_ENCODING];
+    expect(schema.safeParse('sampleSetSelection').success).toBe(true);
+  });
 });

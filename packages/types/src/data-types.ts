@@ -159,7 +159,9 @@ export type ObsSetsData = {
 };
 
 export type SampleSetsData = {
+  sampleIndex: string[];
   sampleSets: SetsTree;
+  sampleSetsMembership: ObsSetsMembership;
 };
 
 /** Keys are obs IDs and values are the IDs of the samples that contain them. */

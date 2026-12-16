@@ -141,6 +141,8 @@ export const baseCoordinationTypeDefs = {
       'obsColors',
       // For point coloring.
       'random', 'randomByFeature',
+      // For the treemap, to color by the selected sample sets.
+      'sampleSetSelection',
     ]),
   ),
   [CoordinationType.FEATURE_FILTER]: coordinationType(null, z.array(z.string()).nullable()),
