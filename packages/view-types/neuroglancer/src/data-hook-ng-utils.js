@@ -370,8 +370,11 @@ export function toNgSegmentationSource(url, dataSource = 'precomputed', ngOption
 // the contrast window and multiplied by the channel color. This is the
 // shader Neuroglancer itself uses for multi-channel images (one image layer
 // per channel, additively blended).
+// Neuroglancer applies the layer opacity only on the slice planes; in volume
+// rendering it is ignored, so the shader applies it there (`volumeOpacity`).
 export const NG_IMAGE_CHANNEL_SHADER = `#uicontrol invlerp contrast
 #uicontrol vec3 color color
+#uicontrol float volumeOpacity slider(min=0, max=1, default=1)
 void main() {
   float contrast_value = contrast();
    #ifdef ZERO_TRANSPARENT
@@ -381,7 +384,7 @@ void main() {
   }
   #endif
   if (VOLUME_RENDERING) {
-    emitRGBA(vec4(color * contrast_value, contrast_value));
+    emitRGBA(vec4(color * contrast_value * volumeOpacity, contrast_value * volumeOpacity));
   }
   else {
     emitRGB(color * contrast_value);
@@ -468,6 +471,7 @@ export function toNgImageChannelLayer({
       : NG_IMAGE_CHANNEL_SHADER,
     shaderControls: {
       color: rgbToNgHex(color),
+      volumeOpacity: opacity,
       ...(Array.isArray(window) && window.length === 2
         ? { contrast: { range: [window[0], window[1]] } }
         : {}),
