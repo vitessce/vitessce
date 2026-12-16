@@ -14,6 +14,7 @@ import {
   getRandomPerPointWithSelectionShader,
   getRandomPerPointFilteredShader,
   getPointsShader,
+  type PointsShaderParams,
 } from './shader-utils.js';
 
 // Mock the @vitessce/utils module before importing the module under test.
@@ -23,15 +24,15 @@ vi.mock('@vitessce/utils', () => ({
     [0, 255, 0],
     [0, 0, 255],
   ],
-  getDefaultColor: theme => (theme === 'dark' ? [128, 128, 128] : [200, 200, 200]),
+  getDefaultColor: (theme: string) => (theme === 'dark' ? [128, 128, 128] : [200, 200, 200]),
 }));
 
 /**
  * Helper: compare two shader strings line-by-line, ignoring
  * leading/trailing whitespace on each line and ignoring empty lines.
  */
-function expectShaderEqual(actual, expected) {
-  const normalize = s => s
+function expectShaderEqual(actual: string, expected: string) {
+  const normalize = (s: string) => s
     .split('\n')
     .map(line => line.trim())
     .filter(line => line.length > 0);
@@ -372,7 +373,7 @@ void main() {
 
 describe('getRandomPerPointShader', () => {
   it('generates a shader with pseudo-random color per point', () => {
-    const result = getRandomPerPointShader(0.9, 'gene_index', 'point_index');
+    const result = getRandomPerPointShader(0.9, 'point_index');
     const expected = `
 float hashToFloat(int v, int seed) {
     int h = v ^ (seed * 16777619);
@@ -382,7 +383,6 @@ float hashToFloat(int v, int seed) {
     return float(h & 0x7FFFFFFF) / float(0x7FFFFFFF);
 }
 void main() {
-    int geneIndex = prop_gene_index();
     int pointIndex = prop_point_index();
     float r = hashToFloat(pointIndex, 0);
     float g = hashToFloat(pointIndex, 1);
@@ -519,9 +519,10 @@ describe('unselectedOpacity parameter', () => {
 });
 
 describe('getPointsShader spatialLayerOpacityUnselected', () => {
-  // theme undefined -> mocked getDefaultColor returns [200, 200, 200]
+  // light theme -> mocked getDefaultColor returns [200, 200, 200]
   const DEFAULT = '0.7843137254901961, 0.7843137254901961, 0.7843137254901961';
-  const base = {
+  const base: PointsShaderParams = {
+    theme: 'light',
     featureIndex: ['A', 'B', 'C'],
     featureSelection: ['B'],
     featureIndexProp: 'gene_index',
@@ -578,7 +579,10 @@ describe('getPointsShader spatialLayerOpacityUnselected', () => {
   });
 
   it('discards unselected points when unselected opacity is zero', () => {
-    ['spatialLayerColor', 'geneSelection', 'randomByFeature', 'random'].forEach((obsColorEncoding) => {
+    const encodings: PointsShaderParams['obsColorEncoding'][] = [
+      'spatialLayerColor', 'geneSelection', 'randomByFeature', 'random',
+    ];
+    encodings.forEach((obsColorEncoding) => {
       const result = getPointsShader({
         ...base,
         obsColorEncoding,
@@ -625,7 +629,8 @@ describe('getPointsShader spatialLayerOpacityUnselected', () => {
 
 describe('getPointsShader per-feature opacity multiplies with layer opacity', () => {
   const DEFAULT = '0.7843137254901961, 0.7843137254901961, 0.7843137254901961';
-  const base = {
+  const base: PointsShaderParams = {
+    theme: 'light',
     featureIndex: ['A', 'B', 'C'],
     featureSelection: ['A', 'B'],
     featureIndexProp: 'gene_index',
@@ -705,7 +710,8 @@ describe('getPointsShader per-feature opacity multiplies with layer opacity', ()
 });
 
 describe('getPointsShader randomByFeature respects per-feature opacity', () => {
-  const base = {
+  const base: PointsShaderParams = {
+    theme: 'light',
     featureIndex: ['A', 'B', 'C'],
     featureIndexProp: 'gene_index',
     obsColorEncoding: 'randomByFeature',
@@ -752,5 +758,28 @@ describe('per-feature opacity discard', () => {
     );
     expect(result).toContain('float featureOpacities[2] = float[2](0.0000, 1.0000);');
     expect(result).toContain('if (matchedOpacity <= 0.0100) discard;');
+  });
+});
+
+describe('getPointsShader without featureIndexProp', () => {
+  const base: PointsShaderParams = {
+    theme: 'light',
+    featureIndex: ['A', 'B', 'C'],
+    pointIndexProp: 'point_index',
+  };
+
+  it('random encoding only reads the point index property', () => {
+    const result = getPointsShader({ ...base, obsColorEncoding: 'random' });
+    expect(result).toContain('prop_point_index()');
+    expect(result).not.toContain('prop_undefined');
+  });
+
+  it('ignores a feature selection that the shader cannot resolve', () => {
+    const encodings: PointsShaderParams['obsColorEncoding'][] = ['spatialLayerColor', 'random'];
+    encodings.forEach((obsColorEncoding) => {
+      const result = getPointsShader({ ...base, obsColorEncoding, featureSelection: ['B'] });
+      expect(result).not.toContain('prop_undefined');
+      expect(result).not.toContain('discard;');
+    });
   });
 });

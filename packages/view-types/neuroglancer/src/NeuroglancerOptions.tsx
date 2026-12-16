@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useId } from 'react';
+import React, { useEffect, useState, useId, type ReactNode } from 'react';
 import { Checkbox, Slider, TableCell, TableRow, Tooltip } from '@vitessce/styles';
 import { usePlotOptionsStyles, OptionsContainer, OptionSelect } from '@vitessce/vit-s';
 
@@ -6,7 +6,9 @@ import { usePlotOptionsStyles, OptionsContainer, OptionSelect } from '@vitessce/
 const MIN_EXP = -4;
 const MAX_EXP = 4;
 const MIN_POINT_RADIUS = 0.1;
-const VISIBILITY_OPTIONS = [
+type CentroidsVisible = 'show' | 'auto' | 'hide';
+
+const VISIBILITY_OPTIONS: { value: CentroidsVisible; label: string; description: string }[] = [
   { value: 'show', label: 'Show', description: 'Centroids are always shown.' },
   {
     value: 'auto',
@@ -17,9 +19,17 @@ const VISIBILITY_OPTIONS = [
   { value: 'hide', label: 'Hide', description: 'Centroids are always hidden.' },
 ];
 
-const toExp = v => Math.min(MAX_EXP, Math.max(MIN_EXP, Math.log2(v)));
+const toExp = (v: number) => Math.min(MAX_EXP, Math.max(MIN_EXP, Math.log2(v)));
 
-function CheckboxRow({ label, checked, onChange, id, disabled = false }) {
+function CheckboxRow({
+  label, checked, onChange, id, disabled = false,
+}: {
+  label: string;
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+  id: string;
+  disabled?: boolean;
+}) {
   const { classes } = usePlotOptionsStyles();
   return (
     <TableRow>
@@ -40,7 +50,7 @@ function CheckboxRow({ label, checked, onChange, id, disabled = false }) {
   );
 }
 
-function SliderRow({ label, id, children }) {
+function SliderRow({ label, id, children }: { label: string; id: string; children: ReactNode }) {
   const { classes } = usePlotOptionsStyles();
   return (
     <TableRow>
@@ -58,6 +68,16 @@ function SliderRow({ label, id, children }) {
 // the annotation shader, so it should not happen on every drag step.
 function CommitSliderRow({
   label, id, value, setValue, min, max, step, ariaLabel, valueLabelFormat,
+}: {
+  label: string;
+  id: string;
+  value: number;
+  setValue: (value: number) => void;
+  min: number;
+  max: number;
+  step: number;
+  ariaLabel: string;
+  valueLabelFormat?: (value: number) => string;
 }) {
   const { classes } = usePlotOptionsStyles();
   const [localValue, setLocalValue] = useState(value);
@@ -84,7 +104,26 @@ function CommitSliderRow({
   );
 }
 
-function PointLayerRows({ layer, baseId }) {
+/** The options of a point (or centroid) layer. */
+export type PointLayerOption = {
+  scope: string;
+  label: string;
+  spacing?: number | null;
+  setSpacing?: (spacing: number) => void;
+  strokeWidth?: number;
+  setStrokeWidth?: (strokeWidth: number) => void;
+  pointRadius?: number;
+  setPointRadius?: (pointRadius: number) => void;
+  visible?: CentroidsVisible;
+  setVisible?: (visible: CentroidsVisible) => void;
+  showMarkerControls?: boolean;
+};
+
+const isCentroidsVisible = (value: string): value is CentroidsVisible => (
+  VISIBILITY_OPTIONS.some(o => o.value === value)
+);
+
+function PointLayerRows({ layer, baseId }: { layer: PointLayerOption; baseId: string }) {
   const { classes } = usePlotOptionsStyles();
   const {
     label, spacing, setSpacing,
@@ -108,7 +147,9 @@ function PointLayerRows({ layer, baseId }) {
               <OptionSelect
                 className={classes.select}
                 value={visible}
-                onChange={e => setVisible(e.target.value)}
+                onChange={(e) => {
+                  if (isCentroidsVisible(e.target.value)) setVisible(e.target.value);
+                }}
                 inputProps={{ id: `${baseId}-visibility`, 'aria-label': `${label} visibility` }}
               >
                 {VISIBILITY_OPTIONS.map(({ value, label: optionLabel, description }) => (
@@ -157,7 +198,7 @@ function PointLayerRows({ layer, baseId }) {
         <CommitSliderRow
           label={`${label} point size`}
           id={`${baseId}-point-size`}
-          value={pointRadius}
+          value={pointRadius ?? MIN_POINT_RADIUS}
           setValue={setPointRadius}
           min={MIN_POINT_RADIUS}
           max={20.0}
@@ -170,7 +211,24 @@ function PointLayerRows({ layer, baseId }) {
   );
 }
 
-export default function NeuroglancerOptions(props) {
+type NeuroglancerOptionsProps = {
+  axisLinesVisible?: boolean | null;
+  setAxisLinesVisible?: (visible: boolean) => void;
+  boundsVisible?: boolean | null;
+  setBoundsVisible?: (visible: boolean) => void;
+  pointLayers?: PointLayerOption[];
+  orthographic?: boolean;
+  /** Whether the layout has 2D cross-section panels, which always draw the scale bar. */
+  hasCrossSectionPanels?: boolean;
+  scaleBarVisible?: boolean | null;
+  setScaleBarVisible?: (visible: boolean) => void;
+  hideUnselected?: boolean;
+  setHideUnselected?: (hide: boolean) => void;
+  backgroundTheme?: string | null;
+  setBackgroundTheme?: (theme: 'light' | 'dark') => void;
+};
+
+export default function NeuroglancerOptions(props: NeuroglancerOptionsProps) {
   const {
     axisLinesVisible,
     setAxisLinesVisible,

@@ -1,5 +1,8 @@
 import { describe, it, expect } from 'vitest';
-import { customIsEqualForInitialViewerState } from './use-memo-custom-equals.js';
+import {
+  customIsEqualForInitialViewerState,
+  type CustomEqualsDeps,
+} from './use-memo-custom-equals.js';
 
 // Shared references so shallowDiff on top-level deps sees no change;
 // only the per-layer coordination differs between prev and next.
@@ -13,7 +16,7 @@ const SHARED_DEPS = {
   pointMultiIndicesData: {},
 };
 
-const makeDeps = layer => ({
+const makeDeps = (layer: Record<string, number>): CustomEqualsDeps => ({
   ...SHARED_DEPS,
   pointLayerCoordination: [{ A: layer }],
 });
@@ -62,13 +65,16 @@ describe('customIsEqualForInitialViewerState segmentation centroids', () => {
     showAxisLines: false,
     segmentationLayerScopes: ['S'],
     segmentationChannelScopesByLayer: { S: ['C'] },
-    segmentationLayerCoordination: [{ S: { spatialLayerVisible: true } }],
+    segmentationLayerCoordination: [{ S: { spatialLayerVisible: true } }] as const,
     obsSegmentationsData: {},
     pointLayerScopes: [],
     obsPointsData: {},
     pointMultiIndicesData: {},
   };
-  const makeSegDeps = (channel, locationsData) => ({
+  const makeSegDeps = (
+    channel: Record<string, string | number>,
+    locationsData: typeof ngLocations | null,
+  ): CustomEqualsDeps => ({
     ...segDeps,
     segmentationChannelCoordination: [{ S: { C: channel } }],
     obsSegmentationsLocationsData: { S: { C: locationsData } },

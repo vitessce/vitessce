@@ -3,8 +3,25 @@ import { Tooltip2D, TooltipContent } from '@vitessce/tooltip';
 import { useComponentHover } from '@vitessce/vit-s';
 import { capitalize } from '@vitessce/utils';
 import { projectToScreen } from './utils.js';
+import type {
+  ByChannel, ObsSetsData, SegmentationChannelCoordination,
+} from './types.js';
 
-function TooltipChild(props) {
+type TooltipChildProps = {
+  x: number;
+  y: number;
+  parentUuid: string;
+  sourceUuid: string | null | undefined;
+  width: number;
+  height: number;
+  info: Record<string, string>;
+  tooltipsVisible: boolean;
+  tooltipCrosshairsVisible: boolean;
+  featureType?: string | null;
+  featureLabelsMap?: Map<string, string> | null;
+};
+
+function TooltipChild(props: TooltipChildProps) {
   const {
     x, y, parentUuid, sourceUuid, width, height, info,
     tooltipsVisible, tooltipCrosshairsVisible, featureType, featureLabelsMap,
@@ -24,8 +41,12 @@ function TooltipChild(props) {
   ) : null);
 }
 
-function getObsInfo(obsSetsData, obsType, obsId) {
-  let result = { [`${capitalize(obsType)} ID`]: obsId };
+function getObsInfo(
+  obsSetsData: Pick<ObsSetsData, 'obsSetsMembership'> | null | undefined,
+  obsType: string | null | undefined,
+  obsId: string,
+): Record<string, string> {
+  let result: Record<string, string> = { [`${capitalize(obsType)} ID`]: obsId };
   const obsMembership = obsSetsData?.obsSetsMembership?.get(obsId) || [];
   result = {
     ...result,
@@ -43,7 +64,23 @@ function getObsInfo(obsSetsData, obsType, obsId) {
   return result;
 }
 
-export default function NeuroglancerTooltipSubscriber(props) {
+type NeuroglancerTooltipSubscriberProps = {
+  parentUuid: string;
+  width: number;
+  height: number;
+  hoverCoord: number[] | null;
+  getViewProjectionMat?: () => ArrayLike<number> | null | undefined;
+  getObsPosition?: (obsId: string) => number[] | null | undefined;
+  obsHighlight?: string | null;
+  featureType?: string | null;
+  featureLabelsMap?: Map<string, string> | null;
+  segmentationLayerScopes?: string[];
+  segmentationChannelScopesByLayer?: Record<string, string[]>;
+  segmentationChannelCoordination?: SegmentationChannelCoordination;
+  obsSegmentationsSetsData?: ByChannel<ObsSetsData>;
+};
+
+export default function NeuroglancerTooltipSubscriber(props: NeuroglancerTooltipSubscriberProps) {
   const {
     parentUuid,
     width,
@@ -74,7 +111,7 @@ export default function NeuroglancerTooltipSubscriber(props) {
           const {
             obsType, obsHighlight: channelObsHighlight,
             tooltipsVisible, tooltipCrosshairsVisible, spatialChannelVisible,
-          } = segmentationChannelCoordination?.[0]?.[layerScope]?.[channelScope] || {};
+          } = segmentationChannelCoordination?.[0]?.[layerScope]?.[channelScope] ?? {};
 
           const showTooltip = tooltipsVisible ?? true;
           const showCrosshair = tooltipCrosshairsVisible ?? true;

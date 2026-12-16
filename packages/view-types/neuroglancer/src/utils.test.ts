@@ -12,11 +12,13 @@ import {
   parseAnnotationChunkSegmentsWithPositions,
   parseAnnotationById,
   getVisibleAnnotationChunks,
+  getMatrixRowIndices,
+  type AnnotationSerializer,
 } from './utils.js';
 
 //  To normalize/map the angels between [-π, π]
-const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
-const close = (a, b, eps = 1e-6) => Math.abs(wrap(a - b)) < eps;
+const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+const close = (a: number, b: number, eps = 1e-6) => Math.abs(wrap(a - b)) < eps;
 
 describe('Quaternion utilities', () => {
   it('multiplyQuat identity', () => {
@@ -28,7 +30,7 @@ describe('Quaternion utilities', () => {
 
   // Tests the expected angle after Q_Y_UP
   it('Y-up flip maps (x, y, z) -> (x, -y, -z)', () => {
-    const v = [0.3, 0.4, 0.0];
+    const v: [number, number, number] = [0.3, 0.4, 0.0];
     const qVit = eulerToQuaternion(...v);
     const qNg = multiplyQuat(Q_Y_UP, qVit);
     const [pitch, yaw] = quaternionToEuler(qNg); // radians
@@ -153,7 +155,7 @@ describe('valueGreaterThanEpsilon', () => {
 
 // Minimal stand-in for NG's AnnotationPropertySerializer: one property group,
 // geometry (3 x float32) first, values returned in info declaration order.
-function makeFakeSerializer(rowsValues) {
+function makeFakeSerializer(rowsValues: number[][]): AnnotationSerializer {
   return {
     serializedBytes: 16,
     propertyGroupBytes: [16],
@@ -162,7 +164,7 @@ function makeFakeSerializer(rowsValues) {
     },
   };
 }
-function makeChunk(positions) {
+function makeChunk(positions: [number, number, number][]) {
   const buf = new ArrayBuffer(8 + 16 * positions.length);
   const dv = new DataView(buf);
   dv.setUint32(0, positions.length, true);
@@ -276,5 +278,12 @@ describe('getVisibleAnnotationChunks', () => {
     const l1 = coords.filter(c => c.level === 'L1');
     expect(l1).toHaveLength(15);
     expect(new Set(l1.map(c => c.cy))).toEqual(new Set([1, 2, 3]));
+  });
+});
+
+describe('getMatrixRowIndices', () => {
+  it('maps each observation to its row in the matrix, not its position in obsIndex', () => {
+    expect(getMatrixRowIndices(['2', '1', '9'], ['MIS_1', 'MIS_2', 'MIS_3']))
+      .toEqual([1, 0, undefined]);
   });
 });

@@ -2566,6 +2566,9 @@ importers:
       '@vitessce/neuroglancer-workers':
         specifier: workspace:*
         version: link:../../neuroglancer-workers
+      '@vitessce/schemas':
+        specifier: workspace:*
+        version: link:../../schemas
       '@vitessce/sets-utils':
         specifier: workspace:*
         version: link:../../utils/sets-utils
@@ -2575,6 +2578,9 @@ importers:
       '@vitessce/tooltip':
         specifier: workspace:*
         version: link:../../tooltip
+      '@vitessce/types':
+        specifier: workspace:*
+        version: link:../../types
       '@vitessce/utils':
         specifier: workspace:*
         version: link:../../utils/other-utils

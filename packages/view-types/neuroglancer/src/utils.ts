@@ -5,6 +5,34 @@ import {
   interpolateGreys,
 } from '@vitessce/sets-utils';
 import { PALETTE, UNIT_TO_METERS } from '@vitessce/utils';
+import type { AnnotationPropertySerializer } from 'neuroglancer/unstable/annotation/index.js';
+import type { NgAnnotationInfo, NgDimensions } from './types.js';
+
+/** The NG viewer state camera keys that are synced with Vitessce. */
+export type NgCameraState = {
+  projectionScale?: number;
+  position?: number[];
+  projectionOrientation?: number[];
+};
+
+/** Annotation property layout, from getAnnotationPropertyIndices(). */
+export type AnnotationLayout = {
+  propertyIds: string[];
+  segmentIdProp: string | null;
+  segmentIdIndex: number;
+};
+
+export type AnnotationSerializer = Pick<
+  AnnotationPropertySerializer, 'serializedBytes' | 'propertyGroupBytes' | 'deserialize'
+>;
+
+export type AnnotationEntry = {
+  id: string;
+  x: number;
+  y: number;
+  z: number;
+  properties: Record<string, unknown>;
+};
 
 // For now deckGl uses degrees, but if changes to radian can change here
 // const VIT_UNITS = 'degrees';
@@ -12,7 +40,7 @@ import { PALETTE, UNIT_TO_METERS } from '@vitessce/utils';
 // Used by NG source code for decoding annotation chunks
 export const ANNOTATION_HEADER_OFFSET = 8;
 
-export function ngMetersPerUnit(dimensions) {
+export function ngMetersPerUnit(dimensions: NgDimensions | null | undefined) {
   if (!dimensions?.x) return null;
   const [scale, unit] = dimensions.x;
   const factor = UNIT_TO_METERS[unit];
@@ -29,10 +57,10 @@ export const EPSILON_KEYS_MAPPING_NG = {
 // allow smaller pos deltas to pass when zoom changed
 export const SOFT_POS_FACTOR = 0.15;
 // To rotate the y-axis up in NG
-export const Q_Y_UP = [1, 0, 0, 0]; // [x,y,z,w] for 180° about X
+export const Q_Y_UP: number[] = [1, 0, 0, 0]; // [x,y,z,w] for 180° about X
 
 // ---- Y-up correction: 180° around X so X stays right, Y flips up (Z flips sign, which is OK) ----
-export const multiplyQuat = (a, b) => {
+export const multiplyQuat = (a: number[], b: number[]) => {
   const [ax, ay, az, aw] = a;
   const [bx, by, bz, bw] = b;
   return [
@@ -43,32 +71,36 @@ export const multiplyQuat = (a, b) => {
   ];
 };
 
-export const conjQuat = q => ([-q[0], -q[1], -q[2], q[3]]); // inverse for unit quats
+export const conjQuat = (q: number[]) => ([-q[0], -q[1], -q[2], q[3]]); // inverse for unit quats
 
 // Helper function to compute the cosine dot product of two quaternion
-export const quatdotAbs = (a, b) => Math.abs(a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3]);
+export const quatdotAbs = (a: number[], b: number[]) => Math.abs(
+  a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3],
+);
 
-export const rad2deg = r => r * 180 / Math.PI;
-export const deg2rad = d => d * Math.PI / 180;
+export const rad2deg = (r: number) => r * 180 / Math.PI;
+export const deg2rad = (d: number) => d * Math.PI / 180;
 
-const isFiniteNumberArray = (value, length) => Array.isArray(value)
-  && value.length === length
-  && value.every(Number.isFinite);
+export const isFiniteNumber = (value: unknown): value is number => Number.isFinite(value);
+
+const isFiniteNumberArray = (value: unknown, length: number): value is number[] => (
+  Array.isArray(value) && value.length === length && value.every(Number.isFinite)
+);
 
 /** NG position: [x, y, z] in viewer units. */
-export function isValidNgPosition(position) {
+export function isValidNgPosition(position: unknown) {
   return isFiniteNumberArray(position, 3);
 }
 
 /** NG projectionOrientation: unit-ish quaternion [x, y, z, w] (must not be all zeros). */
-export function isValidNgOrientation(orientation) {
+export function isValidNgOrientation(orientation: unknown) {
   return isFiniteNumberArray(orientation, 4)
     && orientation.some(v => v !== 0);
 }
 
 /** NG projectionScale / crossSectionScale: finite positive number. */
-export function isValidNgScale(scale) {
-  return Number.isFinite(scale) && scale > 0;
+export function isValidNgScale(scale: unknown) {
+  return typeof scale === 'number' && Number.isFinite(scale) && scale > 0;
 }
 
 export const NG_CAMERA_VALIDATORS = {
@@ -99,9 +131,9 @@ export const NG_CAMERA_VALIDATORS = {
 
 //  Returns an [r, g, b] color array (0–255) for a normalized value t in [0, 1]
 // using the named colormap.
-export function applyColormap(colormap, t): boolean {
+export function applyColormap(colormap: string, t: number): number[] {
   const tClamped = Math.max(0, Math.min(1, t));
-  const interpolators = {
+  const interpolators: Record<string, (t: number) => number[]> = {
     plasma: interpolatePlasma,
     viridis: interpolateViridis,
     jet: interpolateJet,
@@ -117,7 +149,7 @@ export function applyColormap(colormap, t): boolean {
  * @param b Next viewerState key, i.e., position.
  */
 
-export function valueGreaterThanEpsilon(a: unknown[] | number, b: unknown[] | number, epsilon) {
+export function valueGreaterThanEpsilon(a: unknown, b: unknown, epsilon: number) {
   if (Array.isArray(a) && Array.isArray(b) && a.length === b.length) {
     return a.some((val, i) => Math.abs(val - b[i]) > epsilon);
   }
@@ -127,8 +159,10 @@ export function valueGreaterThanEpsilon(a: unknown[] | number, b: unknown[] | nu
   return undefined;
 }
 
-export const nearEq = (a, b, epsilon) => (
-  Number.isFinite(a) && Number.isFinite(b) ? Math.abs(a - b) <= epsilon : a === b
+export const nearEq = (a: unknown, b: unknown, epsilon: number) => (
+  typeof a === 'number' && typeof b === 'number' && Number.isFinite(a) && Number.isFinite(b)
+    ? Math.abs(a - b) <= epsilon
+    : a === b
 );
 
 /**
@@ -138,19 +172,23 @@ export const nearEq = (a, b, epsilon) => (
  * @returns True if any key has changed
  */
 
-export function didCameraStateChange(prevState: Record<string, unknown>, nextState: Record<string, unknown>): boolean {
+export function didCameraStateChange(
+  prevState: NgCameraState | null | undefined, nextState: NgCameraState | null | undefined,
+): boolean {
   // if (!isValidState(nextState)) return false;
   return Object.entries(EPSILON_KEYS_MAPPING_NG)
     .some(([key, eps]) => valueGreaterThanEpsilon(
-      prevState?.[key],
-      nextState?.[key],
+      prevState?.[key as keyof NgCameraState],
+      nextState?.[key as keyof NgCameraState],
       eps,
     ));
 }
 
 // To see if any and which cameraState has changed
 // adjust for coupled zoom+position changes
-export function diffCameraState(prev, next) {
+export function diffCameraState(
+  prev: NgCameraState | null | undefined, next: NgCameraState | null | undefined,
+) {
   // if (!isValidState(next)) return { changed: false, scale: false, pos: false, rot: false };
 
   const eps = EPSILON_KEYS_MAPPING_NG;
@@ -168,12 +206,12 @@ export function diffCameraState(prev, next) {
   return { changed: scale || pos || rot, scale, pos, rot };
 }
 
-const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
 
 //  Convert WebGL's Quaternion rotation to DeckGL's Euler.
 //  Mirrors three.js Euler.setFromQuaternion(q, 'YXZ') exactly, but without
 //  pulling three into the bundle (deck.gl uses Y=yaw, X=pitch, Z=roll).
-export function quaternionToEuler([x, y, z, w]) {
+export function quaternionToEuler([x, y, z, w]: number[]) {
   const x2 = x + x;
   const y2 = y + y;
   const z2 = z + z;
@@ -198,7 +236,7 @@ export function quaternionToEuler([x, y, z, w]) {
 
 //  Convert DeckGL's rotation in Euler to WebGL's Quaternion.
 //  Mirrors three.js Quaternion.setFromEuler(new Euler(pitch, yaw, roll, 'YXZ')).
-export function eulerToQuaternion(pitch, yaw, roll = 0) {
+export function eulerToQuaternion(pitch: number, yaw: number, roll = 0) {
   const c1 = Math.cos(pitch / 2);
   const c2 = Math.cos(yaw / 2);
   const c3 = Math.cos(roll / 2);
@@ -214,14 +252,14 @@ export function eulerToQuaternion(pitch, yaw, roll = 0) {
 }
 
 // Calibrate once from an initial deck zoom and NG projectionScale
-export function makeVitNgZoomCalibrator(initialNgProjectionScale, initialDeckZoom = 0) {
+export function makeVitNgZoomCalibrator(initialNgProjectionScale: number, initialDeckZoom = 0) {
   const base = (initialNgProjectionScale / (2 ** -initialDeckZoom));
   return {
     base,
-    vitToNgZoom(z) {
+    vitToNgZoom(z: number) {
       return (base) * (2 ** -z);
     },
-    ngToVitZoom(sNg) {
+    ngToVitZoom(sNg: number) {
       return Math.log2(base / (sNg));
     },
   };
@@ -254,7 +292,10 @@ export function applyQuat(q: number[], v: number[]): number[] {
  * @param [opts.segmentIdProp] Property holding the mesh segment ID.
  *   Defaults to 'id' when the info declares it.
  */
-export function getAnnotationPropertyIndices(info: Record<string, unknown>, { segmentIdProp }: Record<string, unknown> = {}): { propertyIds: string[]; segmentIdProp: string | null; segmentIdIndex: number; } {
+export function getAnnotationPropertyIndices(
+  info: NgAnnotationInfo | null | undefined,
+  { segmentIdProp }: { segmentIdProp?: string | null } = {},
+): AnnotationLayout {
   const propertyIds = (info?.properties ?? []).map(p => p.id);
   const resolvedSegmentIdProp = segmentIdProp ?? (propertyIds.includes('id') ? 'id' : null);
   return {
@@ -265,8 +306,8 @@ export function getAnnotationPropertyIndices(info: Record<string, unknown>, { se
 }
 
 /** Zip deserialized values with their info property names. */
-function toNamedProperties(propertyIds, values) {
-  const named = {};
+function toNamedProperties(propertyIds: string[], values: readonly unknown[]) {
+  const named: Record<string, unknown> = {};
   propertyIds.forEach((name, k) => { named[name] = values[k]; });
   return named;
 }
@@ -279,23 +320,25 @@ function toNamedProperties(propertyIds, values) {
  * @param serializer NG AnnotationPropertySerializer for POINT.
  * @param layout From getAnnotationPropertyIndices().
  */
-export function parseAnnotationChunkSegmentsWithPositions(buffer: ArrayBuffer, serializer: Record<string, unknown>, layout: Record<string, unknown>): Array<{ id: string; x: number; y: number; z: number; properties: Record<string, unknown>; }> {
+export function parseAnnotationChunkSegmentsWithPositions(
+  buffer: ArrayBuffer, serializer: AnnotationSerializer, layout: AnnotationLayout,
+): AnnotationEntry[] {
   const dv = new DataView(buffer);
   if (buffer.byteLength <= 8) return [];
-  const { propertyIds = [], segmentIdIndex } = layout ?? {};
+  const { propertyIds, segmentIdIndex } = layout;
   if (!(segmentIdIndex >= 0)) return [];
 
   const count = dv.getUint32(0, true);
   // countHigh at bytes 4-7 should be 0
   if (count === 0 || dv.getUint32(4, true) !== 0) return [];
   const geometryStride = serializer.propertyGroupBytes?.[0] ?? serializer.serializedBytes;
-  const values = new Array(propertyIds.length).fill(null);
-  const results = [];
+  const values = new Array<number | null>(propertyIds.length).fill(null);
+  const results: AnnotationEntry[] = [];
 
   for (let i = 0; i < count; i++) {
     serializer.deserialize(dv, ANNOTATION_HEADER_OFFSET, i, count, true, values);
     const segId = values[segmentIdIndex];
-    if (segId > 0) {
+    if (segId !== null && segId > 0) {
       const propBase = ANNOTATION_HEADER_OFFSET + i * geometryStride;
       const x = dv.getFloat32(propBase + 0, true);
       const y = dv.getFloat32(propBase + 4, true);
@@ -318,19 +361,34 @@ export function parseAnnotationChunkSegmentsWithPositions(buffer: ArrayBuffer, s
  * Decode a single-annotation `by_id/<id>` record (layout as NG's parseSingleAnnotation):
  * deserialize(dv, offset 0, index 0, count 1) -> properties in declaration order.
  */
-export function parseAnnotationById(buffer, serializer, layout): { id: string; properties: Record<string, unknown>; } | null {
-  const { propertyIds = [], segmentIdIndex } = layout ?? {};
+export function parseAnnotationById(
+  buffer: ArrayBuffer | null | undefined,
+  serializer: AnnotationSerializer | null | undefined,
+  layout: AnnotationLayout,
+): { id: string; properties: Record<string, unknown>; } | null {
+  const { propertyIds, segmentIdIndex } = layout;
   if (!(segmentIdIndex >= 0) || !buffer || !serializer
     || buffer.byteLength < serializer.serializedBytes) return null;
-  const values = new Array(propertyIds.length).fill(null);
+  const values = new Array<number | null>(propertyIds.length).fill(null);
   serializer.deserialize(new DataView(buffer), 0, 0, 1, true, values);
   const segId = values[segmentIdIndex];
-  if (!(segId > 0)) return null;
+  if (segId === null || !(segId > 0)) return null;
   return { id: String(segId), properties: toNamedProperties(propertyIds, values) };
 }
 
-export const remapCellColors = (ngCellColors, cellIdToMeshIdRef) => {
-  const remapped = {};
+/**
+ * The obsFeatureMatrix row of each observation in `obsIndex`, or undefined if it has none.
+ * The matrix index can carry a prefix ('MIS_0' for '0'), which is ignored.
+ */
+export function getMatrixRowIndices(obsIndex: string[], matrixObsIndex: string[]) {
+  const rowByObsId = new Map(matrixObsIndex.map((key, i) => [key.replace(/^.*_/, ''), i]));
+  return obsIndex.map(id => rowByObsId.get(id));
+}
+
+export const remapCellColors = <T>(
+  ngCellColors: Record<string, T>, cellIdToMeshIdRef: { current: Record<string, string> },
+) => {
+  const remapped: Record<string, T> = {};
   Object.entries(ngCellColors).forEach(([cellId, color]) => {
     const meshId = cellIdToMeshIdRef.current[cellId] ?? cellId;
     remapped[meshId] = color;
@@ -345,9 +403,9 @@ export const remapCellColors = (ngCellColors, cellIdToMeshIdRef) => {
 // same ID always gets the same color across re-renders, without needing to
 // know the full ID list up front (unlike an index-based palette).
 
-const autoColorCache = new Map();
+const autoColorCache = new Map<string, string>();
 
-function hashStringToIndex(str, mod) {
+function hashStringToIndex(str: string, mod: number) {
   let hash = 0;
   for (let i = 0; i < str.length; i += 1) {
     hash = (hash * 31 + str.charCodeAt(i)) % (2 ** 32);
@@ -355,7 +413,7 @@ function hashStringToIndex(str, mod) {
   return hash % mod;
 }
 
-export function autoColorForId(id) {
+export function autoColorForId(id: string | number) {
   const key = String(id);
   let color = autoColorCache.get(key);
   if (!color) {
@@ -370,7 +428,9 @@ export function autoColorForId(id) {
  * Return the cached object if `next` has the same keys with identical (===) values;
  * otherwise cache and return `next`.
  */
-export function reuseIfShallowEqual(cacheRef, next) {
+export function reuseIfShallowEqual<T extends Record<string, unknown>>(
+  cacheRef: { current: T }, next: T,
+): T {
   const prev = cacheRef.current;
   const prevKeys = Object.keys(prev);
   const nextKeys = Object.keys(next);
@@ -386,7 +446,9 @@ export function reuseIfShallowEqual(cacheRef, next) {
  * Project a viewer-space point to container pixels using NG's view-projection
  * matrix (column-major). Same convention as the centroid viewport culling.
  */
-export function projectToScreen(mat, [x, y, z], width, height): [number, number] | null {
+export function projectToScreen(
+  mat: ArrayLike<number> | null | undefined, [x, y, z]: number[], width: number, height: number,
+): [number, number] | null {
   if (!mat) return null;
   const cx = mat[0] * x + mat[4] * y + mat[8] * z + mat[12];
   const cy = mat[1] * x + mat[5] * y + mat[9] * z + mat[13];
@@ -416,8 +478,15 @@ export function projectToScreen(mat, [x, y, z], width, height): [number, number]
  *   of the viewport; a number applies to both axes.
  *   Every chunk of every level when `mat` is missing.
  */
-export function getVisibleAnnotationChunks(info: Record<string, unknown>, scale: { x: number; y: number; z: number; }, mat: Float32Array | number[] | null, width: number, height: number, margin: number | { x: number; y: number; } = 0): Array<{ level: string; cx: number; cy: number; cz: number; }> {
-  const levels = Array.isArray(info?.spatial) ? info.spatial : [];
+export function getVisibleAnnotationChunks(
+  info: NgAnnotationInfo | null | undefined,
+  scale: { x: number; y: number; z: number; } | null | undefined,
+  mat: ArrayLike<number> | null | undefined,
+  width: number,
+  height: number,
+  margin: number | { x: number; y: number; } = 0,
+): Array<{ level: string; cx: number; cy: number; cz: number; }> {
+  const levels = info && Array.isArray(info.spatial) ? info.spatial : [];
   const lower = info?.lower_bound ?? [0, 0, 0];
   const sx = scale?.x || 1;
   const sy = scale?.y || 1;
@@ -429,7 +498,10 @@ export function getVisibleAnnotationChunks(info: Record<string, unknown>, scale:
   const minY = -marginY;
   const maxY = height + marginY;
 
-  const isChunkVisible = (x0, y0, z0, x1, y1, z1) => {
+  const isChunkVisible = (
+    m: ArrayLike<number>,
+    x0: number, y0: number, z0: number, x1: number, y1: number, z1: number,
+  ) => {
     let sxMin = Infinity;
     let sxMax = -Infinity;
     let syMin = Infinity;
@@ -440,11 +512,11 @@ export function getVisibleAnnotationChunks(info: Record<string, unknown>, scale:
     ];
     for (let i = 0; i < corners.length; i++) {
       const [vx, vy, vz] = corners[i];
-      const cw = mat[3] * vx + mat[7] * vy + mat[11] * vz + mat[15];
+      const cw = m[3] * vx + m[7] * vy + m[11] * vz + m[15];
       // Corner behind the camera: the box may still cross the view, keep it.
       if (!(cw > 0)) return true;
-      const cx = mat[0] * vx + mat[4] * vy + mat[8] * vz + mat[12];
-      const cy = mat[1] * vx + mat[5] * vy + mat[9] * vz + mat[13];
+      const cx = m[0] * vx + m[4] * vy + m[8] * vz + m[12];
+      const cy = m[1] * vx + m[5] * vy + m[9] * vz + m[13];
       const px = ((cx / cw) + 1) * 0.5 * width;
       const py = (1 - (cy / cw)) * 0.5 * height;
       if (px < sxMin) sxMin = px;
@@ -455,16 +527,17 @@ export function getVisibleAnnotationChunks(info: Record<string, unknown>, scale:
     return sxMax >= minX && sxMin <= maxX && syMax >= minY && syMin <= maxY;
   };
 
-  const coords = [];
+  const coords: Array<{ level: string; cx: number; cy: number; cz: number; }> = [];
   levels.forEach((level) => {
     const [gx = 1, gy = 1, gz = 1] = level?.grid_shape ?? [];
     const [csx, csy, csz = 1] = level?.chunk_size ?? [];
     // Without a chunk size the chunk extents are unknown: keep every chunk.
-    const canCull = mat && Number.isFinite(csx) && Number.isFinite(csy);
+    const canCull = Number.isFinite(csx) && Number.isFinite(csy);
     for (let cx = 0; cx < gx; cx++) {
       for (let cy = 0; cy < gy; cy++) {
         for (let cz = 0; cz < gz; cz++) {
-          if (!canCull || isChunkVisible(
+          if (!mat || !canCull || isChunkVisible(
+            mat,
             (lower[0] + cx * csx) / sx,
             (lower[1] + cy * csy) / sy,
             ((lower[2] ?? 0) + cz * csz) / sz,
@@ -479,4 +552,20 @@ export function getVisibleAnnotationChunks(info: Record<string, unknown>, scale:
     }
   });
   return coords;
+}
+
+/**
+ * The URLs of the sources of a Neuroglancer layer. A layer source is a URL,
+ * an object with a `url`, or an array of these.
+ * @param layer A Neuroglancer layer spec.
+ */
+export function getNgSourceUrls(layer: { source?: unknown } | null | undefined): string[] {
+  return [layer?.source ?? []].flat().flatMap((source: unknown) => {
+    if (typeof source === 'string') return [source];
+    if (typeof source === 'object' && source !== null && 'url' in source
+      && typeof source.url === 'string') {
+      return [source.url];
+    }
+    return [];
+  });
 }

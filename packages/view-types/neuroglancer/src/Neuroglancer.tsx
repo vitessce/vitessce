@@ -1,52 +1,52 @@
 /* eslint-disable react-refresh/only-export-components */
 import React, { PureComponent, Suspense } from 'react';
+// Only type imports from neuroglancer here: it is loaded lazily, with ReactNeuroglancer.
+import type { EventActionMap } from 'neuroglancer/unstable/util/event_action_map.js';
+import type { NullarySignal } from 'neuroglancer/unstable/util/signal.js';
 import { NeuroglancerGlobalStyles } from './styles.js';
+import type ReactNeuroglancer from './ReactNeuroglancer.js';
+import type { ReactNeuroglancerProps } from './ReactNeuroglancer.js';
 
 const LazyReactNeuroglancer = React.lazy(() => import('./ReactNeuroglancer.js'));
 
-/**
- * Resolve the NG managed-layer name of the currently picked annotation.
- * mouseState.pickedAnnotationLayer is the AnnotationLayerState set by the
- * annotation render layer (this.base.state), which is one of the user layer's
- * annotationStates.states; fall back to matching pickedRenderLayer.
- */
-function getPickedAnnotationLayerName(viewer, mouseState) {
-  const { pickedAnnotationLayer, pickedRenderLayer } = mouseState;
-  // eslint-disable-next-line no-restricted-syntax
-  for (const managedLayer of viewer.layerManager.managedLayers) {
-    const userLayer = managedLayer.layer;
-    if (userLayer) {
-      if (pickedAnnotationLayer
-        && userLayer.annotationStates?.states?.includes(pickedAnnotationLayer)) {
-        return managedLayer.name;
-      }
-      if (pickedRenderLayer && userLayer.renderLayers?.includes(pickedRenderLayer)) {
-        return managedLayer.name;
-      }
-    }
-  }
-  return null;
-}
+// Overrides an inherited binding: no listener handles this action.
+const NO_OP_ACTION = { action: 'vitessce-no-op' };
 
-export class NeuroglancerComp extends PureComponent {
-  isComponentMounted: boolean;
+type HoverHandler = (cellId: string | null, hoverCoord?: number[] | null) => void;
 
-  latestOnSelectHoveredCoords: any;
+type NeuroglancerCompProps = Pick<ReactNeuroglancerProps,
+  | 'viewerState' | 'cellColorMapping' | 'onLayerLoadingChange' | 'onAnnotationSourceReady'
+  | 'allowEmptySegments' | 'onMeshLoadingChange' | 'axisLinesVisible' | 'boundsVisible'
+  | 'orthographic' | 'scaleBarVisible' | 'cameraResetRequest' | 'backgroundTheme'
+  | 'onMeshesLoadedChange'
+> & {
+  classes: { neuroglancerWrapper: string };
+  /** No longer called (see https://github.com/vitessce/vitessce/pull/2439). */
+  onSegmentClick?: (value: unknown) => void;
+  onSelectHoveredCoords?: HoverHandler;
+  setViewerState: NonNullable<ReactNeuroglancerProps['onViewerStateChanged']>;
+  /** Receives a getter for the perspective panel's view-projection matrix. */
+  onViewerReady?: (getViewProjectionMat: () => ArrayLike<number> | undefined) => void;
+  getMeshIdToCellId?: (meshId: string) => string | undefined;
+  centroidAnnotationUrlsByLayerName?: Record<string, string | undefined>;
+  decodeCentroidById?: (layerName: string, buffer: ArrayBuffer) => string | null | undefined;
+};
 
-  latestOnSegmentClick: any;
+type NeuroglancerCompState = { createChunkWorker: (() => Worker) | null };
 
-  prevHoverHandler: null;
+export class NeuroglancerComp extends PureComponent<NeuroglancerCompProps, NeuroglancerCompState> {
+  isComponentMounted = false;
 
-  prevMouseStateChanged: null;
+  latestOnSelectHoveredCoords: HoverHandler | undefined;
 
-  justReceivedExternalUpdate: boolean;
+  latestOnSegmentClick: NeuroglancerCompProps['onSegmentClick'];
 
-  cellColorMapping: any;
+  prevHoverHandler: (() => void) | null;
 
-  constructor(props) {
+  prevMouseStateChanged: NullarySignal | null;
+
+  constructor(props: NeuroglancerCompProps) {
     super(props);
-    this.cellColorMapping = props.cellColorMapping;
-    this.justReceivedExternalUpdate = false;
     this.prevMouseStateChanged = null;
     this.prevHoverHandler = null;
     this.onViewerStateChanged = this.onViewerStateChanged.bind(this);
@@ -57,25 +57,25 @@ export class NeuroglancerComp extends PureComponent {
     this.state = { createChunkWorker: null };
   }
 
-  onRef(viewerRef) {
+  onRef(viewerRef: ReactNeuroglancer | null) {
     // Here, we have access to the viewerRef.viewer object,
     // which we can use to add/remove event handlers.
 
-    if (viewerRef) {
+    if (viewerRef?.viewer) {
       // Mount
       const { viewer } = viewerRef;
       this.prevMouseStateChanged = viewer.mouseState.changed;
       // For now, can omit the sliceView bindings, as we only use perspectiveView
-      // viewer.inputEventBindings.sliceView.set('at:dblclick0', () => {});
-      viewer.inputEventBindings.perspectiveView.set('at:dblclick0', () => {});
+      // viewer.inputEventBindings.sliceView.set('at:dblclick0', NO_OP_ACTION);
+      viewer.inputEventBindings.perspectiveView.set('at:dblclick0', NO_OP_ACTION);
 
       // Disable space interaction to prevent triggering 4panels layout.
-      viewer.inputEventBindings.sliceView.set('at:space', () => {});
-      viewer.inputEventBindings.perspectiveView.set('at:space', () => {});
+      viewer.inputEventBindings.sliceView.set('at:space', NO_OP_ACTION);
+      viewer.inputEventBindings.perspectiveView.set('at:space', NO_OP_ACTION);
 
       // Remap plain wheel to  ctrl+wheel (zoom) action
       // by traversing the parent binding maps.
-      const remapWheelToZoom = (map) => {
+      const remapWheelToZoom = (map: EventActionMap) => {
         if (map.bindings) {
           const ctrlWheelAction = map.bindings.get('at:control+wheel');
           if (ctrlWheelAction) {
@@ -110,11 +110,11 @@ export class NeuroglancerComp extends PureComponent {
           // Resolve which annotation layer was picked. Only centroid layers
           // (from obsLocations.ng-annotations) carry a MeshID in their by_id records;
           // transcript/standalone point layers must not be mapped to cell meshes.
-          const layerName = getPickedAnnotationLayerName(viewer, ms);
+          const layerName = viewerRef.getPickedAnnotationLayerName();
           const annotationUrl = layerName
             ? centroidAnnotationUrlsByLayerName?.[layerName]
             : null;
-          if (!annotationUrl) {
+          if (!layerName || !annotationUrl) {
             this.latestOnSelectHoveredCoords?.(null);
             return;
           }
@@ -133,7 +133,7 @@ export class NeuroglancerComp extends PureComponent {
               const cellId = getMeshIdToCellId?.(actualMeshId) ?? actualMeshId;
               this.latestOnSelectHoveredCoords?.(cellId, hoverCoord);
             })
-            .catch(() => {});
+            .catch(() => undefined);
           return;
         }
         // TODO: Undo if meshes and cells have same id
@@ -147,11 +147,7 @@ export class NeuroglancerComp extends PureComponent {
         this.latestOnSelectHoveredCoords?.(null);
       };
 
-      onViewerReady?.(() => {
-        const panel = viewer.display.panels.values().next().value;
-        /* eslint-disable-next-line no-underscore-dangle */
-        return panel?.projectionParameters?.value_?.viewProjectionMat;
-      });
+      onViewerReady?.(() => viewerRef.getViewProjectionMat());
 
       viewer.mouseState.changed.add(this.prevHoverHandler);
     } else {
@@ -163,12 +159,12 @@ export class NeuroglancerComp extends PureComponent {
     }
   }
 
-  onViewerStateChanged(nextState) {
+  onViewerStateChanged(nextState: Parameters<NeuroglancerCompProps['setViewerState']>[0]) {
     const { setViewerState } = this.props;
     setViewerState(nextState);
   }
 
-  componentDidUpdate(prevProps) {
+  componentDidUpdate(prevProps: NeuroglancerCompProps) {
     const { onSelectHoveredCoords } = this.props;
     if (prevProps.onSelectHoveredCoords !== onSelectHoveredCoords) {
       this.latestOnSelectHoveredCoords = onSelectHoveredCoords;
@@ -197,7 +193,6 @@ export class NeuroglancerComp extends PureComponent {
       cellColorMapping,
       onLayerLoadingChange,
       onAnnotationSourceReady,
-      onViewerReady,
       allowEmptySegments,
       onMeshLoadingChange,
       axisLinesVisible,
@@ -223,7 +218,6 @@ export class NeuroglancerComp extends PureComponent {
                 cellColorMapping={cellColorMapping}
                 ref={this.onRef}
                 onAnnotationSourceReady={onAnnotationSourceReady}
-                onViewerReady={onViewerReady}
                 allowEmptySegments={allowEmptySegments}
                 axisLinesVisible={axisLinesVisible}
                 boundsVisible={boundsVisible}

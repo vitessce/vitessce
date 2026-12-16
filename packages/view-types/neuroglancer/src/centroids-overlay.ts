@@ -2,12 +2,28 @@ import { isEqual } from 'lodash-es';
 import {
   mergeObsSets, treeFindNodeByNamePath, nodeToSet, colorArrayToString as rgbToHex,
 } from '@vitessce/sets-utils';
-import { getDefaultColor } from '@vitessce/utils';
+import { getDefaultColor, type Theme } from '@vitessce/utils';
+import type { SetsTree } from '@vitessce/types';
 import {
   getObsSetAnnotationColumns,
   getUnresolvedObsSetPaths,
   getCentroidShaderParams,
+  type CentroidSource,
 } from './data-hook-ng-utils.js';
+import type {
+  ByChannel,
+  ByLayer,
+  NgDimensions,
+  NgLayerState,
+  SegmentationChannelValues,
+  SegmentationLayerValues,
+} from './types.js';
+
+/** See getCentroidOverlaySpecs. */
+export type CentroidOverlaySpec = {
+  name: string; baseName: string; shader: string;
+  meshColors: Map<string, string>;
+};
 
 // Centroid colors normally come from the annotation shader, which can only
 // match selected sets to enum annotation properties (e.g. `phenotype`).
@@ -16,7 +32,7 @@ import {
 // colored per cell, at the centroid positions already fetched for culling.
 export const CENTROID_OVERLAY_SUFFIX = '__obsSetOverlay';
 
-export const isCentroidOverlayLayer = layer => (
+export const isCentroidOverlayLayer = (layer: { name?: unknown } | null | undefined) => (
   typeof layer?.name === 'string' && layer.name.endsWith(CENTROID_OVERLAY_SUFFIX)
 );
 
@@ -33,11 +49,22 @@ export function getCentroidOverlaySpecs({
   obsSetColumnsByName,
   cellIdToMeshId,
   theme,
-}): {
-  name: string; baseName: string; shader: string;
-  meshColors: Map<string, string>;
-}[] {
-  return (centroidSources ?? []).map(({
+}: {
+  centroidSources: CentroidSource[] | null | undefined;
+  // The [values, setters] tuples of useComplexCoordination(Secondary);
+  // only the values are read.
+  segmentationLayerCoordination: readonly [
+    ByLayer<Partial<SegmentationLayerValues>>, ...unknown[],
+  ] | null | undefined;
+  segmentationChannelCoordination: readonly [
+    ByChannel<Partial<SegmentationChannelValues>>, ...unknown[],
+  ] | null | undefined;
+  obsSegmentationsSetsData: ByChannel<{ obsSets?: SetsTree | null }> | null | undefined;
+  obsSetColumnsByName: Record<string, string> | null | undefined;
+  cellIdToMeshId: (cellId: string) => string | number | null | undefined;
+  theme: Theme;
+}): CentroidOverlaySpec[] {
+  return (centroidSources ?? []).flatMap(({
     layerScope, channelScope, name, neuroglancerInfo,
   }) => {
     const layerCoordination = segmentationLayerCoordination?.[0]?.[layerScope];
@@ -48,32 +75,32 @@ export function getCentroidOverlaySpecs({
     } = channelCoordination || {};
     if (obsColorEncoding !== 'cellSetSelection' || !neuroglancerInfo
       || !obsSetSelection?.length) {
-      return null;
+      return [];
     }
     const mergedObsSets = mergeObsSets(
       obsSegmentationsSetsData?.[layerScope]?.[channelScope]?.obsSets,
-      additionalObsSets,
+      additionalObsSets ?? null,
     );
-    if (!mergedObsSets) return null;
+    if (!mergedObsSets) return [];
     const columns = getObsSetAnnotationColumns(
       mergedObsSets, neuroglancerInfo, obsSetColumnsByName, obsSetSelection,
     );
     const unresolved = getUnresolvedObsSetPaths({
       columns, obsSets: mergedObsSets, selectedNamePaths: obsSetSelection,
     });
-    if (unresolved.length === 0) return null;
+    if (unresolved.length === 0) return [];
 
     // Later paths take precedence, as in treeToCellColorsBySetNames: a later
     // shader-colored set removes its cells from the overlay, so the base
     // layer's color shows instead of the overlay's.
-    const meshColors = new Map();
+    const meshColors = new Map<string, string>();
     obsSetSelection.forEach((path) => {
       const node = treeFindNodeByNamePath(mergedObsSets, path);
       if (!node) return;
       const isUnresolved = unresolved.some(p => isEqual(p, path));
-      const color = isUnresolved ? rgbToHex(
+      const color = rgbToHex(
         obsSetColor?.find(d => isEqual(d.path, path))?.color || getDefaultColor(theme),
-      ) : null;
+      );
       nodeToSet(node).forEach(([cellId]) => {
         const meshId = cellIdToMeshId(cellId);
         if (meshId == null) return;
@@ -92,13 +119,13 @@ export function getCentroidOverlaySpecs({
   setPointMarkerSize(${p.pointMarkerSize.toFixed(1)});
   setPointMarkerBorderWidth(${p.pointMarkerBorderWidth.toFixed(1)});
 }`;
-    return {
+    return [{
       name: `${name}${CENTROID_OVERLAY_SUFFIX}`,
       baseName: name,
       shader,
       meshColors,
-    };
-  }).filter(Boolean);
+    }];
+  });
 }
 
 /**
@@ -110,11 +137,16 @@ export function getCentroidOverlaySpecs({
  *   base centroid layer, which the overlay follows.
  * @returns NG layer specs.
  */
-export function buildCentroidOverlayLayers(specs: Record<string, unknown>[], getPosition: (meshId: string) => number[] | null, dimensions: Record<string, unknown>, getBaseVisible: (baseName: string) => boolean): Record<string, unknown>[] {
+export function buildCentroidOverlayLayers(
+  specs: CentroidOverlaySpec[],
+  getPosition: (meshId: string) => number[] | null | undefined,
+  dimensions: NgDimensions | undefined,
+  getBaseVisible: (baseName: string) => boolean,
+): NgLayerState[] {
   return specs.map(({
     name, baseName, shader, meshColors,
   }) => {
-    const annotations = [];
+    const annotations: { type: 'point'; id: string; point: number[]; props: string[] }[] = [];
     meshColors.forEach((color, meshId) => {
       const point = getPosition(meshId);
       if (point) {
