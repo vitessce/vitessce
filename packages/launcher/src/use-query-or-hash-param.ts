@@ -21,16 +21,16 @@ function isTruthyString(v: unknown) {
   return ['1', 'true'].includes(String(v).toLowerCase());
 }
 
-function useHashOrQueryParamAux(
-  paramName: string, defaultValue: HashParamValue, dtype: HashParamType,
+/**
+ * Choose between the query and hash parameter values.
+ * @throws Error when the values are invalid, or both are provided.
+ */
+function resolveHashOrQueryParam(
+  paramName: string,
+  dtype: HashParamType,
+  [valueQ, setValueQ]: readonly [HashParamValue, SetParam],
+  [valueH, setValueH]: readonly [HashParamValue, SetParam],
 ): [HashParamValue, SetParam] {
-  const [valueQ, setValueQ] = useQueryParam(
-    paramName,
-    // Each dtype has its own parameter type.
-    DtypeToParamType[dtype] as QueryParamConfig<HashParamValue>,
-  );
-  const [valueH, setValueH] = useHashParam(paramName, undefined, dtype);
-
   if (dtype === 'boolean') {
     const boolValueQ = valueQ !== undefined ? isTruthyString(valueQ) : undefined;
     const boolValueH = valueH !== undefined ? isTruthyString(valueH) : undefined;
@@ -77,10 +77,16 @@ export function useHashOrQueryParam(
 export function useHashOrQueryParam(
   paramName: string, defaultValue: HashParamValue, dtype: HashParamType,
 ): ParamResult<HashParamValue> {
-  const [value, setValue] = useHashOrQueryParamAux(paramName, defaultValue, dtype);
+  const queryParam = useQueryParam(
+    paramName,
+    // Each dtype has its own parameter type.
+    DtypeToParamType[dtype] as QueryParamConfig<HashParamValue>,
+  );
+  const hashParam = useHashParam(paramName, undefined, dtype);
   try {
+    const [value, setValue] = resolveHashOrQueryParam(paramName, dtype, queryParam, hashParam);
     return [value, setValue, false];
   } catch (error) {
-    return [value, setValue, error instanceof Error ? error.message : String(error)];
+    return [undefined, hashParam[1], error instanceof Error ? error.message : String(error)];
   }
 }
