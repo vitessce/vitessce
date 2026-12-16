@@ -9,8 +9,7 @@ type Func<Args extends unknown[]> = (...args: Args) => void;
  * Will only create a new function if needed,
  * otherwise will pass back existing functions or null.
  *
- * @param {function} functions to chain
- * @returns {function|null}
+ * @param funcs The functions to chain.
  */
 export function createChainedFunction<Args extends unknown[]>(
   ...funcs: (Func<Args> | null | undefined)[]
