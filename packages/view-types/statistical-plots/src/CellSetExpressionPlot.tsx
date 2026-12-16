@@ -4,13 +4,45 @@ import React, { useMemo, useEffect, useRef } from 'react';
 import { scaleLinear, scaleOrdinal } from 'd3-scale';
 import { scale as vega_scale } from 'vega-scale';
 import { axisBottom, axisLeft } from 'd3-axis';
+import type { AxisDomain, AxisScale } from 'd3-axis';
 import { area as d3_area, curveBasis } from 'd3-shape';
 import { select } from 'd3-selection';
+import type { Bin } from 'd3-array';
 import { colorArrayToString } from '@vitessce/sets-utils';
+import type { treeToSetSizesBySetNames } from '@vitessce/sets-utils';
 import { capitalize } from '@vitessce/utils';
+import type { Theme } from '@vitessce/utils';
+import type { SetColor } from '@vitessce/types';
 import { getColorScale } from './utils.js';
+import type { histogramStratifiedExpressionData } from './expr-hooks.js';
 
 const scaleBand = vega_scale('band');
+
+type StratumKey = string[] | null;
+
+export type CellSetExpressionPlotProps = {
+  data: ReturnType<typeof histogramStratifiedExpressionData>;
+  colors: ReturnType<typeof treeToSetSizesBySetNames>;
+  theme: Theme;
+  width: number | undefined;
+  height: number | undefined;
+  yMin: number | null;
+  xAxisTitle?: string | null;
+  yUnits: string | null;
+  jitter: boolean;
+  obsSetSelection: string[][] | null;
+  obsSetColor: SetColor[] | null;
+  sampleSetSelection: string[][] | null;
+  sampleSetColor: SetColor[] | null;
+  marginTop?: number;
+  marginRight?: number;
+  marginLeft?: number;
+  marginBottom?: number;
+  obsType: string;
+  featureType: string;
+  featureValueType: string;
+  featureValueTransformName: string | undefined;
+};
 
 /**
  * Gene expression histogram displayed as a bar chart,
@@ -32,7 +64,7 @@ const scaleBand = vega_scale('band');
  * @param props.featureValueTransformName A name
  * for the feature value transformation function.
  */
-export default function CellSetExpressionPlot(props: { data: Record<string, unknown>[]; domainMax: number; colors: Record<string, unknown>[]; theme: string; width: number; height: number; marginRight: number; marginBottom: number; featureValueTransformName: string | null; }) {
+export default function CellSetExpressionPlot(props: CellSetExpressionPlotProps) {
   const {
     yMin: yMinProp,
     xAxisTitle = null,
@@ -57,7 +89,7 @@ export default function CellSetExpressionPlot(props: { data: Record<string, unkn
     featureValueTransformName,
   } = props;
 
-  const svgRef = useRef();
+  const svgRef = useRef<SVGSVGElement>(null);
 
   const obsSetColorScale = useMemo(() => getColorScale(
     obsSetSelection, obsSetColor, theme,
@@ -78,6 +110,12 @@ export default function CellSetExpressionPlot(props: { data: Record<string, unkn
 
   useEffect(() => {
     const domElement = svgRef.current;
+    const svg = select(domElement);
+    svg.selectAll('g').remove();
+    if (width === undefined || height === undefined) {
+      // The container has not been measured yet.
+      return;
+    }
 
     const transformPrefix = (featureValueTransformName && featureValueTransformName !== 'None')
       ? `${featureValueTransformName}-Transformed `
@@ -98,8 +136,6 @@ export default function CellSetExpressionPlot(props: { data: Record<string, unkn
 
     const fgColor = (theme === 'dark' ? 'white' : 'black');
 
-    const svg = select(domElement);
-    svg.selectAll('g').remove();
     svg
       .attr('width', width)
       .attr('height', height);
@@ -111,19 +147,18 @@ export default function CellSetExpressionPlot(props: { data: Record<string, unkn
 
     // Manually set the color scale so that Vega-Lite does
     // not choose the colors automatically.
-    const colorScale = scaleOrdinal()
+    const colorScale = scaleOrdinal<string[], string>()
       .domain(colors.map(d => d.setNamePath))
       .range(colors.map(d => colorArrayToString(d.color)));
 
-    const sampleSetNames = sampleSetSelection?.map(path => path.at(-1));
+    const sampleSetNames = sampleSetSelection?.map(path => path.at(-1) ?? '') ?? [];
 
-    let stratificationSide;
-    let stratificationColor;
+    const stratificationSide = scaleOrdinal<string, 'left' | 'right'>()
+      .domain(sampleSetNames)
+      .range(['left', 'right']);
+    const stratificationColor = scaleOrdinal<string, string>();
     if (isStratified) {
-      stratificationSide = scaleOrdinal()
-        .domain(sampleSetNames)
-        .range(['left', 'right']);
-      stratificationColor = scaleOrdinal()
+      stratificationColor
         .domain(sampleSetNames)
         .range(
           // TODO: check for full path equality here.
@@ -141,17 +176,21 @@ export default function CellSetExpressionPlot(props: { data: Record<string, unkn
       groupSummaries: groupedSummaries,
       groupData: groupedData,
       groupBins, // Array of [{ key, value: [{ key, value: histogram(nonOutliers) }] }]
-      groupBinsMax, // Number
+      groupBinsMax = 0, // Number
     } = data;
     let { y } = data;
 
     const innerWidth = width - marginLeft;
     const innerHeight = height - autoMarginBottom;
 
-    const xGroup = scaleBand()
+    const xGroup = scaleBand<string[]>()
       .range([marginLeft, width - marginRight])
-      .domain(obsSetSelection)
+      .domain(obsSetSelection ?? [])
       .padding(0.1);
+    // Groups are keyed by cell set path, or by null without a cell set selection.
+    const xOffset = (key: StratumKey) => (key ? xGroup(key) : undefined);
+    // Subgroups are keyed by sample set path.
+    const sampleSetName = (key: StratumKey) => key?.at(-1) ?? '';
 
     // For the y domain, use the yMin prop
     // to support a use case such as 'Aspect Ratio',
@@ -162,22 +201,22 @@ export default function CellSetExpressionPlot(props: { data: Record<string, unkn
       .domain([-groupBinsMax, groupBinsMax])
       .range([0, xGroup.bandwidth()]);
 
-    const area = d3_area()
+    const area = d3_area<Bin<number, number>>()
       .x0(d => (jitter ? x(0) : x(-d.length)))
       .x1(d => x(d.length))
-      .y(d => y(d.x0))
+      .y(d => y(d.x0 ?? NaN))
       .curve(curveBasis);
 
-    const leftArea = d3_area()
+    const leftArea = d3_area<Bin<number, number>>()
       .x0(d => x(-d.length))
       .x1(() => x(0))
-      .y(d => y(d.x0))
+      .y(d => y(d.x0 ?? NaN))
       .curve(curveBasis);
 
-    const rightArea = d3_area()
+    const rightArea = d3_area<Bin<number, number>>()
       .x0(() => x(0))
       .x1(d => x(d.length))
-      .y(d => y(d.x0))
+      .y(d => y(d.x0 ?? NaN))
       .curve(curveBasis);
 
     const sideToAreaFunc = {
@@ -192,25 +231,25 @@ export default function CellSetExpressionPlot(props: { data: Record<string, unkn
         .data(groupBins)
         .enter()
           .append('g')
-            .attr('transform', d => `translate(${xGroup(d.key)},0)`);
+            .attr('transform', d => `translate(${xOffset(d.key)},0)`);
       violinG.append('path')
         .datum(d => d.value[0])
         .style('stroke', 'none')
-        .style('fill', d => stratificationColor(d.key))
-        .attr('d', d => sideToAreaFunc[stratificationSide(d.key)](d.value));
+        .style('fill', d => stratificationColor(sampleSetName(d.key)))
+        .attr('d', d => sideToAreaFunc[stratificationSide(sampleSetName(d.key))](d.value));
       violinG.append('path')
         .datum(d => d.value[1])
         .style('stroke', 'none')
-        .style('fill', d => stratificationColor(d.key))
-        .attr('d', d => sideToAreaFunc[stratificationSide(d.key)](d.value));
+        .style('fill', d => stratificationColor(sampleSetName(d.key)))
+        .attr('d', d => sideToAreaFunc[stratificationSide(sampleSetName(d.key))](d.value));
     } else {
       g
         .selectAll('violin')
         .data(groupBins)
         .enter()
           .append('g')
-            .attr('transform', d => `translate(${xGroup(d.key)},0)`)
-            .style('fill', d => colorScale(d.key))
+            .attr('transform', d => `translate(${xOffset(d.key)},0)`)
+            .style('fill', d => (d.key ? colorScale(d.key) : null))
           .append('path')
             .datum(d => d.value[0])
             .style('stroke', 'none')
@@ -222,15 +261,15 @@ export default function CellSetExpressionPlot(props: { data: Record<string, unkn
       .data(groupedSummaries)
       .enter()
         .append('g')
-          .attr('transform', d => `translate(${xGroup(d.key)},0)`);
+          .attr('transform', d => `translate(${xOffset(d.key)},0)`);
 
     if (isStratified) {
       // Vertical line
       whiskerGroups.append('line')
         .datum(d => d.value[0])
         .attr('stroke', rectColor)
-        .attr('x1', d => xGroup.bandwidth() / 2 + (stratificationSide(d.key) === 'left' ? -1.5 : 1.5))
-        .attr('x2', d => xGroup.bandwidth() / 2 + (stratificationSide(d.key) === 'left' ? -1.5 : 1.5))
+        .attr('x1', d => xGroup.bandwidth() / 2 + (stratificationSide(sampleSetName(d.key)) === 'left' ? -1.5 : 1.5))
+        .attr('x2', d => xGroup.bandwidth() / 2 + (stratificationSide(sampleSetName(d.key)) === 'left' ? -1.5 : 1.5))
         .attr('y1', d => y(d.value.quartiles[0]))
         .attr('y2', d => y(d.value.quartiles[2]))
         .attr('stroke-width', 2);
@@ -238,8 +277,8 @@ export default function CellSetExpressionPlot(props: { data: Record<string, unkn
       whiskerGroups.append('line')
         .datum(d => d.value[1])
         .attr('stroke', rectColor)
-        .attr('x1', d => xGroup.bandwidth() / 2 + (stratificationSide(d.key) === 'left' ? -1.5 : 1.5))
-        .attr('x2', d => xGroup.bandwidth() / 2 + (stratificationSide(d.key) === 'left' ? -1.5 : 1.5))
+        .attr('x1', d => xGroup.bandwidth() / 2 + (stratificationSide(sampleSetName(d.key)) === 'left' ? -1.5 : 1.5))
+        .attr('x2', d => xGroup.bandwidth() / 2 + (stratificationSide(sampleSetName(d.key)) === 'left' ? -1.5 : 1.5))
         .attr('y1', d => y(d.value.quartiles[0]))
         .attr('y2', d => y(d.value.quartiles[2]))
         .attr('stroke-width', 2);
@@ -248,8 +287,8 @@ export default function CellSetExpressionPlot(props: { data: Record<string, unkn
       whiskerGroups.append('line')
         .datum(d => d.value[0])
         .attr('stroke', rectColor)
-        .attr('x1', d => xGroup.bandwidth() / 2 + (stratificationSide(d.key) === 'left' ? -5.5 : 1.5))
-        .attr('x2', d => xGroup.bandwidth() / 2 + (stratificationSide(d.key) === 'left' ? -1.5 : 5.5))
+        .attr('x1', d => xGroup.bandwidth() / 2 + (stratificationSide(sampleSetName(d.key)) === 'left' ? -5.5 : 1.5))
+        .attr('x2', d => xGroup.bandwidth() / 2 + (stratificationSide(sampleSetName(d.key)) === 'left' ? -1.5 : 5.5))
         .attr('y1', d => y(d.value.quartiles[1]))
         .attr('y2', d => y(d.value.quartiles[1]))
         .attr('stroke-width', 2);
@@ -257,8 +296,8 @@ export default function CellSetExpressionPlot(props: { data: Record<string, unkn
       whiskerGroups.append('line')
         .datum(d => d.value[1])
         .attr('stroke', rectColor)
-        .attr('x1', d => xGroup.bandwidth() / 2 + (stratificationSide(d.key) === 'left' ? -5.5 : 1.5))
-        .attr('x2', d => xGroup.bandwidth() / 2 + (stratificationSide(d.key) === 'left' ? -1.5 : 5.5))
+        .attr('x1', d => xGroup.bandwidth() / 2 + (stratificationSide(sampleSetName(d.key)) === 'left' ? -5.5 : 1.5))
+        .attr('x2', d => xGroup.bandwidth() / 2 + (stratificationSide(sampleSetName(d.key)) === 'left' ? -1.5 : 5.5))
         .attr('y1', d => y(d.value.quartiles[1]))
         .attr('y2', d => y(d.value.quartiles[1]))
         .attr('stroke-width', 2);
@@ -296,7 +335,7 @@ export default function CellSetExpressionPlot(props: { data: Record<string, unkn
               .data(subValue)
               .enter()
               .append('circle')
-                .attr('transform', `translate(${xGroup(key)},0)`)
+                .attr('transform', `translate(${xOffset(key)},0)`)
                 .style('stroke', 'none')
                 .style('fill', 'silver')
                 .style('opacity', '0.1')
@@ -322,7 +361,10 @@ export default function CellSetExpressionPlot(props: { data: Record<string, unkn
         .attr('transform', `translate(0,${innerHeight})`)
         .style('font-size', '14px');
 
-    xTickG.call(axisBottom(xGroup).tickFormat(d => d?.at(-1) ?? ''))
+    // The d3-axis types only allow primitive domain values,
+    // but this band scale is keyed by set paths (string arrays).
+    const xAxisScale = xGroup as unknown as AxisScale<AxisDomain>;
+    xTickG.call(axisBottom(xAxisScale).tickFormat(d => (Array.isArray(d) ? d.at(-1) ?? '' : '')))
       .selectAll('text')
         .style('font-size', '11px')
         .attr('dx', '-6px')
@@ -335,13 +377,13 @@ export default function CellSetExpressionPlot(props: { data: Record<string, unkn
       // since in the stratified case the violins are colored
       // by sample set.
       const tickWidth = xGroup.bandwidth();
-      xTickG.selectAll('.tick')
+      xTickG.selectAll<SVGGElement, string[]>('.tick')
         .append('rect')
           .attr('x', -tickWidth / 2)
           // .attr("y", -innerHeight)
           .attr('width', tickWidth)
           .attr('height', 4)
-          .style('fill', d => obsSetColorScale(d));
+          .style('fill', d => obsSetColorScale(d) ?? null);
     }
 
     // Y-axis title

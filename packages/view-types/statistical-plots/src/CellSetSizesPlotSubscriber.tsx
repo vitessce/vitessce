@@ -6,6 +6,7 @@ import {
   useObsSetsData,
   useCoordinationScopes,
 } from '@vitessce/vit-s';
+import type { ViewProps } from '@vitessce/vit-s';
 import { isEqual } from 'lodash-es';
 import { ViewType, COMPONENT_COORDINATION_TYPES, ViewHelpMapping } from '@vitessce/constants-internal';
 import {
@@ -25,7 +26,12 @@ import { useStyles } from './styles.js';
  * @param props.theme The name of the current Vitessce theme.
  * @param props.title The component title.
  */
-export function CellSetSizesPlotSubscriber(props: { removeGridComponent: ((...args: unknown[]) => unknown); onReady: ((...args: unknown[]) => unknown); theme: string; title: string; }) {
+export function CellSetSizesPlotSubscriber(props: ViewProps & {
+  closeButtonVisible?: boolean;
+  downloadButtonVisible?: boolean;
+  title?: string;
+  helpText?: string;
+}) {
   const {
     coordinationScopes: coordinationScopesRaw,
     closeButtonVisible,
@@ -60,9 +66,9 @@ export function CellSetSizesPlotSubscriber(props: { removeGridComponent: ((...ar
   const [width, height, containerRef] = useGridItemSize();
 
   // the name of the hierarchy that was clicked on last
-  const [currentHierarchy, setCurrentHierarchy] = useState([]);
+  const [currentHierarchy, setCurrentHierarchy] = useState<string[]>([]);
   // the previous cell set that was selected
-  const [prevCellSetSelection, setPrevCellSetSelection] = useState([]);
+  const [prevCellSetSelection, setPrevCellSetSelection] = useState<string[][]>([]);
 
   // Get data from loaders using the data hooks.
   const [{ obsSets: cellSets }, obsSetsStatus, obsSetsUrls, obsSetsError] = useObsSetsData(
@@ -122,15 +128,15 @@ export function CellSetSizesPlotSubscriber(props: { removeGridComponent: ((...ar
     theme,
   ]);
 
-  const onBarSelect = (setNamePath, wasGrayedOut, selectOnlyEnabled = false) => {
+  const onBarSelect = (setNamePath: string[], wasGrayedOut: boolean, selectOnlyEnabled = false) => {
     if (selectOnlyEnabled) {
       setCellSetSelection([setNamePath]);
       return;
     }
     if (!wasGrayedOut) {
-      setCellSetSelection(cellSetSelection.filter(d => !isEqual(d, setNamePath)));
+      setCellSetSelection((cellSetSelection ?? []).filter(d => !isEqual(d, setNamePath)));
     } else if (wasGrayedOut) {
-      setCellSetSelection([...cellSetSelection, setNamePath]);
+      setCellSetSelection([...(cellSetSelection ?? []), setNamePath]);
     }
   };
 
@@ -141,7 +147,6 @@ export function CellSetSizesPlotSubscriber(props: { removeGridComponent: ((...ar
       downloadButtonVisible={downloadButtonVisible}
       removeGridComponent={removeGridComponent}
       urls={urls}
-      theme={theme}
       isReady={isReady}
       helpText={helpText}
       errors={errors}

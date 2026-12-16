@@ -1,10 +1,38 @@
 import React, { useMemo, useState, useCallback } from 'react';
+import type { ComponentProps } from 'react';
 import { DataGrid } from '@vitessce/styles';
 import { capitalize } from '@vitessce/utils';
+import type { FeatureStatsData } from '@vitessce/types';
 import { useFilteredVolcanoData } from './utils.js';
 
+type DataGridProps = ComponentProps<typeof DataGrid>;
+type SortModel = NonNullable<DataGridProps['sortModel']>;
+type RowSelectionModel = NonNullable<DataGridProps['rowSelectionModel']>;
+
+type FeatureStatsTableProps = {
+  obsType: string;
+  featureType: string;
+  obsSetsColumnNameMappingReversed: Record<string, string>;
+  sampleSetsColumnNameMappingReversed: Record<string, string>;
+  sampleSetSelection: string[][] | null;
+  data: FeatureStatsData['featureStats'];
+  setFeatureSelection: (featureIds: string[]) => void;
+  setFeatureAggregationStrategy: (strategy: null) => void;
+  featurePointSignificanceThreshold: number | null;
+  featurePointFoldChangeThreshold: number | null;
+};
+
+type FeatureStatsRow = {
+  id: string;
+  featureId: string;
+  logFoldChange: number;
+  featureSignificance: number;
+  minusLog10p: number;
+  obsSetName: string | undefined;
+};
+
 const ROW_ID_DELIMITER = '___';
-const INITIAL_SORT_MODEL = [
+const INITIAL_SORT_MODEL: SortModel = [
   // We initially set the sorting this way
   { field: 'logFoldChange', sort: 'desc' },
 ];
@@ -18,7 +46,7 @@ const initialState = {
 };
 const pageSizeOptions = [10];
 
-export default function FeatureStatsTable(props) {
+export default function FeatureStatsTable(props: FeatureStatsTableProps) {
   const {
     obsType,
     featureType,
@@ -74,7 +102,7 @@ export default function FeatureStatsTable(props) {
   ]), [obsType, featureType]);
 
   const rows = useMemo(() => {
-    let result = [];
+    let result: FeatureStatsRow[] = [];
     if (filteredData) {
       filteredData.forEach((comparisonObject) => {
         const { df, metadata } = comparisonObject;
@@ -83,7 +111,7 @@ export default function FeatureStatsTable(props) {
 
         const rawObsSetPath = coordinationValues.obsSetFilter
           ? coordinationValues.obsSetFilter[0]
-          : coordinationValues.obsSetSelection[0];
+          : coordinationValues.obsSetSelection?.[0] ?? [];
         const obsSetPath = [...rawObsSetPath];
         obsSetPath[0] = obsSetsColumnNameMappingReversed[rawObsSetPath[0]];
         const obsSetName = obsSetPath.at(-1);
@@ -98,19 +126,23 @@ export default function FeatureStatsTable(props) {
     return result;
   }, [filteredData, obsSetsColumnNameMappingReversed]);
 
-  const onSelectionModelChange = useCallback((rowIds) => {
-    const featureIds = Array.from(rowIds.ids).map(rowId => rowId.split(ROW_ID_DELIMITER)[0]);
+  const onSelectionModelChange = useCallback((rowIds: RowSelectionModel) => {
+    const featureIds = Array.from(rowIds.ids)
+      .map(rowId => String(rowId).split(ROW_ID_DELIMITER)[0]);
     // We want to clear this value upon selection, in case it was previously set.
     setFeatureAggregationStrategy(null);
 
     setFeatureSelection(featureIds);
   }, []);
 
-  const rowSelectionModel = useMemo(() => ({ ids: new Set([]), type: 'include' }), []);
+  const rowSelectionModel = useMemo(
+    (): RowSelectionModel => ({ ids: new Set(), type: 'include' }),
+    [],
+  );
 
   const [sortModel, setSortModel] = useState(INITIAL_SORT_MODEL);
 
-  const getRowId = useCallback(row => row.id, []);
+  const getRowId = useCallback((row: FeatureStatsRow) => row.id, []);
 
   return (
     <DataGrid

@@ -10,6 +10,7 @@ import {
   useColumnNameMapping,
   useCoordinationScopes,
 } from '@vitessce/vit-s';
+import type { ViewProps } from '@vitessce/vit-s';
 import {
   ViewType,
   COMPONENT_COORDINATION_TYPES,
@@ -19,12 +20,14 @@ import {
 import FeatureStatsTable from './FeatureStatsTable.js';
 import { useRawSetPaths } from './utils.js';
 
-export function FeatureStatsTableSubscriber(props) {
+export function FeatureStatsTableSubscriber(props: ViewProps & {
+  title?: string;
+  helpText?: string;
+}) {
   const {
     title = 'Differential Expression Results',
     coordinationScopes: coordinationScopesRaw,
     removeGridComponent,
-    theme,
     helpText = ViewHelpMapping.FEATURE_STATS_TABLE,
     helpViewTypes,
   } = props;
@@ -38,37 +41,22 @@ export function FeatureStatsTableSubscriber(props) {
     obsType,
     sampleType,
     featureType,
-    featureValueType,
-    obsFilter: cellFilter,
-    obsHighlight: cellHighlight,
     obsSetSelection,
     obsSetColor,
-    obsColorEncoding: cellColorEncoding,
     additionalObsSets: additionalCellSets,
     featurePointSignificanceThreshold,
     featurePointFoldChangeThreshold,
-    featureValueTransform,
-    featureValueTransformCoefficient,
     featureAggregationStrategy,
-    gatingFeatureSelectionX,
-    gatingFeatureSelectionY,
     featureSelection,
     sampleSetSelection,
     sampleSetColor,
   }, {
-    setObsFilter: setCellFilter,
     setObsSetSelection,
-    setObsHighlight: setCellHighlight,
     setObsSetColor: setCellSetColor,
-    setObsColorEncoding: setCellColorEncoding,
     setAdditionalObsSets: setAdditionalCellSets,
     setFeaturePointSignificanceThreshold,
     setFeaturePointFoldChangeThreshold,
-    setFeatureValueTransform,
-    setFeatureValueTransformCoefficient,
     setFeatureAggregationStrategy,
-    setGatingFeatureSelectionX,
-    setGatingFeatureSelectionY,
     setFeatureSelection,
     setSampleSetSelection,
     setSampleSetColor,
@@ -112,7 +100,6 @@ export function FeatureStatsTableSubscriber(props) {
     <TitleInfo
       title={title}
       removeGridComponent={removeGridComponent}
-      theme={theme}
       isReady={isReady}
       helpText={helpText}
       errors={errors}
@@ -122,19 +109,12 @@ export function FeatureStatsTableSubscriber(props) {
     >
       {featureStats ? (
         <FeatureStatsTable
-          theme={theme}
           obsType={obsType}
           featureType={featureType}
-          obsSetsColumnNameMapping={obsSetsColumnNameMapping}
           obsSetsColumnNameMappingReversed={obsSetsColumnNameMappingReversed}
-          sampleSetsColumnNameMapping={sampleSetsColumnNameMapping}
           sampleSetsColumnNameMappingReversed={sampleSetsColumnNameMappingReversed}
           sampleSetSelection={sampleSetSelection}
-          obsSetSelection={obsSetSelection}
-          obsSetColor={obsSetColor}
-          sampleSetColor={sampleSetColor}
           data={featureStats}
-          featureSelection={featureSelection}
           setFeatureSelection={setFeatureSelection}
           setFeatureAggregationStrategy={setFeatureAggregationStrategy}
           featurePointSignificanceThreshold={featurePointSignificanceThreshold}

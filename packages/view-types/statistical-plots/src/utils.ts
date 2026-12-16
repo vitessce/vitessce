@@ -3,16 +3,22 @@ import { useMemo } from 'react';
 import { isEqual } from 'lodash-es';
 import { colorArrayToString } from '@vitessce/sets-utils';
 import { getDefaultColor } from '@vitessce/utils';
+import type { Theme } from '@vitessce/utils';
+import type { FeatureStatsData, SetColor } from '@vitessce/types';
 
-function createOrdinalScale(domainArr, rangeArr) {
-  return (queryVal) => {
+function createOrdinalScale<D, R>(domainArr: D[], rangeArr: R[]) {
+  return (queryVal: D): R | undefined => {
     const i = domainArr.findIndex(domainVal => isEqual(domainVal, queryVal));
     return rangeArr[i];
   };
 }
 
 // Create a d3-scale ordinal scale mapping set paths to color strings.
-export function getColorScale(setSelectionArr, setColorArr, theme) {
+export function getColorScale(
+  setSelectionArr: string[][] | null | undefined,
+  setColorArr: SetColor[] | null | undefined,
+  theme: Theme,
+) {
   /*
   // The equality seems incorrect with d3.scaleOrdinal
   return scaleOrdinal()
@@ -35,7 +41,9 @@ export function getColorScale(setSelectionArr, setColorArr, theme) {
  * @param setPaths Array of set paths, such as obsSetSelection.
  * @returns Transformed set paths.
  */
-export function useRawSetPaths(columnNameMapping: Record<string, string>, setPaths: string[][]): string[][] {
+export function useRawSetPaths(
+  columnNameMapping: Record<string, string>, setPaths: string[][] | null | undefined,
+): string[][] | undefined {
   return useMemo(() => setPaths?.map((setPath) => {
     const newSetPath = [...setPath];
     if (newSetPath?.[0] && columnNameMapping[newSetPath[0]]) {
@@ -47,7 +55,14 @@ export function useRawSetPaths(columnNameMapping: Record<string, string>, setPat
 
 // Data transformation hook function that is used both here
 // and in the FeatureStatsTable view.
-export function useFilteredVolcanoData(props) {
+export function useFilteredVolcanoData(props: {
+  data: FeatureStatsData['featureStats'];
+  obsSetsColumnNameMappingReversed: Record<string, string>;
+  sampleSetsColumnNameMappingReversed: Record<string, string>;
+  featurePointFoldChangeThreshold: number | null;
+  featurePointSignificanceThreshold: number | null;
+  sampleSetSelection: string[][] | null;
+}) {
   const {
     data,
     obsSetsColumnNameMappingReversed,
@@ -64,7 +79,7 @@ export function useFilteredVolcanoData(props) {
 
     const rawObsSetPath = coordinationValues.obsSetFilter
       ? coordinationValues.obsSetFilter[0]
-      : coordinationValues.obsSetSelection[0];
+      : coordinationValues.obsSetSelection?.[0] ?? [];
     const obsSetPath = [...rawObsSetPath];
     obsSetPath[0] = obsSetsColumnNameMappingReversed[rawObsSetPath[0]];
 
@@ -85,8 +100,8 @@ export function useFilteredVolcanoData(props) {
       sampleSetPathB[0] = sampleSetsColumnNameMappingReversed[rawSampleSetPathB[0]];
 
       if (
-        isEqual(sampleSetPathA, sampleSetSelection[0])
-        && isEqual(sampleSetPathB, sampleSetSelection[1])
+        isEqual(sampleSetPathA, sampleSetSelection?.[0])
+        && isEqual(sampleSetPathB, sampleSetSelection?.[1])
       ) {
         shouldSwapFoldChangeDirection = true;
       }
@@ -96,8 +111,8 @@ export function useFilteredVolcanoData(props) {
       ...d,
       df: {
         ...d.df,
-        minusLog10p: d.df.featureSignificance.map(v => -Math.log10(v)),
-        logFoldChange: d.df.featureFoldChange.map(v => (
+        minusLog10p: Array.from(d.df.featureSignificance, v => -Math.log10(v)),
+        logFoldChange: Array.from(d.df.featureFoldChange, v => (
           Math.log2(v) * (shouldSwapFoldChangeDirection ? -1 : 1)
         )),
       },
@@ -122,5 +137,5 @@ export function useFilteredVolcanoData(props) {
     )),
   })), [computedData, featurePointFoldChangeThreshold, featurePointSignificanceThreshold]);
 
-  return [computedData, filteredData];
+  return [computedData, filteredData] as const;
 }

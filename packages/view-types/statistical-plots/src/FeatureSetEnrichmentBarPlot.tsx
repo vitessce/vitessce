@@ -2,18 +2,57 @@ import React, { useCallback, useMemo } from 'react';
 import { clamp } from 'lodash-es';
 import { v4 as uuidv4 } from 'uuid';
 import { VegaPlot, VEGA_THEMES } from '@vitessce/vega';
+import type { VegaPlotProps } from '@vitessce/vega';
 import { capitalize } from '@vitessce/utils';
+import type { Theme } from '@vitessce/utils';
+import type { FeatureSetStatsData, SetColor } from '@vitessce/types';
 import { getColorScale } from './utils.js';
+
+type FeatureSetEnrichmentBarPlotProps = {
+  data: FeatureSetStatsData['featureSetStats'];
+  theme: Theme;
+  width: number | undefined;
+  height: number | undefined;
+  marginRight?: number;
+  marginBottom?: number;
+  keyLength?: number;
+  featureType: string;
+  onBarSelect: (
+    featureSetName: string | string[] | undefined,
+    featureSetTerm: string | string[] | undefined,
+    isShiftDown?: boolean,
+  ) => void;
+  obsSetsColumnNameMappingReversed: Record<string, string>;
+  sampleSetsColumnNameMappingReversed: Record<string, string>;
+  sampleSetSelection: string[][] | null;
+  obsSetSelection: string[][] | null;
+  obsSetColor: SetColor[] | null;
+  sampleSetColor: SetColor[] | null;
+  pValueThreshold: number;
+};
+
+type EnrichmentBar = {
+  key: string;
+  name: string;
+  term: string;
+  color: string;
+  obsSetPath: string[];
+  obsSetPaths: string[][];
+  obsSetNameToPval: Record<string, number>;
+  keyName: string;
+  featureSetSignificance: number;
+  minusLog10p: number;
+};
 
 /**
  * Feature set enrichment test results displayed using a bar chart.
  */
-export default function FeatureSetEnrichmentBarPlot(props) {
+export default function FeatureSetEnrichmentBarPlot(props: FeatureSetEnrichmentBarPlotProps) {
   const {
     data,
     theme,
-    width,
-    height,
+    width = 0,
+    height = 0,
     marginRight = 300,
     marginBottom = 120,
     keyLength = 36,
@@ -35,18 +74,22 @@ export default function FeatureSetEnrichmentBarPlot(props) {
 
   const computedData = useMemo(() => {
     if (Array.isArray(data)) {
-      let result = [];
+      let result: EnrichmentBar[] = [];
       data.forEach((comparisonObject) => {
         const { df, metadata } = comparisonObject;
         const coordinationValues = metadata?.coordination_values;
 
         const rawObsSetPath = coordinationValues.obsSetFilter
           ? coordinationValues.obsSetFilter[0]
-          : coordinationValues.obsSetSelection[0];
+          : coordinationValues.obsSetSelection?.[0];
+        if (!rawObsSetPath) {
+          return;
+        }
         const obsSetPath = [...rawObsSetPath];
         obsSetPath[0] = obsSetsColumnNameMappingReversed[rawObsSetPath[0]];
 
-        const color = obsSetColorScale(obsSetPath);
+        // Without a color for the set, the bar is black, as in SVG by default.
+        const color = obsSetColorScale(obsSetPath) ?? 'black';
 
         df.featureSetName.forEach((featureSetName, i) => {
           const key = uuidv4();
@@ -57,7 +100,7 @@ export default function FeatureSetEnrichmentBarPlot(props) {
             color,
             obsSetPath,
             obsSetPaths: [obsSetPath],
-            obsSetNameToPval: { [obsSetPath.at(-1)]: df.featureSetSignificance[i] },
+            obsSetNameToPval: { [obsSetPath.at(-1) ?? '']: df.featureSetSignificance[i] },
             keyName: `${key}${featureSetName}`,
             featureSetSignificance: df.featureSetSignificance[i],
             minusLog10p: -Math.log10(df.featureSetSignificance[i]),
@@ -75,12 +118,12 @@ export default function FeatureSetEnrichmentBarPlot(props) {
         }))
         .filter(d => d.featureSetSignificance <= pValueThreshold)
         .toSorted((a, b) => a.featureSetSignificance - b.featureSetSignificance)
-        .reduce((a, h) => {
+        .reduce<EnrichmentBar[]>((a, h) => {
           // Only add the pathway once if it appears for multiple cell types?
           const match = a.find(d => d.name === h.name);
           if (match) {
             match.obsSetPaths.push(h.obsSetPath);
-            match.obsSetNameToPval[h.obsSetPath.at(-1)] = h.featureSetSignificance;
+            match.obsSetNameToPval[h.obsSetPath.at(-1) ?? ''] = h.featureSetSignificance;
             return a;
           }
           return [...a, h];
@@ -97,17 +140,17 @@ export default function FeatureSetEnrichmentBarPlot(props) {
   ]);
 
   // Get an array of keys for sorting purposes.
-  const keys = computedData.map(d => d.keyName);
+  const keys = computedData?.map(d => d.keyName) ?? [];
 
   const colorScale = {
     // Manually set the color scale so that Vega-Lite does
     // not choose the colors automatically.
-    domain: computedData.map(d => d.key),
-    range: computedData.map(d => d.color),
+    domain: computedData?.map(d => d.key) ?? [],
+    range: computedData?.map(d => d.color) ?? [],
   };
   const captializedFeatureType = capitalize(featureType);
 
-  const spec = {
+  const spec: VegaPlotProps['spec'] = {
     mark: { type: 'bar', stroke: 'black', cursor: 'pointer' },
     params: [
       {
@@ -116,7 +159,6 @@ export default function FeatureSetEnrichmentBarPlot(props) {
           type: 'point',
           on: 'click[event.shiftKey === false]',
           fields: ['name', 'term'],
-          empty: 'none',
         },
       },
       {
@@ -125,7 +167,6 @@ export default function FeatureSetEnrichmentBarPlot(props) {
           type: 'point',
           on: 'click[event.shiftKey]',
           fields: ['name', 'term'],
-          empty: 'none',
         },
       },
     ],
@@ -171,7 +212,7 @@ export default function FeatureSetEnrichmentBarPlot(props) {
     config: VEGA_THEMES[theme],
   };
 
-  const handleSignal = (name, value) => {
+  const handleSignal = (name: string, value: { name?: string[]; term?: string[] }) => {
     if (name === 'bar_select') {
       onBarSelect(value.name?.[0], value.term?.[0]);
     } else if (name === 'shift_bar_select') {
@@ -181,7 +222,7 @@ export default function FeatureSetEnrichmentBarPlot(props) {
   };
 
   const signalListeners = { bar_select: handleSignal, shift_bar_select: handleSignal };
-  const getTooltipText = useCallback(item => ({
+  const getTooltipText = useCallback((item: { datum: EnrichmentBar }) => ({
     [`${captializedFeatureType} Set`]: item.datum.name,
     'Ontology Term': item.datum.term,
     ...Object.fromEntries(

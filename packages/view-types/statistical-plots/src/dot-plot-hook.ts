@@ -6,9 +6,23 @@ import {
   mergeObsSets,
   stratifyExpressionData,
 } from '@vitessce/sets-utils';
+import type { SetsTree, SetColor, ObsSetsColumns } from '@vitessce/types';
 import {
   dotStratifiedExpressionData,
 } from './expr-hooks.js';
+
+export type DotPlotDatum = {
+  key: string;
+  featureKey: string | undefined;
+  feature: string;
+  groupKey: string | undefined;
+  group: string | undefined;
+  secondaryGroup: string | undefined;
+  secondaryGroupKey: string | undefined;
+  meanExpInGroup: number;
+  fracPosInGroup: number;
+  pctPosInGroup: number;
+};
 
 /**
  * Get expression data for the cells
@@ -31,13 +45,18 @@ import {
  * `path` and `color`.
  */
 export function useExpressionSummaries(
-  sampleEdges, sampleSets, sampleSetSelection,
-  expressionData, obsIndex, cellSets: Record<string, unknown>, additionalCellSets: Record<string, unknown>,
-  geneSelection: unknown[], cellSetSelection: unknown[], cellSetColor: Record<string, unknown>[],
-  featureValueTransform: string | null, featureValueTransformCoefficient: number,
-  posThreshold, featureLabelsMap,
-  obsSetsColumns,
-) {
+  sampleEdges: Map<string, string> | null | undefined, sampleSets: SetsTree | null | undefined,
+  sampleSetSelection: string[][] | null,
+  expressionData: (ArrayLike<number> | null | undefined)[] | null,
+  obsIndex: string[] | undefined,
+  cellSets: SetsTree | null | undefined, additionalCellSets: SetsTree | null,
+  geneSelection: string[] | null, cellSetSelection: string[][] | null,
+  cellSetColor: SetColor[] | null,
+  featureValueTransform: Parameters<typeof stratifyExpressionData>[9],
+  featureValueTransformCoefficient: number,
+  posThreshold: number, featureLabelsMap: Map<string, string> | null | undefined,
+  obsSetsColumns: ObsSetsColumns | null | undefined,
+): [DotPlotDatum[] | null, number | null] {
   const mergedCellSets = useMemo(
     () => mergeObsSets(cellSets, additionalCellSets),
     [cellSets, additionalCellSets],
@@ -45,11 +64,11 @@ export function useExpressionSummaries(
 
   // From the expression matrix and the list of selected genes / cell sets,
   // generate the array of data points for the plot.
-  const [resultArr, meanExpressionMax] = useMemo(() => {
+  const [resultArr, meanExpressionMax] = useMemo((): [DotPlotDatum[] | null, number | null] => {
     const [stratifiedData, exprMax] = stratifyExpressionData(
-      sampleEdges, sampleSets, sampleSetSelection,
-      expressionData, obsIndex, mergedCellSets,
-      geneSelection, cellSetSelection, cellSetColor,
+      sampleEdges ?? null, sampleSets ?? null, sampleSetSelection,
+      expressionData, obsIndex ?? [], mergedCellSets,
+      geneSelection ?? [], cellSetSelection, cellSetColor,
       featureValueTransform, featureValueTransformCoefficient,
       // Raw codes let the strata come from typed arrays when the indices match.
       { obsSetsColumns },
@@ -60,16 +79,17 @@ export function useExpressionSummaries(
       );
 
       const geneToUuid = new Map(geneSelection?.map(gene => [gene, uuidv4()]));
-      const cellSetToUuid = new InternMap(
-        cellSetSelection?.map(sampleSet => ([sampleSet, uuidv4()])),
+      // Keyed by set path (or null, when there is no sample set selection).
+      const cellSetToUuid = new InternMap<string[] | null, string>(
+        cellSetSelection?.map(cellSet => ([cellSet, uuidv4()])),
         JSON.stringify,
       );
-      const sampleSetToUuid = new InternMap(
+      const sampleSetToUuid = new InternMap<string[] | null, string>(
         sampleSetSelection?.map(sampleSet => ([sampleSet, uuidv4()])),
         JSON.stringify,
       );
 
-      const result = [];
+      const result: DotPlotDatum[] = [];
       Array.from(dotData.entries()).forEach(([cellSetKey, firstLevelInternMap]) => {
         Array.from(firstLevelInternMap.entries()).forEach(([sampleSetKey, secondLevelInternMap]) => {
           Array.from(secondLevelInternMap.entries()).forEach(([geneKey, dotObj]) => {

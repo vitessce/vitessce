@@ -1,7 +1,6 @@
 import React, {
   useMemo, useCallback,
 } from 'react';
-import { sum } from 'd3-array';
 import {
   TitleInfo,
   useCoordination, useLoaders,
@@ -9,10 +8,12 @@ import {
   useObsFeatureMatrixData, useFeatureSelection,
   useCoordinationScopes,
 } from '@vitessce/vit-s';
+import type { ViewProps } from '@vitessce/vit-s';
 import { ViewType, COMPONENT_COORDINATION_TYPES, ViewHelpMapping } from '@vitessce/constants-internal';
 import { setObsSelection, getObsInfoFromDataWithinRange } from '@vitessce/sets-utils';
 import { aggregateFeatureArrays, resolveFeatureAggregationStrategy } from '@vitessce/utils';
 import ExpressionHistogram from './ExpressionHistogram.js';
+import type { HistogramDatum } from './ExpressionHistogram.js';
 import { useStyles } from './styles.js';
 /**
  * A subscriber component for `ExpressionHistogram`,
@@ -23,7 +24,11 @@ import { useStyles } from './styles.js';
  * types to coordination scopes.
  * @param props.theme The name of the current Vitessce theme.
  */
-export function ExpressionHistogramSubscriber(props: { removeGridComponent: ((...args: unknown[]) => unknown); coordinationScopes: Record<string, unknown>; theme: string; }) {
+export function ExpressionHistogramSubscriber(props: ViewProps & {
+  closeButtonVisible?: boolean;
+  downloadButtonVisible?: boolean;
+  helpText?: string;
+}) {
   const {
     coordinationScopes: coordinationScopesRaw,
     closeButtonVisible,
@@ -96,57 +101,65 @@ export function ExpressionHistogramSubscriber(props: { removeGridComponent: ((..
   ) ?? 'first';
   // Show the feature name rather than its index.
   const aggregationStrategyLabel = typeof aggregationStrategy === 'number'
-    ? geneSelection[aggregationStrategy]
+    ? geneSelection?.[aggregationStrategy]
     : aggregationStrategy;
   const titleSuffix = (
     // eslint-disable-next-line no-nested-ternary
     numGenesSelected > 1 ? ` (${numGenesSelected} genes, ${aggregationStrategyLabel})`
-      : (numGenesSelected === 1 ? ` (${geneSelection[0]})` : '')
+      : (numGenesSelected === 1 ? ` (${geneSelection?.[0]})` : '')
   );
 
   // From the expression matrix and the list of selected genes,
   // generate the array of data points for the histogram.
-  const data = useMemo(() => {
-    if (numGenesSelected > 0 && obsFeatureMatrix && expressionData) {
-      let expressionDataToUse = expressionData;
+  const data = useMemo((): HistogramDatum[] | null => {
+    if (!obsIndex || !featureIndex || !obsFeatureMatrix) {
+      return null;
+    }
+    if (numGenesSelected > 0 && expressionData) {
+      // Wait until the values of every selected gene have loaded.
+      const loadedExpressionData = expressionData.flatMap(arr => (arr ? [arr] : []));
+      if (loadedExpressionData.length < expressionData.length) {
+        return null;
+      }
+      let firstValues = loadedExpressionData[0];
       if (numGenesSelected > 1) {
-        const aggregatedData = aggregateFeatureArrays(expressionData, aggregationStrategy);
+        const aggregatedData = aggregateFeatureArrays(loadedExpressionData, aggregationStrategy);
         if (aggregatedData) {
-          expressionDataToUse = [aggregatedData];
+          firstValues = aggregatedData;
         } else {
           console.error('Error aggregating feature arrays');
         }
       }
       return obsIndex.map((cellId, cellIndex) => {
-        const value = expressionDataToUse[0][cellIndex];
+        const value = firstValues[cellIndex];
         // Create new cellColors map based on the selected gene.
         const newItem = { value, cellId };
         return newItem;
       });
     }
-    if (obsFeatureMatrix) {
-      const numGenes = featureIndex.length;
-      return obsIndex.map((cellId, cellIndex) => {
-        const values = obsFeatureMatrix.data
-          .subarray(cellIndex * numGenes, (cellIndex + 1) * numGenes);
-        const sumValue = sum(values);
-        const newItem = { value: sumValue, cellId };
-        return newItem;
-      });
-    }
-    return null;
+    const numGenes = featureIndex.length;
+    const { data: matrixData } = obsFeatureMatrix;
+    return obsIndex.map((cellId, cellIndex) => {
+      // Sum the row, skipping NaN values as d3.sum does.
+      let sumValue = 0;
+      for (let j = cellIndex * numGenes; j < (cellIndex + 1) * numGenes; j += 1) {
+        sumValue += matrixData[j] || 0;
+      }
+      const newItem = { value: sumValue, cellId };
+      return newItem;
+    });
   }, [obsIndex, featureIndex, obsFeatureMatrix, expressionData,
     numGenesSelected, aggregationStrategy,
   ]);
 
-  const onSelect = useCallback((value) => {
+  const onSelect = useCallback((value: [number, number]) => {
     const geneName = (
       // eslint-disable-next-line no-nested-ternary
       numGenesSelected > 1 ? `${numGenesSelected} genes (${aggregationStrategyLabel})`
-        : (numGenesSelected === 1 ? ` ${geneSelection[0]}` : 'transcript count')
+        : (numGenesSelected === 1 ? ` ${geneSelection?.[0]}` : 'transcript count')
     );
 
-    const selectedCellIds = getObsInfoFromDataWithinRange(value, data);
+    const selectedCellIds = getObsInfoFromDataWithinRange(value, data ?? []);
     setObsSelection(
       selectedCellIds, additionalCellSets, cellSetColor,
       setCellSetSelection, setAdditionalCellSets, setCellSetColor,
@@ -166,7 +179,6 @@ export function ExpressionHistogramSubscriber(props: { removeGridComponent: ((..
       downloadButtonVisible={downloadButtonVisible}
       removeGridComponent={removeGridComponent}
       urls={urls}
-      theme={theme}
       isReady={isReady}
       helpText={helpText}
       errors={errors}

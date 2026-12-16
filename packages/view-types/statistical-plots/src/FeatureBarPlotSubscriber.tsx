@@ -11,12 +11,18 @@ import {
   useFeatureLabelsData,
   useCoordinationScopes,
 } from '@vitessce/vit-s';
+import type { ViewProps } from '@vitessce/vit-s';
 import { ViewType, COMPONENT_COORDINATION_TYPES, ViewHelpMapping } from '@vitessce/constants-internal';
 import { setObsSelection } from '@vitessce/sets-utils';
 import FeatureBarPlot from './FeatureBarPlot.js';
+import type { FeatureBarDatum } from './FeatureBarPlot.js';
 import { useStyles } from './styles.js';
 
-export function FeatureBarPlotSubscriber(props) {
+export function FeatureBarPlotSubscriber(props: ViewProps & {
+  yMin?: number;
+  yUnits?: string | null;
+  helpText?: string;
+}) {
   const {
     coordinationScopes: coordinationScopesRaw,
     removeGridComponent,
@@ -94,7 +100,7 @@ export function FeatureBarPlotSubscriber(props) {
     matrixIndicesUrls,
   ]);
 
-  const onBarSelect = useCallback((obsId) => {
+  const onBarSelect = useCallback((obsId: string) => {
     const obsIdsToSelect = [obsId];
     setObsSelection(
       obsIdsToSelect, additionalCellSets, cellSetColor,
@@ -104,7 +110,7 @@ export function FeatureBarPlotSubscriber(props) {
   }, [additionalCellSets, cellSetColor, setCellColorEncoding,
     setAdditionalCellSets, setCellSetColor, setCellSetSelection]);
 
-  const onBarHighlight = useCallback((obsId) => {
+  const onBarHighlight = useCallback((obsId: string | null) => {
     setCellHighlight(obsId);
   }, []);
 
@@ -112,15 +118,12 @@ export function FeatureBarPlotSubscriber(props) {
     ? (featureLabelsMap?.get(geneSelection[0]) || geneSelection[0])
     : null;
 
-  const [expressionArr, expressionMax] = useMemo(() => {
-    if (firstGeneSelected && expressionData && obsIndex) {
+  const [expressionArr, expressionMax] = useMemo((): [FeatureBarDatum[] | null, number | null] => {
+    const firstGeneValues = expressionData?.[0];
+    if (firstGeneSelected && firstGeneValues && obsIndex) {
       let exprMax = -Infinity;
-      const cellIndices = {};
-      for (let i = 0; i < obsIndex.length; i += 1) {
-        cellIndices[obsIndex[i]] = i;
-      }
       const exprValues = obsIndex.map((obsId, cellIndex) => {
-        const value = expressionData[0][cellIndex];
+        const value = firstGeneValues[cellIndex];
         exprMax = Math.max(value, exprMax);
         return { obsId, value, feature: firstGeneSelected };
       });
@@ -137,7 +140,6 @@ export function FeatureBarPlotSubscriber(props) {
       title={`Feature Values${(firstGeneSelected ? ` (${firstGeneSelected})` : '')}`}
       removeGridComponent={removeGridComponent}
       urls={urls}
-      theme={theme}
       isReady={isReady}
       helpText={helpText}
       errors={errors}
@@ -145,7 +147,7 @@ export function FeatureBarPlotSubscriber(props) {
       viewType={ViewType.FEATURE_BAR_PLOT}
     >
       <div ref={containerRef} className={classes.vegaContainer}>
-        {expressionArr ? (
+        {expressionArr && expressionMax !== null ? (
           <FeatureBarPlot
             yMin={yMin}
             yMax={expressionMax}

@@ -10,6 +10,7 @@ import {
   useSampleEdgesData,
   useCoordinationScopes,
 } from '@vitessce/vit-s';
+import type { ViewProps } from '@vitessce/vit-s';
 import { ViewType, COMPONENT_COORDINATION_TYPES, ViewHelpMapping } from '@vitessce/constants-internal';
 import { VALUE_TRANSFORM_OPTIONS } from '@vitessce/utils';
 import CellSetExpressionPlotOptions from './CellSetExpressionPlotOptions.js';
@@ -24,7 +25,11 @@ import { useExpressionSummaries } from './dot-plot-hook.js';
  * types to coordination scopes.
  * @param props.theme The name of the current Vitessce theme.
  */
-export function DotPlotSubscriber(props: { removeGridComponent: ((...args: unknown[]) => unknown); coordinationScopes: Record<string, unknown>; theme: string; }) {
+export function DotPlotSubscriber(props: ViewProps & {
+  title?: string;
+  transpose?: boolean;
+  helpText?: string;
+}) {
   const {
     coordinationScopes: coordinationScopesRaw,
     removeGridComponent,
@@ -141,7 +146,7 @@ export function DotPlotSubscriber(props: { removeGridComponent: ((...args: unkno
     sampleEdgesUrl,
   ]);
 
-  const [resultArr, meanExpressionMax] = useExpressionSummaries(
+  const [resultArr] = useExpressionSummaries(
     sampleEdges, sampleSets, sampleSetSelection,
     expressionData, obsIndex, cellSets, additionalCellSets,
     geneSelection, cellSetSelection, cellSetColor,
@@ -154,12 +159,12 @@ export function DotPlotSubscriber(props: { removeGridComponent: ((...args: unkno
   )?.name;
 
   // eslint-disable-next-line no-unused-vars
-  const onDotSelect = useCallback((featureName, isShiftDown = false) => {
+  const onDotSelect = useCallback((featureName: string[] | undefined, isShiftDown = false) => {
     // TODO: Implement different behavior when isShiftDown
     // / (featureName array will need to be aggregated)
     // Store the feature name rather than its index, so that the
     // selection remains valid when the geneSelection is reordered.
-    if (geneSelection.includes(featureName?.[0])) {
+    if (featureName && geneSelection?.includes(featureName[0])) {
       setFeatureAggregationStrategy(featureName[0]);
     }
   }, [setFeatureAggregationStrategy, geneSelection]);
@@ -169,7 +174,6 @@ export function DotPlotSubscriber(props: { removeGridComponent: ((...args: unkno
       title={title}
       removeGridComponent={removeGridComponent}
       urls={urls}
-      theme={theme}
       isReady={isReady}
       helpText={helpText}
       errors={errors}
@@ -194,7 +198,6 @@ export function DotPlotSubscriber(props: { removeGridComponent: ((...args: unkno
           <DotPlot
             isStratified={isStratified}
             transpose={transpose}
-            domainMax={meanExpressionMax}
             data={resultArr}
             theme={theme}
             width={width}

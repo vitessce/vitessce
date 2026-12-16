@@ -13,18 +13,22 @@ import {
   useSampleSetsData,
   useCoordinationScopes,
 } from '@vitessce/vit-s';
+import type { ViewProps } from '@vitessce/vit-s';
 import { ViewType, COMPONENT_COORDINATION_TYPES, ViewHelpMapping } from '@vitessce/constants-internal';
 import { treeToSelectedSetMap, treeToSetSizesBySetNames, mergeObsSets } from '@vitessce/sets-utils';
-import { pluralize as plur, commaNumber, unnestMap, capitalize } from '@vitessce/utils';
+import { pluralize as plur, commaNumber, capitalize } from '@vitessce/utils';
 import { InternMap } from 'internmap';
 import { isEqual } from 'lodash-es';
 import Treemap from './Treemap.js';
+import type { HierarchyLevels, ObsCount } from './Treemap.js';
 import { useStyles } from './styles.js';
 import TreemapOptions from './TreemapOptions.js';
 
-const DEFAULT_HIERARCHY_LEVELS = ['obsSet', 'sampleSet'];
+const DEFAULT_HIERARCHY_LEVELS: HierarchyLevels = ['obsSet', 'sampleSet'];
 
-export function TreemapSubscriber(props) {
+type StratumKey = string[] | null;
+
+export function TreemapSubscriber(props: ViewProps & { helpText?: string }) {
   const {
     coordinationScopes: coordinationScopesRaw,
     removeGridComponent,
@@ -68,7 +72,6 @@ export function TreemapSubscriber(props) {
     setObsSetFilter,
     setObsSetSelection,
     setObsSelectionMode,
-    setObsFilterMode,
     setObsHighlight,
     setObsSetColor,
     setObsColorEncoding,
@@ -161,8 +164,8 @@ export function TreemapSubscriber(props) {
   // and use obsSetSelection/sampleSetSelection to display
   // the _selected_ samples in color in the foreground.
   const [obsCounts, sampleCounts] = useMemo(() => {
-    const obsResult = new InternMap([], JSON.stringify);
-    const sampleResult = new InternMap([], JSON.stringify);
+    const obsResult = new InternMap<StratumKey, Map<StratumKey, number>>([], JSON.stringify);
+    const sampleResult = new InternMap<StratumKey, number>([], JSON.stringify);
 
     const hasSampleSetSelection = (
       Array.isArray(sampleSetSelection)
@@ -173,19 +176,19 @@ export function TreemapSubscriber(props) {
       && obsSetSelection.length > 0
     );
 
-    const sampleSetKeys = hasSampleSetSelection ? sampleSetSelection : [null];
-    const cellSetKeys = hasCellSetSelection ? obsSetSelection : [null];
+    const sampleSetKeys: StratumKey[] = hasSampleSetSelection ? sampleSetSelection : [null];
+    const cellSetKeys: StratumKey[] = hasCellSetSelection ? obsSetSelection : [null];
 
     // First level: cell set
     cellSetKeys.forEach((cellSetKey) => {
-      obsResult.set(cellSetKey, new InternMap([], JSON.stringify));
       // Second level: sample set
-      sampleSetKeys.forEach((sampleSetKey) => {
-        obsResult.get(cellSetKey).set(sampleSetKey, 0);
-      });
+      obsResult.set(cellSetKey, new InternMap(
+        sampleSetKeys.map(sampleSetKey => [sampleSetKey, 0]),
+        JSON.stringify,
+      ));
     });
 
-    const sampleSetSizes = hasSampleSetSelection ? treeToSetSizesBySetNames(
+    const sampleSetSizes = hasSampleSetSelection && mergedSampleSets ? treeToSetSizesBySetNames(
       mergedSampleSets, sampleSetSelection, sampleSetSelection, sampleSetColor, theme,
     ) : null;
 
@@ -214,15 +217,22 @@ export function TreemapSubscriber(props) {
           // eslint-disable-next-line no-continue
           continue;
         }
-        const prevObsCount = obsResult.get(cellSet)?.get(sampleSet);
-        obsResult.get(cellSet)?.set(sampleSet, prevObsCount + 1);
+        const obsSetCounts = cellSet ? obsResult.get(cellSet) : undefined;
+        const sampleSetKey = sampleSet ?? null;
+        obsSetCounts?.set(sampleSetKey, (obsSetCounts.get(sampleSetKey) ?? 0) + 1);
       }
     }
 
-    return [
-      unnestMap(obsResult, ['obsSetPath', 'sampleSetPath', 'value']),
-      unnestMap(sampleResult, ['sampleSetPath', 'value']),
-    ];
+    const obsCountsResult: ObsCount[] = Array.from(obsResult)
+      .flatMap(([obsSetPath, sampleSetCounts]) => Array.from(
+        sampleSetCounts,
+        ([sampleSetPath, value]) => ({ obsSetPath, sampleSetPath, value }),
+      ));
+    const sampleCountsResult = Array.from(
+      sampleResult,
+      ([sampleSetPath, value]) => ({ sampleSetPath, value }),
+    );
+    return [obsCountsResult, sampleCountsResult];
   }, [obsIndex, sampleEdges, sampleSets, obsSetColor,
     sampleSetColor, mergedObsSets, obsSetSelection, mergedSampleSets,
     sampleSetSelection, obsIndex,
@@ -238,7 +248,7 @@ export function TreemapSubscriber(props) {
   const unselectedObsCount = totalObsCount - selectedObsCount;
   const unselectedSampleCount = totalSampleCount - selectedSampleCount;
 
-  const onNodeClick = useCallback((obsSetPath) => {
+  const onNodeClick = useCallback((obsSetPath: string[]) => {
     setObsSetSelection([obsSetPath]);
   }, [setObsSetSelection]);
 
@@ -248,7 +258,6 @@ export function TreemapSubscriber(props) {
       info={`${commaNumber(selectedObsCount)} ${plur(obsType, selectedObsCount)} from ${commaNumber(selectedSampleCount)} ${plur(sampleType, selectedSampleCount)}`}
       removeGridComponent={removeGridComponent}
       urls={urls}
-      theme={theme}
       isReady={isReady}
       helpText={helpText}
       errors={errors}
@@ -272,12 +281,11 @@ export function TreemapSubscriber(props) {
       <div ref={containerRef} className={classes.vegaContainer}>
         <Treemap
           obsCounts={obsCounts}
-          sampleCounts={sampleCounts}
           obsColorEncoding={obsColorEncoding}
           hierarchyLevels={hierarchyLevels || DEFAULT_HIERARCHY_LEVELS}
           theme={theme}
           width={width}
-          height={Math.max(height * (selectedObsCount / totalObsCount), 40)}
+          height={Math.max((height ?? 0) * (selectedObsCount / totalObsCount), 40)}
           obsType={obsType}
           sampleType={sampleType}
           obsSetColor={obsSetColor}

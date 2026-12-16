@@ -12,6 +12,7 @@ import {
   useAsyncFunction,
   useCoordinationScopes,
 } from '@vitessce/vit-s';
+import type { ViewProps } from '@vitessce/vit-s';
 import {
   ViewType,
   COMPONENT_COORDINATION_TYPES,
@@ -24,7 +25,7 @@ import FeatureSetEnrichmentBarPlot from './FeatureSetEnrichmentBarPlot.js';
 import { useStyles } from './styles.js';
 import { useRawSetPaths } from './utils.js';
 
-export function FeatureSetEnrichmentBarPlotSubscriber(props) {
+export function FeatureSetEnrichmentBarPlotSubscriber(props: ViewProps & { helpText?: string }) {
   const {
     coordinationScopes: coordinationScopesRaw,
     removeGridComponent,
@@ -36,7 +37,9 @@ export function FeatureSetEnrichmentBarPlotSubscriber(props) {
   const { classes } = useStyles();
   const loaders = useLoaders();
   const coordinationScopes = useCoordinationScopes(coordinationScopesRaw);
-  const transformFeature = useAsyncFunction(AsyncFunctionType.TRANSFORM_FEATURE);
+  const transformFeature = useAsyncFunction<{ label: string }[]>(
+    AsyncFunctionType.TRANSFORM_FEATURE,
+  );
 
   // Get "props" from the coordination space.
   const [{
@@ -44,39 +47,16 @@ export function FeatureSetEnrichmentBarPlotSubscriber(props) {
     obsType,
     sampleType,
     featureType,
-    featureValueType,
-    obsFilter: cellFilter,
-    obsHighlight: cellHighlight,
     obsSetSelection,
     obsSetColor,
-    obsColorEncoding: cellColorEncoding,
     additionalObsSets: additionalCellSets,
-    featurePointSignificanceThreshold,
-    featurePointFoldChangeThreshold,
-    featureLabelSignificanceThreshold,
-    featureLabelFoldChangeThreshold,
-    featureValueTransform,
-    featureValueTransformCoefficient,
-    gatingFeatureSelectionX,
-    gatingFeatureSelectionY,
     featureSelection,
     sampleSetSelection,
     sampleSetColor,
   }, {
-    setObsFilter: setCellFilter,
     setObsSetSelection,
-    setObsHighlight: setCellHighlight,
     setObsSetColor: setCellSetColor,
-    setObsColorEncoding: setCellColorEncoding,
     setAdditionalObsSets: setAdditionalCellSets,
-    setFeaturePointSignificanceThreshold,
-    setFeaturePointFoldChangeThreshold,
-    setFeatureLabelSignificanceThreshold,
-    setFeatureLabelFoldChangeThreshold,
-    setFeatureValueTransform,
-    setFeatureValueTransformCoefficient,
-    setGatingFeatureSelectionX,
-    setGatingFeatureSelectionY,
     setFeatureSelection,
     setSampleSetSelection,
     setSampleSetColor,
@@ -118,7 +98,11 @@ export function FeatureSetEnrichmentBarPlotSubscriber(props) {
   ]);
 
   // Support a click handler which selects individual cell set bars.
-  const onBarSelect = useCallback(async (featureSetName, featureSetTerm, isShiftDown = false) => {
+  const onBarSelect = useCallback(async (
+    featureSetName: string | string[] | undefined,
+    featureSetTerm: string | string[] | undefined,
+    isShiftDown = false,
+  ) => {
     // TODO: Implement different behavior when isShiftDown
     // TODO: get feature IDs using AsyncFunction transformFeature
     // (pathway term in, gene names out).
@@ -144,7 +128,6 @@ export function FeatureSetEnrichmentBarPlotSubscriber(props) {
     <TitleInfo
       title={`${capitalize(featureType)} Set Enrichment Plot`}
       removeGridComponent={removeGridComponent}
-      theme={theme}
       isReady={isReady}
       helpText={helpText}
       errors={errors}
@@ -157,11 +140,8 @@ export function FeatureSetEnrichmentBarPlotSubscriber(props) {
             theme={theme}
             width={width}
             height={height}
-            obsType={obsType}
             featureType={featureType}
-            obsSetsColumnNameMapping={obsSetsColumnNameMapping}
             obsSetsColumnNameMappingReversed={obsSetsColumnNameMappingReversed}
-            sampleSetsColumnNameMapping={sampleSetsColumnNameMapping}
             sampleSetsColumnNameMappingReversed={sampleSetsColumnNameMappingReversed}
             sampleSetSelection={sampleSetSelection}
             obsSetSelection={obsSetSelection}

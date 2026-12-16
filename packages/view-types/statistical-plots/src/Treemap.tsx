@@ -3,16 +3,60 @@
 import React, { useMemo, useEffect, useRef } from 'react';
 import { select } from 'd3-selection';
 import { treemap, treemapBinary, hierarchy as d3_hierarchy } from 'd3-hierarchy';
+import type { HierarchyRectangularNode } from 'd3-hierarchy';
 import { rollup as d3_rollup } from 'd3-array';
 import { isEqual } from 'lodash-es';
 import { pluralize as plur } from '@vitessce/utils';
+import type { Theme } from '@vitessce/utils';
+import type { SetColor } from '@vitessce/types';
+import type { CoordinationValueOf } from '@vitessce/schemas';
 import { getColorScale } from './utils.js';
+
+/** A selected set path, or null when there is no selection. */
+type StratumKey = string[] | null;
+
+export type HierarchyLevels = NonNullable<CoordinationValueOf<'hierarchyLevels'>>;
+
+export type ObsCount = {
+  obsSetPath: StratumKey;
+  sampleSetPath: StratumKey;
+  value: number;
+};
+
+type CountMap = Map<StratumKey, Map<StratumKey, number>>;
+// d3.hierarchy represents the nodes of a Map as [key, value] tuples,
+// with [undefined, map] as the root.
+type TreemapNode = readonly [StratumKey | undefined, CountMap | Map<StratumKey, number> | number];
+
+type TreemapProps = {
+  obsCounts: ObsCount[];
+  obsColorEncoding: CoordinationValueOf<'obsColorEncoding'>;
+  hierarchyLevels: HierarchyLevels;
+  theme: Theme;
+  width: number | undefined;
+  height: number | undefined;
+  obsType: string;
+  sampleType: string | null;
+  obsSetColor: SetColor[] | null;
+  sampleSetColor: SetColor[] | null;
+  obsSetSelection: string[][] | null;
+  sampleSetSelection: string[][] | null;
+  marginTop?: number;
+  marginRight?: number;
+  marginLeft?: number;
+  marginBottom?: number;
+  onNodeClick: (obsSetPath: string[]) => void;
+};
+
+function getCount(node: TreemapNode) {
+  return typeof node[1] === 'number' ? node[1] : 0;
+}
 
 // Based on Observable's built-in DOM.uid function.
 // This is intended to be used with SVG clipPaths
 // which require a unique href value to reference
 // other elements contained in the DOM.
-function uidGenerator(prefix) {
+function uidGenerator(prefix: string) {
   let i = 0;
   return () => {
     i += 1;
@@ -28,7 +72,7 @@ function uidGenerator(prefix) {
  * - https://observablehq.com/@d3/json-treemap
  * - https://observablehq.com/@d3/nested-treemap
  */
-export default function Treemap(props) {
+export default function Treemap(props: TreemapProps) {
   const {
     obsCounts,
     obsColorEncoding,
@@ -55,7 +99,7 @@ export default function Treemap(props) {
     if (!obsCounts) {
       return null;
     }
-    let map;
+    let map: CountMap;
     if (isEqual(hierarchyLevels, ['sampleSet', 'obsSet'])) {
       map = d3_rollup(
         obsCounts,
@@ -73,7 +117,8 @@ export default function Treemap(props) {
     } else {
       throw new Error('Unexpected levels value.');
     }
-    return d3_hierarchy(map);
+    const root: TreemapNode = [undefined, map];
+    return d3_hierarchy(root, d => (d[1] instanceof Map ? d[1] : null));
   }, [obsCounts, hierarchyLevels]);
 
   const [obsSetColorScale, sampleSetColorScale] = useMemo(() => [
@@ -82,24 +127,25 @@ export default function Treemap(props) {
     ], [obsSetSelection, sampleSetSelection, sampleSetColor, obsSetColor, theme]);
 
   const treemapLeaves = useMemo(() => {
-    const treemapFunc = treemap()
+    if (!hierarchyData) {
+      return null;
+    }
+    const treemapFunc = treemap<TreemapNode>()
       .tile(treemapBinary)
-      .size([width, height])
+      .size([width ?? 0, height ?? 0])
       .padding(1)
       .round(true);
 
-    // When d3.hierarchy is passed a Map object,
-    // the nodes are represented like [key, value] tuples.
-    // So in `.sum` and `.sort` below,
-    // `d[1]` accesses the value (i.e., cell count).
+    // The nodes are [key, value] tuples,
+    // so `.sum` reads the cell count of each leaf from `d[1]`.
     // Reference: https://d3js.org/d3-hierarchy/hierarchy#hierarchy
     const treemapLayout = treemapFunc(hierarchyData
-      .sum(d => d[1])
-      .sort((a, b) => b[1] - a[1]));
+      .sum(getCount)
+      .sort((a, b) => (b.value ?? 0) - (a.value ?? 0)));
     return treemapLayout.leaves();
   }, [hierarchyData, width, height]);
 
-  const svgRef = useRef();
+  const svgRef = useRef<SVGSVGElement>(null);
 
   useEffect(() => {
     const domElement = svgRef.current;
@@ -129,9 +175,9 @@ export default function Treemap(props) {
     // Append a tooltip.
     leaf.append('title')
         .text((d) => {
-          const cellCount = d.data?.[1];
+          const cellCount = getCount(d.data);
           const primaryPathString = JSON.stringify(d.data[0]);
-          const secondaryPathString = JSON.stringify(d.parent.data[0]);
+          const secondaryPathString = JSON.stringify(d.parent?.data[0]);
           return `${cellCount.toLocaleString()} ${plur(obsType, cellCount)} in ${primaryPathString} and ${secondaryPathString}`;
         });
 
@@ -141,7 +187,7 @@ export default function Treemap(props) {
     const colorScale = obsColorEncoding === 'sampleSetSelection'
       ? sampleSetColorScale
       : obsSetColorScale;
-    const getPathForColoring = d => (
+    const getPathForColoring = (d: HierarchyRectangularNode<TreemapNode>) => (
       // eslint-disable-next-line no-nested-ternary
       obsColorEncoding === 'sampleSetSelection'
         ? (hierarchyLevels[0] === 'obsSet' ? d.data?.[0] : d.parent?.data?.[0])
@@ -149,13 +195,16 @@ export default function Treemap(props) {
     );
 
     // Append a color rectangle for each leaf.
+    // Each leaf gets unique ids for its rectangle and clipPath.
+    const leafUids = treemapLeaves.map(() => getLeafUid());
+    const clipUids = treemapLeaves.map(() => getClipUid());
+
     leaf.append('rect')
-        .attr('id', (d) => {
-          // eslint-disable-next-line no-param-reassign
-          d.leafUid = getLeafUid();
-          return d.leafUid.id;
+        .attr('id', (d, i) => leafUids[i].id)
+        .attr('fill', (d) => {
+          const path = getPathForColoring(d);
+          return (path && colorScale(path)) ?? null;
         })
-        .attr('fill', d => colorScale(getPathForColoring(d)))
         .attr('fill-opacity', 0.8)
         .attr('width', d => d.x1 - d.x0)
         .attr('height', d => d.y1 - d.y0)
@@ -164,24 +213,22 @@ export default function Treemap(props) {
             ? d.parent?.data?.[0]
             : d.data?.[0]
           );
-          onNodeClick(obsSetPath);
+          if (obsSetPath) {
+            onNodeClick(obsSetPath);
+          }
         });
 
     // Append a clipPath to ensure text does not overflow.
     leaf.append('clipPath')
-        .attr('id', (d) => {
-          // eslint-disable-next-line no-param-reassign
-          d.clipUid = getClipUid();
-          return d.clipUid.id;
-        })
+        .attr('id', (d, i) => clipUids[i].id)
       .append('use')
-        .attr('xlink:href', d => d.leafUid.href);
+        .attr('xlink:href', (d, i) => leafUids[i].href);
 
     const hasSampleSetSelection = Array.isArray(sampleSetSelection);
 
     // Append multiline text.
     leaf.append('text')
-        .attr('clip-path', d => `url(${d.clipUid.href})`)
+        .attr('clip-path', (d, i) => `url(${clipUids[i].href})`)
       .selectAll('tspan')
       .data(d => ([
         // Each element in this array corresponds to a line of text.
@@ -195,17 +242,17 @@ export default function Treemap(props) {
             // for the line of text
             // (since no sample set selection)
             hierarchyLevels[0] === 'obsSet'
-              ? d.parent?.data?.[0].at(-1)
-              : d.data?.[0].at(-1),
+              ? d.parent?.data?.[0]?.at(-1)
+              : d.data?.[0]?.at(-1),
           ])
         ),
-        `${d.data?.[1].toLocaleString()} ${plur(obsType, d.data?.[1])}`,
+        `${getCount(d.data).toLocaleString()} ${plur(obsType, getCount(d.data))}`,
       ]))
       .join('tspan')
         .attr('x', 3)
         // eslint-disable-next-line no-unused-vars
-        .attr('y', (d, i, nodes) => `${(i === nodes.length - 1) * 0.3 + 1.1 + i * 0.9}em`)
-        .text(d => d);
+        .attr('y', (d, i, nodes) => `${Number(i === nodes.length - 1) * 0.3 + 1.1 + i * 0.9}em`)
+        .text(d => d ?? null);
   }, [width, height, marginLeft, marginBottom, theme, marginTop, marginRight,
     obsType, sampleType, treemapLeaves, sampleSetColor, sampleSetSelection,
     obsSetSelection, obsSetColor, obsSetColorScale, sampleSetColorScale,

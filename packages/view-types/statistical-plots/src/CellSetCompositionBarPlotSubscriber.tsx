@@ -11,6 +11,7 @@ import {
   useColumnNameMapping,
   useCoordinationScopes,
 } from '@vitessce/vit-s';
+import type { ViewProps } from '@vitessce/vit-s';
 import {
   ViewType,
   COMPONENT_COORDINATION_TYPES,
@@ -22,7 +23,7 @@ import CellSetCompositionBarPlot from './CellSetCompositionBarPlot.js';
 import { useStyles } from './styles.js';
 import { useRawSetPaths } from './utils.js';
 
-export function CellSetCompositionBarPlotSubscriber(props) {
+export function CellSetCompositionBarPlotSubscriber(props: ViewProps & { helpText?: string }) {
   const {
     coordinationScopes: coordinationScopesRaw,
     removeGridComponent,
@@ -40,41 +41,15 @@ export function CellSetCompositionBarPlotSubscriber(props) {
     dataset,
     obsType,
     sampleType,
-    featureType,
-    featureValueType,
-    obsFilter: cellFilter,
-    obsHighlight: cellHighlight,
     obsSetSelection,
     obsSetColor,
-    obsColorEncoding: cellColorEncoding,
     additionalObsSets: additionalCellSets,
-    featurePointSignificanceThreshold,
-    featurePointFoldChangeThreshold,
-    featureLabelSignificanceThreshold,
-    featureLabelFoldChangeThreshold,
-    featureValueTransform,
-    featureValueTransformCoefficient,
-    gatingFeatureSelectionX,
-    gatingFeatureSelectionY,
-    featureSelection,
     sampleSetSelection,
     sampleSetColor,
   }, {
-    setObsFilter: setCellFilter,
     setObsSetSelection,
-    setObsHighlight: setCellHighlight,
     setObsSetColor: setCellSetColor,
-    setObsColorEncoding: setCellColorEncoding,
     setAdditionalObsSets: setAdditionalCellSets,
-    setFeaturePointSignificanceThreshold,
-    setFeaturePointFoldChangeThreshold,
-    setFeatureLabelSignificanceThreshold,
-    setFeatureLabelFoldChangeThreshold,
-    setFeatureValueTransform,
-    setFeatureValueTransformCoefficient,
-    setGatingFeatureSelectionX,
-    setGatingFeatureSelectionY,
-    setFeatureSelection,
     setSampleSetSelection,
     setSampleSetColor,
   }] = useCoordination(
@@ -115,7 +90,7 @@ export function CellSetCompositionBarPlotSubscriber(props) {
   ]);
 
   // Support a click handler which selects individual cell set bars.
-  const onBarSelect = useCallback((setNamePath, isShiftDown = false) => {
+  const onBarSelect = useCallback((setNamePath: string[], isShiftDown = false) => {
     // TODO: Implement different behavior when isShiftDown
     setObsSetSelection([setNamePath]);
   }, [setObsSetSelection]);
@@ -128,7 +103,6 @@ export function CellSetCompositionBarPlotSubscriber(props) {
     <TitleInfo
       title={`${capitalize(obsType)} Set Composition Analysis Plot`}
       removeGridComponent={removeGridComponent}
-      theme={theme}
       isReady={isReady}
       helpText={helpText}
       errors={errors}
@@ -142,9 +116,7 @@ export function CellSetCompositionBarPlotSubscriber(props) {
             width={width}
             height={height}
             obsType={obsType}
-            obsSetsColumnNameMapping={obsSetsColumnNameMapping}
             obsSetsColumnNameMappingReversed={obsSetsColumnNameMappingReversed}
-            sampleSetsColumnNameMapping={sampleSetsColumnNameMapping}
             sampleSetsColumnNameMappingReversed={sampleSetsColumnNameMappingReversed}
             sampleSetSelection={sampleSetSelection}
             obsSetSelection={obsSetSelection}

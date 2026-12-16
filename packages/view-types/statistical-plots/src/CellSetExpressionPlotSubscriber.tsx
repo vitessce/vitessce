@@ -11,10 +11,13 @@ import {
   useExpandedFeatureLabelsMap,
   useCoordinationScopes,
 } from '@vitessce/vit-s';
+import type { ViewProps } from '@vitessce/vit-s';
+import type { ObsSetsColumns, SetColor, SetsTree } from '@vitessce/types';
 import { ViewType, COMPONENT_COORDINATION_TYPES, ViewHelpMapping } from '@vitessce/constants-internal';
 import {
   VALUE_TRANSFORM_OPTIONS, capitalize, cleanFeatureId, resolveFeatureAggregationStrategy,
 } from '@vitessce/utils';
+import type { FeatureArray, Theme } from '@vitessce/utils';
 import {
   treeToSetSizesBySetNames,
   mergeObsSets,
@@ -31,7 +34,7 @@ import {
 
 const DEFAULT_FEATURE_AGGREGATION_STRATEGY = 'first';
 
-function featureSummary(geneSelection, featureAggregationStrategy) {
+function featureSummary(geneSelection: string[], featureAggregationStrategy: string | number) {
   if (featureAggregationStrategy === 'first') {
     return geneSelection?.[0];
   } if (featureAggregationStrategy === 'last') {
@@ -70,12 +73,16 @@ function featureSummary(geneSelection, featureAggregationStrategy) {
  * to be used in the transform function.
  */
 function useExpressionByCellSet(
-  sampleEdges, sampleSets, sampleSetSelection,
-  expressionData, obsIndex, cellSets: Record<string, unknown>, additionalCellSets: Record<string, unknown>,
-  geneSelection: unknown[], cellSetSelection: unknown[], cellSetColor: Record<string, unknown>[],
-  featureValueTransform: string | null, featureValueTransformCoefficient: number,
-  theme, yMinProp, featureAggregationStrategy,
-  obsSetsColumns, featureValueOutlierMode,
+  sampleEdges: Map<string, string> | undefined, sampleSets: SetsTree | undefined,
+  sampleSetSelection: string[][] | null,
+  expressionData: (FeatureArray | null)[] | null, obsIndex: string[] | undefined,
+  cellSets: SetsTree | undefined, additionalCellSets: SetsTree | null,
+  geneSelection: string[] | null, cellSetSelection: string[][] | null,
+  cellSetColor: SetColor[] | null,
+  featureValueTransform: Parameters<typeof stratifyExpressionData>[9],
+  featureValueTransformCoefficient: number,
+  theme: Theme, yMinProp: number | null, featureAggregationStrategy: string | number,
+  obsSetsColumns: ObsSetsColumns | undefined, featureValueOutlierMode: string | null,
 ) {
   const mergedCellSets = useMemo(
     () => mergeObsSets(cellSets, additionalCellSets),
@@ -86,14 +93,14 @@ function useExpressionByCellSet(
   // generate the array of data points for the plot.
   const [expressionArr, expressionMax] = useMemo(() => {
     const [stratifiedData, exprMax] = stratifyExpressionData(
-      sampleEdges, sampleSets, sampleSetSelection,
-      expressionData, obsIndex, mergedCellSets,
-      geneSelection, cellSetSelection, cellSetColor,
+      sampleEdges ?? null, sampleSets ?? null, sampleSetSelection,
+      expressionData, obsIndex ?? [], mergedCellSets,
+      geneSelection ?? [], cellSetSelection, cellSetColor,
       featureValueTransform, featureValueTransformCoefficient,
       // Raw codes let the strata come from typed arrays when the indices match.
       { obsSetsColumns },
     );
-    if (stratifiedData) {
+    if (stratifiedData && geneSelection) {
       const aggregateData = aggregateStratifiedExpressionData(
         stratifiedData, geneSelection, featureAggregationStrategy,
       );
@@ -103,9 +110,9 @@ function useExpressionByCellSet(
       const histogramData = histogramStratifiedExpressionData(
         summarizedData, 16, yMinProp,
       );
-      return [histogramData, exprMax];
+      return [histogramData, exprMax] as const;
     }
-    return [null, null];
+    return [null, null] as const;
   }, [expressionData, obsIndex, geneSelection, theme,
     mergedCellSets, cellSetSelection, cellSetColor,
     featureValueTransform, featureValueTransformCoefficient,
@@ -122,7 +129,7 @@ function useExpressionByCellSet(
     : []
   ), [mergedCellSets, cellSetSelection, cellSetColor, theme]);
 
-  return [expressionArr, setArr, expressionMax];
+  return [expressionArr, setArr, expressionMax] as const;
 }
 
 /**
@@ -134,7 +141,16 @@ function useExpressionByCellSet(
  * types to coordination scopes.
  * @param props.theme The name of the current Vitessce theme.
  */
-export function CellSetExpressionPlotSubscriber(props: { removeGridComponent: ((...args: unknown[]) => unknown); coordinationScopes: Record<string, unknown>; theme: string; }) {
+export function CellSetExpressionPlotSubscriber(props: ViewProps & {
+  title?: string;
+  closeButtonVisible?: boolean;
+  downloadButtonVisible?: boolean;
+  xAxisTitle?: string;
+  jitter?: boolean;
+  yMin?: number | null;
+  yUnits?: string | null;
+  helpText?: string;
+}) {
   const {
     coordinationScopes: coordinationScopesRaw,
     closeButtonVisible,
@@ -267,7 +283,7 @@ export function CellSetExpressionPlotSubscriber(props: { removeGridComponent: ((
     featureAggregationStrategy, geneSelection,
   ) ?? DEFAULT_FEATURE_AGGREGATION_STRATEGY;
 
-  const [histogramData, setArr, exprMax] = useExpressionByCellSet(
+  const [histogramData, setArr] = useExpressionByCellSet(
     sampleEdges, sampleSets, sampleSetSelection,
     expressionData, obsIndex, cellSets, additionalCellSets,
     geneSelection, cellSetSelection, cellSetColor,
@@ -303,7 +319,6 @@ export function CellSetExpressionPlotSubscriber(props: { removeGridComponent: ((
       downloadButtonVisible={downloadButtonVisible}
       removeGridComponent={removeGridComponent}
       urls={urls}
-      theme={theme}
       isReady={isReady}
       helpText={helpText}
       errors={errors}
@@ -335,7 +350,6 @@ export function CellSetExpressionPlotSubscriber(props: { removeGridComponent: ((
             sampleSetColor={sampleSetColor}
             colors={setArr}
             data={histogramData}
-            exprMax={exprMax}
             theme={theme}
             width={width}
             height={height}

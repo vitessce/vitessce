@@ -1,9 +1,40 @@
 import React, { useRef, useEffect, useCallback, useState, useMemo } from 'react';
 import { clamp } from 'lodash-es';
 import { VegaPlot, VEGA_THEMES } from '@vitessce/vega';
+import type { VegaColorScheme, VegaPlotProps } from '@vitessce/vega';
 import { capitalize, pluralize as plur } from '@vitessce/utils';
+import type { Theme } from '@vitessce/utils';
+import type { SetColor } from '@vitessce/types';
 import { select } from 'd3-selection';
 import { getColorScale } from './utils.js';
+import type { DotPlotDatum } from './dot-plot-hook.js';
+
+type DotPlotProps = {
+  isStratified: boolean;
+  transpose: boolean;
+  data: DotPlotDatum[];
+  theme: Theme;
+  width: number | undefined;
+  height: number | undefined;
+  marginRight?: number;
+  marginBottom?: number;
+  obsType: string;
+  sampleType: string | null;
+  keyLength?: number;
+  featureType: string;
+  featureValueType: string;
+  featureValueTransformName: string | undefined;
+  featureValueColormap: string | null;
+  obsSetSelection: string[][] | null;
+  obsSetColor: SetColor[] | null;
+  onDotSelect: (featureNames: string[] | undefined, isShiftDown?: boolean) => void;
+};
+
+type DotPlotRow = DotPlotDatum & {
+  keyGroup: string;
+  keyFeature: string;
+  keyGroupSecondary: string;
+};
 
 /**
  * Gene expression dot plot,
@@ -22,14 +53,14 @@ import { getColorScale } from './utils.js';
  * @param props.featureValueTransformName A name
  * for the feature value transformation function.
  */
-export default function DotPlot(props: { data: Record<string, unknown>[]; theme: string; width: number; height: number; marginRight: number; marginBottom: number; featureValueTransformName: string | null; }) {
+export default function DotPlot(props: DotPlotProps) {
   const {
     isStratified,
     transpose,
     data: rawData,
     theme,
-    width,
-    height,
+    width = 0,
+    height = 0,
     marginRight,
     marginBottom,
     obsType,
@@ -44,34 +75,24 @@ export default function DotPlot(props: { data: Record<string, unknown>[]; theme:
     onDotSelect,
   } = props;
 
-  const vegaContainerRef = useRef();
+  const vegaContainerRef = useRef<HTMLDivElement>(null);
 
   // Add a property `keyGroup` and `keyFeature` which concatenates the key and the name,
   // which is both unique and can easily be converted
   // back to the name by taking a substring.
-  const data = rawData.map(d => ({
+  const data = rawData.map((d): DotPlotRow => ({
     ...d,
-    keyGroup: d.groupKey + d.group,
-    keyFeature: d.featureKey + d.feature,
-    keyGroupSecondary: d.secondaryGroupKey + d.secondaryGroup,
+    keyGroup: `${d.groupKey}${d.group}`,
+    keyFeature: `${d.featureKey}${d.feature}`,
+    keyGroupSecondary: `${d.secondaryGroupKey}${d.secondaryGroup}`,
   }));
 
   // Get the max characters in an axis label for autsizing the bottom margin.
-  const maxCharactersForGroup = data.reduce((acc, val) => {
-    // eslint-disable-next-line no-param-reassign
-    acc = acc === undefined || val.group?.length > acc ? val.group?.length : acc;
-    return acc;
-  }, 0);
-  const maxCharactersForFeature = data.reduce((acc, val) => {
-    // eslint-disable-next-line no-param-reassign
-    acc = acc === undefined || val.feature.length > acc ? val.feature.length : acc;
-    return acc;
-  }, 0);
-  const maxCharactersForSampleSet = isStratified ? data.reduce((acc, val) => {
-    // eslint-disable-next-line no-param-reassign
-    acc = acc === undefined || val.secondaryGroup.length > acc ? val.secondaryGroup.length : acc;
-    return acc;
-  }, 0) : 0;
+  const maxCharactersForGroup = Math.max(0, ...data.map(d => d.group?.length ?? 0));
+  const maxCharactersForFeature = Math.max(0, ...data.map(d => d.feature.length));
+  const maxCharactersForSampleSet = isStratified
+    ? Math.max(0, ...data.map(d => d.secondaryGroup?.length ?? 0))
+    : 0;
 
   // Use a square-root term because the angle of the labels is 45 degrees (see below)
   // so the perpendicular distance to the bottom of the labels is proportional to the
@@ -102,7 +123,7 @@ export default function DotPlot(props: { data: Record<string, unknown>[]; theme:
     // Mean Normalized Expression
     : ['Mean normalized', `${featureValueType} in set`];
 
-  const spec = {
+  const spec: VegaPlotProps['spec'] = {
     mark: {
       type: 'circle',
       // The Vega-Lite default opacity is 0.7 for point, tick, circle,
@@ -117,7 +138,6 @@ export default function DotPlot(props: { data: Record<string, unknown>[]; theme:
           type: 'point',
           on: 'click[event.shiftKey === false]',
           fields: ['feature'],
-          empty: 'none',
         },
       },
       {
@@ -126,7 +146,6 @@ export default function DotPlot(props: { data: Record<string, unknown>[]; theme:
           type: 'point',
           on: 'click[event.shiftKey]',
           fields: ['feature'],
-          empty: 'none',
         },
       },
     ],
@@ -153,7 +172,9 @@ export default function DotPlot(props: { data: Record<string, unknown>[]; theme:
         type: 'quantitative',
         title: meanTransform,
         scale: {
-          scheme: featureValueColormap,
+          // Colormaps such as jet are registered with vega at runtime,
+          // so the ColorScheme type does not list them.
+          scheme: (featureValueColormap ?? undefined) as VegaColorScheme | undefined,
         },
         legend: {
           direction: 'horizontal',
@@ -195,7 +216,7 @@ export default function DotPlot(props: { data: Record<string, unknown>[]; theme:
     },
   };
 
-  const handleSignal = (name, value) => {
+  const handleSignal = (name: string, value: { feature?: string[] }) => {
     if (name === 'dot_select') {
       onDotSelect(value.feature);
     } else if (name === 'shift_dot_select') {
@@ -204,7 +225,7 @@ export default function DotPlot(props: { data: Record<string, unknown>[]; theme:
   };
 
   const signalListeners = { dot_select: handleSignal, shift_dot_select: handleSignal };
-  const getTooltipText = useCallback(item => ({
+  const getTooltipText = useCallback((item: { datum: DotPlotRow }) => ({
     [`${capitalize(featureType)}`]: item.datum.feature,
     [`${capitalize(obsType)} Set`]: item.datum.group,
     ...(isStratified
@@ -240,7 +261,7 @@ export default function DotPlot(props: { data: Record<string, unknown>[]; theme:
       .attr('dy', 2.5)
       .attr('stroke', (d, i) => {
         const obsSetPath = obsSetSelection?.[i];
-        return obsSetColorScale(obsSetPath);
+        return (obsSetPath && obsSetColorScale(obsSetPath)) ?? null;
       });
   }, [vegaContainerRef, vegaRenderIncrement, obsSetSelection, obsSetColorScale]);
 

@@ -12,6 +12,7 @@ import {
   useColumnNameMapping,
   useCoordinationScopes,
 } from '@vitessce/vit-s';
+import type { ViewProps } from '@vitessce/vit-s';
 import {
   ViewType,
   COMPONENT_COORDINATION_TYPES,
@@ -23,7 +24,7 @@ import { useStyles } from './styles.js';
 import VolcanoPlotOptions from './VolcanoPlotOptions.js';
 import { useRawSetPaths } from './utils.js';
 
-export function VolcanoPlotSubscriber(props) {
+export function VolcanoPlotSubscriber(props: ViewProps & { title?: string; helpText?: string }) {
   const {
     title = 'Volcano Plot',
     coordinationScopes: coordinationScopesRaw,
@@ -42,39 +43,24 @@ export function VolcanoPlotSubscriber(props) {
     obsType,
     sampleType,
     featureType,
-    featureValueType,
-    obsFilter: cellFilter,
-    obsHighlight: cellHighlight,
     obsSetSelection,
     obsSetColor,
-    obsColorEncoding: cellColorEncoding,
     additionalObsSets: additionalCellSets,
     featurePointSignificanceThreshold,
     featurePointFoldChangeThreshold,
     featureLabelSignificanceThreshold,
     featureLabelFoldChangeThreshold,
-    featureValueTransform,
-    featureValueTransformCoefficient,
-    gatingFeatureSelectionX,
-    gatingFeatureSelectionY,
     featureSelection,
     sampleSetSelection,
     sampleSetColor,
   }, {
-    setObsFilter: setCellFilter,
     setObsSetSelection,
-    setObsHighlight: setCellHighlight,
     setObsSetColor: setCellSetColor,
-    setObsColorEncoding: setCellColorEncoding,
     setAdditionalObsSets: setAdditionalCellSets,
     setFeaturePointSignificanceThreshold,
     setFeaturePointFoldChangeThreshold,
     setFeatureLabelSignificanceThreshold,
     setFeatureLabelFoldChangeThreshold,
-    setFeatureValueTransform,
-    setFeatureValueTransformCoefficient,
-    setGatingFeatureSelectionX,
-    setGatingFeatureSelectionY,
     setFeatureSelection,
     setSampleSetSelection,
     setSampleSetColor,
@@ -119,7 +105,7 @@ export function VolcanoPlotSubscriber(props) {
     featureStatsStatus,
   ]);
 
-  const onFeatureClick = useCallback((featureId) => {
+  const onFeatureClick = useCallback((featureId: string) => {
     setFeatureSelection([featureId]);
   }, [setFeatureSelection]);
 
@@ -131,15 +117,11 @@ export function VolcanoPlotSubscriber(props) {
     <TitleInfo
       title={title}
       removeGridComponent={removeGridComponent}
-      theme={theme}
       isReady={isReady}
       helpText={helpText}
       errors={errors}
       options={(
         <VolcanoPlotOptions
-          obsType={obsType}
-          featureType={featureType}
-
           featurePointSignificanceThreshold={featurePointSignificanceThreshold}
           featurePointFoldChangeThreshold={featurePointFoldChangeThreshold}
           featureLabelSignificanceThreshold={featureLabelSignificanceThreshold}
@@ -161,9 +143,7 @@ export function VolcanoPlotSubscriber(props) {
               height={height}
               obsType={obsType}
               featureType={featureType}
-              obsSetsColumnNameMapping={obsSetsColumnNameMapping}
               obsSetsColumnNameMappingReversed={obsSetsColumnNameMappingReversed}
-              sampleSetsColumnNameMapping={sampleSetsColumnNameMapping}
               sampleSetsColumnNameMappingReversed={sampleSetsColumnNameMappingReversed}
               sampleSetSelection={sampleSetSelection}
               obsSetSelection={obsSetSelection}

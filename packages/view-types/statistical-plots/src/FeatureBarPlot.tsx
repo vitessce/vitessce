@@ -7,22 +7,56 @@ import { axisBottom, axisLeft } from 'd3-axis';
 import { ascending } from 'd3-array';
 import { select } from 'd3-selection';
 import { capitalize } from '@vitessce/utils';
+import type { Theme } from '@vitessce/utils';
+import type { SetColor, SetsTree } from '@vitessce/types';
 
 const scaleBand = vega_scale('band');
+
+export type FeatureBarDatum = {
+  obsId: string;
+  value: number;
+  feature: string;
+};
+
+type FeatureBarPlotProps = {
+  yMin: number;
+  yMax: number;
+  yUnits: string | null;
+  jitter?: boolean;
+  colors?: unknown;
+  data: FeatureBarDatum[];
+  theme: Theme;
+  width: number | undefined;
+  height: number | undefined;
+  marginTop?: number;
+  marginRight?: number;
+  marginLeft?: number;
+  marginBottom?: number;
+  obsType: string;
+  cellHighlight: string | null;
+  cellSetSelection: string[][] | null;
+  additionalCellSets: SetsTree | null;
+  cellSetColor: SetColor[] | null;
+  featureType: string;
+  featureValueType: string;
+  featureName: string | null;
+  onBarSelect: (obsId: string) => void;
+  onBarHighlight: (obsId: string | null) => void;
+};
 
 const OBS_KEY = 'obsId';
 const FEATURE_KEY = 'value';
 
-function componentToHex(c) {
+function componentToHex(c: number) {
   const hex = c.toString(16);
   return hex.length === 1 ? `0${hex}` : hex;
 }
 
-function rgbToHex(color) {
+function rgbToHex(color: number[]) {
   return `#${componentToHex(color[0])}${componentToHex(color[1])}${componentToHex(color[2])}`;
 }
 
-export default function FeatureBarPlot(props) {
+export default function FeatureBarPlot(props: FeatureBarPlotProps) {
   const {
     yMin,
     yMax,
@@ -51,7 +85,7 @@ export default function FeatureBarPlot(props) {
 
   // TODO: use a more descriptive name than setsSave.
   const setsSave = useMemo(() => {
-    const result = new Map();
+    const result = new Map<string, { name: string; id: string; color: number[] }>();
     cellSetSelection?.forEach((obsSetPath) => {
       // TODO: this does not use the full set path for comparison.
       const selectedElement = obsSetPath[1];
@@ -59,11 +93,11 @@ export default function FeatureBarPlot(props) {
       // TODO: use sets-utils to traverse sets tree.
       additionalCellSets?.tree?.[0]?.children?.forEach((child) => {
         if (child.name === selectedElement) {
-          child.set.forEach(([obsId]) => {
+          child.set?.forEach(([obsId]) => {
             const info = { name: '', id: '', color: [255, 255, 255] };
             info.name = selectedElement;
             info.id = obsId;
-            cellSetColor.forEach((color) => {
+            cellSetColor?.forEach((color) => {
               if (color.path[1] === selectedElement) {
                 info.color = color.color;
               }
@@ -76,16 +110,21 @@ export default function FeatureBarPlot(props) {
     return result;
   }, [cellSetSelection, additionalCellSets, cellSetColor]);
 
-  const svgRef = useRef();
+  const svgRef = useRef<SVGSVGElement>(null);
   // Get the max characters in an axis label for autsizing the bottom margin.
-  const maxCharactersForLabel = useMemo(() => data.reduce((acc, val) => {
-    // eslint-disable-next-line no-param-reassign
-    acc = acc === undefined || val[OBS_KEY].length > acc ? val[OBS_KEY].length : acc;
-    return acc;
-  }, 0), [data]);
+  const maxCharactersForLabel = useMemo(
+    () => Math.max(0, ...data.map(d => d[OBS_KEY].length)),
+    [data],
+  );
 
   useEffect(() => {
     const domElement = svgRef.current;
+    const svg = select(domElement);
+    svg.selectAll('g').remove();
+    if (width === undefined || height === undefined) {
+      // The container has not been measured yet.
+      return;
+    }
 
     const unitSuffix = yUnits ? ` (${yUnits})` : '';
     const yTitle = `${capitalize(featureName)}${unitSuffix}`;
@@ -103,8 +142,6 @@ export default function FeatureBarPlot(props) {
 
     data.sort((a, b) => ascending(a[FEATURE_KEY], b[FEATURE_KEY]));
 
-    const svg = select(domElement);
-    svg.selectAll('g').remove();
     svg
       .attr('width', width)
       .attr('height', height);
@@ -117,7 +154,7 @@ export default function FeatureBarPlot(props) {
     const innerWidth = width - marginLeft;
     const innerHeight = height - autoMarginBottom;
 
-    const xScale = scaleBand()
+    const xScale = scaleBand<string>()
       .range([marginLeft, width - marginRight])
       .domain(data.map(d => d[OBS_KEY]))
       .padding(0.1);
@@ -135,15 +172,15 @@ export default function FeatureBarPlot(props) {
       .data(data)
       .enter()
       .append('rect')
-      .attr('x', d => xScale(d[OBS_KEY]))
+      .attr('x', d => xScale(d[OBS_KEY]) ?? null)
       .attr('y', d => yScale(d[FEATURE_KEY]))
       .attr('width', xScale.bandwidth())
       .attr('height', d => innerHeight - yScale(d[FEATURE_KEY]))
       .style('fill', (d) => {
           if (d[OBS_KEY] === cellHighlight) return 'orange';
-          if (setsSave.has(d[OBS_KEY])) {
-              const { color } = setsSave.get(d[OBS_KEY]);
-              return rgbToHex(color);
+          const savedSet = setsSave.get(d[OBS_KEY]);
+          if (savedSet) {
+              return rgbToHex(savedSet.color);
           }
           return foregroundColor;
       })
@@ -161,7 +198,7 @@ export default function FeatureBarPlot(props) {
       });
 
     const axis = axisLeft(yScale);
-    axis.tickFormat(d => `${Math.round(d * 10000000)} µm`);
+    axis.tickFormat(d => `${Math.round(Number(d) * 10000000)} µm`);
     // Y-axis ticks
     g
       .append('g')

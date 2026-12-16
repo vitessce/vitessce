@@ -14,13 +14,35 @@ import {
 
 export const DEFAULT_FEATURE_VALUE_OUTLIER_MODE = 'keepWithinChauvenetFences';
 
+/** A selected set path, or null when there is no selection to stratify by. */
+type StratumKey = string[] | null;
+
+/** Keyed by cell set path, then by sample set path (as InternMaps). */
+export type StratifiedMap<V> = Map<StratumKey, Map<StratumKey, V>>;
+
+export type ExpressionSummary = {
+  quartiles: [number, number, number];
+  range: [number, number];
+  whiskers: [number, number];
+  chauvenetRange: [number, number];
+  nonOutliers: number[];
+};
+
+export type DotSummary = {
+  meanExpInGroup: number;
+  fracPosInGroup: number;
+};
+
 /**
  * Get the [min, max] interval of values to retain,
  * according to the outlier mode.
  * @param outlierMode One of 'keepAll', 'keepWithinChauvenetFences', 'keepWithinTukeyInnerFences'.
  * @returns The interval of retained values.
  */
-function getRetainedRange({ chauvenetRange, quartiles }: Record<string, unknown>, outlierMode: string | null): [number, number] {
+function getRetainedRange(
+  { chauvenetRange, quartiles }: Pick<ExpressionSummary, 'chauvenetRange' | 'quartiles'>,
+  outlierMode: string | null,
+): [number, number] {
   const mode = outlierMode ?? DEFAULT_FEATURE_VALUE_OUTLIER_MODE;
   if (mode === 'keepAll') {
     return [-Infinity, Infinity];
@@ -36,15 +58,18 @@ function getRetainedRange({ chauvenetRange, quartiles }: Record<string, unknown>
 }
 
 // Reference: https://github.com/d3/d3-array/issues/180#issuecomment-851378012
-function summarize(iterable, keepZeros, outlierMode) {
+// The values of an empty group are undefined, which gives NaN summary statistics.
+function summarize(
+  iterable: number[], keepZeros: boolean, outlierMode: string | null,
+): ExpressionSummary {
   const values = iterable
     .filter(d => keepZeros || d !== 0.0)
     .sort(d3_ascending);
   const minVal = values[0];
   const maxVal = values[values.length - 1];
-  const q1 = quantileSorted(values, 0.25);
-  const q2 = quantileSorted(values, 0.5);
-  const q3 = quantileSorted(values, 0.75);
+  const q1 = quantileSorted(values, 0.25) ?? NaN;
+  const q2 = quantileSorted(values, 0.5) ?? NaN;
+  const q3 = quantileSorted(values, 0.75) ?? NaN;
   const iqr = q3 - q1; // interquartile range
   const r0 = Math.max(minVal, q1 - iqr * 1.5);
   const r1 = Math.min(maxVal, q3 + iqr * 1.5);
@@ -56,13 +81,13 @@ function summarize(iterable, keepZeros, outlierMode) {
 
   // Chauvenet
   // Reference: https://en.wikipedia.org/wiki/Chauvenet%27s_criterion
-  const mean = d3_mean(values);
-  const stdv = d3_deviation(values);
+  const mean = d3_mean(values) ?? NaN;
+  const stdv = d3_deviation(values) ?? NaN;
   const c0 = mean - 3 * stdv;
   const c1 = mean + 3 * stdv;
 
-  const quartiles = [q1, q2, q3];
-  const chauvenetRange = [c0, c1];
+  const quartiles: [number, number, number] = [q1, q2, q3];
+  const chauvenetRange: [number, number] = [c0, c1];
   const [lo, hi] = getRetainedRange({ quartiles, chauvenetRange }, outlierMode);
 
   return {
@@ -79,16 +104,18 @@ function summarize(iterable, keepZeros, outlierMode) {
  * (cell set, sample set, gene).
  */
 export function dotStratifiedExpressionData(
-  stratifiedResult: unknown, posThreshold: unknown,
-) {
-  const result = new InternMap([], JSON.stringify);
+  stratifiedResult: StratifiedMap<Map<string, number[]>>, posThreshold: number,
+): StratifiedMap<Map<string, DotSummary>> {
+  const result: StratifiedMap<Map<string, DotSummary>> = new InternMap([], JSON.stringify);
   Array.from(stratifiedResult.entries()).forEach(([cellSetKey, firstLevelInternMap]) => {
-    result.set(cellSetKey, new InternMap([], JSON.stringify));
+    const sampleMap = new InternMap<StratumKey, Map<string, DotSummary>>([], JSON.stringify);
+    result.set(cellSetKey, sampleMap);
     Array.from(firstLevelInternMap.entries()).forEach(([sampleSetKey, secondLevelInternMap]) => {
-      result.get(cellSetKey).set(sampleSetKey, new InternMap([], JSON.stringify));
+      const geneMap = new InternMap<string, DotSummary>([], JSON.stringify);
+      sampleMap.set(sampleSetKey, geneMap);
       Array.from(secondLevelInternMap.entries()).forEach(([geneKey, values]) => {
         if (values) {
-          const exprMean = d3_mean(values);
+          const exprMean = d3_mean(values) ?? NaN;
           const numPos = values.reduce((acc, val) => (val > posThreshold ? acc + 1 : acc), 0);
           const fracPos = numPos / values.length;
 
@@ -97,7 +124,7 @@ export function dotStratifiedExpressionData(
             fracPosInGroup: fracPos,
           };
 
-          result.get(cellSetKey).get(sampleSetKey).set(geneKey, dotSummary);
+          geneMap.set(geneKey, dotSummary);
         }
       });
     });
@@ -113,15 +140,17 @@ export function dotStratifiedExpressionData(
  * 'keepWithinTukeyInnerFences' (Q1 - 1.5 * IQR, Q3 + 1.5 * IQR). Defaults to 'keepWithinChauvenetFences'.
  */
 export function summarizeStratifiedExpressionData(
-  stratifiedResult: unknown, keepZeros: unknown, outlierMode: string | null = null,
-) {
-  const summarizedResult = new InternMap([], JSON.stringify);
+  stratifiedResult: StratifiedMap<number[] | undefined>, keepZeros: boolean,
+  outlierMode: string | null = null,
+): StratifiedMap<ExpressionSummary> {
+  const summarizedResult: StratifiedMap<ExpressionSummary> = new InternMap([], JSON.stringify);
   Array.from(stratifiedResult.entries()).forEach(([cellSetKey, firstLevelInternMap]) => {
-    summarizedResult.set(cellSetKey, new InternMap([], JSON.stringify));
+    const sampleMap = new InternMap<StratumKey, ExpressionSummary>([], JSON.stringify);
+    summarizedResult.set(cellSetKey, sampleMap);
     Array.from(firstLevelInternMap.entries()).forEach(([sampleSetKey, secondLevelInternMap]) => {
-      const values = secondLevelInternMap;
+      const values = secondLevelInternMap ?? [];
       const summary = summarize(values, keepZeros, outlierMode);
-      summarizedResult.get(cellSetKey).set(sampleSetKey, summary);
+      sampleMap.set(sampleSetKey, summary);
     });
   });
 
@@ -134,7 +163,7 @@ export function summarizeStratifiedExpressionData(
  * the output from summarizeStratifiedExpressionData.
  */
 export function histogramStratifiedExpressionData(
-  summarizedResult: unknown, binCount: unknown, yMinProp: unknown,
+  summarizedResult: StratifiedMap<ExpressionSummary>, binCount: number, yMinProp: number | null,
 ) {
   const groupSummaries = Array.from(summarizedResult.entries())
     .map(([cellSetKey, firstLevelInternMap]) => ({
@@ -157,17 +186,19 @@ export function histogramStratifiedExpressionData(
     .map(kv => kv.value.map(subKv => subKv.value).flat())
     .flat();
 
-  const yMin = (yMinProp === null ? Math.min(0, min(trimmedData)) : yMinProp);
+  // Without data, the domain is [0, 0].
+  const yMin = (yMinProp === null ? Math.min(0, min(trimmedData) ?? 0) : yMinProp);
 
   // For the y domain, use the yMin prop
   // to support a use case such as 'Aspect Ratio',
   // where the domain minimum should be 1 rather than 0.
   const y = scaleLinear()
-    .domain([yMin, max(trimmedData)]);
+    .domain([yMin, max(trimmedData) ?? 0]);
 
-  const histogram = bin()
+  const [domainMin, domainMax] = y.domain();
+  const histogram = bin<number, number>()
     .thresholds(y.ticks(binCount))
-    .domain(y.domain());
+    .domain([domainMin, domainMax]);
 
   const groupBins = groupData.map(kv => ({ key: kv.key,
     value: kv.value.map(subKv => (
