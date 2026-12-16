@@ -1,9 +1,7 @@
-// @ts-check
-const { test, expect } = require('@playwright/test');
+import { test, expect } from '@playwright/test';
 
 test('3D spatial view renders on React 19 with fiber v9', async ({ page }) => {
-  /** @type {string[]} */
-  const errors = [];
+  const errors: string[] = [];
   page.on('pageerror', (error) => {
     errors.push(error.message);
   });

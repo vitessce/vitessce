@@ -1,5 +1,5 @@
 
-function loadConfig(config) {
+function loadConfig(config: object) {
   // Visit the demo by using the config object as a data URI.
   const uri = `data:,${JSON.stringify(config)}`;
   cy.visit(`/?url=${uri}`);

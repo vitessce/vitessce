@@ -1,9 +1,7 @@
-// @ts-check
-const { test, expect } = require('@playwright/test');
+import { test, expect } from '@playwright/test';
 
 test('demo homepage renders with React 19', async ({ page }) => {
-  /** @type {string[]} */
-  const errors = [];
+  const errors: string[] = [];
   page.on('pageerror', (error) => {
     errors.push(error.message);
   });
@@ -15,8 +13,7 @@ test('demo homepage renders with React 19', async ({ page }) => {
 });
 
 test('non-3D spatialBeta config renders with React 19', async ({ page }) => {
-  /** @type {string[]} */
-  const errors = [];
+  const errors: string[] = [];
   page.on('pageerror', (error) => {
     errors.push(error.message);
   });

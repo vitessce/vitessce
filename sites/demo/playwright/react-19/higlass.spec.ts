@@ -1,5 +1,4 @@
-// @ts-check
-const { test, expect } = require('@playwright/test');
+import { test, expect } from '@playwright/test';
 
 test('higlass demo renders with React 19', async ({ page }) => {
   await page.goto('http://localhost:3000/?dataset=just-higlass');
