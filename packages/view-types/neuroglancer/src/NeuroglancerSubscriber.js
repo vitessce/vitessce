@@ -276,6 +276,8 @@ export function NeuroglancerSubscriber(props) {
       CoordinationType.SPATIAL_LAYER_VISIBLE,
       CoordinationType.SPATIAL_LAYER_OPACITY,
       CoordinationType.SPATIAL_LAYER_LABEL,
+      CoordinationType.SPATIAL_LAYER_TRANSPARENT_COLOR,
+      CoordinationType.VOLUMETRIC_RENDERING_ALGORITHM,
     ],
     coordinationScopes,
     coordinationScopesBy,
@@ -289,6 +291,7 @@ export function NeuroglancerSubscriber(props) {
       CoordinationType.SPATIAL_CHANNEL_VISIBLE,
       CoordinationType.SPATIAL_CHANNEL_COLOR,
       CoordinationType.SPATIAL_CHANNEL_WINDOW,
+      CoordinationType.SPATIAL_CHANNEL_OPACITY,
     ],
     coordinationScopes,
     coordinationScopesBy,
@@ -460,6 +463,7 @@ export function NeuroglancerSubscriber(props) {
     imageChannelCoordination,
     imageUrls,
     imageData,
+    spatialRenderingMode,
   );
 
   // Validate the initial camera once. Invalid orientation falls back to Q_Y_UP,

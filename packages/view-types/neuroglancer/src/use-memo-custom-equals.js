@@ -214,6 +214,8 @@ export function customIsEqualForInitialViewerState(prevDeps, nextDeps) {
         || curriedShallowDiffByLayerCoordinationWithKeys('imageLayerCoordination', layerScope, [
           'spatialLayerVisible',
           'spatialLayerOpacity',
+          'spatialLayerTransparentColor',
+          'volumetricRenderingAlgorithm',
         ])
       ) {
         forceUpdate = true;
@@ -224,6 +226,7 @@ export function customIsEqualForInitialViewerState(prevDeps, nextDeps) {
           'spatialChannelVisible',
           'spatialChannelColor',
           'spatialChannelWindow',
+          'spatialChannelOpacity',
         ])) {
           forceUpdate = true;
         }

@@ -6,6 +6,8 @@ import {
   DEFAULT_NG_DIMENSIONS,
   DEFAULT_NG_PROPS,
   sanitizeNgCameraState,
+  getNgVolumeRendering,
+  toNgImageChannelLayer,
 } from './data-hook-ng-utils.js';
 import { getPointsShader } from './shader-utils.js';
 
@@ -185,5 +187,29 @@ describe('sanitizeNgCameraState', () => {
   it('returns {} for missing input and skips undefined values', () => {
     expect(sanitizeNgCameraState(undefined)).toEqual({});
     expect(sanitizeNgCameraState({ foo: undefined })).toEqual({});
+  });
+});
+describe('getNgVolumeRendering', () => {
+  it('maps the layer controller algorithm in 3D mode', () => {
+    expect(getNgVolumeRendering('3D', 'maximumIntensityProjection')).toBe('max');
+    expect(getNgVolumeRendering('3D', 'additive', 'max')).toBe('on');
+  });
+  it('falls back to the file option otherwise', () => {
+    expect(getNgVolumeRendering('2D', 'maximumIntensityProjection', 'max')).toBe('max');
+    expect(getNgVolumeRendering('3D', null, 'min')).toBe('min');
+    expect(getNgVolumeRendering(null, null, undefined)).toBeUndefined();
+  });
+});
+
+describe('toNgImageChannelLayer', () => {
+  const base = { name: 'img', url: 'https://example.com/a.zarr', channelIndex: 0 };
+  it('uses the given volume rendering mode over the file option', () => {
+    expect(toNgImageChannelLayer({ ...base, volumeRendering: 'max', ngOptions: { volumeRendering: 'on' } }).volumeRendering).toBe('max');
+    expect(toNgImageChannelLayer({ ...base, ngOptions: { volumeRendering: 'on' } }).volumeRendering).toBe('on');
+    expect(toNgImageChannelLayer(base).volumeRendering).toBeUndefined();
+  });
+  it('enables the zero-transparent shader branch', () => {
+    expect(toNgImageChannelLayer({ ...base, zeroTransparent: true }).shader.startsWith('#define ZERO_TRANSPARENT\n')).toBe(true);
+    expect(toNgImageChannelLayer(base).shader.includes('#define ZERO_TRANSPARENT')).toBe(false);
   });
 });

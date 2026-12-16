@@ -21,6 +21,11 @@ export default class OmeZarrLoader extends AbstractTwoStepLoader {
     super(dataSource, params);
     this.storeRoot = this.dataSource.storeRoot;
   }
+  // Subclasses may override this to adjust the loaded metadata
+  // (e.g. NgOmeZarrImageLoader adds default channel metadata).
+  async loadVivLoader() {
+    return loadOmeZarr(this.storeRoot);
+  }
 
   async load() {
     // const zattrs = await this.dataSource.getJson('.zattrs', this.storeRoot);
@@ -29,7 +34,7 @@ export default class OmeZarrLoader extends AbstractTwoStepLoader {
     // Here, we use this.storeRoot as opposed to this.dataSource.storeRoot.
     // Loader sub-classes may override this.storeRoot in their constructor
     // if their OME-Zarr image is not at the root of the store.
-    const loader = await loadOmeZarr(this.storeRoot);
+    const loader = await this.loadVivLoader();
     const imageWrapper = new ImageWrapper(loader, this.options);
 
     const { metadata, data } = loader;

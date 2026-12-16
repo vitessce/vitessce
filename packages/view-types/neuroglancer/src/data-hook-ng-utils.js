@@ -374,6 +374,12 @@ export const NG_IMAGE_CHANNEL_SHADER = `#uicontrol invlerp contrast
 #uicontrol vec3 color color
 void main() {
   float contrast_value = contrast();
+   #ifdef ZERO_TRANSPARENT
+  if (float(toRaw(getDataValue())) == 0.0) {
+    emitTransparent();
+    return;
+  }
+  #endif
   if (VOLUME_RENDERING) {
     emitRGBA(vec4(color * contrast_value, contrast_value));
   }
@@ -388,6 +394,31 @@ function rgbToNgHex(rgb) {
   return `#${rgb.slice(0, 3)
     .map(v => Math.max(0, Math.min(255, Math.round(Number(v) || 0))).toString(16).padStart(2, '0'))
     .join('')}`;
+}
+
+
+// Layer controller's volumetric rendering algorithm -> Neuroglancer volume rendering mode.
+const NG_VOLUME_RENDERING_BY_ALGORITHM = {
+  maximumIntensityProjection: 'max',
+  additive: 'on',
+};
+
+/**
+ * Neuroglancer volume rendering mode for an image layer. In 3D rendering mode
+ * the layer controller's algorithm decides it; otherwise the file option
+ * (`volumeRendering`) applies, and without one the image is only drawn on the
+ * slice planes.
+ * @param {string|null} spatialRenderingMode '2D' or '3D'.
+ * @param {string|null} volumetricRenderingAlgorithm
+ * @param {string|undefined} fileOption The image.ng-zarr `volumeRendering` option.
+ * @returns {string|undefined}
+ */
+export function getNgVolumeRendering(spatialRenderingMode, volumetricRenderingAlgorithm, 
+  fileOption) {
+  if (spatialRenderingMode === '3D' && NG_VOLUME_RENDERING_BY_ALGORITHM[volumetricRenderingAlgorithm]) {
+    return NG_VOLUME_RENDERING_BY_ALGORITHM[volumetricRenderingAlgorithm];
+  }
+  return fileOption;
 }
 
 /**
@@ -406,6 +437,9 @@ function rgbToNgHex(rgb) {
  * @param {number} [params.opacity=1]
  * @param {object} [params.ngOptions] File options (blend, volumeRendering).
  * @returns {object} A Neuroglancer image layer.
+ * @param {boolean} [params.zeroTransparent=false] Draw zero-valued voxels as transparent.
+ * @param {string|null} [params.volumeRendering] Neuroglancer volume rendering mode
+ * ('off' | 'on' | 'max' | 'min'); overrides the file option when given.
  */
 export function toNgImageChannelLayer({
   name,
@@ -417,16 +451,21 @@ export function toNgImageChannelLayer({
   window,
   visible = true,
   opacity = 1.0,
+  zeroTransparent = false,
+  volumeRendering = null,
   ngOptions,
 }) {
-  const { blend, volumeRendering } = ngOptions ?? {};
+  const { blend } = ngOptions ?? {};
+  const volumeRenderingMode = volumeRendering ?? ngOptions?.volumeRendering;
   return {
     type: 'image',
     name,
     source: toNgSource(url, dataSource),
     // Neuroglancer positions within a voxel: index i spans [i, i + 1).
     ...(hasChannelAxis ? { localPosition: [(channelIndex ?? 0) + 0.5] } : {}),
-    shader: NG_IMAGE_CHANNEL_SHADER,
+    shader: zeroTransparent
+      ? `#define ZERO_TRANSPARENT\n${NG_IMAGE_CHANNEL_SHADER}`
+      : NG_IMAGE_CHANNEL_SHADER,
     shaderControls: {
       color: rgbToNgHex(color),
       ...(Array.isArray(window) && window.length === 2
@@ -434,9 +473,10 @@ export function toNgImageChannelLayer({
         : {}),
     },
     blend: blend ?? 'additive',
-    ...(volumeRendering ? { volumeRendering } : {}),
+    ...(volumeRenderingMode ? { volumeRendering: volumeRenderingMode } : {}),
     opacity,
     visible,
+
   };
 }
 
@@ -713,6 +753,7 @@ export function useNeuroglancerViewerState(
   imageChannelCoordination = null,
   imageUrls = null,
   imageData = null,
+  spatialRenderingMode = null,
 ) {
   const viewerState = useMemoCustomComparison(() => {
     let result = cloneDeep(DEFAULT_NG_PROPS);
@@ -740,11 +781,19 @@ export function useNeuroglancerViewerState(
     (imageLayerScopes ?? []).forEach((layerScope) => {
       const layerData = imageData?.[layerScope];
       const layerUrl = imageUrls?.[layerScope]?.[0]?.url;
-      if (!layerUrl || !layerData) return;
+      // Only image.ng-zarr data (its loader sets neuroglancerDataSource);
+      // other image file types (e.g. image.ome-tiff) are not drawn by Neuroglancer.
+      if (!layerUrl || !layerData?.neuroglancerDataSource) return;
       const {
         spatialLayerVisible = true,
         spatialLayerOpacity = 1.0,
+        spatialLayerTransparentColor = null,
+        volumetricRenderingAlgorithm = null,
       } = imageLayerCoordination?.[0]?.[layerScope] ?? {};
+      const volumeRendering = getNgVolumeRendering(
+        spatialRenderingMode, volumetricRenderingAlgorithm,
+        layerData.neuroglancerOptions?.volumeRendering,
+      );
       const imageInstance = layerData.image?.instance;
       (imageChannelScopesByLayer?.[layerScope] ?? []).forEach((channelScope) => {
         const {
@@ -752,6 +801,7 @@ export function useNeuroglancerViewerState(
           spatialChannelVisible = true,
           spatialChannelColor,
           spatialChannelWindow,
+          spatialChannelOpacity = 1.0,
         } = imageChannelCoordination?.[0]?.[layerScope]?.[channelScope] ?? {};
         const channelIndex = imageInstance?.getChannelIndex
           ? imageInstance.getChannelIndex(spatialTargetC ?? 0)
@@ -770,7 +820,9 @@ export function useNeuroglancerViewerState(
               color: spatialChannelColor,
               window: spatialChannelWindow,
               visible: Boolean(spatialLayerVisible && spatialChannelVisible),
-              opacity: spatialLayerOpacity,
+              opacity: spatialLayerOpacity * (spatialChannelOpacity ?? 1.0),
+              zeroTransparent: Array.isArray(spatialLayerTransparentColor),
+              volumeRendering,
               ngOptions: layerData.neuroglancerOptions,
             }),
           ],
@@ -1007,6 +1059,7 @@ export function useNeuroglancerViewerState(
     imageChannelCoordination,
     imageUrls,
     imageData,
+    spatialRenderingMode,
   }, customIsEqualForInitialViewerState);
 
   return viewerState;
