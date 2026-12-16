@@ -1920,9 +1920,11 @@ export function NeuroglancerSubscriber(props) {
 
   const axisLinesVisibleEffective = spatialAxisLinesVisible ?? showAxisLines;
   const boundsVisibleEffective = spatialBoundsVisible ?? false;
-  // Neuroglancer only draws its scale bar in orthographic projection,
-  // so derive it from spatialRenderingMode
+  // Neuroglancer draws the scale bar of the 3D panel only in orthographic
+  // projection (derived from spatialRenderingMode), but always in the 2D
+  // cross-section panels (any layout other than '3d', e.g., for image layer).
   const orthographicEffective = spatialRenderingMode !== '3D';
+  const hasCrossSectionPanels = effectiveLayout !== '3d';
   const scaleBarVisibleEffective = spatialScaleBarVisible ?? true;
 
   // One options group per point layer and per centroid layer.
@@ -2116,6 +2118,7 @@ export function NeuroglancerSubscriber(props) {
           setAxisLinesVisible={setSpatialAxisLinesVisible}
           boundsVisible={boundsVisibleEffective}
           orthographic={orthographicEffective}
+          hasCrossSectionPanels={hasCrossSectionPanels}
           setBoundsVisible={setSpatialBoundsVisible}
           pointLayers={pointLayersForOptions}
           scaleBarVisible={scaleBarVisibleEffective}
