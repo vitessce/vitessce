@@ -1,6 +1,8 @@
-import prismLightTheme from './src/pages/_prism-light-theme.js';
-import prismDarkTheme from './src/pages/_prism-dark-theme.js';
-export default {
+import type { Config } from '@docusaurus/types';
+import prismLightTheme from './src/pages/_prism-light-theme';
+import prismDarkTheme from './src/pages/_prism-dark-theme';
+
+const config: Config = {
   title: 'Vitessce',
   tagline: 'Visual integration tool for exploration of spatial single cell experiments',
   url: 'https://vitessce.io',
@@ -161,7 +163,7 @@ export default {
       '@docusaurus/preset-classic',
       {
         docs: {
-          sidebarPath: './sidebars.js',
+          sidebarPath: './sidebars.ts',
           editUrl: 'https://github.com/vitessce/vitessce/edit/main/sites/docs/',
           showLastUpdateTime: false,
         },
@@ -183,3 +185,5 @@ export default {
     './plugins/vitessce-plugin',
   ],
 };
+
+export default config;

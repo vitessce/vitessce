@@ -11,5 +11,5 @@
     },
     "types": ["@docusaurus/module-type-aliases", "@docusaurus/theme-classic"]
   },
-  "include": ["src"]
+  "include": ["src", "docusaurus.config.ts", "sidebars.ts"]
 }
