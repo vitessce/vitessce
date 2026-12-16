@@ -49,7 +49,7 @@ Relevant coordination types (`packages/constants-internal/src/constants.ts`): `a
 
 Either embed it as a coordination value (`coordinationSpace.annotationStory.A = story`) or load it
 as a file (`{ fileType: 'annotationStory.json', url }`, with `annotationStory: { A: null }`). In
-example configs, inline the story and use `makeJsonDataUrl(story)` from `examples/configs/src/utils.js`
+example configs, inline the story and use `makeJsonDataUrl(story)` from `examples/configs/src/utils.ts`
 rather than depending on a hosted URL. Give every targeted view a `uid` (config version `1.0.10`+).
 
 
