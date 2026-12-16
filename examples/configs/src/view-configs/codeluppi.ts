@@ -535,12 +535,12 @@ export const linnarssonWithRorb = {
   ],
 };
 
-export function getCodeluppiViewConfig(name, description) {
+export function getCodeluppiViewConfig(name: string, description: string) {
   const vc = new vapi.VitessceConfig({ schemaVersion: '1.0.0', name, description });
   const dataset = vc.addDataset(linnarssonName, linnarssonDescription)
     .addFile({ url: getS3Url('linnarsson', 'cells'), fileType: vapi.ft.CELLS_JSON })
     .addFile({ url: getS3Url('linnarsson', 'cell-sets'), fileType: vapi.ft.CELL_SETS_JSON })
     .addFile({ url: getS3Url('linnarsson', 'raster'), fileType: vapi.ft.RASTER_JSON })
     .addFile({ url: getS3Url('linnarsson', 'molecules'), fileType: vapi.ft.MOLECULES_JSON });
-  return [vc, dataset];
+  return [vc, dataset] as const;
 }

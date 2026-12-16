@@ -3,7 +3,7 @@
 // Reference viewer: https://viewer.imaging.datacommons.cancer.gov/v3/viewer/?StudyInstanceUIDs=<StudyInstanceUID>
 import { makeRadiologyConfig } from '../../utils.js';
 
-function makeDicomFilesConfig(name, seriesUuid, instanceUuids) {
+function makeDicomFilesConfig(name: string, seriesUuid: string, instanceUuids: string[]) {
   return makeRadiologyConfig(name, {
     fileType: 'image.dicom-series',
     url: `https://idc-open-data.s3.amazonaws.com/${seriesUuid}`,

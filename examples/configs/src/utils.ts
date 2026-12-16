@@ -9,7 +9,7 @@ import {
 } from '@vitessce/constants';
 import { Parser } from '@json2csv/plainjs';
 
-export function makeIdsCsvDataUrl(ids) {
+export function makeIdsCsvDataUrl(ids: (string | number)[]) {
   const parser = new Parser({ fields: ['id'] });
   const csv = parser.parse(ids.map(id => ({ id })));
   return `data:text/csv,${encodeURIComponent(csv)}`;
@@ -42,15 +42,15 @@ export function makeJsonDataUrl(obj: Record<string, unknown>): string {
 // Exported because used by the cypress tests: They route API requests to the fixtures instead.
 export const urlPrefix = 'https://data-1.vitessce.io/0.0.31/master_release';
 
-export function makeDatasetNameToJsonFiles(datasetPrefix) {
-  return name => ({
+export function makeDatasetNameToJsonFiles(datasetPrefix: string) {
+  return (name: string) => ({
     type: name,
     fileType: `${name}.json`,
     url: `${urlPrefix}/${datasetPrefix}/${datasetPrefix}.${name}.json`,
   });
 }
 
-export function getS3Url(datasetPrefix, name) {
+export function getS3Url(datasetPrefix: string, name: string) {
   return `${urlPrefix}/${datasetPrefix}/${datasetPrefix}.${name}.json`;
 }
 
@@ -71,7 +71,9 @@ export const vapi = {
  * @param file The file definition.
  * @returns The view config.
  */
-export function makeRadiologyConfig(name: string, file: Record<string, unknown>): Record<string, unknown> {
+export function makeRadiologyConfig(
+  name: string, file: Record<string, unknown>,
+): Record<string, unknown> {
   return {
     version: '1.0.16',
     name,

@@ -339,7 +339,7 @@ function PageComponent() {
           <div className={clsx('view-row')}>
             <div className="view-row-left" />
             <div className="view-row-center">
-              <Link component="button" href="#" variant="body2">Show analysis details</Link>
+              <Link component="button" variant="body2">Show analysis details</Link>
             </div>
           </div>
           <div className={clsx('view-row')}>
@@ -369,7 +369,7 @@ function PageComponent() {
               <div className={clsx('view-row')}>
                 <div className="view-row-left" />
                 <div className="view-row-center">
-                  <Link component="button" href="#" variant="body2">Show analysis details</Link>
+                  <Link component="button" variant="body2">Show analysis details</Link>
                 </div>
               </div>
             </>
@@ -387,7 +387,7 @@ function PageComponent() {
               <div className={clsx('view-row')}>
                 <div className="view-row-left" />
                 <div className="view-row-center">
-                  <Link component="button" href="#" variant="body2">Show analysis details</Link>
+                  <Link component="button" variant="body2">Show analysis details</Link>
                 </div>
               </div>
             </>
@@ -405,7 +405,7 @@ function PageComponent() {
               <div className={clsx('view-row')}>
                 <div className="view-row-left" />
                 <div className="view-row-center">
-                  <Link component="button" href="#" variant="body2">Show analysis details</Link>
+                  <Link component="button" variant="body2">Show analysis details</Link>
                 </div>
               </div>
             </>
@@ -423,7 +423,7 @@ function PageComponent() {
               <div className={clsx('view-row')}>
                 <div className="view-row-left" />
                 <div className="view-row-center">
-                  <Link component="button" href="#" variant="body2">Show analysis details</Link>
+                  <Link component="button" variant="body2">Show analysis details</Link>
                 </div>
               </div>
             </>
@@ -441,7 +441,7 @@ function PageComponent() {
               <div className={clsx('view-row')}>
                 <div className="view-row-left" />
                 <div className="view-row-center">
-                  <Link component="button" href="#" variant="body2">Show analysis details</Link>
+                  <Link component="button" variant="body2">Show analysis details</Link>
                 </div>
               </div>
             </>
@@ -473,7 +473,7 @@ function PageComponent() {
               <div className={clsx('view-row')}>
                 <div className="view-row-left" />
                 <div className="view-row-center">
-                  <Link component="button" href="#" variant="body2">Show analysis details</Link>
+                  <Link component="button" variant="body2">Show analysis details</Link>
                 </div>
               </div>
             </>

@@ -1,7 +1,7 @@
-function createHabib2017(storeType) {
+function createHabib2017(storeType: 'zip' | 'h5ad' | null) {
   let adataUrl = 'https://storage.googleapis.com/vitessce-demo-data/habib-2017/habib17.processed.h5ad.zarr';
   let fileType = 'anndata.zarr';
-  const extraOptions = {};
+  const extraOptions: { refSpecUrl?: string } = {};
   if (storeType === 'zip') {
     adataUrl = 'https://storage.googleapis.com/vitessce-demo-data/habib-2017/habib17.processed.h5ad.zarr.zip';
     fileType = 'anndata.zarr.zip';

@@ -1,17 +1,24 @@
 /* eslint-disable react/button-has-type */
 /* eslint-disable react-refresh/only-export-components */
 import React from 'react';
+import type { ComponentType } from 'react';
 import {
   TitleInfo,
 } from '@vitessce/vit-s';
+import type { ViewProps } from '@vitessce/vit-s';
 import {
   PluginViewType,
 } from '@vitessce/plugins';
 
-function PluginImageViewSubscriber(props) {
+type PluginImageViewSubscriberProps = ViewProps & {
+  title?: string;
+  imgSrc?: string;
+  imgAlt?: string;
+};
+
+function PluginImageViewSubscriber(props: PluginImageViewSubscriberProps) {
   const {
     removeGridComponent,
-    theme,
     title = 'Figure',
     imgSrc,
     imgAlt,
@@ -20,7 +27,6 @@ function PluginImageViewSubscriber(props) {
   return (
     <TitleInfo
       title={title}
-      theme={theme}
       removeGridComponent={removeGridComponent}
       isReady
     >
@@ -33,7 +39,8 @@ export const pluginImageViewProps = {
   pluginViewTypes: [
     new PluginViewType(
       'staticImage',
-      PluginImageViewSubscriber,
+      // VitS provides the view props.
+      PluginImageViewSubscriber as ComponentType,
       [],
     ),
   ],

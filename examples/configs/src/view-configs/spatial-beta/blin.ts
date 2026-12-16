@@ -5,7 +5,7 @@ import {
   getInitialCoordinationScopePrefix,
 } from '@vitessce/config';
 
-function generateBlinConfig(storeType) {
+function generateBlinConfig(storeType: 'zip' | null) {
   let omeFileType = 'image.ome-zarr';
   let omeUrl = 'https://uk1s3.embassy.ebi.ac.uk/idr/zarr/v0.4/idr0062A/6001240.zarr';
   const omeFileUid = 'idr0062-blin-nuclearsegmentation';

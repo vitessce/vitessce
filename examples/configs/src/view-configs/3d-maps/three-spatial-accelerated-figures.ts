@@ -1,4 +1,5 @@
 import { generateSpatialAcceleratedConfiguration } from './three-spatial-accelerated.js';
+import type { SpatialAcceleratedPreset, VolumeZReduction } from './three-spatial-accelerated.js';
 
 // Accelerated 3D views set up for figures: channel colors and camera.
 // Demo config names are s-a-figure-<key>. Open them with &theme=light for a
@@ -12,6 +13,13 @@ import { generateSpatialAcceleratedConfiguration } from './three-spatial-acceler
 // vertex shader), and viewProps.volumeColorByResolution colors the volume
 // by the level each sample was read from: 0 red, 1 blue, 2 green, 3 magenta,
 // 4 cyan, 5 yellow, 6 light red.
+
+type Orbit = { zoom?: number; rotationX?: number; rotationOrbit?: number };
+
+type FigurePreset = SpatialAcceleratedPreset & {
+  imageId: keyof typeof volumes;
+  volumeZReduction?: VolumeZReduction;
+};
 
 const DEG2RAD = Math.PI / 180;
 // Vertical field of view of the 3D view.
@@ -29,7 +37,10 @@ const FOV_DEGREES = 50;
  * (clockwise when seen from +Y).
  * @returns The spatialCameraSnapshot.
  */
-function orbitCamera({ size, metersPerUnit }: { size: number[]; metersPerUnit?: number; }, { zoom = 0, rotationX = 0, rotationOrbit = 0 }: Record<string, unknown> = {}): Record<string, unknown> {
+function orbitCamera(
+  { size, metersPerUnit }: { size: number[]; metersPerUnit?: number },
+  { zoom = 0, rotationX = 0, rotationOrbit = 0 }: Orbit = {},
+): Record<string, unknown> {
   // Camera distance at zoom 0, in widths of the volume: as the view starts.
   const distance = 4 * size[0] * (2 ** -zoom);
   // Yaw about Y, then pitch about X: [sin(a/2) * axis, cos(a/2)].
@@ -122,7 +133,12 @@ const washuKidneyChannels = [
 ];
 
 // Overview, zoom, and isometric figures of one multichannel image.
-function multichannelFigures(figure, imageId, name, channels) {
+function multichannelFigures(
+  figure: string,
+  imageId: keyof typeof volumes,
+  name: string,
+  channels: Record<string, unknown>[],
+): Record<string, FigurePreset> {
   return {
     [`${figure}-overview`]: {
       imageId, name: `Figure ${figure}: ${name} overview`, channels, camera: overviewCamera,
@@ -143,7 +159,7 @@ function multichannelFigures(figure, imageId, name, channels) {
   };
 }
 
-const figures = {
+const figures: Record<string, FigurePreset> = {
   'kiemen-he': {
     imageId: 'kiemen-he-tiff',
     name: 'Figure: Kiemen et al. H&E',
