@@ -55,6 +55,16 @@ function renderSampleGroups(sampleSetSelection: string[][] | null) {
 }
 
 describe('BiomarkerSelectAltSampleGroups', () => {
+  // React warns about missing keys once per component, so this test runs first.
+  it('renders the options without React key warnings', () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    renderSampleGroups([['Enrollment Category', 'Healthy Reference']]);
+    const keyWarnings = consoleError.mock.calls
+      .filter(([message]) => String(message).includes('unique "key" prop'));
+    consoleError.mockRestore();
+    expect(keyWarnings).toEqual([]);
+  });
+
   it('defaults to All/None when there is no sampleSetSelection', () => {
     const { lhsSelect, rhsSelect } = renderSampleGroups(null);
     expect(lhsSelect.value).toEqual('__all__');
