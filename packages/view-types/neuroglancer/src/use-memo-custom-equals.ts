@@ -12,23 +12,52 @@ import {
   shallowDiffByChannelCoordinationWithKeys,
 } from '@vitessce/vit-s';
 
+type LayerOpacityValues = {
+  spatialLayerOpacity?: number | null;
+  spatialLayerOpacityUnselected?: number | null;
+  [key: string]: unknown;
+};
+
+/**
+ * The subset of the memo dependencies that these functions read directly.
+ * Other dependencies are only compared by reference, so they can have any shape.
+ */
+export type CustomEqualsDeps = {
+  segmentationLayerScopes?: string[] | null;
+  segmentationChannelScopesByLayer?: Record<string, string[]> | null;
+  obsSegmentationsLocationsData?: Record<
+    string,
+    Record<string, { obsLocationsTilingType?: string; [key: string]: unknown } | null | undefined>
+    | undefined
+  > | null;
+  segmentationLayerCoordination?: readonly [Record<string, LayerOpacityValues>, ...unknown[]];
+  segmentationChannelCoordination?: readonly [
+    Record<string, Record<string, { spatialChannelOpacity?: number | null; [key: string]: unknown }>>,
+    ...unknown[],
+  ];
+  pointLayerScopes?: string[] | null;
+  pointLayerCoordination?: readonly [Record<string, LayerOpacityValues>, ...unknown[]];
+  imageLayerScopes?: string[] | null;
+  imageChannelScopesByLayer?: Record<string, string[]> | null;
+};
+
 // We need a custom equality function, to handle the nested nature of the dependencies.
 // We only want to trigger a re-render if the list of layers/channels themselves changed,
 // or if the nested properties (but only those that the colors rely on) for any of them changed.
 // Note: if additional properties become relevant for determining cell colors,
 // this function will need to be updated to stay in sync with that logic.
-export function customIsEqualForCellColors(prevDeps, nextDeps) {
+export function customIsEqualForCellColors(prevDeps: CustomEqualsDeps, nextDeps: CustomEqualsDeps) {
   let forceUpdate = false;
 
   // We create curried variants so we don't have to constantly pass prevDeps and nextDeps.
-  const curriedShallowDiff = depName => shallowDiff(prevDeps, nextDeps, depName);
-  const curriedShallowDiffByLayer = (depName, scopeName) => shallowDiffByLayer(prevDeps, nextDeps, depName, scopeName);
-  const curriedShallowDiffByChannel = (depName, firstName, secondName) => shallowDiffByChannel(prevDeps, nextDeps, depName, firstName, secondName);
-  const curriedShallowDiffByChannelWithKeys = (depName, firstName, secondName, keys) => shallowDiffByChannelWithKeys(prevDeps, nextDeps, depName, firstName, secondName, keys);
-  const curriedShallowDiffByLayerCoordination = (depName, layerScope) => shallowDiffByLayerCoordination(prevDeps, nextDeps, depName, layerScope);
-  const curriedShallowDiffByLayerCoordinationWithKeys = (depName, layerScope, keys) => shallowDiffByLayerCoordinationWithKeys(prevDeps, nextDeps, depName, layerScope, keys);
-  const curriedShallowDiffByChannelCoordination = (depName, layerScope, channelScope) => shallowDiffByChannelCoordination(prevDeps, nextDeps, depName, layerScope, channelScope);
-  const curriedShallowDiffByChannelCoordinationWithKeys = (depName, layerScope, channelScope, keys) => shallowDiffByChannelCoordinationWithKeys(prevDeps, nextDeps, depName, layerScope, channelScope, keys);
+  const curriedShallowDiff = (depName: string) => shallowDiff(prevDeps, nextDeps, depName);
+  const curriedShallowDiffByLayer = (depName: string, scopeName: string) => shallowDiffByLayer(prevDeps, nextDeps, depName, scopeName);
+  const curriedShallowDiffByChannel = (depName: string, firstName: string, secondName: string) => shallowDiffByChannel(prevDeps, nextDeps, depName, firstName, secondName);
+  const curriedShallowDiffByChannelWithKeys = (depName: string, firstName: string, secondName: string, keys: string[]) => shallowDiffByChannelWithKeys(prevDeps, nextDeps, depName, firstName, secondName, keys);
+  const curriedShallowDiffByLayerCoordination = (depName: string, layerScope: string) => shallowDiffByLayerCoordination(prevDeps, nextDeps, depName, layerScope);
+  const curriedShallowDiffByLayerCoordinationWithKeys = (depName: string, layerScope: string, keys: string[]) => shallowDiffByLayerCoordinationWithKeys(prevDeps, nextDeps, depName, layerScope, keys);
+  const curriedShallowDiffByChannelCoordination = (depName: string, layerScope: string, channelScope: string) => shallowDiffByChannelCoordination(prevDeps, nextDeps, depName, layerScope, channelScope);
+  const curriedShallowDiffByChannelCoordinationWithKeys = (depName: string, layerScope: string, channelScope: string, keys: string[]) => shallowDiffByChannelCoordinationWithKeys(prevDeps, nextDeps, depName, layerScope, channelScope, keys);
 
   // Check if the theme changed, which could change the cell colors even if the underlying data didn't change.
   if (curriedShallowDiff('theme')) {
@@ -85,19 +114,19 @@ export function customIsEqualForCellColors(prevDeps, nextDeps) {
   return !forceUpdate;
 }
 
-export function customIsEqualForInitialViewerState(prevDeps, nextDeps) {
+export function customIsEqualForInitialViewerState(prevDeps: CustomEqualsDeps, nextDeps: CustomEqualsDeps) {
   let forceUpdate = false;
 
   // We create curried variants so we don't have to constantly pass prevDeps and nextDeps.
-  const curriedShallowDiff = depName => shallowDiff(prevDeps, nextDeps, depName);
-  const curriedShallowDiffByLayer = (depName, scopeName) => shallowDiffByLayer(prevDeps, nextDeps, depName, scopeName);
-  const curriedShallowDiffByLayerWithKeys = (depName, scopeName, keys) => shallowDiffByLayerWithKeys(prevDeps, nextDeps, depName, scopeName, keys);
-  const curriedShallowDiffByChannel = (depName, firstName, secondName) => shallowDiffByChannel(prevDeps, nextDeps, depName, firstName, secondName);
-  const curriedShallowDiffByChannelWithKeys = (depName, firstName, secondName, keys) => shallowDiffByChannelWithKeys(prevDeps, nextDeps, depName, firstName, secondName, keys);
-  const curriedShallowDiffByLayerCoordination = (depName, layerScope) => shallowDiffByLayerCoordination(prevDeps, nextDeps, depName, layerScope);
-  const curriedShallowDiffByLayerCoordinationWithKeys = (depName, layerScope, keys) => shallowDiffByLayerCoordinationWithKeys(prevDeps, nextDeps, depName, layerScope, keys);
-  const curriedShallowDiffByChannelCoordination = (depName, layerScope, channelScope) => shallowDiffByChannelCoordination(prevDeps, nextDeps, depName, layerScope, channelScope);
-  const curriedShallowDiffByChannelCoordinationWithKeys = (depName, layerScope, channelScope, keys) => shallowDiffByChannelCoordinationWithKeys(prevDeps, nextDeps, depName, layerScope, channelScope, keys);
+  const curriedShallowDiff = (depName: string) => shallowDiff(prevDeps, nextDeps, depName);
+  const curriedShallowDiffByLayer = (depName: string, scopeName: string) => shallowDiffByLayer(prevDeps, nextDeps, depName, scopeName);
+  const curriedShallowDiffByLayerWithKeys = (depName: string, scopeName: string, keys: string[]) => shallowDiffByLayerWithKeys(prevDeps, nextDeps, depName, scopeName, keys);
+  const curriedShallowDiffByChannel = (depName: string, firstName: string, secondName: string) => shallowDiffByChannel(prevDeps, nextDeps, depName, firstName, secondName);
+  const curriedShallowDiffByChannelWithKeys = (depName: string, firstName: string, secondName: string, keys: string[]) => shallowDiffByChannelWithKeys(prevDeps, nextDeps, depName, firstName, secondName, keys);
+  const curriedShallowDiffByLayerCoordination = (depName: string, layerScope: string) => shallowDiffByLayerCoordination(prevDeps, nextDeps, depName, layerScope);
+  const curriedShallowDiffByLayerCoordinationWithKeys = (depName: string, layerScope: string, keys: string[]) => shallowDiffByLayerCoordinationWithKeys(prevDeps, nextDeps, depName, layerScope, keys);
+  const curriedShallowDiffByChannelCoordination = (depName: string, layerScope: string, channelScope: string) => shallowDiffByChannelCoordination(prevDeps, nextDeps, depName, layerScope, channelScope);
+  const curriedShallowDiffByChannelCoordinationWithKeys = (depName: string, layerScope: string, channelScope: string, keys: string[]) => shallowDiffByChannelCoordinationWithKeys(prevDeps, nextDeps, depName, layerScope, channelScope, keys);
 
   if (['theme', 'showAxisLines', 'viewerDimensionsOverride', 'obsSetColumnsByName'].some(curriedShallowDiff)) {
     forceUpdate = true;
@@ -132,7 +161,7 @@ export function customIsEqualForInitialViewerState(prevDeps, nextDeps) {
         const hasCentroids = nextDeps.obsSegmentationsLocationsData
           ?.[layerScope]?.[channelScope]?.obsLocationsTilingType === 'neuroglancer';
         if (hasCentroids) {
-          const getOpacity = deps => (
+          const getOpacity = (deps: CustomEqualsDeps) => (
             (deps?.segmentationLayerCoordination?.[0]?.[layerScope]?.spatialLayerOpacity ?? 1.0)
             * (deps?.segmentationChannelCoordination?.[0]?.[layerScope]?.[channelScope]
               ?.spatialChannelOpacity ?? 1.0)

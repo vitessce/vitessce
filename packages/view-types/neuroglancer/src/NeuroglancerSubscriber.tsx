@@ -29,6 +29,7 @@ import {
   useMultiImages,
   useAggregatedNormalizedExpressionDataForChannels,
 } from '@vitessce/vit-s';
+import type { ViewProps } from '@vitessce/vit-s';
 import {
   ViewHelpMapping,
   ViewType,
@@ -41,8 +42,11 @@ import {
   mergeObsSets, getCellColors, setObsSelection, colorArrayToString as rgbToHex,
 } from '@vitessce/sets-utils';
 import { MultiLegend } from '@vitessce/legend';
+import type { CoordinationValueOf } from '@vitessce/schemas';
+import type { SetsTreeNode } from '@vitessce/types';
 import { commaNumber, pluralize } from '@vitessce/utils';
 import { NeuroglancerComp } from './Neuroglancer.js';
+import type { AnnotationSourceInfo, CameraPatch, CellColorMapping } from './ReactNeuroglancer.js';
 import {
   useNeuroglancerViewerState,
   getSegmentationCentroidSources,
@@ -80,8 +84,73 @@ import {
   parseAnnotationById,
   ngMetersPerUnit,
   getVisibleAnnotationChunks,
+  getMatrixRowIndices,
+  isFiniteNumber,
 } from './utils.js';
 import NeuroglancerOptions from './NeuroglancerOptions.js';
+import type { AnnotationEntry, AnnotationLayout, AnnotationSerializer } from './utils.js';
+import type { CentroidSource } from './data-hook-ng-utils.js';
+import {
+  POINT_LAYER_PARAMETERS,
+  SEGMENTATION_CHANNEL_PARAMETERS,
+  SEGMENTATION_LAYER_PARAMETERS,
+} from './coordination-parameters.js';
+import type {
+  ByChannel, ByLayer, MatrixIndicesData, NgAnnotationInfo, NgDimensions, ObsColorsData,
+  ObsLocationsData, ObsSetsData, PointsLayerData, SegmentationChannelValues,
+  ImageLayerData,
+  SegmentationsLayerData,
+} from './types.js';
+
+type ChannelAggregationInput = Parameters<
+  typeof useAggregatedNormalizedExpressionDataForChannels
+>[0];
+type SpatialCameraSnapshot = NonNullable<CoordinationValueOf<'spatialCameraSnapshot'>>;
+// The info JSON of a centroid layer, with its source URL.
+type CentroidAnnotationInfo = NgAnnotationInfo & { url: string; segmentIdProp?: string | null };
+type AnnotationTransform = Omit<AnnotationSourceInfo, 'layerName'>;
+type ChunkCoord = ReturnType<typeof getVisibleAnnotationChunks>[number];
+type ThrottledUpdate = ReturnType<typeof throttle<() => Promise<void>>>;
+// Cell colors (keyed by cell ID) of each channel of a segmentation layer.
+type LayerColorMapping = {
+  colorsByChannel: Record<string, Record<string, string>>;
+  opacity?: number;
+  defaultColor?: string;
+  // Set only when "hide unselected" is active (unselected opacity 0 + a set selection).
+  visibleMeshIds?: Set<string>;
+};
+type LayerCellColors = NonNullable<CellColorMapping[string]> & {
+  visibleMeshIds: Set<string> | null;
+};
+
+/** The URL of an obsSets loader that reads a CSV file, which can carry the MeshID/CellID columns. */
+function getCsvUrl(loader: object): string | null {
+  if (!('dataSource' in loader) || !('url' in loader)) return null;
+  const { dataSource, url } = loader;
+  const hasLoadCsv = typeof dataSource === 'object' && dataSource !== null
+    && 'loadCsv' in dataSource && typeof dataSource.loadCsv === 'function';
+  return hasLoadCsv && typeof url === 'string' ? url : null;
+}
+
+export type NeuroglancerSubscriberProps = Omit<ViewProps, 'uuid'> & {
+  uuid: string;
+  disableTooltip?: boolean;
+  closeButtonVisible?: boolean;
+  downloadButtonVisible?: boolean;
+  showAxisLines?: boolean;
+  title?: string;
+  subtitle?: string;
+  helpText?: string;
+  meshLoadProjectionScaleThreshold?: number;
+  meshLoadViewportMargin?: number;
+  initialNgCameraState?: Record<string, unknown> | null;
+  detailMode?: boolean;
+  detailUseSelection?: boolean;
+  cameraZoomFactor?: number;
+  viewerDimensions?: NgDimensions | null;
+  meshIdColumn?: string;
+  cellIdColumn?: string;
+};
 
 const ROTATION_EPS = 1e-3;
 const TARGET_EPS = 0.5;
@@ -100,7 +169,7 @@ const LAST_INTERACTION_SOURCE = {
   neuroglancer: 'neuroglancer',
 };
 
-export function NeuroglancerSubscriber(props) {
+export function NeuroglancerSubscriber(props: NeuroglancerSubscriberProps) {
   const {
     uuid,
     disableTooltip = false,
@@ -143,27 +212,26 @@ export function NeuroglancerSubscriber(props) {
   const { classes } = useStyles();
 
   const initialRotationPushedRef = useRef(false);
-  const getViewProjectionMatRef = useRef(null);
+  const getViewProjectionMatRef = useRef<(() => ArrayLike<number> | undefined) | null>(null);
   // Retries while NG's perspective panel has no view-projection matrix yet.
   const matRetryCountRef = useRef(0);
   // meshId -> [x, y, z] in viewer coordinates, filled from decoded centroid chunks.
-  const centroidPosByMeshIdRef = useRef(new Map());
+  const centroidPosByMeshIdRef = useRef(new Map<string, number[]>());
   // const obsIdToMeshIdRef = useRef({});
-  const meshIdToCellIdRef = useRef({});
+  const meshIdToCellIdRef = useRef<Record<string, string>>({});
   // TODO: maynot be needed for other dataset
-  const cellIdToMeshIdRef = useRef({});
+  const cellIdToMeshIdRef = useRef<Record<string, string>>({});
 
-  const lastInteractionSource = useRef(null);
-  const initialRenderCalibratorRef = useRef(null);
+  const lastInteractionSource = useRef<string | null>(null);
   const translationOffsetRef = useRef([0, 0, 0]);
   // Keyed by (centroid) point layer scope: { ...info JSON, url }.
-  const annotationInfoByScopeRef = useRef({});
+  const annotationInfoByScopeRef = useRef<Record<string, CentroidAnnotationInfo>>({});
   // Keyed by centroid layer scope: { x, y, z, serializers, serializer }.
-  const annotationTransformByScopeRef = useRef({});
+  const annotationTransformByScopeRef = useRef<Record<string, AnnotationTransform>>({});
   // Keyed by segmentation layer scope: mesh IDs currently in view.
-  const visibleSegmentIdsBySegLayerRef = useRef({});
-  const chunkCacheRef = useRef(new Map());
-  const resizeObserverRef = useRef(null);
+  const visibleSegmentIdsBySegLayerRef = useRef<Record<string, string[]>>({});
+  const chunkCacheRef = useRef(new Map<string, AnnotationEntry[]>());
+  const resizeObserverRef = useRef<ResizeObserver | null>(null);
 
   // Track layer loading state for showing loading indicator
   const [isLayersLoaded, setIsLayersLoaded] = useState(false);
@@ -176,7 +244,7 @@ export function NeuroglancerSubscriber(props) {
   // its NG chunk transform available (one bump per newly-ready layer).
   const [annotationReadyIteration, bumpAnnotationReady] = useReducer(x => x + 1, 0);
   const [csvLoaded, setCsvLoaded] = useState(false);
-  const updateVisibleSegmentsThrottledRef = useRef(null);
+  const updateVisibleSegmentsThrottledRef = useRef<ThrottledUpdate | null>(null);
   // Monotonic id so a slow, stale updateVisibleSegments call can't overwrite a newer result.
   const visibleSegReqIdRef = useRef(0);
   const viewportSizeRef = useRef({ width: 0, height: 0 });
@@ -230,26 +298,24 @@ export function NeuroglancerSubscriber(props) {
   // obsSet group name -> column name, from the obsSets file options.
   // Used to match obsSet groups to the annotation properties of the centroids.
   const obsSetColumnsByName = useMemo(() => getObsSetColumnsByName(
-    Array.from(loaders?.[dataset]?.loaders?.obsSets?.values() ?? []),
+    Array.from((dataset ? loaders?.[dataset]?.loaders?.obsSets?.values() : undefined) ?? []),
   ), [loaders, dataset]);
 
-  const csvUrlRef = useRef(null);
+  const csvUrlRef = useRef<string | null>(null);
   const csvUrl = useMemo(() => {
     if (csvUrlRef.current) return csvUrlRef.current;
-    const obsSetsMap = loaders?.[dataset]?.loaders?.obsSets;
+    const obsSetsMap = dataset ? loaders?.[dataset]?.loaders?.obsSets : undefined;
     if (!obsSetsMap) return null;
     // Only a CSV obsSets file can carry the MeshID/CellID columns
     // (obsSets.json / anndata have none: mesh ids == cell ids).
-    const csvLoader = Array.from(obsSetsMap.values())
-      .find(loader => typeof loader?.dataSource?.loadCsv === 'function');
-    const url = csvLoader?.url ?? null;
+    const url = Array.from(obsSetsMap.values()).map(getCsvUrl).find(Boolean) ?? null;
     if (url) csvUrlRef.current = url;
     return url;
   }, [loaders, dataset]);
 
   const [ngWidth, ngHeight, containerRef] = useGridItemSize();
   const setComponentHover = useSetComponentHover();
-  const [hoverCoord, setHoverCoord] = useState(null);
+  const [hoverCoord, setHoverCoord] = useState<number[] | null>(null);
   const [
     segmentationLayerScopes,
     segmentationChannelScopesByLayer,
@@ -309,13 +375,7 @@ export function NeuroglancerSubscriber(props) {
 
   // Object keys are coordination scope names for spatialSegmentationLayer.
   const segmentationLayerCoordination = useComplexCoordination(
-    [
-      CoordinationType.FILE_UID,
-      CoordinationType.SEGMENTATION_CHANNEL,
-      CoordinationType.SPATIAL_LAYER_VISIBLE,
-      CoordinationType.SPATIAL_LAYER_OPACITY,
-      CoordinationType.SPATIAL_LAYER_LABEL,
-    ],
+    SEGMENTATION_LAYER_PARAMETERS,
     coordinationScopes,
     coordinationScopesBy,
     CoordinationType.SEGMENTATION_LAYER,
@@ -323,34 +383,7 @@ export function NeuroglancerSubscriber(props) {
 
   // Object keys are coordination scope names for spatialSegmentationChannel.
   const segmentationChannelCoordination = useComplexCoordinationSecondary(
-    [
-      CoordinationType.OBS_TYPE,
-      CoordinationType.SPATIAL_TARGET_C,
-      CoordinationType.SPATIAL_CHANNEL_VISIBLE,
-      CoordinationType.SPATIAL_CHANNEL_OPACITY,
-      CoordinationType.SPATIAL_CHANNEL_COLOR,
-      CoordinationType.SPATIAL_SEGMENTATION_FILLED,
-      CoordinationType.SPATIAL_SEGMENTATION_STROKE_WIDTH,
-      CoordinationType.OBS_COLOR_ENCODING,
-      CoordinationType.FEATURE_SELECTION,
-      CoordinationType.FEATURE_AGGREGATION_STRATEGY,
-      CoordinationType.FEATURE_VALUE_COLORMAP,
-      CoordinationType.FEATURE_VALUE_COLORMAP_RANGE,
-      CoordinationType.OBS_SET_COLOR,
-      CoordinationType.OBS_SET_SELECTION,
-      CoordinationType.ADDITIONAL_OBS_SETS,
-      CoordinationType.OBS_HIGHLIGHT,
-      CoordinationType.TOOLTIPS_VISIBLE,
-      CoordinationType.TOOLTIP_CROSSHAIRS_VISIBLE,
-      CoordinationType.LEGEND_VISIBLE,
-      CoordinationType.FEATURE_TYPE,
-      CoordinationType.FEATURE_VALUE_TYPE,
-      CoordinationType.SPATIAL_LAYER_OPACITY_UNSELECTED,
-      CoordinationType.SPATIAL_POINT_PROJECTION_SPACING,
-      CoordinationType.SPATIAL_POINT_STROKE_WIDTH,
-      CoordinationType.SPATIAL_POINT_RADIUS,
-      CoordinationType.SPATIAL_CENTROIDS_VISIBLE,
-    ],
+    SEGMENTATION_CHANNEL_PARAMETERS,
     coordinationScopes,
     coordinationScopesBy,
     CoordinationType.SEGMENTATION_LAYER,
@@ -359,85 +392,74 @@ export function NeuroglancerSubscriber(props) {
 
   // Point layer
   const pointLayerCoordination = useComplexCoordination(
-    [
-      CoordinationType.OBS_TYPE,
-      CoordinationType.SPATIAL_LAYER_VISIBLE,
-      CoordinationType.SPATIAL_LAYER_OPACITY,
-      CoordinationType.SPATIAL_LAYER_OPACITY_UNSELECTED,
-      CoordinationType.OBS_COLOR_ENCODING,
-      CoordinationType.FEATURE_COLOR,
-      CoordinationType.FEATURE_FILTER_MODE,
-      CoordinationType.FEATURE_SELECTION,
-      CoordinationType.FEATURE_VALUE_COLORMAP,
-      CoordinationType.FEATURE_VALUE_COLORMAP_RANGE,
-      CoordinationType.SPATIAL_LAYER_COLOR,
-      CoordinationType.OBS_HIGHLIGHT,
-      CoordinationType.TOOLTIPS_VISIBLE,
-      CoordinationType.TOOLTIP_CROSSHAIRS_VISIBLE,
-      CoordinationType.LEGEND_VISIBLE,
-      CoordinationType.SPATIAL_POINT_STROKE_WIDTH,
-      CoordinationType.SPATIAL_POINT_RADIUS,
-      CoordinationType.SPATIAL_LAYER_LABEL,
-      CoordinationType.SPATIAL_POINT_PROJECTION_SPACING,
-      CoordinationType.OBS_SET_COLOR,
-      CoordinationType.OBS_SET_SELECTION,
-      CoordinationType.ADDITIONAL_OBS_SETS,
-    ],
+    POINT_LAYER_PARAMETERS,
     coordinationScopes,
     coordinationScopesBy,
     CoordinationType.POINT_LAYER,
   );
 
   // Points data
-  const [obsPointsData, obsPointsDataStatus, obsPointsUrls, obsPointsErrors] = useMultiObsPoints(
+  const [obsPointsDataRaw, obsPointsDataStatus, obsPointsUrls, obsPointsErrors] = useMultiObsPoints(
     coordinationScopes, coordinationScopesBy, loaders, dataset,
     mergeCoordination, uuid,
   );
+  // The multi-level data hooks return Record<string, unknown>.
+  const obsPointsData = obsPointsDataRaw as ByLayer<PointsLayerData>;
 
-  const [pointMultiIndicesData, pointMultiIndicesDataStatus, pointMultiIndicesDataErrors] = usePointMultiObsFeatureMatrixIndices(
+  const [pointMultiIndicesDataRaw, pointMultiIndicesDataStatus, pointMultiIndicesDataErrors] = usePointMultiObsFeatureMatrixIndices(
     coordinationScopes, coordinationScopesBy, loaders, dataset,
   );
+  const pointMultiIndicesData = pointMultiIndicesDataRaw as ByLayer<MatrixIndicesData>;
 
   // Images data
-  const [imageData, imageDataStatus, imageUrls, imageDataErrors] = useMultiImages(
+  const [imageDataRaw, imageDataStatus, imageUrls, imageDataErrors] = useMultiImages(
     coordinationScopes, coordinationScopesBy, loaders, dataset,
     mergeCoordination, uuid,
   );
+  const imageData = imageDataRaw as ByLayer<ImageLayerData>;
 
   // Segmentations data
-  const [obsSegmentationsData, obsSegmentationsDataStatus, obsSegmentationsUrls, obsSegmentationsDataErrors] = useMultiObsSegmentations(
+  const [obsSegmentationsDataRaw, obsSegmentationsDataStatus, obsSegmentationsUrls, obsSegmentationsDataErrors] = useMultiObsSegmentations(
     coordinationScopes, coordinationScopesBy, loaders, dataset,
     mergeCoordination, uuid,
   );
+  const obsSegmentationsData = obsSegmentationsDataRaw as ByLayer<SegmentationsLayerData>;
 
-  const [obsSegmentationsSetsData, obsSegmentationsSetsDataStatus, obsSegmentationsSetsDataErrors] = useSegmentationMultiObsSets(
+  const [obsSegmentationsSetsDataRaw, obsSegmentationsSetsDataStatus, obsSegmentationsSetsDataErrors] = useSegmentationMultiObsSets(
     coordinationScopes, coordinationScopesBy, loaders, dataset,
   );
+  const obsSegmentationsSetsData = obsSegmentationsSetsDataRaw as ByChannel<ObsSetsData>;
 
   // Optional: per-observation RGB colors, if an obsColors file is present.
-  const [obsSegmentationsColorsData, obsSegmentationsColorsDataStatus, obsSegmentationsColorsDataErrors] = useSegmentationMultiObsColors(
+  const [obsSegmentationsColorsDataRaw, obsSegmentationsColorsDataStatus, obsSegmentationsColorsDataErrors] = useSegmentationMultiObsColors(
     coordinationScopes, coordinationScopesBy, loaders, dataset,
   );
+  const obsSegmentationsColorsData = obsSegmentationsColorsDataRaw as ByChannel<ObsColorsData>;
 
   // Optional: segmentation centroids, if an obsLocations.ng-annotations file is present.
-  const [obsSegmentationsLocationsData, obsSegmentationsLocationsDataStatus, obsSegmentationsLocationsDataErrors] = useSegmentationMultiObsLocations(
+  const [obsSegmentationsLocationsDataRaw, obsSegmentationsLocationsDataStatus, obsSegmentationsLocationsDataErrors] = useSegmentationMultiObsLocations(
     coordinationScopes, coordinationScopesBy, loaders, dataset,
   );
+  const obsSegmentationsLocationsData = obsSegmentationsLocationsDataRaw as ByChannel<ObsLocationsData>;
 
   const [
-    segmentationMultiExpressionData,
+    segmentationMultiExpressionDataRaw,
     segmentationMultiLoadedFeatureSelection,
-    segmentationMultiExpressionExtents,
-    segmentationMultiExpressionNormData,
+    segmentationMultiExpressionExtentsRaw,
+    segmentationMultiExpressionNormDataRaw,
     segmentationMultiFeatureSelectionStatus,
     segmentationMultiFeatureSelectionErrors,
   ] = useSegmentationMultiFeatureSelection(
     coordinationScopes, coordinationScopesBy, loaders, dataset,
   );
+  const segmentationMultiExpressionData = segmentationMultiExpressionDataRaw as ChannelAggregationInput['multiExpressionData'];
+  const segmentationMultiExpressionExtents = segmentationMultiExpressionExtentsRaw as ChannelAggregationInput['multiExpressionExtents'];
+  const segmentationMultiExpressionNormData = segmentationMultiExpressionNormDataRaw as ChannelAggregationInput['multiExpressionNormData'];
 
-  const [segmentationMultiIndicesData, segmentationMultiIndicesDataStatus, segmentationMultiIndicesDataErrors] = useSegmentationMultiObsFeatureMatrixIndices(
+  const [segmentationMultiIndicesDataRaw, segmentationMultiIndicesDataStatus, segmentationMultiIndicesDataErrors] = useSegmentationMultiObsFeatureMatrixIndices(
     coordinationScopes, coordinationScopesBy, loaders, dataset,
   );
+  const segmentationMultiIndicesData = segmentationMultiIndicesDataRaw as ByChannel<MatrixIndicesData>;
 
   // When multiple features are selected, combine them into a single array per channel
   // according to featureAggregationStrategy (e.g., 'first', 'last', 'sum', 'mean',
@@ -513,7 +535,7 @@ export function NeuroglancerSubscriber(props) {
   // which drive on-demand mesh culling + hover-to-cell. Kept referentially
   // stable by value, so loader results that are new containers each render
   // don't re-trigger effects downstream.
-  const centroidSourcesCacheRef = useRef([]);
+  const centroidSourcesCacheRef = useRef<CentroidSource[]>([]);
   const centroidSources = useMemo(() => {
     const next = getSegmentationCentroidSources({
       segmentationLayerScopes,
@@ -568,13 +590,13 @@ export function NeuroglancerSubscriber(props) {
     return getNgInfoFromImageWrapper(instance);
   }, [obsSegmentationsData, segmentationLayerScopes, imageData, imageLayerScopes]);
 
-  const annotationInfoByScopeCacheRef = useRef({});
+  const annotationInfoByScopeCacheRef = useRef<Record<string, NgAnnotationInfo>>({});
   const annotationInfoByScope = useMemo(() => {
     const next = Object.fromEntries([
       ...(pointLayerScopes ?? [])
-        .map(scope => [scope, obsPointsData?.[scope]?.neuroglancerInfo ?? null]),
-      ...centroidSources.map(({ name, neuroglancerInfo }) => [name, neuroglancerInfo]),
-    ].filter(([, info]) => info));
+        .map(scope => [scope, obsPointsData?.[scope]?.neuroglancerInfo] as const),
+      ...centroidSources.map(({ name, neuroglancerInfo }) => [name, neuroglancerInfo] as const),
+    ].filter((entry): entry is readonly [string, NgAnnotationInfo] => Boolean(entry[1])));
     return reuseIfShallowEqual(annotationInfoByScopeCacheRef, next);
   }, [pointLayerScopes, obsPointsData, centroidSources]);
 
@@ -598,12 +620,11 @@ export function NeuroglancerSubscriber(props) {
     // With multiple point layers, take the union of bounds -- centroid layers
     // first, falling back to all point layers (e.g. transcripts-only).
     // Assumes all point layers share one annotation coordinate space.
-    const validBounds = scopes => scopes
+    const validBounds = (scopes: string[]) => scopes
       .map(scope => annotationInfoByScope[scope])
       .map(info => [info?.lower_bound, info?.upper_bound])
-      .filter(([lo, up]) => Array.isArray(lo) && Array.isArray(up)
-        && lo.length === 3 && up.length === 3
-        && lo.every(Number.isFinite) && up.every(Number.isFinite));
+      .filter((b): b is number[][] => b.every(v => Array.isArray(v)
+        && v.length === 3 && v.every(Number.isFinite)));
     let bounds = validBounds(centroidLayerRoles.centroidScopes);
     if (!bounds.length) bounds = validBounds(Object.keys(annotationInfoByScope));
     if (bounds.length) {
@@ -707,7 +728,7 @@ export function NeuroglancerSubscriber(props) {
   // The most recent camera snapshot that was either published by this view
   // or already applied to it. Used to ignore our own writes when they
   // come back to us via the coordination space.
-  const lastSeenCameraSnapshotRef = useRef(null);
+  const lastSeenCameraSnapshotRef = useRef<SpatialCameraSnapshot | null>(null);
   const spatialBetaJustPushedRef = useRef(false);
 
   // Sync in the reverse direction (spatialBeta -> NG), for direct dragging
@@ -721,7 +742,7 @@ export function NeuroglancerSubscriber(props) {
   const hasSpatialCameraSnapshot = Boolean(spatialCameraSnapshot) && (fromNeuroglancer || is3dMode);
   useEffect(() => {
     if (detailMode) return;
-    if (!hasSpatialCameraSnapshot) return;
+    if (!spatialCameraSnapshot || !hasSpatialCameraSnapshot) return;
     if (spatialCameraSnapshot === lastSeenCameraSnapshotRef.current) return;
     lastSeenCameraSnapshotRef.current = spatialCameraSnapshot;
 
@@ -768,10 +789,11 @@ export function NeuroglancerSubscriber(props) {
     // TODO: ultimately, segmentationColorMapping becomes cellColorMapping, and makes its way into the viewerState.
     // It may make sense to merge the multiple useMemoCustomComparisons upstream of derivedViewerState into one.
     // This would complicate the comparison function, but the multiple separate useMemos are not really necessary.
-    const result = {};
+    const result: Record<string, LayerColorMapping> = {};
     const meshLayerScopes = new Set(meshLayerScopesKey.split(','));
     segmentationLayerScopes?.forEach((layerScope) => {
-      result[layerScope] = {};
+      const layerResult: LayerColorMapping = { colorsByChannel: {} };
+      result[layerScope] = layerResult;
       if (!meshLayerScopes.has(layerScope)) {
         // Centroid-only layer: nothing to color per segment.
         return;
@@ -821,23 +843,24 @@ export function NeuroglancerSubscriber(props) {
 
         // Applies the explicit segmentColors override (if any) on top of
         // whatever colors were computed, then commits to `result`.
-        const finalizeChannelColors = (ngCellColors, opacity, defaultColor) => {
+        const finalizeChannelColors = (
+          ngCellColors: Record<string, string>, opacity: number | null, defaultColor?: string,
+        ) => {
           const merged = ngCellColors;
           // Store hex as default even if no layerIndex
           // so applyColorsAndVisibility knows the intended color
-          // result[layerScope][channelScope] = ngCellColors;
           // TODO: Remove remapping when Meshid/cellID mismatch is fixed
-          result[layerScope][channelScope] = remapCellColors(merged, cellIdToMeshIdRef);
-          result[layerScope].opacity = opacity ?? 1.0;
+          layerResult.colorsByChannel[channelScope] = remapCellColors(merged, cellIdToMeshIdRef);
+          layerResult.opacity = opacity ?? 1.0;
           if (defaultColor !== undefined) {
-            result[layerScope].defaultColor = defaultColor;
+            layerResult.defaultColor = defaultColor;
           }
         };
 
         if (obsColorEncoding === 'obsColors') {
           // Each segment gets its own color, from the obsColors data type.
-          if (obsColorMap) {
-            const ngCellColors = {};
+          if (obsColorMap && idsToColor) {
+            const ngCellColors: Record<string, string> = {};
             idsToColor.forEach((id) => {
               if (knownIdSet.has(String(id))) {
                 const color = obsColorMap.get(id);
@@ -854,7 +877,7 @@ export function NeuroglancerSubscriber(props) {
             // No obsColors data available yet (e.g. still loading, or none
             // provided) -- fall back to flat grey for every
             // known segment rather than leaving colors unset entirely.
-            const ngCellColors = {};
+            const ngCellColors: Record<string, string> = {};
             idsToColor.forEach((id) => {
               if (knownIdSet.has(String(id))) {
                 ngCellColors[id] = GREY_HEX;
@@ -866,12 +889,12 @@ export function NeuroglancerSubscriber(props) {
           // All segments get the same static channel color
           const hex = spatialChannelColor ? rgbToHex(spatialChannelColor) : autoColorForId(layerScope + channelScope);
           if (spatialChannelColor) {
-            const ngCellColors = {};
+            const ngCellColors: Record<string, string> = {};
             if (layerIndex) {
               // Has obs sets — use layerIndex for IDs
-              if (obsSetSelection?.length > 0) {
+              if (obsSetSelection && obsSetSelection.length > 0) {
                 const mergedCellSets = mergeObsSets(layerSets, additionalObsSets);
-                const selectedIds = new Set();
+                const selectedIds = new Set<string>();
                 obsSetSelection.forEach((setPath) => {
                   const rootNode = mergedCellSets?.tree?.find(n => n.name === setPath[0]);
                   const leafNode = setPath.length > 1
@@ -901,24 +924,16 @@ export function NeuroglancerSubscriber(props) {
           const matrixObsIndex = segmentationMultiIndicesData
             ?.[layerScope]?.[channelScope]?.obsIndex;
           // Already aggregated across the selected features (featureAggregationStrategy).
-          const expressionData = segmentationMultiExpressionNormDataAggregated
-            ?.[layerScope]?.[channelScope];
-          if (restrictedObsIndex && matrixObsIndex && expressionData?.[0]) {
-            // matrixObsIndex uses 'MIS_X' format, instanceObsIndex uses 'X'
-            // Strip prefix to align the two index spaces
-            const matrixIndexMap = new Map(
-              restrictedObsIndex.map((key, i) => {
-                // Strip any non-numeric prefix (e.g. 'MIS_0' -> '0')
-                const normalizedKey = key.replace(/^.*_/, '');
-                return [normalizedKey, i];
-              }),
-            );
-            const toMatrixIndex = restrictedObsIndex.map(key => matrixIndexMap.get(String(key)));
+          const expressionValues = segmentationMultiExpressionNormDataAggregated
+            ?.[layerScope]?.[channelScope]?.[0];
+          if (restrictedObsIndex && matrixObsIndex && expressionValues) {
+            // matrixObsIndex uses 'MIS_X' format, instanceObsIndex uses 'X'.
+            const toMatrixIndex = getMatrixRowIndices(restrictedObsIndex, matrixObsIndex);
             const [low, high] = featureValueColormapRange ?? [0, 1];
-            const ngCellColors = {};
+            const ngCellColors: Record<string, string> = {};
             restrictedObsIndex.forEach((id, i) => {
               const rowIndex = toMatrixIndex[i];
-              const rawVal = expressionData[0][rowIndex] ?? 0;
+              const rawVal = (rowIndex === undefined ? undefined : expressionValues[rowIndex]) ?? 0;
               // Uint8Array values are 0-255, already normalized — convert to 0-1
               const t = rawVal / 255;
               // Apply colormapRange scaling
@@ -931,7 +946,7 @@ export function NeuroglancerSubscriber(props) {
           } else if (restrictedObsIndex) {
             // No expression data available — use default color for all segments
             const fallbackColor = spatialChannelColor ? rgbToHex(spatialChannelColor) : GREY_HEX;
-            const ngCellColors = {};
+            const ngCellColors: Record<string, string> = {};
             restrictedObsIndex.forEach((id) => {
               ngCellColors[id] = fallbackColor;
             });
@@ -947,10 +962,10 @@ export function NeuroglancerSubscriber(props) {
             obsIndex: layerIndex,
             theme,
           });
-          const ngCellColors = {};
-          const selectedCellIds = [];
+          const ngCellColors: Record<string, string> = {};
+          const selectedCellIds: string[] = [];
           // cellColors is a Map keyed by segment ID
-          idsToColor.forEach((id) => {
+          layerIndex.forEach((id) => {
             if (knownIdSet.has(String(id))) {
               const color = cellColors.get(String(id));
               if (color) {
@@ -969,7 +984,7 @@ export function NeuroglancerSubscriber(props) {
           // (not yet initialized) selection shows all meshes.
           if (spatialLayerOpacityUnselected === 0 && Array.isArray(obsSetSelection)) {
             // Same cell -> mesh id remap as remapCellColors.
-            result[layerScope].visibleMeshIds = new Set(
+            layerResult.visibleMeshIds = new Set(
               selectedCellIds.map(id => String(cellIdToMeshIdRef.current?.[String(id)] ?? id)),
             );
           }
@@ -1004,7 +1019,7 @@ export function NeuroglancerSubscriber(props) {
       .then(r => r.text())
       .then((text) => {
         // Tolerate CRLF line endings and quoted fields.
-        const clean = v => v?.trim().replace(/^"(.*)"$/, '$1');
+        const clean = (v: string | undefined) => v?.trim().replace(/^"(.*)"$/, '$1');
         const lines = text.split(/\r?\n/);
         const header = lines[0].split(',').map(clean);
         const meshIdIdx = header.indexOf(meshIdColumn);
@@ -1014,8 +1029,8 @@ export function NeuroglancerSubscriber(props) {
           setCsvLoaded(true);
           return;
         }
-        const meshMap = {};
-        const cellMap = {};
+        const meshMap: Record<string, string> = {};
+        const cellMap: Record<string, string> = {};
         lines.slice(1).forEach((l) => {
           const cols = l.split(',');
           const meshId = clean(cols[meshIdIdx]);
@@ -1053,7 +1068,7 @@ export function NeuroglancerSubscriber(props) {
   // stuck at {0, 0} until an unrelated resize event happens to fire again.
   // A local ResizeObserver guarantees we get real dimensions as soon as
   // this container has a layout size, regardless of that timing.
-  const setContainerNode = useCallback((node) => {
+  const setContainerNode = useCallback((node: HTMLDivElement | null) => {
     containerRef.current = node; // keep useGridItemSize's internal logic in sync
     if (resizeObserverRef.current) {
       resizeObserverRef.current.disconnect();
@@ -1117,7 +1132,7 @@ export function NeuroglancerSubscriber(props) {
 
     // Commit per-segmentation-layer visible IDs; only bump NG state on real change.
     // Returns the number of newly-added IDs across all segmentation layers.
-    const commitVisibleIds = (nextBySegLayer) => {
+    const commitVisibleIds = (nextBySegLayer: Record<string, string[]>) => {
       const prevBySegLayer = visibleSegmentIdsBySegLayerRef.current ?? {};
       const segLayers = new Set([...Object.keys(prevBySegLayer), ...Object.keys(nextBySegLayer)]);
       let changed = false;
@@ -1164,12 +1179,14 @@ export function NeuroglancerSubscriber(props) {
     const marginFraction = meshLoadViewportMargin ?? MESH_LOAD_VIEWPORT_MARGIN;
     const margin = { x: width * marginFraction, y: height * marginFraction };
 
-    const fetchChunkWithPositions = async (cellsInfoUrl, serializer, layout, { level, cx, cy, cz }) => {
+    const fetchChunkWithPositions = async (
+      cellsInfoUrl: string, serializer: AnnotationSerializer, layout: AnnotationLayout,
+      { level, cx, cy, cz }: ChunkCoord,
+    ): Promise<AnnotationEntry[]> => {
       const chunkUrl = `${cellsInfoUrl}/${level}/${cx}_${cy}_${cz}`;
       const cacheKey = `${chunkUrl}#${layout.segmentIdProp}`;
-      if (chunkCacheRef.current.has(cacheKey)) {
-        return chunkCacheRef.current.get(cacheKey);
-      }
+      const cached = chunkCacheRef.current.get(cacheKey);
+      if (cached) return cached;
       try {
         const res = await fetch(chunkUrl);
         if (!res.ok) {
@@ -1187,7 +1204,7 @@ export function NeuroglancerSubscriber(props) {
     };
     // Fetch the spatial-index chunks of one centroid layer that intersect the
     // view (at every level), deduplicated by mesh ID across LOD levels.
-    const collectEntriesForScope = async (scope) => {
+    const collectEntriesForScope = async (scope: string) => {
       const info = infoByScope[scope];
       const { serializers, serializer: defaultSerializer } = transformByScope[scope];
       // serializers is indexed by NG AnnotationType (makeAnnotationPropertySerializers
@@ -1210,7 +1227,7 @@ export function NeuroglancerSubscriber(props) {
       const results = await Promise.all(
         chunkCoords.map(c => fetchChunkWithPositions(info.url, serializer, layout, c)),
       );
-      const seenIds = new Set();
+      const seenIds = new Set<string>();
       return results.flat().filter(({ id }) => {
         if (seenIds.has(id)) return false;
         seenIds.add(id);
@@ -1223,7 +1240,7 @@ export function NeuroglancerSubscriber(props) {
       // A newer call (e.g. zoomed out past the threshold) has started since; drop this result.
       if (reqId !== visibleSegReqIdRef.current) return;
 
-      const nextBySegLayer = {};
+      const nextBySegLayer: Record<string, string[]> = {};
       readyScopes.forEach((scope, i) => {
         const allEntries = entriesByScope[i];
         const transform = transformByScope[scope];
@@ -1233,12 +1250,6 @@ export function NeuroglancerSubscriber(props) {
             String(id),
             [x / transform.x, y / transform.y, (z || 0) / transform.z],
           );
-        });
-
-        // obsId → meshId lookup for hover, kept per centroid layer.
-        const obsIdToMeshId = {};
-        allEntries.forEach(({ id, obsId }) => {
-          obsIdToMeshId[obsId] = id;
         });
 
         // Screen-space culling: project each centroid from annotation space
@@ -1267,7 +1278,6 @@ export function NeuroglancerSubscriber(props) {
           nextBySegLayer[segLayer] = Array.from(merged);
         });
       });
-      // obsIdToMeshIdRef.current = obsIdToMeshIdByScope;
       // The "Loading meshes..." chip follows NG's chunk statistics (onMeshLoadingChange).
       commitVisibleIds(nextBySegLayer);
     } catch (e) {
@@ -1314,8 +1324,8 @@ export function NeuroglancerSubscriber(props) {
   // Scopes that have already been signalled as ready (info + transform).
   // Bumping is idempotent per scope: re-running the effects below with
   // unchanged data must never trigger another render (avoids an update loop).
-  const readyCentroidScopesRef = useRef(new Set());
-  const markScopeReadyIfComplete = useCallback((scope) => {
+  const readyCentroidScopesRef = useRef(new Set<string>());
+  const markScopeReadyIfComplete = useCallback((scope: string) => {
     if (readyCentroidScopesRef.current.has(scope)) return;
     if (annotationInfoByScopeRef.current[scope] && annotationTransformByScopeRef.current[scope]) {
       readyCentroidScopesRef.current.add(scope);
@@ -1325,7 +1335,7 @@ export function NeuroglancerSubscriber(props) {
 
   useEffect(() => {
     const prev = annotationInfoByScopeRef.current;
-    const next = {};
+    const next: Record<string, CentroidAnnotationInfo> = {};
     centroidLayerRoles.centroidScopes.forEach((scope) => {
       const url = centroidLayerUrls[scope];
       const info = annotationInfoByScope[scope];
@@ -1359,7 +1369,7 @@ export function NeuroglancerSubscriber(props) {
   // Callback passed to ReactNeuroglancer when an annotation layer's first chunk loads.
   // Called once per NG annotation layer, with its layerName, layerToChunkTransform
   // (for coordinate space conversion) and NG property serializers (for binary chunk parsing).
-  const onAnnotationSourceReady = useCallback(({ layerName, ...transform }) => {
+  const onAnnotationSourceReady = useCallback(({ layerName, ...transform }: AnnotationSourceInfo) => {
     const scope = pointScopeByNgLayerName[layerName];
     if (!scope) return;
     annotationTransformByScopeRef.current = {
@@ -1371,7 +1381,7 @@ export function NeuroglancerSubscriber(props) {
 
   // Decode a hovered centroid's by_id record into its mesh segment ID, using the
   // same info-derived property layout and NG serializer as culling.
-  const decodeCentroidById = useCallback((layerName, buffer) => {
+  const decodeCentroidById = useCallback((layerName: string, buffer: ArrayBuffer) => {
     const scope = pointScopeByNgLayerName[layerName];
     const info = scope ? annotationInfoByScopeRef.current[scope] : null;
     const transform = scope ? annotationTransformByScopeRef.current[scope] : null;
@@ -1384,22 +1394,24 @@ export function NeuroglancerSubscriber(props) {
   /*
    * handleStateUpdate - Interactions from NG to Vitessce are pushed here
    */
-  const handleStateUpdate = useCallback((newState) => {
+  const handleStateUpdate = useCallback((newState: CameraPatch) => {
     lastInteractionSource.current = LAST_INTERACTION_SOURCE.neuroglancer;
     const { projectionScale, projectionOrientation, position } = newState;
     // Publish NG's raw camera state via the spatialCameraSnapshot
     // coordination type -- no Euler decomposition, position/quaternion pass
     // through unchanged. spatialBeta's RawView reads this directly.
-    if (!detailMode && Array.isArray(position) && Array.isArray(projectionOrientation)) {
+    const snapshotScale = isFiniteNumber(projectionScale)
+      ? projectionScale * cameraZoomFactor
+      : latestViewerStateRef.current?.projectionScale;
+    if (!detailMode && Array.isArray(position) && Array.isArray(projectionOrientation)
+      && snapshotScale !== undefined) {
       const flippedQuaternion = multiplyQuat(projectionOrientation, Q_Y_UP);
-      const snapshot = {
+      const snapshot: SpatialCameraSnapshot = {
         position: Array.from(position),
         quaternion: Array.from(flippedQuaternion),
-        projectionScale: Number.isFinite(projectionScale)
-          ? projectionScale * cameraZoomFactor
-          : latestViewerStateRef.current?.projectionScale,
+        projectionScale: snapshotScale,
         fovDegrees: 45,
-        metersPerUnit: ngMetersPerUnit(latestViewerStateRef.current?.dimensions),
+        metersPerUnit: ngMetersPerUnit(latestViewerStateRef.current?.dimensions) ?? undefined,
         source: 'neuroglancer',
       };
       lastSeenCameraSnapshotRef.current = snapshot;
@@ -1415,7 +1427,7 @@ export function NeuroglancerSubscriber(props) {
     if (!detailMode) updateVisibleSegmentsThrottledRef.current?.();
   }, [setSpatialCameraSnapshot, detailMode, cameraZoomFactor]);
 
-  const onSegmentClick = useCallback((value) => {
+  const onSegmentClick = useCallback((value: unknown) => {
     // Note: this callback is no longer called by the child component.
     // Reference: https://github.com/vitessce/vitessce/pull/2439
     if (value) {
@@ -1445,16 +1457,16 @@ export function NeuroglancerSubscriber(props) {
   // Get the ultimate cellColorMapping for each layer to pass to NeuroglancerComp as a prop.
 
   const cellColorMappingByLayer = useMemo(() => {
-    const result = {};
+    const result: Record<string, LayerCellColors> = {};
     segmentationLayerScopes?.forEach((layerScope) => {
       const channelScope = segmentationChannelScopesByLayer?.[layerScope]?.[0];
+      const layerColors = segmentationColorMapping?.[layerScope];
 
       result[layerScope] = {
-        colors: segmentationColorMapping?.[layerScope]?.[channelScope] ?? {},
-        opacity: segmentationColorMapping?.[layerScope]?.opacity ?? 1.0,
-        defaultColor: segmentationColorMapping?.[layerScope]?.defaultColor ?? null,
-        // Set only when "hide unselected" is active (unselected opacity 0 + a set selection).
-        visibleMeshIds: segmentationColorMapping?.[layerScope]?.visibleMeshIds ?? null,
+        colors: (channelScope ? layerColors?.colorsByChannel[channelScope] : undefined) ?? {},
+        opacity: layerColors?.opacity ?? 1.0,
+        defaultColor: layerColors?.defaultColor,
+        visibleMeshIds: layerColors?.visibleMeshIds ?? null,
       };
     });
     return result;
@@ -1470,7 +1482,7 @@ export function NeuroglancerSubscriber(props) {
   // ---- Detail mode: which mesh IDs to show ----
   // Sticky hover: keep the last hovered id so the detail view doesn't
   // flicker to empty when the mouse leaves a mesh in the primary view.
-  const lastHoveredIdRef = useRef(null);
+  const lastHoveredIdRef = useRef<string | null>(null);
   if (detailMode && cellHighlight != null) {
     lastHoveredIdRef.current = String(cellHighlight);
   }
@@ -1479,7 +1491,8 @@ export function NeuroglancerSubscriber(props) {
     const layerScope = segmentationLayerScopes?.[0];
     const channelScope = segmentationChannelScopesByLayer?.[layerScope]?.[0];
     if (!layerScope || !channelScope) return [];
-    const channel = segmentationChannelCoordination?.[0]?.[layerScope]?.[channelScope] ?? {};
+    const channel: Partial<SegmentationChannelValues> = segmentationChannelCoordination
+      ?.[0]?.[layerScope]?.[channelScope] ?? {};
     // Prefer per-channel selection (what the primary view colors by),
     // fall back to the top-level one.
     const selection = channel.obsSetSelection ?? cellSetSelection;
@@ -1487,20 +1500,20 @@ export function NeuroglancerSubscriber(props) {
     const layerSets = obsSegmentationsSetsData?.[layerScope]?.[channelScope]?.obsSets;
 
     // obsSets ids are cell ids; NG needs mesh ids.
-    const toMeshId = (id) => {
+    const toMeshId = (id: string) => {
       const stripped = String(id).replace(/^.*_/, '');
       return String(cellIdToMeshIdRef.current?.[stripped] ?? stripped);
     };
 
-    const ids = new Set();
+    const ids = new Set<string>();
     if (detailUseSelection && selection?.length && (layerSets || extraSets)) {
-      const merged = mergeObsSets(layerSets, extraSets);
-      selection.forEach((setPath) => {
+      const merged = mergeObsSets(layerSets, extraSets ?? null);
+      selection.forEach(([rootName, ...childNames]) => {
         // Walk the full path (supports nesting deeper than 2 levels).
-        let node = { children: merged?.tree };
-        setPath.forEach((name) => {
-          node = node?.children?.find(n => n.name === name);
-        });
+        const node = childNames.reduce<SetsTreeNode | undefined>(
+          (parent, name) => parent?.children?.find(n => n.name === name),
+          merged.tree.find(n => n.name === rootName),
+        );
         node?.set?.forEach(([id]) => ids.add(toMeshId(id)));
       });
     }
@@ -1520,9 +1533,9 @@ export function NeuroglancerSubscriber(props) {
   // only once NG reports the meshes for the view as loaded (so the view never
   // goes empty while they load), and shown again immediately once the meshes
   // are unloaded (zoomed out, or panned to an empty area).
-  const [centroidsHiddenByMeshes, setCentroidsHiddenByMeshes] = useState({});
+  const [centroidsHiddenByMeshes, setCentroidsHiddenByMeshes] = useState<Record<string, boolean>>({});
   // Centroid layer name -> 'show' | 'auto' | 'hide' (gear menu).
-  const centroidVisibilityByNameRef = useRef({});
+  const centroidVisibilityByNameRef = useRef<Record<string, string>>({});
   const centroidVisibilityByName = useMemo(() => reuseIfShallowEqual(
     centroidVisibilityByNameRef,
     Object.fromEntries(centroidSources.map(({ name, layerScope, channelScope }) => [
@@ -1532,7 +1545,7 @@ export function NeuroglancerSubscriber(props) {
     ])),
   ), [centroidSources, segmentationChannelCoordination]);
 
-  const hideCentroidsTimerRef = useRef(null);
+  const hideCentroidsTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => {
     const meshesShownNames = Object.entries(centroidLayerRoles.centroidToSegLayers)
       .filter(([, segLayers]) => segLayers.some(
@@ -1625,9 +1638,10 @@ export function NeuroglancerSubscriber(props) {
           const layerScope = segmentationLayerScopes?.find(
             scope => layer.name?.includes(scope),
           );
-          const colors = cellColorMappingByLayer?.[layerScope]?.colors ?? {};
-          const fallback = cellColorMappingByLayer?.[layerScope]?.defaultColor ?? GREY_HEX;
-          const segmentColors = {};
+          const layerColors = layerScope ? cellColorMappingByLayer[layerScope] : undefined;
+          const colors = layerColors?.colors ?? {};
+          const fallback = layerColors?.defaultColor ?? GREY_HEX;
+          const segmentColors: Record<string, string> = {};
           ids.forEach((id) => { segmentColors[id] = colors[id] || fallback; });
           return {
             ...layer,
@@ -1665,34 +1679,12 @@ export function NeuroglancerSubscriber(props) {
         || !nearEq(spatialTargetY, prevCoordsRef.current.ty, ROTATION_EPS)
     );
 
-    let nextProjectionScale = projectionScale;
     let nextPosition = position;
-
-    // console.log('[zoom guard]', {
-    //   spatialZoom,
-    //   spatialZoomType: typeof spatialZoom,
-    //   hasCalibrator: !!initialRenderCalibratorRef.current,
-    //   lastInteractionSource: lastInteractionSource.current,
-    //   zoomChangedNow,
-    // });
-
-    // ** --- Zoom handling --- ** //
-    if (typeof spatialZoom === 'number'
-        && initialRenderCalibratorRef.current
-        && lastInteractionSource.current !== LAST_INTERACTION_SOURCE.neuroglancer
-        && zoomChangedNow) {
-      const s = initialRenderCalibratorRef.current.vitToNgZoom(spatialZoom);
-      if (Number.isFinite(s) && s > 0) {
-        nextProjectionScale = s;
-      }
-    }
 
     // ** --- Translation handling --- ** //
     const [ox, oy, oz] = translationOffsetRef.current;
     const [px = 0, py = 0, pz = (current.position?.[2] ?? oz)] = current.position || [];
-    const hasVitessceSpatialTarget = Number.isFinite(spatialTargetX)
-       && Number.isFinite(spatialTargetY);
-    if (hasVitessceSpatialTarget
+    if (isFiniteNumber(spatialTargetX) && isFiniteNumber(spatialTargetY)
         && lastInteractionSource.current !== LAST_INTERACTION_SOURCE.neuroglancer
         && transChangedNow) {
       const nx = spatialTargetX + ox; // Vitessce → NG
@@ -1762,8 +1754,8 @@ export function NeuroglancerSubscriber(props) {
           cz = (nextPosition?.[2] ?? current.position?.[2] ?? 0),
         ] = nextPosition
           || current.position || [];
-        const tX = Number.isFinite(spatialTargetX) ? spatialTargetX : 0;
-        const tY = Number.isFinite(spatialTargetY) ? spatialTargetY : 0;
+        const tX = isFiniteNumber(spatialTargetX) ? spatialTargetX : 0;
+        const tY = isFiniteNumber(spatialTargetY) ? spatialTargetY : 0;
         translationOffsetRef.current = [cx - tX, cy - tY, cz];
       }
       if (lastInteractionSource.current === LAST_INTERACTION_SOURCE.vitessce) {
@@ -1802,7 +1794,7 @@ export function NeuroglancerSubscriber(props) {
       const isCulled = centroidLayerRoles.culledSegLayerScopes.has(layerScope);
 
       // Determine which segment IDs to pass to NG:
-      let segments = [];
+      let segments: string[] = [];
       if (isCulled) {
         // Viewport culling active — use only visible segment IDs
         segments = visibleSegmentIdsBySegLayerRef.current?.[layerScope] ?? [];
@@ -1816,7 +1808,7 @@ export function NeuroglancerSubscriber(props) {
         segments = segments.filter(id => visibleMeshIds.has(String(id)));
       }
       // only include colors for visible segments
-      let derivedSegmentColors = {};
+      let derivedSegmentColors: Record<string, string> = {};
       if (isCulled && segments.length > 0) {
         segments.forEach((meshId) => {
           const color = layerColorMapping[meshId] || defaultColor;
@@ -1844,7 +1836,7 @@ export function NeuroglancerSubscriber(props) {
     const layersChanged = !isEqual(current.layers, updatedLayers);
     const updated = {
       ...current,
-      projectionScale: nextProjectionScale,
+      projectionScale,
       projectionOrientation: nextOrientation,
       position: nextPosition,
       ...(layersChanged ? { layers: updatedLayers } : {}),
@@ -1872,7 +1864,7 @@ export function NeuroglancerSubscriber(props) {
     is3dMode, centroidLayerRoles, centroidsHiddenByMeshes, centroidOverlaySpecs, centroidVisibilityByName]);
 
   // Same pattern as spatialBeta's delegateHover: highlight + hoverCoord + component hover.
-  const onSegmentHighlight = useCallback((obsId, coord = null) => {
+  const onSegmentHighlight = useCallback((obsId: string | null, coord: number[] | null = null) => {
     // console.debug('[NG tip 2] highlight', obsId, 'coord', coord);
     const next = obsId != null ? String(obsId) : null;
     if (next != null && coord) {
@@ -1885,14 +1877,14 @@ export function NeuroglancerSubscriber(props) {
   }, [setCellHighlight, setComponentHover, uuid]);
 
   // obsId (cell id) -> centroid position in viewer coordinates, or null.
-  const getObsPosition = useCallback((obsId) => {
+  const getObsPosition = useCallback((obsId: string | null | undefined) => {
     if (obsId == null) return null;
     const stripped = String(obsId).replace(/^.*_/, '');
     const meshId = String(cellIdToMeshIdRef.current?.[stripped] ?? stripped);
     return centroidPosByMeshIdRef.current.get(meshId) ?? null;
   }, []);
 
-  const handleLayerLoadingChange = useCallback((isLoaded) => {
+  const handleLayerLoadingChange = useCallback((isLoaded: boolean) => {
     if (!isLayersLoaded && isLoaded) {
       setIsLayersLoaded(true);
     }
@@ -1971,7 +1963,7 @@ export function NeuroglancerSubscriber(props) {
     ))
   )), [segmentationLayerScopes, segmentationChannelScopesByLayer, segmentationChannelCoordination]);
 
-  const setHideUnselected = useCallback((hide) => {
+  const setHideUnselected = useCallback((hide: boolean) => {
     const value = hide ? 0 : DEFAULT_UNSELECTED_OPACITY;
     (segmentationLayerScopes ?? []).forEach((layerScope) => {
       (segmentationChannelScopesByLayer?.[layerScope] ?? []).forEach((channelScope) => {
@@ -2003,10 +1995,10 @@ export function NeuroglancerSubscriber(props) {
   // the precomputed annotation info does not include the number of annotations.
   // With a set selection (cellSetSelection), shows "<selected> of <total>".
   const countsSubtitle = useMemo(() => {
-    const parts = [];
-    const totals = new Map();
-    const selected = new Map();
-    const add = (map, label, n) => {
+    const parts: string[] = [];
+    const totals = new Map<string, number>();
+    const selected = new Map<string, number>();
+    const add = (map: Map<string, number>, label: string, n: number) => {
       if (n > 0) map.set(label, (map.get(label) ?? 0) + n);
     };
 
@@ -2031,8 +2023,9 @@ export function NeuroglancerSubscriber(props) {
       });
     });
     totals.forEach((n, obsTypeLabel) => {
-      parts.push(selected.has(obsTypeLabel)
-        ? `${commaNumber(selected.get(obsTypeLabel))} of ${commaNumber(n)} ${pluralize(obsTypeLabel, n)} selected`
+      const selectedCount = selected.get(obsTypeLabel);
+      parts.push(selectedCount !== undefined
+        ? `${commaNumber(selectedCount)} of ${commaNumber(n)} ${pluralize(obsTypeLabel, n)} selected`
         : `${commaNumber(n)} ${pluralize(obsTypeLabel, n)}`);
     });
 
@@ -2095,7 +2088,6 @@ export function NeuroglancerSubscriber(props) {
       info={infoText}
       helpText={helpText}
       isSpatial
-      theme={theme}
       closeButtonVisible={closeButtonVisible}
       downloadButtonVisible={downloadButtonVisible}
       removeGridComponent={removeGridComponent}
@@ -2128,6 +2120,8 @@ export function NeuroglancerSubscriber(props) {
         <div style={{ position: 'relative', width: '100%', height: '100%' }} ref={setContainerNode}>
           <div style={{ position: 'absolute', top: 12, left: 12, zIndex: 1000 }}>
             <ToolMenu
+              activeTool={null}
+              setActiveTool={() => undefined}
               visibleTools={{ pan: false, selectLasso: false, recenter: true }}
               recenterOnClick={onRecenter}
             />
@@ -2199,8 +2193,8 @@ export function NeuroglancerSubscriber(props) {
                 parentUuid={uuid}
                 hoverCoord={hoverCoord}
               // useGridItemSize can report 0x0; viewportSizeRef holds the real container size.
-                width={viewportSizeRef.current.width || ngWidth}
-                height={viewportSizeRef.current.height || ngHeight}
+                width={viewportSizeRef.current.width || ngWidth || 0}
+                height={viewportSizeRef.current.height || ngHeight || 0}
                 getViewProjectionMat={() => getViewProjectionMatRef.current?.()}
                 obsHighlight={cellHighlight}
                 getObsPosition={getObsPosition}

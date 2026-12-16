@@ -79,6 +79,8 @@ export const baseCoordinationTypeDefs = {
       fovDegrees: z.number(),
       // Physical size of one world unit, when the view that set it knows it.
       metersPerUnit: z.number().optional(),
+      // The view type that set it, such as 'neuroglancer'.
+      source: z.string().optional(),
     }).nullable(),
   ),
   [CoordinationType.SPATIAL_IMAGE_LAYER]: coordinationType(null, imageLayerObj.nullable()),

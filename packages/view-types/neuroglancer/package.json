@@ -38,6 +38,8 @@
     "@vitessce/gl": "workspace:*",
     "@vitessce/sets-utils": "workspace:*",
     "@vitessce/utils": "workspace:*",
+    "@vitessce/schemas": "workspace:*",
+    "@vitessce/types": "workspace:*",
     "@vitessce/tooltip": "workspace:*",
     "@vitessce/legend": "workspace:*",
     "lodash-es": "catalog:"

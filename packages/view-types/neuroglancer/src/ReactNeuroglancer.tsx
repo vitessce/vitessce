@@ -24,402 +24,125 @@ import React from 'react';
 import 'neuroglancer/unstable/util/polyfills.js';
 
 import { AnnotationUserLayer } from 'neuroglancer/unstable/layer/annotation/index.js';
-import { getObjectColor } from 'neuroglancer/unstable/segmentation_display_state/frontend.js';
 import { SegmentationUserLayer } from 'neuroglancer/unstable/layer/segmentation/index.js';
-import { serializeColor } from 'neuroglancer/unstable/util/color.js';
-import { urlSafeParse } from 'neuroglancer/unstable/util/json.js';
+import type { AnnotationPropertySerializer } from 'neuroglancer/unstable/annotation/index.js';
+import type { ManagedUserLayer } from 'neuroglancer/unstable/layer/index.js';
+import { PerspectivePanel } from 'neuroglancer/unstable/perspective_view/panel.js';
+import type { Uint64Set } from 'neuroglancer/unstable/uint64_set.js';
+import type { EventAction, EventActionMap } from 'neuroglancer/unstable/util/event_action_map.js';
+import type { Viewer } from 'neuroglancer/unstable/viewer.js';
+import { SingletonLayerGroupViewer } from 'neuroglancer/unstable/layer_groups_layout.js';
 import { setupViewer } from './setup-viewer.js';
 
-import { diffCameraState, applyQuat, GREY_HEX } from './utils.js';
+import {
+  diffCameraState, applyQuat, GREY_HEX, getNgSourceUrls,
+} from './utils.js';
+import type { NgLayerState, NgViewerState } from './types.js';
 
-const viewersKeyed = {};
-let viewerNoKey;
+// The parts of an NG image layer (ImageUserLayer) that are updated in place.
+type NgImageLayerControls = {
+  shaderControlState: { restoreState(state: unknown): void };
+  opacity: { value: number };
+};
+
+function hasImageLayerControls(layer: object): layer is NgImageLayerControls {
+  return 'shaderControlState' in layer && 'opacity' in layer;
+}
+
 const MIN_PROJECTION_SCALE_M = 1e-9;
 
 const FOV_F = 1 / Math.tan(Math.PI / 8); // NG perspective fovy = 45°
 const MIN_RELATIVE_DEPTH = 50; // NG default projectionDepth (-50)
 
-type NgProps = Record<string, unknown>;
-/**
- * @property perspectiveZoom
- * @property viewerState
- * @property createChunkWorker Factory from @vitessce/neuroglancer-workers.
- * The viewer terminates the worker when it is disposed.
- * @property key
- * @property cellColorMapping
- *
- * @property eventBindingsToUpdate
- * An array of event bindings to change in Neuroglancer.  The array format is as follows:
- * [[old-event1, new-event1], [old-event2], old-event3]
- * Here, `old-event1`'s will be unbound and its action will be re-bound to `new-event1`.
- * The bindings for `old-event2` and `old-event3` will be removed.
- * Neuroglancer has its own syntax for event descriptors, and here are some examples:
- * 'keya', 'shift+keyb' 'control+keyc', 'digit4', 'space', 'arrowleft', 'comma', 'period',
- * 'minus', 'equal', 'bracketleft'.
- *
- * @property onSelectedChanged
- * A function of the form `(segment, layer) => {}`, called each time there is a change to
- * the segment the user has 'selected' (i.e., hovered over) in Neuroglancer.
- * The `segment` argument will be a `bigint` with the ID of the now-selected
- * segment, or `null` if no segment is now selected.
- * The `layer` argument will be a Neuroglaner `ManagedUserLayer`, whose `layer` property
- * will be a Neuroglancer `SegmentationUserLayer`.
- *
- * @property onVisibleChanged
- * A function of the form `(segments, layer) => {}`, called each time there is a change to
- * the segments the user has designated as 'visible' (i.e., double-clicked on) in Neuroglancer.
- * The `segments` argument will be a Neuroglancer `Uint64Set` whose elements are `bigint`
- * instances for the IDs of the now-visible segments.
- * The `layer` argument will be a Neuroglaner `ManagedUserLayer`, whose `layer` property
- * will be a Neuroglancer `SegmentationUserLayer`.
- *
- * @property onSelectionDetailsStateChanged
- * A function of the form `() => {}` to respond to selection changes in the viewer.
- * @property onViewerStateChanged
- * @property onLayerLoadingChange
- * A function of the form `(isLoaded) => {}`, called when layer loading state changes.
- * The `isLoaded` argument will be `true` when all segmentation layers have finished loading
- * their data sources, or `false` when layers are still loading.
- * @property onMeshLoadingChange
- * Called when segmentation layers start (`true`) or finish (`false`) loading the
- * mesh chunks needed for the current view, from NG's own chunk statistics.
- * @property onMeshesLoadedChange
- * Called with `true` once the mesh chunks needed for the current view have
- * arrived (at least one needed), and `false` otherwise.
- * @property callbacks
- * // ngServer: string,
- */
+/** The cell colors (and segment opacity) of each segmentation layer, by layer scope. */
+export type CellColorMapping = Record<string, {
+  colors?: Record<string, string>;
+  defaultColor?: string;
+  opacity?: number;
+} | undefined>;
 
-// Adopted from neuroglancer/ui/url_hash_binding.ts
-export function parseUrlHash(url) {
-  let state = null;
+/** The chunk transform and property serializers of an annotation layer's source. */
+export type AnnotationSourceInfo = {
+  layerName: string;
+  x: number;
+  y: number;
+  z: number;
+  serializers: AnnotationPropertySerializer[];
+  serializer: AnnotationPropertySerializer;
+};
 
-  let s = url.replace(/^[^#]+/, '');
-  if (s === '' || s === '#' || s === '#!') {
-    s = '#!{}';
-  }
+/** See `setCallbacks`. */
+type ViewerCallback = { name: string; event: string; function: (viewer: Viewer) => void };
 
-  if (s.startsWith('#!+')) {
-    s = s.slice(3);
-    // Firefox always %-encodes the URL even if it is not typed that way.
-    s = decodeURIComponent(s);
-    state = urlSafeParse(s);
-  } else if (s.startsWith('#!')) {
-    s = s.slice(2);
-    s = decodeURIComponent(s);
-    state = urlSafeParse(s);
-  } else {
-    throw new Error('URL hash is expected to be of the form \'#!{...}\' or \'#!+{...}\'.');
-  }
+export type CameraPatch = Pick<NgViewerState, 'position' | 'projectionScale' | 'projectionOrientation'>;
 
-  return state;
-}
+export type ReactNeuroglancerProps = {
+  perspectiveZoom?: number;
+  viewerState?: NgViewerState | null;
+  /**
+   * Factory from @vitessce/neuroglancer-workers.
+   * The viewer terminates the worker when it is disposed.
+   */
+  createChunkWorker: () => Worker;
+  cellColorMapping?: CellColorMapping;
+  /**
+   * An array of event bindings to change in Neuroglancer.  The array format is as follows:
+   * [[old-event1, new-event1], [old-event2], old-event3]
+   * Here, `old-event1`'s will be unbound and its action will be re-bound to `new-event1`.
+   * The bindings for `old-event2` and `old-event3` will be removed.
+   * Neuroglancer has its own syntax for event descriptors, and here are some examples:
+   * 'keya', 'shift+keyb' 'control+keyc', 'digit4', 'space', 'arrowleft', 'comma', 'period',
+   * 'minus', 'equal', 'bracketleft'.
+   */
+  eventBindingsToUpdate?: (string | [string, string?])[] | null;
+  /**
+   * Called each time there is a change to
+   * the segment the user has 'selected' (i.e., hovered over) in Neuroglancer.
+   * The `segment` argument will be a `bigint` with the ID of the now-selected segment.
+   * The `layer` argument will be a Neuroglaner `ManagedUserLayer`, whose `layer` property
+   * will be a Neuroglancer `SegmentationUserLayer`.
+   */
+  onSelectedChanged?: ((segment: bigint, layer: ManagedUserLayer) => void) | null;
+  /**
+   * Called each time there is a change to
+   * the segments the user has designated as 'visible' (i.e., double-clicked on) in Neuroglancer.
+   * The `segments` argument will be a Neuroglancer `Uint64Set` whose elements are `bigint`
+   * instances for the IDs of the now-visible segments.
+   * The `layer` argument will be a Neuroglaner `ManagedUserLayer`, whose `layer` property
+   * will be a Neuroglancer `SegmentationUserLayer`.
+   */
+  onVisibleChanged?: ((segments: Uint64Set, layer: ManagedUserLayer) => void) | null;
+  /** Called to respond to selection changes in the viewer. */
+  onSelectionDetailsStateChanged?: (() => void) | null;
+  onViewerStateChanged?: ((state: CameraPatch) => void) | null;
+  /**
+   * Called when layer loading state changes.
+   * The `isLoaded` argument will be `true` when all segmentation layers have finished loading
+   * their data sources, or `false` when layers are still loading.
+   */
+  onLayerLoadingChange?: ((isLoaded: boolean) => void) | null;
+  /**
+   * Called when segmentation layers start (`true`) or finish (`false`) loading the
+   * mesh chunks needed for the current view, from NG's own chunk statistics.
+   */
+  onMeshLoadingChange?: ((isLoading: boolean) => void) | null;
+  /**
+   * Called with `true` once the mesh chunks needed for the current view have
+   * arrived (at least one needed), and `false` otherwise.
+   */
+  onMeshesLoadedChange?: ((isLoaded: boolean) => void) | null;
+  onAnnotationSourceReady?: (info: AnnotationSourceInfo) => void;
+  callbacks?: ViewerCallback[];
+  allowEmptySegments?: boolean;
+  axisLinesVisible?: boolean;
+  boundsVisible?: boolean;
+  orthographic?: boolean;
+  scaleBarVisible?: boolean;
+  cameraResetRequest?: number;
+  backgroundTheme?: string | null;
+};
 
-export function getNeuroglancerViewerState(key) {
-  const v = key ? viewersKeyed[key] : viewerNoKey;
-  return v ? v.state.toJSON() : {};
-}
-
-export function getNeuroglancerColor(idStr, key) {
-  try {
-    const id = BigInt(idStr);
-    const v = key ? viewersKeyed[key] : viewerNoKey;
-    if (v) {
-      // eslint-disable-next-line no-restricted-syntax
-      for (const layer of v.layerManager.managedLayers) {
-        if (layer.layer instanceof SegmentationUserLayer) {
-          const { displayState } = layer.layer;
-          const colorVec = getObjectColor(displayState, id);
-
-          // To get the true color, undo how getObjectColor() indicates hovering.
-          if (displayState.segmentSelectionState.isSelected(id)) {
-            for (let i = 0; i < 3; i += 1) {
-              colorVec[i] = (colorVec[i] - 0.5) / 0.5;
-            }
-          }
-
-          const colorStr = serializeColor(colorVec);
-          return colorStr;
-        }
-      }
-    }
-  } catch {
-    // suppress eslint no-empty
-  }
-  return '';
-}
-
-export function closeSelectionTab(key) {
-  const v = key ? viewersKeyed[key] : viewerNoKey;
-  if (v && v.closeSelectionTab) {
-    v.closeSelectionTab();
-  }
-}
-
-export function getLayerManager(key) {
-  const v = key ? viewersKeyed[key] : viewerNoKey;
-  if (v) {
-    return v.layerManager;
-  }
-  return undefined;
-}
-
-export function getManagedLayer(key, name) {
-  const layerManager = getLayerManager(key);
-  if (layerManager) {
-    return layerManager.managedLayers.filter(layer => layer.name === name)[0];
-  }
-  return undefined;
-}
-
-export function getAnnotationLayer(key, name) {
-  const layer = getManagedLayer(key, name);
-  if (layer && layer.layer instanceof AnnotationUserLayer) {
-    return layer.layer;
-  }
-  return undefined;
-}
-
-export function getAnnotationSource(key, name) {
-  const layer = getAnnotationLayer(key, name);
-  /* eslint-disable-next-line no-underscore-dangle */
-  if (layer && layer.dataSources && layer.dataSources[0].loadState_) {
-    /* eslint-disable-next-line no-underscore-dangle */
-    const { dataSource } = layer.dataSources[0].loadState_;
-    if (dataSource) {
-      return dataSource.subsources[0].subsource.annotation;
-    }
-  }
-  return undefined;
-}
-
-export function addLayerSignalRemover(key, name, remover) {
-  const layerManager = getLayerManager(key);
-  if (layerManager && name && remover) {
-    if (!layerManager.customSignalHandlerRemovers) {
-      layerManager.customSignalHandlerRemovers = {};
-    }
-    if (!layerManager.customSignalHandlerRemovers[name]) {
-      layerManager.customSignalHandlerRemovers[name] = [];
-    }
-
-    layerManager.customSignalHandlerRemovers[name].push(remover);
-  }
-}
-
-export function unsubscribeLayersChangedSignals(layerManager, signalKey) {
-  if (layerManager) {
-    if (layerManager.customSignalHandlerRemovers) {
-      if (layerManager.customSignalHandlerRemovers[signalKey]) {
-        layerManager.customSignalHandlerRemovers[signalKey].forEach(
-          (remover) => {
-            remover();
-          },
-        );
-        // eslint-disable-next-line no-param-reassign
-        delete layerManager.customSignalHandlerRemovers[signalKey];
-      }
-    }
-  }
-}
-
-export function configureLayersChangedSignals(key, layerConfig) {
-  const layerManager = getLayerManager(key);
-  if (layerManager) {
-    const { layerName } = layerConfig;
-    unsubscribeLayersChangedSignals(layerManager, layerName);
-    if (layerConfig.process) {
-      const recordRemover = remover => addLayerSignalRemover(undefined, layerName, remover);
-      recordRemover(
-        layerManager.layersChanged.add(() => {
-          const layer = getManagedLayer(undefined, layerName);
-          if (layer) {
-            layerConfig.process(layer);
-          }
-        }),
-      );
-      const layer = getManagedLayer(undefined, layerName);
-      if (layer) {
-        layerConfig.process(layer);
-      }
-
-      return () => {
-        if (layerConfig.cancel) {
-          layerConfig.cancel();
-        }
-        unsubscribeLayersChangedSignals(layerManager, layerName);
-      };
-    }
-  }
-  return layerConfig.cancel;
-}
-
-function configureAnnotationSource(source, props, recordRemover) {
-  if (source && !source.signalReady) {
-    if (props.onAnnotationAdded) {
-      recordRemover(
-        source.childAdded.add((annotation) => {
-          props.onAnnotationAdded(annotation);
-        }),
-      );
-    }
-    if (props.onAnnotationDeleted) {
-      recordRemover(
-        source.childDeleted.add((id) => {
-          props.onAnnotationDeleted(id);
-        }),
-      );
-    }
-    if (props.onAnnotationUpdated) {
-      recordRemover(
-        source.childUpdated.add((annotation) => {
-          props.onAnnotationUpdated(annotation);
-        }),
-      );
-    }
-    if (props.onAnnotationChanged && source.referencesChanged) {
-      recordRemover(source.referencesChanged.add(props.onAnnotationChanged));
-    }
-    // eslint-disable-next-line no-param-reassign
-    source.signalReady = true;
-    recordRemover(() => {
-      // eslint-disable-next-line no-param-reassign
-      source.signalReady = false;
-    });
-  }
-}
-
-function getLoadedDataSource(layer) {
-  /* eslint-disable-next-line no-underscore-dangle */
-  if (
-    layer.dataSources
-    && layer.dataSources.length > 0
-    /* eslint-disable-next-line no-underscore-dangle */
-    && layer.dataSources[0].loadState_
-    /* eslint-disable-next-line no-underscore-dangle */
-    && layer.dataSources[0].loadState_.dataSource
-  ) {
-    /* eslint-disable-next-line no-underscore-dangle */
-    return layer.dataSources[0].loadState_.dataSource;
-  }
-  /* eslint-disable-consistent-return */
-}
-
-function getAnnotationSourceFromLayer(layer) {
-  const dataSource = getLoadedDataSource(layer);
-  if (dataSource) {
-    return dataSource.subsources[0].subsource.annotation;
-  }
-}
-
-function configureAnnotationSourceChange(
-  annotationLayer,
-  props,
-  recordRemover,
-) {
-  const configure = () => {
-    const source = getAnnotationSourceFromLayer(annotationLayer);
-    if (source) {
-      configureAnnotationSource(source, props, recordRemover);
-    }
-  };
-
-  const sourceChanged = annotationLayer.dataSourcesChanged;
-  if (sourceChanged && !sourceChanged.signalReady) {
-    recordRemover(sourceChanged.add(configure));
-    sourceChanged.signalReady = true;
-    recordRemover(() => {
-      sourceChanged.signalReady = false;
-    });
-    configure();
-  }
-}
-
-export function configureAnnotationLayer(layer, props, recordRemover) {
-  if (layer) {
-    // eslint-disable-next-line no-param-reassign
-    layer.expectingExternalTable = true;
-    if (
-      layer.selectedAnnotation
-      && !layer.selectedAnnotation.changed.signalReady
-    ) {
-      if (props.onAnnotationSelectionChanged) {
-        recordRemover(
-          layer.selectedAnnotation.changed.add(() => {
-            props.onAnnotationSelectionChanged(layer.selectedAnnotation.value);
-          }),
-        );
-        recordRemover(() => {
-          // eslint-disable-next-line no-param-reassign
-          layer.selectedAnnotation.changed.signalReady = false;
-        });
-        // eslint-disable-next-line no-param-reassign
-        layer.selectedAnnotation.changed.signalReady = true;
-      }
-    }
-    configureAnnotationSourceChange(layer, props, recordRemover);
-  }
-}
-
-export function configureAnnotationLayerChanged(layer, props, recordRemover) {
-  if (!layer.layerChanged.signalReady) {
-    const remover = layer.layerChanged.add(() => {
-      configureAnnotationLayer(layer.layer, props, recordRemover);
-    });
-    // eslint-disable-next-line no-param-reassign
-    layer.layerChanged.signalReady = true;
-    recordRemover(remover);
-    recordRemover(() => {
-      // eslint-disable-next-line no-param-reassign
-      layer.layerChanged.signalReady = false;
-    });
-
-    configureAnnotationLayer(layer.layer, props, recordRemover);
-  }
-}
-
-export function getAnnotationSelectionHost(key) {
-  const viewer = key ? viewersKeyed[key] : viewerNoKey;
-  if (viewer) {
-    if (viewer.selectionDetailsState) {
-      return 'viewer';
-    }
-    return 'layer';
-  }
-
-  return null;
-}
-
-export function getSelectedAnnotationId(key, layerName) {
-  const viewer = key ? viewersKeyed[key] : viewerNoKey;
-  if (viewer) {
-    if (viewer.selectionDetailsState) {
-      // New neurolgancer version
-      // v.selectionDetailsState.value.layers[0].layer.managedLayer.name
-      if (viewer.selectionDetailsState.value) {
-        const { layers } = viewer.selectionDetailsState.value;
-        if (layers) {
-          const layer = layers.find(
-            _layer => _layer.layer.managedLayer.name === layerName,
-          );
-          if (layer && layer.state) {
-            return layer.state.annotationId;
-          }
-        }
-      }
-    } else {
-      const layer = getAnnotationLayer(undefined, layerName);
-      if (layer && layer.selectedAnnotation && layer.selectedAnnotation.value) {
-        return layer.selectedAnnotation.value.id;
-      }
-    }
-  }
-
-  return null;
-}
-
-/** @extends {React.Component<NgProps>} */
-export default class Neuroglancer extends React.Component<NgProps> {
+export default class Neuroglancer extends React.Component<ReactNeuroglancerProps> {
   static defaultProps = {
     perspectiveZoom: 20,
     eventBindingsToUpdate: null,
@@ -430,47 +153,33 @@ export default class Neuroglancer extends React.Component<NgProps> {
     onViewerStateChanged: null,
     onLayerLoadingChange: null,
     onMeshLoadingChange: null,
-    key: null,
     callbacks: [],
-    ngServer: 'https://neuroglancer-demo.appspot.com/',
     onMeshesLoadedChange: null,
   };
 
-  handlerRemovers: any;
+  handlerRemovers: (() => void)[] | undefined;
 
-  homeCamera: { position: any; projectionScale: any; projectionOrientation: any; };
+  homeCamera: CameraPatch | undefined;
 
-  lastAppliedCameraState: null;
+  lastAppliedCameraState: CameraPatch | null;
 
-  allKnownIdsByLayer: {};
+  allKnownIdsByLayer: Record<string, Set<string>>;
 
-  overrideColorsById: any;
-
-  prevColorOverrides: Set<unknown>;
-
-  disposers: never[];
-
-  prevColorMap: null;
-
-  prevVisibleIds: Set<unknown>;
+  disposers: (() => void)[];
 
   muteViewerChanged: boolean;
 
-  viewer: null;
+  viewer: Viewer | null;
 
-  ngContainer: React.RefObject<unknown>;
+  ngContainer: React.RefObject<HTMLDivElement | null>;
 
-  constructor(props) {
+  constructor(props: ReactNeuroglancerProps) {
     super(props);
     this.ngContainer = React.createRef();
     this.viewer = null;
     /* ** Vitessce Integration update start ** */
     this.muteViewerChanged = false;
-    this.prevVisibleIds = new Set();
-    this.prevColorMap = null;
     this.disposers = [];
-    this.prevColorOverrides = new Set();
-    this.overrideColorsById = Object.create(null);
     this.allKnownIdsByLayer = {};
     // Tracks the camera state NG actually received via restoreState, kept separate from prevProps.viewerState;
     // NG only updates state when the changes passes the epsilon value. when these changes are small
@@ -478,8 +187,7 @@ export default class Neuroglancer extends React.Component<NgProps> {
     this.lastAppliedCameraState = null;
   }
 
-  minimalPoseSnapshot = () => {
-    const v = this.viewer;
+  minimalPoseSnapshot = (v: Viewer) => {
     const projScale = v.projectionScale?.value;
     const projQuat = v.projectionOrientation?.orientation;
     return {
@@ -491,20 +199,21 @@ export default class Neuroglancer extends React.Component<NgProps> {
 
   // Coalesce many NG changes → one upstream update per frame.
   scheduleEmit = () => {
-    let raf = null;
+    let raf: number | null = null;
     return () => {
       if (this.muteViewerChanged) return; // muted when we push changes
       if (raf !== null) return;
       raf = requestAnimationFrame(() => {
         raf = null;
+        if (!this.viewer) return;
         // console.log('Minimal', this.minimalPoseSnapshot())
-        this.props.onViewerStateChanged?.(this.minimalPoseSnapshot());
+        this.props.onViewerStateChanged?.(this.minimalPoseSnapshot(this.viewer));
       });
     };
   };
 
   // Guard to mute outgoing emits we are programmatically making changes
-  withoutEmitting = (fn) => {
+  withoutEmitting = (fn: () => void) => {
     this.muteViewerChanged = true;
     try { fn(); } finally {
       requestAnimationFrame(() => { this.muteViewerChanged = false; });
@@ -546,7 +255,10 @@ export default class Neuroglancer extends React.Component<NgProps> {
       }
       // Orthographic lives on the layout spec, not the viewer:
       // SingletonLayerGroupViewer -> LayerGroupViewer.layout (DataPanelLayoutContainer) -> specification.
-      const layoutSpec = viewer.layout?.container?.component?.layerGroupViewer?.layout?.specification;
+      const component = viewer.layout?.container?.component;
+      const layoutSpec = component instanceof SingletonLayerGroupViewer
+        ? component.layerGroupViewer?.layout?.specification
+        : undefined;
       if (typeof orthographic === 'boolean' && layoutSpec?.orthographicProjection
         && layoutSpec.orthographicProjection.value !== orthographic) {
         layoutSpec.orthographicProjection.value = orthographic;
@@ -558,8 +270,10 @@ export default class Neuroglancer extends React.Component<NgProps> {
   };
 
   // Only consider actual changes in camera settings, i.e., position/rotation/zoom
-  didLayersChange = (prevVS, nextVS) => {
-    const stripColors = layers => (layers || []).map((l) => {
+  didLayersChange = (
+    prevVS: NgViewerState | null | undefined, nextVS: NgViewerState | null | undefined,
+  ) => {
+    const stripColors = (layers: NgLayerState[] | undefined) => (layers || []).map((l) => {
       if (!l) return l;
       const { segmentColors, visible, shader, objectAlpha, segments, ...rest } = l;
       if (l.type === 'image') {
@@ -578,26 +292,30 @@ export default class Neuroglancer extends React.Component<NgProps> {
   // Apply image layer shader controls (channel color, contrast window) and opacity
   // directly on the existing layers: restoreState({ layers }) would dispose and
   // re-create every layer (including meshes) on each slider change.
-  applyImageLayerControls = (prevLayers, nextLayers) => {
-    if (!this.viewer) return;
+  applyImageLayerControls = (
+    prevLayers: NgLayerState[] | undefined,
+    nextLayers: NgLayerState[] | undefined,
+  ) => {
+    const { viewer } = this;
+    if (!viewer) return;
     (nextLayers || []).filter(l => l?.type === 'image').forEach((spec) => {
       const prevSpec = (prevLayers || []).find(l => l?.name === spec.name);
       const controlsChanged = JSON.stringify(prevSpec?.shaderControls)
         !== JSON.stringify(spec.shaderControls);
       const opacityChanged = prevSpec?.opacity !== spec.opacity;
       if (!controlsChanged && !opacityChanged) return;
-      const managedLayer = this.viewer.layerManager.managedLayers
+      const managedLayer = viewer.layerManager.managedLayers
         .find(l => l.name === spec.name);
       const userLayer = managedLayer?.layer;
-      if (!userLayer) return;
+      if (!userLayer || !hasImageLayerControls(userLayer)) return;
       // Mute only when something is applied: withoutEmitting stays on until the
       // next frame and would also swallow camera changes (e.g. recenter) emitted
       // later in the same update.
       this.withoutEmitting(() => {
-        if (controlsChanged && spec.shaderControls && userLayer.shaderControlState) {
+        if (controlsChanged && spec.shaderControls) {
           userLayer.shaderControlState.restoreState(spec.shaderControls);
         }
-        if (opacityChanged && typeof spec.opacity === 'number' && userLayer.opacity) {
+        if (opacityChanged && typeof spec.opacity === 'number') {
           userLayer.opacity.value = spec.opacity;
         }
       });
@@ -606,16 +324,16 @@ export default class Neuroglancer extends React.Component<NgProps> {
 
   // Helper to preserve dimensions across restoreState calls to prevent
   // NG from permanently switching to the data source's native coordinate space.
-  preserveDimensions = (restoreFn) => {
-    const currentDimensions = this.viewer.state.toJSON().dimensions;
+  preserveDimensions = (viewer: Viewer, restoreFn: () => void) => {
+    const currentDimensions = viewer.state.toJSON().dimensions;
     restoreFn();
     if (currentDimensions) {
-      this.viewer.state.restoreState({ dimensions: currentDimensions });
+      viewer.state.restoreState({ dimensions: currentDimensions });
     }
   };
 
   // Convert hex color string to NG's BGR integer format
-  hexToNgColor = (hex) => {
+  hexToNgColor = (hex: string | undefined) => {
     if (!hex || hex.length < 7) return 0;
     const r = parseInt(hex.slice(1, 3), 16);
     const g = parseInt(hex.slice(3, 5), 16);
@@ -631,17 +349,18 @@ export default class Neuroglancer extends React.Component<NgProps> {
   };
 
   /* To add colors to the segments, turning unselected to grey  */
-  applyColorsAndVisibility = (cellColorMappingByLayer) => {
-    if (!this.viewer) return;
+  applyColorsAndVisibility = (cellColorMappingByLayer: CellColorMapping) => {
+    const { viewer } = this;
+    if (!viewer) return;
     // Build full color table per layer
-    const baseLayers = (this.props.viewerState?.layers)
-      ?? (this.viewer.state.toJSON().layers || []);
-    let defaultColor;
+    const baseLayers: NgLayerState[] = (this.props.viewerState?.layers)
+      ?? (viewer.state.toJSON().layers || []);
+    let defaultColor: string | undefined;
     const newLayers = baseLayers.map((layer) => {
       // Match layerScope by checking if the NG layer name contains the scope key.
       // NG layer names are of the form:
       // "obsSegmentations-init_A_obsSegmentations_0-init_A_obsSegmentations_0"
-      const layerScope = Object.keys(cellColorMappingByLayer).find(scope => layer.name?.includes(scope));
+      const layerScope = Object.keys(cellColorMappingByLayer).find(scope => layer.name?.includes(scope)) ?? '';
       const selected = { ...(cellColorMappingByLayer[layerScope]?.colors || {}) };
       defaultColor = cellColorMappingByLayer[layerScope]?.defaultColor ?? GREY_HEX;
       // Only color segments that are currently in viewerState.segments
@@ -649,7 +368,7 @@ export default class Neuroglancer extends React.Component<NgProps> {
       if (currentSegments.length > 0) {
         // Culling active — only color visible segments
         const segmentSet = new Set(currentSegments.map(String));
-        const fullSegmentColors = {};
+        const fullSegmentColors: Record<string, string> = {};
         for (const id of segmentSet) {
           fullSegmentColors[id] = selected[id] || defaultColor;
         }
@@ -663,7 +382,7 @@ export default class Neuroglancer extends React.Component<NgProps> {
       for (const id of Object.keys(selected)) {
         this.allKnownIdsByLayer[layerScope].add(id);
       }
-      const fullSegmentColors = {};
+      const fullSegmentColors: Record<string, string> = {};
       for (const id of this.allKnownIdsByLayer[layerScope]) {
         fullSegmentColors[id] = selected[id] || defaultColor;
       }
@@ -677,7 +396,7 @@ export default class Neuroglancer extends React.Component<NgProps> {
    *    causing NG to assign random colors until next applyColorsAndVisibility call
    */
     let usedDirectUpdate = false;
-    for (const managedLayer of this.viewer.layerManager.managedLayers) {
+    for (const managedLayer of viewer.layerManager.managedLayers) {
       if (!(managedLayer.layer instanceof SegmentationUserLayer)) continue;
       const matchingNewLayer = newLayers.find(l => l.name === managedLayer.name);
       if (!matchingNewLayer?.segmentColors) continue;
@@ -723,13 +442,13 @@ export default class Neuroglancer extends React.Component<NgProps> {
     ));
     if (!usedDirectUpdate && hasSegmentColors) {
       this.withoutEmitting(() => {
-        this.preserveDimensions(() => {
-          this.viewer.state.restoreState({ layers: newLayers });
+        this.preserveDimensions(viewer, () => {
+          viewer.state.restoreState({ layers: newLayers });
         });
       });
     }
 
-    this.viewer.display.scheduleRedraw();
+    viewer.display.scheduleRedraw();
     /* ** Vitessce integration update end ** */
   };
 
@@ -739,13 +458,15 @@ export default class Neuroglancer extends React.Component<NgProps> {
       eventBindingsToUpdate,
       callbacks,
       // ngServer,
-      key,
       createChunkWorker,
     } = this.props;
-    this.viewer = setupViewer({
-      target: this.ngContainer.current,
+    const target = this.ngContainer.current;
+    if (!target) return;
+    const viewer = setupViewer({
+      target,
       worker: createChunkWorker(),
     });
+    this.viewer = viewer;
 
     this.setCallbacks(callbacks);
 
@@ -754,7 +475,7 @@ export default class Neuroglancer extends React.Component<NgProps> {
     }
 
     // if (ngServer) {
-    //   this.viewer.makeUrlFromState = (state) => {
+    //   viewer.makeUrlFromState = (state) => {
     //     const newState = { ...state };
     //     if (state.layers) {
     //       // Do not include clio annotation layers
@@ -771,24 +492,24 @@ export default class Neuroglancer extends React.Component<NgProps> {
     //     return `${ngServer}/#!${encodeFragment(JSON.stringify(newState))}`;
     //   };
     // }
-    if (this.viewer.selectionDetailsState) {
-      this.viewer.selectionDetailsState.changed.add(
+    if (viewer.selectionDetailsState) {
+      viewer.selectionDetailsState.changed.add(
         this.selectionDetailsStateChanged,
       );
     }
-    this.viewer.layerManager.layersChanged.add(this.layersChanged);
+    viewer.layerManager.layersChanged.add(this.layersChanged);
 
     /* ** Vitessce Integration update start ** */
     const emit = this.scheduleEmit();
     // Disposers to unsubscribe handles for NG signals to prevent leaks/duplicates.
-    this.disposers.push(this.viewer.projectionScale.changed.add(emit));
-    this.disposers.push(this.viewer.projectionOrientation.changed.add(emit));
-    this.disposers.push(this.viewer.position.changed.add(emit));
+    this.disposers.push(viewer.projectionScale.changed.add(emit));
+    this.disposers.push(viewer.projectionOrientation.changed.add(emit));
+    this.disposers.push(viewer.position.changed.add(emit));
     // // Prevent zooming in past MIN_PROJECTION_SCALE: at large absolute coords (~1e6 nm),
     // // float32 GPU matrices can't resolve sub-nm offsets, so axis lines/meshes jitter.
     // Clamp after NG's linked-zoom dispatch completes; writing projectionScale re-entrantly
     // (inside zoomBy → handleSelfUpdate → setPhysicalScale) desyncs panel vs viewer zoom → jitter.
-    let clampRaf = null;
+    let clampRaf: number | null = null;
     const clampZoom = () => {
       if (clampRaf !== null) return;
       clampRaf = requestAnimationFrame(() => {
@@ -803,7 +524,7 @@ export default class Neuroglancer extends React.Component<NgProps> {
         }
       });
     };
-    this.disposers.push(this.viewer.projectionScale.changed.add(clampZoom));
+    this.disposers.push(viewer.projectionScale.changed.add(clampZoom));
     this.disposers.push(() => { if (clampRaf !== null) cancelAnimationFrame(clampRaf); });
 
     // Initial restore ONLY if provided
@@ -811,11 +532,11 @@ export default class Neuroglancer extends React.Component<NgProps> {
       // restore state only when all the changes are added -
       // avoids calling .changed() for each change and leads to smooth updates
       this.withoutEmitting(() => {
-        this.viewer.state.restoreState(viewerState);
+        viewer.state.restoreState(viewerState);
       });
 
       // Home camera for recenter: the camera as initially loaded.
-      const s = this.viewer.state.toJSON();
+      const s = viewer.state.toJSON();
       this.homeCamera = {
         position: s.position,
         projectionScale: s.projectionScale,
@@ -825,7 +546,7 @@ export default class Neuroglancer extends React.Component<NgProps> {
       // Far clip plane fitted to the data bounds (relative depth, never below NG's default).
       // An absolute far plane prevents clipping but fixes the frustum volume, which NG uses to pick
       // annotation density -- so points stop increasing on zoom-in. Fitting keeps both behaviors.
-      let depthRaf = null;
+      let depthRaf: number | null = null;
       const fitDepthToData = () => {
         if (depthRaf !== null) return;
         depthRaf = requestAnimationFrame(() => {
@@ -834,7 +555,7 @@ export default class Neuroglancer extends React.Component<NgProps> {
           const bounds = v?.coordinateSpace.value?.bounds;
           const pos = v?.position.value;
           const ps = v?.projectionScale.value;
-          if (!bounds || !pos || pos.length < 3 || !(ps > 0)) return;
+          if (!v || !bounds || !pos || pos.length < 3 || ps === undefined || !(ps > 0)) return;
           const { lowerBounds: lo, upperBounds: hi } = bounds;
           const axis = applyQuat(Array.from(v.projectionOrientation.orientation), [0, 0, 1]);
           // Max distance of any bbox corner from the pivot along the view axis.
@@ -847,10 +568,10 @@ export default class Neuroglancer extends React.Component<NgProps> {
           v.projectionDepthRange.value = -Math.max(MIN_RELATIVE_DEPTH, r);
         });
       };
-      this.disposers.push(this.viewer.position.changed.add(fitDepthToData));
-      this.disposers.push(this.viewer.projectionScale.changed.add(fitDepthToData));
-      this.disposers.push(this.viewer.projectionOrientation.changed.add(fitDepthToData));
-      this.disposers.push(this.viewer.coordinateSpace.changed.add(fitDepthToData));
+      this.disposers.push(viewer.position.changed.add(fitDepthToData));
+      this.disposers.push(viewer.projectionScale.changed.add(fitDepthToData));
+      this.disposers.push(viewer.projectionOrientation.changed.add(fitDepthToData));
+      this.disposers.push(viewer.coordinateSpace.changed.add(fitDepthToData));
       this.disposers.push(() => { if (depthRaf !== null) cancelAnimationFrame(depthRaf); });
       fitDepthToData();
       this.applyViewerToggles();
@@ -871,9 +592,9 @@ export default class Neuroglancer extends React.Component<NgProps> {
     //   if (newViewerState.crossSectionOrientation === null) {
     //     delete newViewerState.crossSectionOrientation;
     //   }
-    //   this.viewer.state.restoreState(newViewerState);
+    //   viewer.state.restoreState(newViewerState);
     // } else {
-    //   this.viewer.state.restoreState({
+    //   viewer.state.restoreState({
     //     layers: {
     //       grayscale: {
     //         type: "image",
@@ -892,16 +613,7 @@ export default class Neuroglancer extends React.Component<NgProps> {
     //     }
     //   });
     // }
-    // Make the Neuroglancer viewer accessible from getNeuroglancerViewerState().
-    // That function can be used to synchronize an external Redux store with any
-    // state changes made internally by the viewer.
-    if (key) {
-      viewersKeyed[key] = this.viewer;
-    } else {
-      viewerNoKey = this.viewer;
-    }
-
-    const { visibleChunksChanged } = this.viewer.chunkQueueManager;
+    const { visibleChunksChanged } = viewer.chunkQueueManager;
     let firstChunkLoaded = false;
     // Annotation layers whose source transform has already been reported.
     // Each annotation layer (centroids, transcripts, ...) reports once, independently
@@ -910,7 +622,7 @@ export default class Neuroglancer extends React.Component<NgProps> {
 
     const reportAnnotationSources = () => {
       if (!this.viewer) return;
-      for (const layer of this.viewer.layerManager.managedLayers) {
+      for (const layer of viewer.layerManager.managedLayers) {
         if (layer.layer instanceof AnnotationUserLayer && !reportedAnnotationLayers.has(layer.name)) {
           const annotState = layer.layer.annotationStates?.states[0];
           const t = annotState?.chunkTransform?.value?.layerToChunkTransform;
@@ -942,14 +654,15 @@ export default class Neuroglancer extends React.Component<NgProps> {
       let needed = 0;
       let available = 0;
       // null while there are no segmentation/annotation layers yet.
-      let allReady = null;
+      let allReady: boolean | null = null;
 
-      for (const layer of this.viewer.layerManager.managedLayers) {
-        const isSegmentation = layer.layer instanceof SegmentationUserLayer;
-        if (isSegmentation || layer.layer instanceof AnnotationUserLayer) {
+      for (const layer of viewer.layerManager.managedLayers) {
+        const userLayer = layer.layer;
+        const isSegmentation = userLayer instanceof SegmentationUserLayer;
+        if (userLayer instanceof SegmentationUserLayer || userLayer instanceof AnnotationUserLayer) {
           // Data sources (info files) loaded.
-          allReady = (allReady ?? true) && layer.isReady();
-          for (const { layerChunkProgressInfo: p } of layer.layer.renderLayers ?? []) {
+          allReady = (allReady ?? true) && Boolean(layer.isReady());
+          for (const { layerChunkProgressInfo: p } of userLayer.renderLayers ?? []) {
             const { numVisibleChunksNeeded = 0, numVisibleChunksAvailable = 0 } = p || {};
             needed += numVisibleChunksNeeded;
             available += numVisibleChunksAvailable;
@@ -960,7 +673,7 @@ export default class Neuroglancer extends React.Component<NgProps> {
           }
         }
       }
-      const isLoaded = (n, a) => n - a <= Math.max(1, Math.ceil(n * 0.02));
+      const isLoaded = (n: number, a: number) => n - a <= Math.max(1, Math.ceil(n * 0.02));
 
       // Meshes (and segmentation chunks) needed for the current view. Reported on
       // every check: React ignores an unchanged value.
@@ -981,9 +694,9 @@ export default class Neuroglancer extends React.Component<NgProps> {
     // Subscribe to future changes, i.e., chunk arrival, chunk statistics, source readiness.
     this.disposers.push(visibleChunksChanged.add(() => checkAndMarkLoaded()));
     this.disposers.push(
-      this.viewer.chunkManager.layerChunkStatisticsUpdated.add(() => checkAndMarkLoaded(true)),
+      viewer.chunkManager.layerChunkStatisticsUpdated.add(() => checkAndMarkLoaded(true)),
     );
-    this.disposers.push(this.viewer.layerManager.readyStateChanged.add(() => checkAndMarkLoaded()));
+    this.disposers.push(viewer.layerManager.readyStateChanged.add(() => checkAndMarkLoaded()));
 
     // To fix infinite loading loop on subsequent page refresh due to cache
     // Also check immediately in case chunks already loaded (cached)
@@ -993,8 +706,8 @@ export default class Neuroglancer extends React.Component<NgProps> {
     // needs none (e.g. Zarr segmentation volumes, which have no meshes, in a 3D-only
     // layout), which otherwise never reports chunk statistics.
 
-    const hasZarrLayer = () => (this.props.viewerState?.layers ?? []).some(l => [].concat(l?.source ?? [])
-      .some(s => (typeof s === 'string' ? s : s?.url)?.startsWith('zarr://')));
+    const hasZarrLayer = () => (this.props.viewerState?.layers ?? [])
+      .some(l => getNgSourceUrls(l).some(url => url.startsWith('zarr://')));
     const timeoutId3 = setTimeout(() => {
       if (hasZarrLayer()) checkAndMarkLoaded(true);
     }, 5000);
@@ -1003,19 +716,18 @@ export default class Neuroglancer extends React.Component<NgProps> {
     this.disposers.push(() => clearTimeout(timeoutId3));
 
     // Prevent browser pinch-zoom when using touchpad inside NG viewer
-    document.addEventListener('wheel', (e) => {
+    const preventPinchZoom = (e: WheelEvent) => {
       if (e.ctrlKey) e.preventDefault();
-    }, { passive: false });
+    };
+    document.addEventListener('wheel', preventPinchZoom, { passive: false });
 
     this.disposers.push(() => {
-      document.removeEventListener('wheel', (e) => {
-        if (e.ctrlKey) e.preventDefault();
-      });
+      document.removeEventListener('wheel', preventPinchZoom);
     });
 
     // In componentDidMount, after viewer setup:
     this.disposers.push(
-      this.viewer.chunkQueueManager.visibleChunksChanged.add(() => {
+      viewer.chunkQueueManager.visibleChunksChanged.add(() => {
         if (this.props.cellColorMapping) {
           this.applyColorsAndVisibility(this.props.cellColorMapping);
         }
@@ -1024,11 +736,11 @@ export default class Neuroglancer extends React.Component<NgProps> {
     this.applyBackgroundTheme();
 
     // TODO: This is purely for debugging - exposes the NG viewer to be tested via console
-    window.viewer = this.viewer;
+    Object.assign(window, { viewer });
   }
 
-  componentDidUpdate(prevProps, prevState) {
-    const { viewerState, cellColorMapping: cellColorMappingByLayer } = this.props;
+  componentDidUpdate(prevProps: ReactNeuroglancerProps) {
+    const { viewerState, cellColorMapping: cellColorMappingByLayer = {} } = this.props;
     if (prevProps.backgroundTheme !== this.props.backgroundTheme) {
       this.applyBackgroundTheme();
     }
@@ -1040,13 +752,16 @@ export default class Neuroglancer extends React.Component<NgProps> {
       this.applyViewerToggles();
     }
 
+    const { viewer } = this;
+    if (!viewer) return;
+
     // The restoreState() call clears the 'selected' (hovered on) segment, which is needed
     // by Neuroglancer's code to toggle segment visibilty on a mouse click.  To free the user
     // from having to move the mouse before clicking, save the selected segment and restore
     // it after restoreState().
-    const selectedSegments = {};
+    const selectedSegments: Record<string, bigint> = {};
     // eslint-disable-next-line no-restricted-syntax
-    for (const layer of this.viewer.layerManager.managedLayers) {
+    for (const layer of viewer.layerManager.managedLayers) {
       if (layer.layer instanceof SegmentationUserLayer) {
         const { segmentSelectionState } = layer.layer.displayState;
         selectedSegments[layer.name] = segmentSelectionState.selectedSegment;
@@ -1054,7 +769,7 @@ export default class Neuroglancer extends React.Component<NgProps> {
     }
 
     // Handle visibility directly without restoreState
-    for (const managedLayer of this.viewer.layerManager.managedLayers) {
+    for (const managedLayer of viewer.layerManager.managedLayers) {
       const matchingLayer = (viewerState?.layers || [])
         .find(l => l.name === managedLayer.name);
       if (matchingLayer && typeof matchingLayer.visible === 'boolean'
@@ -1066,13 +781,13 @@ export default class Neuroglancer extends React.Component<NgProps> {
     //   let newViewerState = { ...viewerState };
     //   let restoreStates = [
     //     () => {
-    //       this.viewer.state.restoreState(newViewerState);
+    //       viewer.state.restoreState(newViewerState);
     //     },
     //   ];
     //   if (viewerState.projectionScale === null) {
     //     delete newViewerState.projectionScale;
     //     restoreStates.push(() => {
-    //       this.viewer.projectionScale.reset();
+    //       viewer.projectionScale.reset();
     //     });
     //   }
     //   if (viewerState.crossSectionScale === null) {
@@ -1082,7 +797,7 @@ export default class Neuroglancer extends React.Component<NgProps> {
     // }
 
     // eslint-disable-next-line no-restricted-syntax
-    for (const layer of this.viewer.layerManager.managedLayers) {
+    for (const layer of viewer.layerManager.managedLayers) {
       if (layer.layer instanceof SegmentationUserLayer) {
         const { segmentSelectionState } = layer.layer.displayState;
         segmentSelectionState.set(selectedSegments[layer.name]);
@@ -1101,8 +816,7 @@ export default class Neuroglancer extends React.Component<NgProps> {
           l => l.name === layer.name,
         );
         if (matchingLayer?.shader) {
-          /* eslint-disable-next-line no-underscore-dangle */
-          const currentShader = layer.layer.annotationDisplayState.shader.value_;
+          const currentShader = layer.layer.annotationDisplayState.shader.value;
           if (currentShader !== matchingLayer.shader) {
             layer.layer.annotationDisplayState.shader.value = matchingLayer.shader;
           }
@@ -1117,7 +831,7 @@ export default class Neuroglancer extends React.Component<NgProps> {
     // if ('position' in viewerState) {
     //   if (Array.isArray(viewerState.position)) {
     //     if (viewerState.position.length === 0) {
-    //       this.viewer.position.reset();
+    //       viewer.position.reset();
     //     }
     //   }
     // }
@@ -1137,7 +851,7 @@ export default class Neuroglancer extends React.Component<NgProps> {
     //     camState: JSON.stringify(camState),
     // });
     if (camState.changed) {
-      const patch = {};
+      const patch: CameraPatch = {};
       if (camState.scale) {
         patch.projectionScale = viewerState.projectionScale;
         // Couple position with zoom even if it didn’t cross the hard epsilon
@@ -1147,7 +861,7 @@ export default class Neuroglancer extends React.Component<NgProps> {
       }
       if (camState.rot) patch.projectionOrientation = viewerState.projectionOrientation;
       // Restore the state with updated camera setting/position changes
-      this.withoutEmitting(() => this.viewer.state.restoreState(patch));
+      this.withoutEmitting(() => viewer.state.restoreState(patch));
       this.lastAppliedCameraState = {
         position: viewerState.position,
         projectionOrientation: viewerState.projectionOrientation,
@@ -1160,8 +874,8 @@ export default class Neuroglancer extends React.Component<NgProps> {
     if (Number.isFinite(viewerState.crossSectionScale)
           && prevVS?.crossSectionScale !== viewerState.crossSectionScale) {
       this.withoutEmitting(() => {
-        this.preserveDimensions(() => {
-          this.viewer.state.restoreState({ crossSectionScale: viewerState.crossSectionScale });
+        this.preserveDimensions(viewer, () => {
+          viewer.state.restoreState({ crossSectionScale: viewerState.crossSectionScale });
         });
       });
     }
@@ -1171,8 +885,8 @@ export default class Neuroglancer extends React.Component<NgProps> {
     if (viewerState.layout
       && JSON.stringify(prevVS?.layout) !== JSON.stringify(viewerState.layout)) {
       this.withoutEmitting(() => {
-        this.preserveDimensions(() => {
-          this.viewer.state.restoreState({ layout: viewerState.layout });
+        this.preserveDimensions(viewer, () => {
+          viewer.state.restoreState({ layout: viewerState.layout });
         });
       });
     }
@@ -1181,8 +895,8 @@ export default class Neuroglancer extends React.Component<NgProps> {
     // segments/colors/visibility/opacity/shader are handled separately below
     if (this.didLayersChange(prevVS, viewerState)) {
       this.withoutEmitting(() => {
-        this.preserveDimensions(() => {
-          this.viewer.state.restoreState({ layers: nextLayers });
+        this.preserveDimensions(viewer, () => {
+          viewer.state.restoreState({ layers: nextLayers });
         });
       });
     } else {
@@ -1192,8 +906,8 @@ export default class Neuroglancer extends React.Component<NgProps> {
     // Colors or segments changed — re-apply colors and segment visibility.
     // Also handles initial segment seeding (0 -> N segments) since cellColorMappingByLayer
     // is populated at the same time segments first appear.
-    const stripOpacity = (mapping) => {
-      const result = {};
+    const stripOpacity = (mapping: CellColorMapping | undefined) => {
+      const result: Record<string, { colors?: Record<string, string> }> = {};
       Object.entries(mapping || {}).forEach(([k, v]) => {
         result[k] = { colors: v?.colors };
       });
@@ -1214,7 +928,7 @@ export default class Neuroglancer extends React.Component<NgProps> {
     // Compare each segmentation layer by name, in case ordering ever differs
     // between prev/next (e.g. a layer added/removed) rather than assuming
     // positional alignment.
-    const segIdsChangedForLayer = (name) => {
+    const segIdsChangedForLayer = (name: string) => {
       const prevIds = prevSegLayers.find(l => l.name === name)?.segments ?? [];
       const nextIds = nextSegLayers.find(l => l.name === name)?.segments ?? [];
       if (prevIds.length !== nextIds.length) return true;
@@ -1235,9 +949,9 @@ export default class Neuroglancer extends React.Component<NgProps> {
     if (segmentsChanged && (
       nextSegIds.length > 0 || prevSegIds.length > 0 || this.props.allowEmptySegments
     )) {
-      this.preserveDimensions(() => {
+      this.preserveDimensions(viewer, () => {
         // restore only the layers to avoid clobbering pose/rotation/zoom.
-        this.viewer.state.restoreState({ layers: nextLayers });
+        viewer.state.restoreState({ layers: nextLayers });
       });
       // Re-apply colors immediately after restoreState clears segmentStatedColors
       // this is useful when culling is activated to avoid randomcolor assignment by NG
@@ -1247,7 +961,7 @@ export default class Neuroglancer extends React.Component<NgProps> {
     // Recenter: camera-only restore (no `layers`, so zoom isn't corrupted). Emitting on purpose,
     // so the snapshot sync moves linked views (spatialBeta, zoom view) to the same home.
     if (prevProps.cameraResetRequest !== this.props.cameraResetRequest && this.homeCamera) {
-      this.viewer.state.restoreState(this.homeCamera);
+      viewer.state.restoreState(this.homeCamera);
     }
 
     /* ** Vitessce Integration update end ** */
@@ -1260,12 +974,6 @@ export default class Neuroglancer extends React.Component<NgProps> {
     if (this.viewer) {
       this.viewer.dispose();
       this.viewer = null;
-    }
-    const { key } = this.props;
-    if (key) {
-      delete viewersKeyed[key];
-    } else {
-      viewerNoKey = undefined;
     }
   }
 
@@ -1281,22 +989,27 @@ export default class Neuroglancer extends React.Component<NgProps> {
    * ]
    *
    */
-  setCallbacks(callbacks) {
+  setCallbacks(callbacks: ViewerCallback[] | undefined) {
+    const { viewer } = this;
+    if (!viewer) return;
     (callbacks ?? []).forEach((callback) => {
       // bindCallback() was a fork-only Viewer method; equivalent via mainline bindAction().
-      this.viewer.bindAction(callback.name, () => callback.function(this.viewer));
-      this.viewer.inputEventBindings.sliceView.set(
+      viewer.bindAction(callback.name, () => callback.function(viewer));
+      viewer.inputEventBindings.sliceView.set(
         callback.event,
         callback.name,
       );
     });
   }
 
-  updateEventBindings = (eventBindingsToUpdate) => {
+  updateEventBindings = (eventBindingsToUpdate: NonNullable<ReactNeuroglancerProps['eventBindingsToUpdate']>) => {
+    if (!this.viewer) return;
     const root = this.viewer.inputEventBindings;
 
-    const traverse = (current) => {
-      const replace = (eaMap, event0, event1) => {
+    const traverse = (current: EventActionMap) => {
+      const replace = (
+        eaMap: Map<string, EventAction>, event0: string, event1: string | undefined,
+      ) => {
         const action = eaMap.get(event0);
         if (action) {
           eaMap.delete(event0);
@@ -1385,10 +1098,11 @@ export default class Neuroglancer extends React.Component<NgProps> {
   };
 
   /* ** Vitessce Integration update start ** */
-  selectedChanged = (layer) => {
+  selectedChanged = (layer: ManagedUserLayer) => {
     if (!this.viewer) return;
     const { onSelectedChanged } = this.props;
     if (onSelectedChanged) {
+      if (!(layer.layer instanceof SegmentationUserLayer)) return;
       const { segmentSelectionState } = layer.layer.displayState;
       if (!segmentSelectionState) return;
       const selected = segmentSelectionState.selectedSegment;
@@ -1398,8 +1112,8 @@ export default class Neuroglancer extends React.Component<NgProps> {
     }
   };
 
-  visibleChanged = (layer) => {
-    if (this.viewer) {
+  visibleChanged = (layer: ManagedUserLayer) => {
+    if (this.viewer && layer.layer instanceof SegmentationUserLayer) {
       const { onVisibleChanged } = this.props;
       if (onVisibleChanged) {
         const { visibleSegments } = layer.layer.displayState.segmentationGroupState.value;
@@ -1409,6 +1123,39 @@ export default class Neuroglancer extends React.Component<NgProps> {
       }
     }
   };
+
+  /**
+   * Resolve the NG managed-layer name of the currently picked annotation.
+   * mouseState.pickedAnnotationLayer is the AnnotationLayerState set by the
+   * annotation render layer (this.base.state), which is one of the user layer's
+   * annotationStates.states; fall back to matching pickedRenderLayer.
+   */
+  getPickedAnnotationLayerName() {
+    if (!this.viewer) return null;
+    const { pickedAnnotationLayer, pickedRenderLayer } = this.viewer.mouseState;
+    // eslint-disable-next-line no-restricted-syntax
+    for (const managedLayer of this.viewer.layerManager.managedLayers) {
+      const userLayer = managedLayer.layer;
+      if (userLayer instanceof AnnotationUserLayer || userLayer instanceof SegmentationUserLayer) {
+        if (pickedAnnotationLayer
+          && userLayer.annotationStates?.states?.includes(pickedAnnotationLayer)) {
+          return managedLayer.name;
+        }
+        if (pickedRenderLayer && userLayer.renderLayers?.includes(pickedRenderLayer)) {
+          return managedLayer.name;
+        }
+      }
+    }
+    return null;
+  }
+
+  /** The view-projection matrix of the perspective panel, once it has rendered. */
+  getViewProjectionMat() {
+    const panel = this.viewer?.display.panels.values().next().value;
+    return panel instanceof PerspectivePanel
+      ? panel.projectionParameters.value.viewProjectionMat
+      : undefined;
+  }
 
   render() {
     const { perspectiveZoom } = this.props;

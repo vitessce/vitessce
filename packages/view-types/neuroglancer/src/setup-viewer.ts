@@ -44,7 +44,7 @@ export function setupViewer({ target, worker }: { target: HTMLElement; worker: W
 
   // Disable the browser context menu within the viewer only
   // (the fork's disableContextMenu(target); mainline's applies to the whole document).
-  const preventContextMenu = (e) => { e.preventDefault(); };
+  const preventContextMenu = (e: MouseEvent) => { e.preventDefault(); };
   target.addEventListener('contextmenu', preventContextMenu);
   viewer.registerDisposer(() => target.removeEventListener('contextmenu', preventContextMenu));
 

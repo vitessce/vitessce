@@ -1,3 +1,5 @@
+/* eslint-disable react-refresh/only-export-components */
+import type { ComponentProps } from 'react';
 import { makeStyles, GlobalStyles, ScopedGlobalStyles } from '@vitessce/styles';
 
 // Reference: https://github.com/vitessce/vitessce/blob/tkakar/cat-1107-create-neuroglancer-view/sites/demo/neuro-styles.css
@@ -1200,7 +1202,7 @@ span.CodeMirror-selectedtext {
 
 // Styles for elements within the viewer, scoped to the viewer wrapper element.
 // Rules are converted from Neuroglancer's CSS, with Vitessce overrides applied.
-const globalNeuroglancerStyles = {
+const globalNeuroglancerStyles: ComponentProps<typeof ScopedGlobalStyles>['styles'] = {
   '.neuroglancer-container': {
     position: 'relative',
     height: '100%',
@@ -3990,7 +3992,7 @@ const globalNeuroglancerStyles = {
   },
 };
 
-export function NeuroglancerGlobalStyles(props) {
+export function NeuroglancerGlobalStyles(props: { classes: { neuroglancerWrapper: string } }) {
   const {
     classes,
   } = props;

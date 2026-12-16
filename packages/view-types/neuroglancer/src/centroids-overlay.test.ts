@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import type { SetsTree } from '@vitessce/types';
 import {
   getCentroidOverlaySpecs,
   buildCentroidOverlayLayers,
@@ -6,16 +7,19 @@ import {
   CENTROID_OVERLAY_SUFFIX,
 } from './centroids-overlay.js';
 import { getUnresolvedObsSetPaths, getObsSetAnnotationColumns } from './data-hook-ng-utils.js';
+import type {
+  NgAnnotationInfo, NgDimensions, SegmentationChannelValues, SegmentationLayerValues,
+} from './types.js';
 
 // One enum property (`phenotype`) holding the "Cell Types" categories.
-const neuroglancerInfo = {
+const neuroglancerInfo: NgAnnotationInfo = {
   properties: [
     {
       id: 'phenotype', type: 'uint8', enum_labels: ['Tumor', 'Unknown'], enum_values: [0, 1],
     },
   ],
 };
-const obsSets = {
+const obsSets: SetsTree = {
   version: '0.1.3',
   tree: [{
     name: 'Cell Types',
@@ -25,7 +29,7 @@ const obsSets = {
     ],
   }],
 };
-const lassoSets = {
+const lassoSets: SetsTree = {
   version: '0.1.3',
   tree: [{
     name: 'My Selections',
@@ -35,9 +39,17 @@ const lassoSets = {
 const TUMOR = ['Cell Types', 'Tumor'];
 const LASSO = ['My Selections', 'Selection 1'];
 
-const makeArgs = (channel, layer = {}) => ({
+const makeArgs = (
+  channel: Partial<SegmentationChannelValues>,
+  layer: Partial<SegmentationLayerValues> = {},
+): Parameters<typeof getCentroidOverlaySpecs>[0] => ({
   centroidSources: [{
-    layerScope: 'A', channelScope: 'B', name: 'centroids-A', neuroglancerInfo,
+    layerScope: 'A',
+    channelScope: 'B',
+    name: 'centroids-A',
+    url: 'https://example.com/centroids',
+    neuroglancerOptions: {},
+    neuroglancerInfo,
   }],
   segmentationLayerCoordination: [{ A: layer }],
   segmentationChannelCoordination: [{
@@ -50,7 +62,7 @@ const makeArgs = (channel, layer = {}) => ({
   obsSegmentationsSetsData: { A: { B: { obsSets } } },
   obsSetColumnsByName: {},
   // Cell id N -> mesh id N +  100.
-  cellIdToMeshId: cellId => String(Number(cellId) + 100),
+  cellIdToMeshId: (cellId: string) => String(Number(cellId) + 100),
   theme: 'dark',
 });
 
@@ -90,7 +102,7 @@ describe('getCentroidOverlaySpecs', () => {
   });
 
   it('gives later paths precedence, as for the meshes', () => {
-    const lasso2 = {
+    const lasso2: SetsTree = {
       ...lassoSets,
       tree: [{
         name: 'My Selections',
@@ -121,7 +133,7 @@ describe('getCentroidOverlaySpecs', () => {
 });
 
 describe('buildCentroidOverlayLayers', () => {
-  const dims = { x: [1e-9, 'm'], y: [1e-9, 'm'], z: [1e-9, 'm'] };
+  const dims: NgDimensions = { x: [1e-9, 'm'], y: [1e-9, 'm'], z: [1e-9, 'm'] };
   const specs = [{
     name: `c${CENTROID_OVERLAY_SUFFIX}`,
     baseName: 'c',

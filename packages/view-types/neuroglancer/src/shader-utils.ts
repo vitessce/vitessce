@@ -3,8 +3,35 @@
 // References:
 // - https://github.com/vitessce/vitessce/issues/2359#issuecomment-3572906947
 // - https://chanzuckerberg.github.io/cryoet-data-portal/stable/neuroglancer_quickstart.html
-import { PALETTE, getDefaultColor } from '@vitessce/utils';
+import { PALETTE, getDefaultColor, type Theme } from '@vitessce/utils';
 import { colormaps, GLSL_COLORMAPS, GLSL_COLORMAP_DEFAULT } from '@vitessce/gl';
+import type { CoordinationValueOf } from '@vitessce/schemas';
+
+/** One rule per selected obsSet, see getObsSetRulesShader. */
+export type ObsSetRule = { prop: string; codes: number[]; color: number[]; };
+
+/** The parameters of getPointsShader. */
+export type PointsShaderParams = {
+  theme: Theme;
+  featureIndex?: string[] | null;
+  spatialLayerOpacity?: number | null;
+  spatialLayerOpacityUnselected?: number | null;
+  obsColorEncoding?: CoordinationValueOf<'obsColorEncoding'>;
+  spatialLayerColor?: number[] | null;
+  featureSelection?: string[] | null;
+  featureFilterMode?: CoordinationValueOf<'featureFilterMode'>;
+  featureColor?: CoordinationValueOf<'featureColor'>;
+  pointMarkerBorderWidth?: number;
+  pointMarkerSize?: number;
+  featureIndexProp?: string;
+  pointIndexProp?: string;
+  quantitativeColorProp?: string;
+  featureValueColormap?: string | null;
+  featureValueColormapRange?: number[];
+  obsSetRules?: ObsSetRule[] | null;
+  quantitativeColorMax?: number;
+  pointsAreSegmentationCentroids?: boolean;
+};
 
 // Points at or below this opacity are discarded rather than drawn: in NG, a
 // (nearly) fully transparent point still hides the points under it (it is
@@ -16,7 +43,7 @@ const OPACITY_DISCARD_THRESHOLD_GLSL = OPACITY_DISCARD_THRESHOLD.toFixed(4);
 /**
  * Normalize an RGB color array from [0, 255] to [0, 1].
  */
-function normalizeColor(rgbColor: [number, number, number]): [number, number, number] {
+function normalizeColor(rgbColor: number[]): number[] {
   if (!Array.isArray(rgbColor)) {
     return [0, 0, 0];
   }
@@ -46,14 +73,14 @@ function pointMarkerSizeGlsl(size: number = DEFAULT_POINT_MARKER_SIZE): string {
 /**
  * Format a normalized color as a GLSL vec3 literal.
  */
-function toVec3(normalizedColor: [number, number, number]): string {
+function toVec3(normalizedColor: number[]): string {
   return `vec3(${normalizedColor.join(', ')})`;
 }
 
 /**
  * Format a normalized color as a GLSL vec4 literal.
  */
-function toVec4(normalizedColor: [number, number, number], alpha: number): string {
+function toVec4(normalizedColor: number[], alpha: number | string): string {
   return `vec4(${normalizedColor.join(', ')}, ${alpha})`;
 }
 
@@ -68,7 +95,9 @@ function toVec4(normalizedColor: [number, number, number], alpha: number): strin
  * @param opacity Opacity (0-1).
  * @returns A GLSL shader string.
  */
-export function getSpatialLayerColorShader(staticColor: [number, number, number], opacity: number, borderWidth = 0.0): string {
+export function getSpatialLayerColorShader(
+  staticColor: number[], opacity: number, borderWidth = 0.0,
+): string {
   const norm = normalizeColor(staticColor);
   // lang: glsl
   return `
@@ -90,7 +119,8 @@ export function getSpatialLayerColorShader(staticColor: [number, number, number]
  * @returns A GLSL shader string.
  */
 export function getSpatialLayerColorWithSelectionShader(
-  staticColor: [number, number, number], opacity: number, featureIndices: number[], defaultColor: [number, number, number], featureIndexProp: string, borderWidth = 0.0,
+  staticColor: number[], opacity: number, featureIndices: number[], defaultColor: number[],
+  featureIndexProp: string, borderWidth = 0.0,
   unselectedOpacity = opacity,
 ): string {
   const normStatic = normalizeColor(staticColor);
@@ -130,7 +160,8 @@ export function getSpatialLayerColorWithSelectionShader(
  * @returns A GLSL shader string.
  */
 export function getSpatialLayerColorFilteredShader(
-  staticColor: [number, number, number], opacity: number, featureIndices: number[], featureIndexProp: string, borderWidth = 0.0,
+  staticColor: number[], opacity: number, featureIndices: number[], featureIndexProp: string,
+  borderWidth = 0.0,
 ): string {
   const normStatic = normalizeColor(staticColor);
   const numFeatures = featureIndices.length;
@@ -168,7 +199,9 @@ export function getSpatialLayerColorFilteredShader(
  * @param opacity Opacity (0-1).
  * @returns A GLSL shader string.
  */
-export function getGeneSelectionNoSelectionShader(staticColor: [number, number, number], opacity: number, borderWidth = 0.0): string {
+export function getGeneSelectionNoSelectionShader(
+  staticColor: number[], opacity: number, borderWidth = 0.0,
+): string {
   const norm = normalizeColor(staticColor);
   // lang: glsl
   return `
@@ -196,10 +229,10 @@ export function getGeneSelectionNoSelectionShader(staticColor: [number, number, 
  */
 export function getGeneSelectionWithSelectionShader(
   featureIndices: number[],
-  featureOpacities,
-  featureColors: [number, number, number][],
-  staticColor: [number, number, number],
-  defaultColor: [number, number, number],
+  featureOpacities: number[],
+  featureColors: number[][],
+  staticColor: number[],
+  defaultColor: number[],
   opacity: number,
   featureIndexProp: string,
   borderWidth = 0.0,
@@ -251,7 +284,8 @@ export function getGeneSelectionWithSelectionShader(
  * @returns A GLSL shader string.
  */
 export function getGeneSelectionFilteredShader(
-  featureIndices: number[], featureColors: [number, number, number][], featureOpacities, staticColor: [number, number, number], opacity: number, featureIndexProp: string,
+  featureIndices: number[], featureColors: number[][], featureOpacities: number[],
+  staticColor: number[], opacity: number, featureIndexProp: string,
   borderWidth = 0.0,
 ): string {
   const numFeatures = featureIndices.length;
@@ -310,7 +344,8 @@ export function getGeneSelectionFilteredShader(
  * @returns A GLSL shader string.
  */
 export function getRandomByFeatureShader(
-  opacity: number, featureIndexProp: string, borderWidth = 0.0, featureIndices: number[] = [], featureOpacities: number[] = [],
+  opacity: number, featureIndexProp: string, borderWidth = 0.0, featureIndices: number[] = [],
+  featureOpacities: number[] = [],
 ): string {
   const paletteSize = PALETTE.length;
   const normPalette = PALETTE.map(c => normalizeColor(c));
@@ -371,7 +406,8 @@ export function getRandomByFeatureShader(
  * @returns A GLSL shader string.
  */
 export function getRandomByFeatureWithSelectionShader(
-  featureIndices: number[], featureOpacities: number[], defaultColor: [number, number, number], opacity: number, featureIndexProp: string, borderWidth = 0.0,
+  featureIndices: number[], featureOpacities: number[], defaultColor: number[], opacity: number,
+  featureIndexProp: string, borderWidth = 0.0,
   unselectedOpacity = opacity,
 ): string {
   const paletteSize = PALETTE.length;
@@ -489,13 +525,11 @@ function hashToFloatGlsl(): string {
  * Generate a shader for random-per-point encoding with no feature selection.
  * Each point gets a pseudo-random color based on its index.
  * @param opacity Opacity (0-1).
- * @param featureIndexProp The property name for the feature index in the shader.
  * @param pointIndexProp The property name for the point index in the shader.
  * @returns A GLSL shader string.
  */
 export function getRandomPerPointShader(
   opacity: number,
-  featureIndexProp: string,
   pointIndexProp: string,
   borderWidth = 0.0,
 ): string {
@@ -503,7 +537,6 @@ export function getRandomPerPointShader(
   return `
         ${hashToFloatGlsl()}
         void main() {
-            int geneIndex = prop_${featureIndexProp}();
             int pointIndex = prop_${pointIndexProp}();
             float r = hashToFloat(pointIndex, 0);
             float g = hashToFloat(pointIndex, 1);
@@ -528,13 +561,15 @@ export function getRandomPerPointShader(
 export function getQuantitativeColormapShader(
   quantitativeColorProp: string,
   opacity: number,
-  colormap: string = GLSL_COLORMAP_DEFAULT,
-  colormapRange: [number, number] = [0.0, 1.0],
+  colormap: string | null = GLSL_COLORMAP_DEFAULT,
+  colormapRange: number[] = [0.0, 1.0],
   borderWidth = 0.0,
   quantitativeColorMax = 1.0,
 ) {
   const [low, high] = colormapRange;
-  const resolvedColormap = GLSL_COLORMAPS.includes(colormap) ? colormap : GLSL_COLORMAP_DEFAULT;
+  const resolvedColormap = colormap && GLSL_COLORMAPS.includes(colormap)
+    ? colormap
+    : GLSL_COLORMAP_DEFAULT;
 
   // lang: glsl
   return `
@@ -562,7 +597,8 @@ export function getQuantitativeColormapShader(
  * @returns A GLSL shader string.
  */
 export function getRandomPerPointWithSelectionShader(
-  featureIndices: number[], defaultColor: [number, number, number], opacity: number, featureIndexProp: string, pointIndexProp: string, borderWidth = 0.0,
+  featureIndices: number[], defaultColor: number[], opacity: number, featureIndexProp: string,
+  pointIndexProp: string, borderWidth = 0.0,
   unselectedOpacity = opacity,
 ): string {
   const normDefault = normalizeColor(defaultColor);
@@ -606,7 +642,8 @@ export function getRandomPerPointWithSelectionShader(
  * @returns A GLSL shader string.
  */
 export function getRandomPerPointFilteredShader(
-  featureIndices: number[], opacity: number, featureIndexProp: string, pointIndexProp: string, borderWidth = 0.0,
+  featureIndices: number[], opacity: number, featureIndexProp: string, pointIndexProp: string,
+  borderWidth = 0.0,
 ): string {
   const numFeatures = featureIndices.length;
   const indicesDecl = `int selectedIndices[${numFeatures}] = int[${numFeatures}](${featureIndices.join(', ')});`;
@@ -649,13 +686,16 @@ export function getRandomPerPointFilteredShader(
  * @param params.shouldDiscardUnselected Hide points not in any selected set.
  * @returns A GLSL shader string.
  */
-export function getObsSetRulesShader(rules: Array<{ prop: string; codes: number[]; color: number[]; }>, {
+export function getObsSetRulesShader(rules: ObsSetRule[], {
   opacity,
   unselectedOpacity,
   defaultColor,
   shouldDiscardUnselected,
   borderWidth = 0.0,
-}: { opacity: number; unselectedOpacity: number; defaultColor: number[]; shouldDiscardUnselected: boolean; borderWidth: number; }): string {
+}: {
+  opacity: number; unselectedOpacity: number; defaultColor: number[];
+  shouldDiscardUnselected: boolean; borderWidth: number;
+}): string {
   const ruleBlocks = rules.map(({ prop, codes, color }) => {
     const condition = codes.map(code => `v == ${Math.trunc(code)}`).join(' || ');
     return `
@@ -688,7 +728,7 @@ export function getObsSetRulesShader(rules: Array<{ prop: string; codes: number[
 * `getPointsShader` below post-processes whatever string comes back and appends
 * a `setPointMarkerSize(...)` call right after every `setPointMarkerBorderWidth(...)`.
 */
-function getPointsShaderInner(layerCoordination) {
+function getPointsShaderInner(layerCoordination: PointsShaderParams) {
   const {
     theme,
     featureIndex,
@@ -730,7 +770,7 @@ function getPointsShaderInner(layerCoordination) {
   );
 
   // Resolve selected feature names to numeric indices.
-  let featureIndices = [];
+  let featureIndices: number[] = [];
   if (hasFeatureSelection && Array.isArray(featureIndex)) {
     featureIndices = featureSelection
       .map(name => featureIndex.indexOf(name))
@@ -738,28 +778,25 @@ function getPointsShaderInner(layerCoordination) {
   }
   const hasResolvedIndices = featureIndices.length > 0;
 
-  // Resolve per-feature colors (in the same order as featureIndices).
-  const resolvedFeatureColors = hasResolvedIndices
-    ? featureSelection
-      .filter(name => featureIndex?.indexOf(name) >= 0)
-      .map((name) => {
-        const match = Array.isArray(featureColor)
-          ? featureColor.find(fc => fc.name === name)?.color
-          : null;
-        return match || staticColor;
-      })
+  // The selected features with an index, in the same order as featureIndices.
+  const resolvedFeatures = hasResolvedIndices && featureSelection
+    ? featureSelection.filter(name => featureIndex?.includes(name))
     : [];
 
-  const resolvedFeatureOpacities = hasResolvedIndices
-    ? featureSelection
-      .filter(name => featureIndex?.indexOf(name) >= 0)
-      .map((name) => {
-        const match = Array.isArray(featureColor)
-          ? featureColor.find(fc => fc.name === name)
-          : null;
-        return opacity * (match?.opacity ?? 1.0);
-      })
-    : [];
+  // Resolve per-feature colors (in the same order as featureIndices).
+  const resolvedFeatureColors = resolvedFeatures.map((name) => {
+    const match = Array.isArray(featureColor)
+      ? featureColor.find(fc => fc.name === name)?.color
+      : null;
+    return match || staticColor;
+  });
+
+  const resolvedFeatureOpacities = resolvedFeatures.map((name) => {
+    const match = Array.isArray(featureColor)
+      ? featureColor.find(fc => fc.name === name)
+      : null;
+    return opacity * (match?.opacity ?? 1.0);
+  });
 
   // Points coloring cases:
   // (See `createPointLayer` in spatial-beta/Spatial.js for more background.)
@@ -808,7 +845,8 @@ function getPointsShaderInner(layerCoordination) {
 
   // ---- spatialLayerColor ----
   if (obsColorEncoding === 'spatialLayerColor') {
-    if (!hasFeatureSelection || !hasResolvedIndices) {
+    // Without featureIndexProp, the shader cannot tell which points are selected.
+    if (!hasFeatureSelection || !hasResolvedIndices || !featureIndexProp) {
       return getSpatialLayerColorShader(staticColor, opacity, pointMarkerBorderWidth);
     }
     if (shouldDiscardUnselected) {
@@ -851,13 +889,16 @@ function getPointsShaderInner(layerCoordination) {
     if (!hasFeatureSelection || !hasResolvedIndices) {
       // All features are shown, so apply any per-feature opacity
       // values from featureColor (not only those of selected features).
-      const featuresWithOpacity = (Array.isArray(featureColor) && Array.isArray(featureIndex))
-        ? featureColor
-          .filter(fc => typeof fc.opacity === 'number' && featureIndex.indexOf(fc.name) >= 0)
-        : [];
+      const featureNames = Array.isArray(featureIndex) ? featureIndex : [];
+      const featuresWithOpacity = (Array.isArray(featureColor) ? featureColor : [])
+        .flatMap(({ name, opacity: featureOpacity }) => (
+          typeof featureOpacity === 'number' && featureNames.includes(name)
+            ? [{ name, opacity: featureOpacity }]
+            : []
+        ));
       return getRandomByFeatureShader(
         opacity, featureIndexProp, pointMarkerBorderWidth,
-        featuresWithOpacity.map(fc => featureIndex.indexOf(fc.name)),
+        featuresWithOpacity.map(fc => featureNames.indexOf(fc.name)),
         featuresWithOpacity.map(fc => opacity * fc.opacity),
       );
     }
@@ -878,10 +919,10 @@ function getPointsShaderInner(layerCoordination) {
     if (!pointIndexProp) {
       throw new Error('In order to use per-point color encoding for Neuroglancer Points, options.pointIndexProp must be specified for the obsPoints.ng-annotations fileType in the Vitessce configuration.');
     }
-    if (!hasFeatureSelection || !hasResolvedIndices) {
+    // Without featureIndexProp, the shader cannot tell which points are selected.
+    if (!hasFeatureSelection || !hasResolvedIndices || !featureIndexProp) {
       return getRandomPerPointShader(
         opacity,
-        featureIndexProp,
         pointIndexProp,
         pointMarkerBorderWidth,
       );
@@ -947,7 +988,7 @@ function getPointsShaderInner(layerCoordination) {
   return getSpatialLayerColorShader(staticColor, opacity, pointMarkerBorderWidth);
 }
 
-export function getPointsShader(layerCoordination) {
+export function getPointsShader(layerCoordination: PointsShaderParams) {
   const { pointMarkerSize = DEFAULT_POINT_MARKER_SIZE } = layerCoordination;
   const shader = getPointsShaderInner(layerCoordination);
   // Append a setPointMarkerSize(...) call right after every

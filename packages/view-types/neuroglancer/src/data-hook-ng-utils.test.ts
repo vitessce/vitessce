@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import type { ImageType } from '@vitessce/types';
 import {
   getSegmentationCentroidSources,
   getCentroidShaderParams,
@@ -13,9 +14,10 @@ import {
   getNgInfoFromImageWrapper,
 } from './data-hook-ng-utils.js';
 import { getPointsShader } from './shader-utils.js';
+import type { NgDimensions, NgImageWrapper, ObsLocationsData } from './types.js';
 
 describe('getSegmentationCentroidSources', () => {
-  const ngLocations = url => ({
+  const ngLocations = (url: string): ObsLocationsData => ({
     obsIndex: null,
     obsLocations: null,
     obsLocationsTilingType: 'neuroglancer',
@@ -113,7 +115,7 @@ describe('getCentroidShaderParams', () => {
 
   it('yields a shader that keeps (grey) or discards unselected obsSet centroids', () => {
     const obsSetRules = [{ prop: 'phenotype', codes: [3], color: [255, 0, 0] }];
-    const shaderFor = spatialLayerOpacityUnselected => getPointsShader({
+    const shaderFor = (spatialLayerOpacityUnselected: number) => getPointsShader({
       theme: 'dark',
       ...getCentroidShaderParams({}, {
         obsColorEncoding: 'cellSetSelection', spatialLayerOpacityUnselected,
@@ -126,7 +128,7 @@ describe('getCentroidShaderParams', () => {
     expect(shown).toContain('isSelected ? 1.0000 : 1.0000');
     expect(shaderFor(0)).toContain('if (!isSelected) { discard; }');
     // Empty selection: all grey vs. all hidden.
-    const emptyFor = v => getPointsShader({
+    const emptyFor = (v: number) => getPointsShader({
       theme: 'dark',
       ...getCentroidShaderParams({}, {
         obsColorEncoding: 'cellSetSelection', spatialLayerOpacityUnselected: v,
@@ -139,8 +141,8 @@ describe('getCentroidShaderParams', () => {
 });
 
 describe('resolveViewerDimensions', () => {
-  const um = { x: [1e-6, 'm'], y: [1e-6, 'm'], z: [1e-6, 'm'] };
-  const nm = { x: [1e-9, 'm'], y: [1e-9, 'm'], z: [1e-9, 'm'] };
+  const um: NgDimensions = { x: [1e-6, 'm'], y: [1e-6, 'm'], z: [1e-6, 'm'] };
+  const nm: NgDimensions = { x: [1e-9, 'm'], y: [1e-9, 'm'], z: [1e-9, 'm'] };
 
   it('uses the first annotation source that declares outputDimensions', () => {
     expect(resolveViewerDimensions([
@@ -215,23 +217,29 @@ describe('toNgImageChannelLayer', () => {
   it('applies the opacity also in volume rendering', () => {
     const layer = toNgImageChannelLayer({ ...base, opacity: 0.5 });
     expect(layer.opacity).toBe(0.5);
-    expect(layer.shaderControls.volumeOpacity).toBe(0.5);
+    expect(layer.shaderControls).toMatchObject({ volumeOpacity: 0.5 });
   });
   it('enables the zero-transparent shader branch', () => {
-    expect(toNgImageChannelLayer({ ...base, zeroTransparent: true }).shader.startsWith('#define ZERO_TRANSPARENT\n')).toBe(true);
-    expect(toNgImageChannelLayer(base).shader.includes('#define ZERO_TRANSPARENT')).toBe(false);
+    expect(toNgImageChannelLayer({ ...base, zeroTransparent: true }).shader).toMatch(/^#define ZERO_TRANSPARENT\n/);
+    expect(toNgImageChannelLayer(base).shader).not.toContain('#define ZERO_TRANSPARENT');
   });
 });
 
 // Minimal stand-in for an ImageWrapper of an OME-Zarr image.
 function fakeImageWrapper({
   type = 'ome-zarr', metadata = {}, labels = ['z', 'y', 'x'], shape = [10, 20, 30],
-} = {}) {
+}: {
+  type?: ImageType | Error;
+  metadata?: unknown;
+  labels?: string[];
+  shape?: number[];
+} = {}): NgImageWrapper {
   return {
     getType: () => {
       if (type instanceof Error) throw type;
       return type;
     },
+    getChannelIndex: () => 0,
     vivLoader: { metadata, data: [{ labels, shape }] },
   };
 }
@@ -278,11 +286,12 @@ describe('getNgInfoFromImageWrapper', () => {
         }],
       },
     }));
-    expect(info.scales[0].size).toEqual([12000, 1600, 6368]);
-    expect(info.scales[0].resolution).toEqual([4, 4, 5.24]);
+    expect(info?.scales?.[0].size).toEqual([12000, 1600, 6368]);
+    expect(info?.scales?.[0].resolution).toEqual([4, 4, 5.24]);
   });
   it('uses resolution 1 without OME axes, and null without data', () => {
-    expect(getNgInfoFromImageWrapper(fakeImageWrapper()).scales[0].resolution).toEqual([1, 1, 1]);
+    const info = getNgInfoFromImageWrapper(fakeImageWrapper());
+    expect(info?.scales?.[0].resolution).toEqual([1, 1, 1]);
     expect(getNgInfoFromImageWrapper(undefined)).toBeNull();
   });
 });
