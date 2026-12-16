@@ -1,4 +1,5 @@
 import React from 'react';
+import type { ChangeEvent } from 'react';
 import { useId } from 'react-aria';
 import {
   Checkbox,
@@ -21,7 +22,10 @@ const useStyles = makeStyles()(() => ({
 // added when it is not among them, e.g. when set by the view config.
 const MAX_CONCURRENT_BRICK_REQUEST_OPTIONS = [6, 8, 10, 12, 24, 48, 96];
 
-function getMaxConcurrentBrickRequestOptions(value) {
+function getMaxConcurrentBrickRequestOptions(value: number | undefined) {
+  if (value === undefined) {
+    return MAX_CONCURRENT_BRICK_REQUEST_OPTIONS;
+  }
   const isListed = MAX_CONCURRENT_BRICK_REQUEST_OPTIONS.includes(value);
   const isValid = value === Infinity || (Number.isInteger(value) && value > 0);
   return isListed || !isValid
@@ -55,7 +59,22 @@ function getMaxConcurrentBrickRequestOptions(value) {
  * checked, the view jumps from the overview to full resolution instead of
  * refining one level at a time (coarse-to-fine).
  */
-export default function SpatialOptions(props) {
+type SpatialOptionsProps = {
+  spatialAxisFixed: boolean | null | undefined;
+  setSpatialAxisFixed: (isFixed: boolean) => void;
+  use3d: boolean;
+  hasCameraAxisOption?: boolean;
+  hasVolumeLoadingOptions?: boolean;
+  // Only used with hasVolumeLoadingOptions.
+  volumeMaxConcurrentBrickRequests?: number;
+  setVolumeMaxConcurrentBrickRequests?: (maxRequests: number) => void;
+  volumeProgressiveLoading?: boolean;
+  setVolumeProgressiveLoading?: (isEnabled: boolean) => void;
+  spatialBackgroundTheme?: string | null;
+  setSpatialBackgroundTheme?: (theme: 'light' | 'dark') => void;
+};
+
+export default function SpatialOptions(props: SpatialOptionsProps) {
   const {
     spatialAxisFixed,
     setSpatialAxisFixed,
@@ -75,9 +94,9 @@ export default function SpatialOptions(props) {
   const { classes } = useStyles();
   const { classes: plotOptionsClasses } = usePlotOptionsStyles();
 
-  function handleMaxConcurrentBrickRequestsChange(event) {
+  function handleMaxConcurrentBrickRequestsChange(event: ChangeEvent<HTMLSelectElement>) {
     // Number('Infinity') is Infinity.
-    setVolumeMaxConcurrentBrickRequests(Number(event.target.value));
+    setVolumeMaxConcurrentBrickRequests?.(Number(event.target.value));
   }
 
   return (
@@ -112,7 +131,7 @@ export default function SpatialOptions(props) {
             </TableCell>
             <TableCell className={classes.spatialBetaToggleBox} variant="body">
               <Checkbox
-                onChange={event => setVolumeProgressiveLoading(!event.target.checked)}
+                onChange={event => setVolumeProgressiveLoading?.(!event.target.checked)}
                 disabled={!use3d}
                 checked={Boolean(!volumeProgressiveLoading)}
                 slotProps={{ input: {
@@ -158,7 +177,7 @@ export default function SpatialOptions(props) {
         </TableCell>
         <TableCell className={classes.spatialBetaToggleBox} variant="body">
           <Checkbox
-            onClick={() => setSpatialBackgroundTheme(
+            onClick={() => setSpatialBackgroundTheme?.(
               spatialBackgroundTheme === 'light' ? 'dark' : 'light',
             )}
             checked={spatialBackgroundTheme === 'light'}

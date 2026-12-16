@@ -101,6 +101,8 @@ export interface AbstractImageWrapper {
 
   getChannelIndex(channelSpecifier: string | number): number;
 
+  hasDimC(): boolean;
+
   getDtype(): string | undefined;
 
   getPhotometricInterpretation(): 'RGB' | 'BlackIsZero';
@@ -110,6 +112,9 @@ export interface AbstractImageWrapper {
   hasTStack(): boolean;
 
   getNumZ(): number;
+
+  /** The Z index of targetZ, clamped to the planes of the image (0 for non-numbers). */
+  getClampedZIndex(targetZ: number | null | undefined): number;
 
   getNumT(): number;
 

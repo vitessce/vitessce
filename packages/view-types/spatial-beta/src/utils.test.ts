@@ -2,15 +2,16 @@ import { describe, it, expect } from 'vitest';
 import { Matrix4 } from 'math.gl';
 import { viv, withTransparentColor } from '@vitessce/gl';
 import { getPhysicalSizeScalingMatrix } from '@vitessce/spatial-utils';
+import type { RasterSource } from '@vitessce/spatial-utils';
 import {
   getVolumeModelMatrix, isLayerVisible, getLayerLoaderTuple, getInitialSpatialTargets,
-  getVivLayerExtensions,
+  getVivLayerExtensions, getHoverData,
 } from './utils.js';
 
 /**
  * Stand-in for a viv PixelSource. Only `meta.physicalSizes` is read.
  */
-function fakeSource(x, y, z, unit = 'µm') {
+function fakeSource(x: number, y: number, z: number, unit = 'µm') {
   return {
     meta: {
       physicalSizes: {
@@ -27,7 +28,7 @@ function fakeSource(x, y, z, unit = 'µm') {
  * given: `model * scale`, where `scale` is derived internally by VolumeLayer from
  * the same physicalSizes metadata. Returns the rendered extent of the volume.
  */
-function renderedExtent(source, modelMatrix, shape) {
+function renderedExtent(source: Pick<RasterSource, 'meta'>, modelMatrix: number[], shape: number[]) {
   const vivScale = getPhysicalSizeScalingMatrix(source);
   return new Matrix4(modelMatrix)
     .multiplyRight(vivScale)
@@ -189,11 +190,12 @@ describe('view-types/spatial-beta/utils', () => {
       );
       expect(mip).toBeInstanceOf(ColorPalette3DExtensions.MaximumIntensityProjectionExtension);
       // The shader code still starts from viv's projection.
-      const vivMip = new viv.ColorPalette3DExtensions.MaximumIntensityProjectionExtension();
+      const { MaximumIntensityProjectionExtension } = viv.ColorPalette3DExtensions;
+      const vivMip = new MaximumIntensityProjectionExtension(undefined);
       /* eslint-disable no-underscore-dangle */
-      expect(mip.rendering._RENDER).toBe(vivMip.rendering._RENDER);
-      expect(mip.rendering._AFTER_RENDER.startsWith(vivMip.rendering._AFTER_RENDER)).toBe(true);
-      expect(mip.rendering._AFTER_RENDER).toContain('color.a = 0.0;');
+      expect(mip.rendering?._RENDER).toBe(vivMip.rendering._RENDER);
+      expect(mip.rendering?._AFTER_RENDER.startsWith(vivMip.rendering._AFTER_RENDER)).toBe(true);
+      expect(mip.rendering?._AFTER_RENDER).toContain('color.a = 0.0;');
       /* eslint-enable no-underscore-dangle */
     });
 
@@ -223,7 +225,7 @@ describe('view-types/spatial-beta/utils', () => {
 
     it('declares and sets the transparentColor uniform', () => {
       const [mip] = getVivLayerExtensions(true, null, MIP, true);
-      const shaderProps = [];
+      const shaderProps: unknown[] = [];
       // deck.gl calls extension methods with the layer as `this`.
       const layer = {
         props: {
@@ -232,18 +234,73 @@ describe('view-types/spatial-beta/utils', () => {
           selections: [{}],
           transparentColor: [0, 0, 255],
         },
-        state: { model: { shaderInputs: { setProps: p => shaderProps.push(p) } } },
+        state: { model: { shaderInputs: { setProps: (p: unknown) => shaderProps.push(p) } } },
         getNumChannels: () => 1,
         getNumPlanes: () => 1,
       };
-      const { modules } = mip.getShaders.call(layer, mip);
-      const module = modules.find(m => m.name === 'transparentColor3D');
+      // The test layer only has the members that the extension reads.
+      const callWithLayer = <A extends unknown[], R>(
+        method: (...args: A) => R, ...args: A
+      ): R => Reflect.apply(method, layer, args);
+      const { modules } = callWithLayer(mip.getShaders, mip);
+      const module = modules.find((m: { name: string }) => m.name === 'transparentColor3D');
       expect(module.uniformTypes).toEqual({ transparentColor: 'vec3<f32>' });
       expect(module.fs).toContain('vec3 transparentColor;');
-      mip.draw.call(layer, {}, mip);
+      callWithLayer(mip.draw, {}, mip);
       expect(shaderProps.at(-1)).toEqual({
         transparentColor3D: { transparentColor: [0, 0, 1] },
       });
     });
+  });
+});
+
+describe('getHoverData', () => {
+  it('returns the first polygon, spot, or point (index 0)', () => {
+    expect(getHoverData({ index: 0 }, 'segmentation-polygon')).toEqual([0]);
+    expect(getHoverData({ index: 0 }, 'spot')).toBe(0);
+    expect(getHoverData({ index: 0 }, 'point')).toBe(0);
+  });
+
+  it('returns null when no object is picked', () => {
+    expect(getHoverData({ index: -1 }, 'segmentation-polygon')).toBeNull();
+    expect(getHoverData({ index: -1 }, 'spot')).toBeNull();
+  });
+
+  it('returns the first point of a tile of a tiled points layer', () => {
+    const tile = {
+      content: {
+        src: {
+          x: new Float32Array([5, 6]),
+          y: new Float32Array([7, 8]),
+          featureIndices: new Uint32Array([2, 3]),
+        },
+      },
+      bbox: {
+        left: 0, top: 0, right: 10, bottom: 10,
+      },
+      index: { z: 0 },
+    };
+    const hoverInfo = {
+      index: 0, coordinate: [5, 7], sourceLayer: { id: 'Tiled-points' }, tile,
+    };
+    expect(getHoverData(hoverInfo, 'point')).toEqual({
+      pointIndex: 0, x: 5, y: 7, featureIndex: 2,
+    });
+    expect(getHoverData({ ...hoverInfo, index: -1 }, 'point')).toBeNull();
+  });
+
+  it('returns the pixel values of each channel of a tiled image layer', () => {
+    const tile = {
+      // Two channels of a 2x2 tile.
+      content: { data: [new Uint8Array([1, 2, 3, 4]), new Uint8Array([5, 6, 7, 8])], width: 2 },
+      bbox: {
+        left: 10, top: 20, right: 12, bottom: 22,
+      },
+      index: { z: 0 },
+    };
+    const hoverInfo = {
+      index: -1, coordinate: [11.5, 21.5], sourceLayer: { id: 'Tiled-image' }, tile,
+    };
+    expect(getHoverData(hoverInfo, 'image')).toEqual([4, 8]);
   });
 });

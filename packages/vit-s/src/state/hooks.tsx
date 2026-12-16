@@ -960,8 +960,9 @@ export function useMultiCoordinationScopesNonNull(
   const nonNullScopes = useMemo(() => {
     // Convert a single scope to an array of scopes to be consistent.
     const scopesArr = Array.isArray(scopes) ? scopes : [scopes];
-    return scopesArr.filter((scope) => {
-      if (parameterSpace) {
+    // A view without a scope for the parameter has no scopes.
+    return scopesArr.filter((scope): scope is string => {
+      if (parameterSpace && scope !== undefined) {
         const value = parameterSpace[scopeKey(scope)];
         return value !== null;
       }
@@ -1009,7 +1010,7 @@ export function useMultiCoordinationScopesSecondaryNonNull(
   byType: string,
   coordinationScopes: CoordinationScopes,
   coordinationScopesBy: CoordinationScopesBy | undefined,
-): [string[], Record<string, (string | undefined)[]>] {
+): [string[], Record<string, string[]>] {
   const scopes = getParameterScope(byType, coordinationScopes);
 
   const parameterSpace = useViewConfigStoreShallow((state) => {
@@ -1036,13 +1037,15 @@ export function useMultiCoordinationScopesSecondaryNonNull(
         const secondaryScopesArr = Array.isArray(secondaryScopes)
           ? secondaryScopes
           : [secondaryScopes];
-        const secondaryScopesNonNull = secondaryScopesArr.filter((innerScope) => {
-          if (parameterSpace) {
-            const value = parameterSpace[scopeKey(innerScope)];
-            return value !== null;
-          }
-          return false;
-        });
+        const secondaryScopesNonNull = secondaryScopesArr.filter(
+          (innerScope): innerScope is string => {
+            if (parameterSpace && innerScope !== undefined) {
+              const value = parameterSpace[scopeKey(innerScope)];
+              return value !== null;
+            }
+            return false;
+          },
+        );
         return [scope, secondaryScopesNonNull];
       }))];
     }
@@ -1061,13 +1064,15 @@ export function useMultiCoordinationScopesSecondaryNonNull(
         const secondaryScopesArr = Array.isArray(secondaryScopes)
           ? secondaryScopes
           : [secondaryScopes];
-        const secondaryScopesNonNull = secondaryScopesArr.filter((innerScope) => {
-          if (parameterSpace) {
-            const value = parameterSpace[scopeKey(innerScope)];
-            return value !== null;
-          }
-          return false;
-        });
+        const secondaryScopesNonNull = secondaryScopesArr.filter(
+          (innerScope): innerScope is string => {
+            if (parameterSpace && innerScope !== undefined) {
+              const value = parameterSpace[scopeKey(innerScope)];
+              return value !== null;
+            }
+            return false;
+          },
+        );
         return [scope, secondaryScopesNonNull];
       }))];
     }

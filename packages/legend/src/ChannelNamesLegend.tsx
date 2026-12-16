@@ -30,11 +30,13 @@ const useStyles = makeStyles()(() => ({
 }));
 
 interface ChannelNamesLegendProps {
-  images: Record<string, ImageLayerData>;
+  images: Record<string, ImageLayerData | undefined>;
   imageLayerScopes: string[];
-  imageLayerCoordination: [Record<string, ImageLayerCoordinationValues>];
+  imageLayerCoordination: readonly [Record<string, ImageLayerCoordinationValues>, ...unknown[]];
   imageChannelScopesByLayer: Record<string, string[]>;
-  imageChannelCoordination: [Record<string, Record<string, ImageChannelCoordinationValues>>];
+  imageChannelCoordination: readonly [
+    Record<string, Record<string, ImageChannelCoordinationValues>>, ...unknown[],
+  ];
 }
 
 export default function ChannelNamesLegend(props: ChannelNamesLegendProps) {
@@ -96,10 +98,13 @@ export default function ChannelNamesLegend(props: ChannelNamesLegendProps) {
                 spatialChannelColor,
               } = channelCoordination[cScope];
 
-              const rgbColor = colorArrayToString(spatialChannelColor);
+              // Channels without a color are rendered white.
+              const rgbColor = colorArrayToString(spatialChannelColor ?? [255, 255, 255]);
               const imageWrapperInstance = images?.[layerScope]?.image?.instance;
               const channelNames = imageWrapperInstance?.getChannelNames();
-              const channelIndex = imageWrapperInstance?.getChannelIndex(spatialTargetC);
+              const channelIndex = spatialTargetC !== null
+                ? imageWrapperInstance?.getChannelIndex(spatialTargetC)
+                : undefined;
               const channelName = channelIndex !== undefined
                 ? channelNames?.[channelIndex]
                 : undefined;

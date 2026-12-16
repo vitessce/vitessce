@@ -1,10 +1,68 @@
 /* eslint-disable no-plusplus */
 import { Matrix4 } from 'math.gl';
+import type { LayerExtension } from '@deck.gl/core';
 import {
   viv, BitmaskLayerBeta as BitmaskLayer, withTransparentColor,
 } from '@vitessce/gl';
 import { getPhysicalSizeScalingMatrix } from '@vitessce/spatial-utils';
+import type { RasterSource } from '@vitessce/spatial-utils';
+import type { VivLoaderDataType } from '@vitessce/types';
 import { extent } from 'd3-array';
+import type {
+  ByChannel, ByLayer, HoverLayerType, ObsLocationsData, PointsLayerData, SegmentationsLayerData,
+  SpotsLayerData, TileBbox,
+} from './types.js';
+
+/** A Viv pixel source. */
+type PixelSource = VivLoaderDataType[number];
+
+/** The parts of a pixel source that the view state computations use. */
+type ImageSource = Pick<RasterSource, 'labels' | 'shape' | 'meta'>;
+
+/** The image wrapper methods that getInitialSpatialTargets uses. */
+type ImageExtent = {
+  getData(): ImageSource | ImageSource[];
+  getModelMatrix(): number[];
+};
+
+type InitialSpatialTargetsParams = {
+  // Undefined until the canvas has been measured.
+  width: number | undefined;
+  height: number | undefined;
+  obsPoints?: ByLayer<PointsLayerData> | null;
+  obsSpots?: ByLayer<SpotsLayerData> | null;
+  obsSegmentations?: ByLayer<
+    Omit<SegmentationsLayerData, 'obsSegmentations'> & {
+      obsSegmentations?: SegmentationsLayerData['obsSegmentations'] | { instance: ImageExtent };
+    }
+  > | null;
+  obsSegmentationsLocations?: ByChannel<ObsLocationsData> | null;
+  segmentationChannelScopesByLayer?: ByLayer<string[]> | null;
+  images?: ByLayer<{ image?: { instance: ImageExtent } | null }> | null;
+  is3dMode: boolean;
+  isReady: boolean;
+};
+
+/** The props of a tile of the bitmask MultiscaleImageLayer, as Viv passes them. */
+type BitmaskTileProps = {
+  tile: {
+    bbox: { left: number; top: number; right: number; bottom: number };
+    index: { x: number; y: number; z: number };
+    zoom: number;
+  };
+  data: { data: ArrayLike<number>[]; width: number; height: number } | null;
+  id: string;
+  loader: PixelSource[];
+  maxZoom: number;
+  minZoom: number;
+  zoomOffset: number;
+};
+
+/** The [min, max] of values, or [NaN, NaN] when there are none. */
+function extentOf(values: Iterable<number>): number[] {
+  const [min = NaN, max = NaN] = extent(values);
+  return [min, max];
+}
 
 /**
  * Get the modelMatrix to pass to viv's VolumeLayer for a given image.
@@ -35,7 +93,10 @@ import { extent } from 'd3-array';
  * @param modelMatrix The image's physical model matrix.
  * @returns The modelMatrix to pass to viv.VolumeLayer.
  */
-export function getVolumeModelMatrix(data: Record<string, unknown> | Record<string, unknown>[], modelMatrix: number[] | undefined): Matrix4 {
+export function getVolumeModelMatrix(
+  data: Pick<RasterSource, 'meta'> | Pick<RasterSource, 'meta'>[],
+  modelMatrix: number[] | undefined,
+): Matrix4 {
   const source = Array.isArray(data) ? data[0] : data;
   const vivPhysicalSizeScalingMatrix = getPhysicalSizeScalingMatrix(source);
   const base = Array.isArray(modelMatrix) && modelMatrix.length === 16
@@ -44,30 +105,47 @@ export function getVolumeModelMatrix(data: Record<string, unknown> | Record<stri
   return base.multiplyRight(vivPhysicalSizeScalingMatrix.invert());
 }
 
+/** A viv extension. The 3D extensions carry the shader snippets of their rendering mode. */
+export type VivLayerExtension = LayerExtension & {
+  rendering?: { _BEFORE_RENDER: string; _RENDER: string; _AFTER_RENDER: string };
+};
+
 /**
  * Get the deck.gl extensions to pass to a viv image or volume layer.
- * @param {boolean} use3d Whether the layer is a VolumeLayer.
- * @param {string|null} colormap The layer's colormap, if any.
- * @param {string} renderingMode The volumetric rendering algorithm.
- * @param {boolean} useTransparentColor Whether "Zero Transparent" is on.
- * @returns {object[]} The extension instances.
+ * @param use3d Whether the layer is a VolumeLayer.
+ * @param colormap The layer's colormap, if any.
+ * @param renderingMode The volumetric rendering algorithm.
+ * @param useTransparentColor Whether "Zero Transparent" is on.
+ * @returns The extension instances.
  */
-export function getVivLayerExtensions(use3d, colormap, renderingMode, useTransparentColor) {
+export function getVivLayerExtensions(
+  use3d: boolean,
+  colormap: string | null | undefined,
+  renderingMode: string | undefined,
+  useTransparentColor: boolean,
+): VivLayerExtension[] {
   if (use3d) {
     // Is 3d
     if (colormap) {
       // Colormap: use AdditiveColormap extensions
+      // Viv types the options of its extensions as a required argument.
       if (renderingMode === 'minimumIntensityProjection') {
-        return [new viv.AdditiveColormap3DExtensions.MinimumIntensityProjectionExtension()];
+        return [
+          new viv.AdditiveColormap3DExtensions.MinimumIntensityProjectionExtension(undefined),
+        ];
       }
       if (renderingMode === 'maximumIntensityProjection') {
-        return [new viv.AdditiveColormap3DExtensions.MaximumIntensityProjectionExtension()];
+        return [
+          new viv.AdditiveColormap3DExtensions.MaximumIntensityProjectionExtension(undefined),
+        ];
       }
-      return [new viv.AdditiveColormap3DExtensions.AdditiveBlendExtension()];
+      return [new viv.AdditiveColormap3DExtensions.AdditiveBlendExtension(undefined)];
     }
     // No colormap: use ColorPalette extensions. The projections write an
     // opaque alpha everywhere, so "Zero Transparent" needs wrapped variants.
-    const wrap = useTransparentColor ? withTransparentColor : (Extension => Extension);
+    const wrap = useTransparentColor
+      ? withTransparentColor
+      : (Extension: Parameters<typeof withTransparentColor>[0]) => Extension;
     if (renderingMode === 'minimumIntensityProjection') {
       const Extension = wrap(viv.ColorPalette3DExtensions.MinimumIntensityProjectionExtension);
       return [new Extension()];
@@ -76,7 +154,7 @@ export function getVivLayerExtensions(use3d, colormap, renderingMode, useTranspa
       const Extension = wrap(viv.ColorPalette3DExtensions.MaximumIntensityProjectionExtension);
       return [new Extension()];
     }
-    return [new viv.ColorPalette3DExtensions.AdditiveBlendExtension()];
+    return [new viv.ColorPalette3DExtensions.AdditiveBlendExtension(undefined)];
   }
   // Not 3d
   if (colormap) {
@@ -86,8 +164,8 @@ export function getVivLayerExtensions(use3d, colormap, renderingMode, useTranspa
 }
 
 export function getInitialSpatialTargets({
-  width,
-  height,
+  width: widthOrUndefined,
+  height: heightOrUndefined,
   obsPoints,
   obsSpots,
   obsSegmentations,
@@ -96,13 +174,16 @@ export function getInitialSpatialTargets({
   images,
   is3dMode: use3d,
   isReady,
-}) {
-  let globalXMin = null;
-  let globalXMax = null;
-  let globalYMin = null;
-  let globalYMax = null;
-  let globalZMin = null;
-  let globalZMax = null;
+}: InitialSpatialTargetsParams) {
+  // An unmeasured canvas has no size.
+  const width = widthOrUndefined ?? NaN;
+  const height = heightOrUndefined ?? NaN;
+  let globalXMin: number | null = null;
+  let globalXMax: number | null = null;
+  let globalYMin: number | null = null;
+  let globalYMax: number | null = null;
+  let globalZMin: number | null = null;
+  let globalZMax: number | null = null;
 
   // Some backoff from completely filling the screen.
   const zoomBackoff = use3d ? 1.5 : 0.1;
@@ -155,25 +236,27 @@ export function getInitialSpatialTargets({
       if (obsSegmentationsType === 'polygon') {
         // Use obsLocations if available.
         const firstChannel = segmentationChannelScopesByLayer?.[layerScope]?.[0];
-        const { obsLocations } = obsSegmentationsLocations?.[layerScope]?.[firstChannel] || {};
-        const hasObsLocations = Boolean(obsLocations);
-        if (hasObsLocations) {
-          const [xMin, xMax] = extent(obsLocations.data[0]);
-          const [yMin, yMax] = extent(obsLocations.data[1]);
+        const { obsLocations } = (
+          firstChannel !== undefined && obsSegmentationsLocations?.[layerScope]?.[firstChannel]
+        ) || {};
+        if (obsLocations) {
+          const [xMin, xMax] = extentOf(obsLocations.data[0]);
+          const [yMin, yMax] = extentOf(obsLocations.data[1]);
           // TODO: support Z axis for obsLocations?
 
           globalXMin = globalXMin === null ? xMin : Math.min(globalXMin, xMin);
           globalXMax = globalXMax === null ? xMax : Math.max(globalXMax, xMax);
           globalYMin = globalYMin === null ? yMin : Math.min(globalYMin, yMin);
           globalYMax = globalYMax === null ? yMax : Math.max(globalYMax, yMax);
-        } else {
+        } else if ('data' in layerData.obsSegmentations) {
+          const polygons = layerData.obsSegmentations.data;
           // The fall back is the cells' polygon coordinates, if the original range
           // is 0 i.e the centroids are all on the same axis.
-          const [xMin, xMax] = extent(layerData.obsSegmentations.data, poly => poly[0][0]);
+          const [xMin, xMax] = extentOf(polygons.map(poly => poly[0][0]));
 
           // The fall back is the first cells' polygon coordinates, if the original range
           // is 0 i.e the centroids are all on the same axis.
-          const [yMin, yMax] = extent(layerData.obsSegmentations.data, poly => poly[0][1]);
+          const [yMin, yMax] = extentOf(polygons.map(poly => poly[0][1]));
 
           // TODO: support Z axis for polygon segmentations?
 
@@ -187,8 +270,9 @@ export function getInitialSpatialTargets({
         if (hasObsLocations) {
           // TODO: use obsLocations if available.
         } else {
-          const imageLayerLoader = layerData?.obsSegmentations?.instance.getData();
-          const modelMatrix = layerData?.obsSegmentations?.instance.getModelMatrix();
+          const { obsSegmentations: bitmask } = layerData;
+          const imageLayerLoader = 'instance' in bitmask ? bitmask.instance.getData() : null;
+          const modelMatrix = 'instance' in bitmask ? bitmask.instance.getModelMatrix() : undefined;
           if (imageLayerLoader) {
             const viewSize = { height, width };
             // No backoff here: it is applied once to the combined extent below.
@@ -224,8 +308,8 @@ export function getInitialSpatialTargets({
   // Points
   Object.values(obsPoints || {}).forEach((layerData) => {
     if (layerData?.obsPoints) {
-      const [xMin, xMax] = extent(layerData.obsPoints.data[0]);
-      const [yMin, yMax] = extent(layerData.obsPoints.data[1]);
+      const [xMin, xMax] = extentOf(layerData.obsPoints.data[0]);
+      const [yMin, yMax] = extentOf(layerData.obsPoints.data[1]);
       // TODO: support Z axis for points?
 
       globalXMin = globalXMin === null ? xMin : Math.min(globalXMin, xMin);
@@ -238,8 +322,8 @@ export function getInitialSpatialTargets({
   // Spots
   Object.values(obsSpots || {}).forEach((layerData) => {
     if (layerData?.obsSpots) {
-      const [xMin, xMax] = extent(layerData.obsSpots.data[0]);
-      const [yMin, yMax] = extent(layerData.obsSpots.data[1]);
+      const [xMin, xMax] = extentOf(layerData.obsSpots.data[0]);
+      const [yMin, yMax] = extentOf(layerData.obsSpots.data[1]);
       // TODO: support Z axis for spots?
 
       globalXMin = globalXMin === null ? xMin : Math.min(globalXMin, xMin);
@@ -266,13 +350,12 @@ export function getInitialSpatialTargets({
 
   const xRange = globalXMax - globalXMin;
   const yRange = globalYMax - globalYMin;
-  const zRange = globalZMax - globalZMin;
 
   const initialTargetX = globalXMin + xRange / 2;
   const initialTargetY = globalYMin + yRange / 2;
   const initialTargetZ = (globalZMin === null || globalZMax === null)
     ? null
-    : (globalZMin + zRange / 2);
+    : (globalZMin + (globalZMax - globalZMin) / 2);
   const initialZoom = Math.log2(Math.min(width / xRange, height / yRange)) - zoomBackoff;
 
   return {
@@ -291,11 +374,14 @@ export function isLayerVisible(spatialLayerVisible: boolean | undefined | null):
 }
 
 /**
- * Make a subtitle for the spatial component.
- * @param data PixelSource | PixelSource[]
+ * Get the Viv layer class to render an image with, and its loader.
+ * @param data The pixel source of each resolution of the image.
+ * @param use3d Whether to render the image as a volume.
  * @returns [Layer, PixelSource | PixelSource[]] tuple.
  */
-export function getLayerLoaderTuple(data: Record<string, unknown>, use3d): unknown[] {
+export function getLayerLoaderTuple<S>(
+  data: S | S[], use3d: boolean,
+): [typeof viv.VolumeLayer | typeof viv.MultiscaleImageLayer | typeof viv.ImageLayer, S | S[]] {
   const loader = ((Array.isArray(data) && data.length > 1) || !Array.isArray(data))
     ? data : data[0];
   if (use3d) {
@@ -307,7 +393,7 @@ export function getLayerLoaderTuple(data: Record<string, unknown>, use3d): unkno
   return [Layer, loader];
 }
 
-export function renderSubBitmaskLayers(props) {
+export function renderSubBitmaskLayers(props: BitmaskTileProps) {
   const {
     bbox: {
       left, top, right, bottom,
@@ -357,4 +443,94 @@ export function renderSubBitmaskLayers(props) {
     maxZoom,
     zoomOffset, // TODO: figure out if this needs to be used or not
   });
+}
+
+/** The parts of a deck.gl picking info that getHoverData reads. */
+export type HoverInfo = {
+  coordinate?: number[] | null;
+  // -1 when no object is picked.
+  index: number;
+  sourceLayer?: { id: string } | null;
+  // Set by the tile layers.
+  tile?: {
+    content?: unknown;
+    bbox: TileBbox | { west: number; north: number; east: number; south: number };
+    index: { z: number };
+  } | null;
+};
+
+/** The hovered point of a tile of a tiled points layer. */
+export type TiledPointHoverData = {
+  pointIndex: number;
+  x?: number;
+  y?: number;
+  featureIndex?: number;
+};
+
+/**
+ * The hovered data: the pixel values (one per channel) of image and bitmask layers,
+ * the polygon index (as an array of one channel) of polygon layers,
+ * the spot or point index, or the hovered point of a tiled points layer.
+ */
+export type HoverData = number[] | number | TiledPointHoverData | null;
+
+/** The data of a tile of a tiled points layer. */
+type PointsTileContent = {
+  src?: {
+    x?: ArrayLike<number>;
+    y?: ArrayLike<number>;
+    featureIndices?: ArrayLike<number> | null;
+  };
+};
+
+/** The data of a tile of a multiscale image or bitmask layer: one array per channel. */
+type PixelTileContent = { data: ArrayLike<number>[]; width: number };
+
+export function getHoverData(hoverInfo: HoverInfo, layerType: HoverLayerType): HoverData {
+  const {
+    coordinate, sourceLayer: layer, tile, index,
+  } = hoverInfo;
+  if (layerType === 'segmentation-bitmask' || layerType === 'image' || layerType === 'point') {
+    if (coordinate && layer && layer.id.startsWith('Tiled') && tile?.content) {
+      if (layerType === 'point') {
+        if (index < 0) {
+          return null;
+        }
+        const { src } = tile.content as PointsTileContent;
+        return {
+          pointIndex: index,
+          x: src?.x?.[index],
+          y: src?.y?.[index],
+          featureIndex: src?.featureIndices?.[index],
+        };
+      }
+      // Adapted from https://github.com/hms-dbmi/viv/blob/2b28cc1db6ad1dacb44e6b1cd145ae90c46a2ef3/packages/viewers/src/VivViewer.jsx#L209
+      const { data, width } = tile.content as PixelTileContent;
+      if (!('left' in tile.bbox)) {
+        return null;
+      }
+      const { left, top } = tile.bbox;
+      // Tiled layer needs a custom layerZoomScale.
+      // The zoomed out layer needs to use the fixed zoom at which it is rendered.
+      const layerZoomScale = Math.max(1, 2 ** Math.round(-tile.index.z));
+      const dataCoords = [
+        Math.floor((coordinate[0] - left) / layerZoomScale),
+        Math.floor((coordinate[1] - top) / layerZoomScale),
+      ];
+      const coords = dataCoords[1] * width + dataCoords[0];
+      return data.map(d => d[coords]);
+    }
+  }
+  if (layerType === 'segmentation-polygon' || layerType === 'spot' || layerType === 'point') {
+    // Index 0 is the first polygon, spot, or point.
+    if (index >= 0) {
+      if (layerType === 'segmentation-polygon') {
+        // To match 'segmentation-bitmask', we return an array of one index per channel.
+        // For 'segmentation-polygon', we assume one channel per layer.
+        return [index];
+      }
+      return index;
+    }
+  }
+  return null;
 }

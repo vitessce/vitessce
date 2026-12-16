@@ -42,18 +42,62 @@ import {
   useAggregatedNormalizedExpressionDataForLayers,
   useAggregatedNormalizedExpressionDataForChannels,
 } from '@vitessce/vit-s';
+import type { ViewProps } from '@vitessce/vit-s';
 import { log } from '@vitessce/globals';
 import { COMPONENT_COORDINATION_TYPES, ViewType, CoordinationType, ViewHelpMapping } from '@vitessce/constants-internal';
 import { commaNumber, pluralize, getAnnotationFrameCoordinationValues } from '@vitessce/utils';
 import { useAnnotationFrameTransition } from '@vitessce/scatterplot';
+import type { DeckRef, SpatialCameraSnapshot, ViewState } from '@vitessce/scatterplot';
 import { setObsSelection } from '@vitessce/sets-utils';
 import { MultiLegend, ChannelNamesLegend } from '@vitessce/legend';
 import Spatial from './Spatial.js';
 import SpatialTooltipSubscriber from './SpatialTooltipSubscriber.js';
-import { getInitialSpatialTargets } from './utils.js';
+import { getHoverData, getInitialSpatialTargets } from './utils.js';
 import { SpatialThreeAdapter } from './SpatialThreeAdapter.js';
+import type { SpatialThreeAdapterProps } from './SpatialThreeAdapter.js';
 import { SpatialAcceleratedAdapter } from './SpatialAcceleratedAdapter.js';
+import type { SpatialAcceleratedAdapterProps } from './SpatialAcceleratedAdapter.js';
 import SpatialOptions from './SpatialOptions.js';
+import {
+  IMAGE_CHANNEL_PARAMETERS,
+  IMAGE_LAYER_PARAMETERS,
+  POINT_LAYER_PARAMETERS,
+  SEGMENTATION_CHANNEL_PARAMETERS,
+  SEGMENTATION_LAYER_PARAMETERS,
+  SPOT_LAYER_PARAMETERS,
+} from './coordination-parameters.js';
+import type {
+  ByChannel, ByLayer, DelegateHover, ImageLayerData, MatrixIndicesData,
+  ObsLabelsData, ObsLocationsData, ObsSetsData, PointsLayerData, SegmentationsLayerData,
+  SpotsLayerData,
+} from './types.js';
+
+type VolumeZReduction = NonNullable<SpatialAcceleratedAdapterProps['volumeZReduction']>;
+type VolumeLoadingUpdate = Parameters<
+  NonNullable<SpatialAcceleratedAdapterProps['onVolumeLoadingUpdate']>
+>[0];
+type LayerAggregationInput = Parameters<typeof useAggregatedNormalizedExpressionDataForLayers>[0];
+type ChannelAggregationInput = Parameters<
+  typeof useAggregatedNormalizedExpressionDataForChannels
+>[0];
+type FeatureLabelsData = { featureLabelsMap?: Map<string, string> };
+
+export type SpatialSubscriberProps = Omit<ViewProps, 'uuid'> & {
+  uuid: string;
+  closeButtonVisible?: boolean;
+  downloadButtonVisible?: boolean;
+  observationsLabelOverride?: string;
+  subobservationsLabelOverride?: string;
+  disableTooltip?: boolean;
+  title?: string;
+  bitmaskValueIsIndex?: boolean;
+  three?: boolean;
+  accelerated?: boolean;
+  volumeZReduction?: VolumeZReduction;
+  volumeMaxConcurrentBrickRequests?: number;
+  volumeProgressiveLoading?: boolean;
+  helpText?: string;
+};
 
 // Reference: https://deck.gl/docs/api-reference/core/orbit-view#view-state
 const DEFAULT_VIEW_STATE = {
@@ -62,69 +106,7 @@ const DEFAULT_VIEW_STATE = {
   rotationX: 0,
   rotationOrbit: 0,
 };
-const SET_VIEW_STATE_NOOP = () => {};
-
-function getHoverData(hoverInfo, layerType) {
-  const { coordinate, sourceLayer: layer, tile, index: pointIndex } = hoverInfo;
-  if (layerType === 'segmentation-bitmask' || layerType === 'image' || layerType === 'point') {
-    if (coordinate && layer) {
-      if (layer.id.startsWith('Tiled') && tile) {
-        // Adapted from https://github.com/hms-dbmi/viv/blob/2b28cc1db6ad1dacb44e6b1cd145ae90c46a2ef3/packages/viewers/src/VivViewer.jsx#L209
-        const {
-          content,
-          bbox,
-          index: { z },
-        } = tile;
-        if (content) {
-          if (layerType === 'point' && pointIndex >= 0) {
-            const { src } = content || {};
-            const { x, y, featureIndices } = src || {};
-            return {
-              pointIndex,
-              x: x?.[pointIndex],
-              y: y?.[pointIndex],
-              featureIndex: featureIndices?.[pointIndex],
-            };
-          }
-          const { data, width, height } = content;
-          const {
-            left, right, top, bottom,
-          } = bbox;
-          const bounds = [
-            left,
-            data.height < layer.tileSize ? height : bottom,
-            data.width < layer.tileSize ? width : right,
-            top,
-          ];
-          // Tiled layer needs a custom layerZoomScale.
-          // The zoomed out layer needs to use the fixed zoom at which it is rendered.
-          const layerZoomScale = Math.max(
-            1,
-            2 ** Math.round(-z),
-          );
-          const dataCoords = [
-            Math.floor((coordinate[0] - bounds[0]) / layerZoomScale),
-            Math.floor((coordinate[1] - bounds[3]) / layerZoomScale),
-          ];
-          const coords = dataCoords[1] * width + dataCoords[0];
-          const hoverData = data.map(d => d[coords]);
-          return hoverData;
-        }
-      }
-    }
-  }
-  if (layerType === 'segmentation-polygon' || layerType === 'spot' || layerType === 'point') {
-    if (hoverInfo.index) {
-      if (layerType === 'segmentation-polygon') {
-        // To match 'segmentation-bitmask', we return an array of one index per channel.
-        // For 'segmentation-polygon', we assume one channel per layer.
-        return [hoverInfo.index];
-      }
-      return hoverInfo.index;
-    }
-  }
-  return null;
-}
+const SET_VIEW_STATE_NOOP = () => undefined;
 
 /**
  * A subscriber component for the spatial plot.
@@ -135,7 +117,7 @@ function getHoverData(hoverInfo, layerType) {
  * to call when the component has been removed from the grid.
  * @param props.title The component title.
  */
-export function SpatialSubscriber(props: { theme: string; coordinationScopes: Record<string, unknown>; removeGridComponent: ((...args: unknown[]) => unknown); title: string; }) {
+export function SpatialSubscriber(props: SpatialSubscriberProps) {
   const {
     uuid,
     coordinationScopes: coordinationScopesRaw,
@@ -194,8 +176,6 @@ export function SpatialSubscriber(props: { theme: string; coordinationScopes: Re
     spatialTargetT: targetT,
     spatialRenderingMode,
     spatialRotationX: rotationX,
-    spatialRotationY: rotationY,
-    spatialRotationZ: rotationZ,
     spatialRotationOrbit: rotationOrbit,
     spatialOrbitAxis: orbitAxis,
     spatialAxisFixed,
@@ -221,8 +201,6 @@ export function SpatialSubscriber(props: { theme: string; coordinationScopes: Re
     setSpatialTargetY: setTargetY,
     setSpatialTargetZ: setTargetZ,
     setSpatialRotationX: setRotationX,
-    setSpatialRotationY: setRotationY,
-    setSpatialRotationZ: setRotationZ,
     setSpatialRotationOrbit: setRotationOrbit,
     setSpatialOrbitAxis: setOrbitAxis,
     setSpatialAxisFixed,
@@ -289,12 +267,7 @@ export function SpatialSubscriber(props: { theme: string; coordinationScopes: Re
 
   // Object keys are coordination scope names for spatialSegmentationLayer.
   const segmentationLayerCoordination = useComplexCoordination(
-    [
-      CoordinationType.FILE_UID,
-      CoordinationType.SEGMENTATION_CHANNEL,
-      CoordinationType.SPATIAL_LAYER_VISIBLE,
-      CoordinationType.SPATIAL_LAYER_OPACITY,
-    ],
+    SEGMENTATION_LAYER_PARAMETERS,
     coordinationScopes,
     coordinationScopesBy,
     CoordinationType.SEGMENTATION_LAYER,
@@ -302,28 +275,7 @@ export function SpatialSubscriber(props: { theme: string; coordinationScopes: Re
 
   // Object keys are coordination scope names for spatialSegmentationChannel.
   const segmentationChannelCoordination = useComplexCoordinationSecondary(
-    [
-      CoordinationType.OBS_TYPE,
-      CoordinationType.SPATIAL_TARGET_C,
-      CoordinationType.SPATIAL_CHANNEL_VISIBLE,
-      CoordinationType.SPATIAL_CHANNEL_OPACITY,
-      CoordinationType.SPATIAL_CHANNEL_COLOR,
-      CoordinationType.SPATIAL_SEGMENTATION_FILLED,
-      CoordinationType.SPATIAL_SEGMENTATION_STROKE_WIDTH,
-      CoordinationType.OBS_COLOR_ENCODING,
-      CoordinationType.FEATURE_SELECTION,
-      CoordinationType.FEATURE_AGGREGATION_STRATEGY,
-      CoordinationType.FEATURE_VALUE_COLORMAP,
-      CoordinationType.FEATURE_VALUE_COLORMAP_RANGE,
-      CoordinationType.OBS_SET_COLOR,
-      CoordinationType.OBS_SET_SELECTION,
-      CoordinationType.ADDITIONAL_OBS_SETS,
-      CoordinationType.OBS_HIGHLIGHT,
-      CoordinationType.TOOLTIPS_VISIBLE,
-      CoordinationType.TOOLTIP_CROSSHAIRS_VISIBLE,
-      CoordinationType.TOOLTIP_OBS_SETS_MODE,
-      CoordinationType.LEGEND_VISIBLE,
-    ],
+    SEGMENTATION_CHANNEL_PARAMETERS,
     coordinationScopes,
     coordinationScopesBy,
     CoordinationType.SEGMENTATION_LAYER,
@@ -331,27 +283,7 @@ export function SpatialSubscriber(props: { theme: string; coordinationScopes: Re
   );
 
   const imageLayerCoordination = useComplexCoordination(
-    [
-      CoordinationType.FILE_UID,
-      CoordinationType.IMAGE_CHANNEL,
-      CoordinationType.SPATIAL_LAYER_VISIBLE,
-      CoordinationType.SPATIAL_LAYER_OPACITY,
-      CoordinationType.SPATIAL_LAYER_COLORMAP,
-      CoordinationType.SPATIAL_LAYER_TRANSPARENT_COLOR,
-      CoordinationType.SPATIAL_LAYER_MODEL_MATRIX,
-      CoordinationType.VOLUMETRIC_RENDERING_ALGORITHM,
-      CoordinationType.SPATIAL_TARGET_RESOLUTION,
-      CoordinationType.SPATIAL_LOD_FACTOR,
-      CoordinationType.SPATIAL_SLICE_X,
-      CoordinationType.SPATIAL_SLICE_Y,
-      CoordinationType.SPATIAL_SLICE_Z,
-      CoordinationType.PHOTOMETRIC_INTERPRETATION,
-      CoordinationType.PIXEL_HIGHLIGHT,
-      CoordinationType.TOOLTIPS_VISIBLE,
-      CoordinationType.SPATIAL_CHANNEL_LABELS_VISIBLE,
-      CoordinationType.SPATIAL_CHANNEL_LABELS_ORIENTATION,
-      CoordinationType.SPATIAL_CHANNEL_LABEL_SIZE,
-    ],
+    IMAGE_LAYER_PARAMETERS,
     coordinationScopes,
     coordinationScopesBy,
     CoordinationType.IMAGE_LAYER,
@@ -359,13 +291,7 @@ export function SpatialSubscriber(props: { theme: string; coordinationScopes: Re
 
   // Object keys are coordination scope names for spatialImageChannel.
   const imageChannelCoordination = useComplexCoordinationSecondary(
-    [
-      CoordinationType.SPATIAL_TARGET_C,
-      CoordinationType.SPATIAL_CHANNEL_VISIBLE,
-      CoordinationType.SPATIAL_CHANNEL_COLOR,
-      CoordinationType.SPATIAL_CHANNEL_WINDOW,
-      CoordinationType.SPATIAL_MAX_RESOLUTION,
-    ],
+    IMAGE_CHANNEL_PARAMETERS,
     coordinationScopes,
     coordinationScopesBy,
     CoordinationType.IMAGE_LAYER,
@@ -374,28 +300,7 @@ export function SpatialSubscriber(props: { theme: string; coordinationScopes: Re
 
   // Spot layer
   const spotLayerCoordination = useComplexCoordination(
-    [
-      CoordinationType.OBS_TYPE,
-      CoordinationType.SPATIAL_LAYER_VISIBLE,
-      CoordinationType.SPATIAL_LAYER_OPACITY,
-      CoordinationType.SPATIAL_SPOT_RADIUS,
-      CoordinationType.SPATIAL_SPOT_SHAPE,
-      CoordinationType.SPATIAL_SPOT_FILLED,
-      CoordinationType.SPATIAL_SPOT_STROKE_WIDTH,
-      CoordinationType.OBS_COLOR_ENCODING,
-      CoordinationType.FEATURE_SELECTION,
-      CoordinationType.FEATURE_AGGREGATION_STRATEGY,
-      CoordinationType.FEATURE_VALUE_COLORMAP,
-      CoordinationType.FEATURE_VALUE_COLORMAP_RANGE,
-      CoordinationType.OBS_SET_COLOR,
-      CoordinationType.OBS_SET_SELECTION,
-      CoordinationType.ADDITIONAL_OBS_SETS,
-      CoordinationType.SPATIAL_LAYER_COLOR,
-      CoordinationType.OBS_HIGHLIGHT,
-      CoordinationType.TOOLTIPS_VISIBLE,
-      CoordinationType.TOOLTIP_CROSSHAIRS_VISIBLE,
-      CoordinationType.LEGEND_VISIBLE,
-    ],
+    SPOT_LAYER_PARAMETERS,
     coordinationScopes,
     coordinationScopesBy,
     CoordinationType.SPOT_LAYER,
@@ -403,32 +308,14 @@ export function SpatialSubscriber(props: { theme: string; coordinationScopes: Re
 
   // Point layer
   const pointLayerCoordination = useComplexCoordination(
-    [
-      CoordinationType.OBS_TYPE,
-      CoordinationType.SPATIAL_LAYER_VISIBLE,
-      CoordinationType.SPATIAL_LAYER_OPACITY,
-      CoordinationType.SPATIAL_LAYER_OPACITY_UNSELECTED,
-      CoordinationType.OBS_COLOR_ENCODING,
-      CoordinationType.FEATURE_COLOR,
-      CoordinationType.FEATURE_FILTER_MODE,
-      CoordinationType.FEATURE_SELECTION,
-      CoordinationType.FEATURE_VALUE_COLORMAP,
-      CoordinationType.FEATURE_VALUE_COLORMAP_RANGE,
-      CoordinationType.SPATIAL_LAYER_COLOR,
-      CoordinationType.OBS_HIGHLIGHT,
-      CoordinationType.TOOLTIPS_VISIBLE,
-      CoordinationType.TOOLTIP_CROSSHAIRS_VISIBLE,
-      CoordinationType.LEGEND_VISIBLE,
-      CoordinationType.SPATIAL_POINT_RADIUS,
-      CoordinationType.SPATIAL_POINT_STROKE_WIDTH,
-    ],
+    POINT_LAYER_PARAMETERS,
     coordinationScopes,
     coordinationScopesBy,
     CoordinationType.POINT_LAYER,
   );
 
   // State for volume loading status (shared with LayerController via auxiliary coordination)
-  const [volumeLoadingStatus, setVolumeLoadingStatus] = useState(null);
+  const [volumeLoadingStatus, setVolumeLoadingStatus] = useState<VolumeLoadingUpdate | null>(null);
 
   // Set up auxiliary coordination to share volume loading status with LayerController
   // TODO: Use alternative approach https://github.com/vitessce/vitessce/issues/1233#issuecomment-3564729507
@@ -457,7 +344,7 @@ export function SpatialSubscriber(props: { theme: string; coordinationScopes: Re
   }, [volumeLoadingStatus, setVolumeLoadingProgress]);
 
   // Callback to receive volume loading updates from VolumeView
-  const handleVolumeLoadingUpdate = useCallback((status) => {
+  const handleVolumeLoadingUpdate = useCallback((status: VolumeLoadingUpdate) => {
     setVolumeLoadingStatus(status);
   }, []);
 
@@ -494,7 +381,7 @@ export function SpatialSubscriber(props: { theme: string; coordinationScopes: Re
     setIsProgressiveLoadingEnabled(volumeProgressiveLoading);
   }, [volumeProgressiveLoading]);
 
-  const [deckWidth, deckHeight, deckRef] = useDeckCanvasSize();
+  const [deckWidth, deckHeight, deckRef] = useDeckCanvasSize<DeckRef>();
   const [threeWidth, threeHeight, threeRef] = useGridItemSize();
   const width = threeFor3d && deckWidth === undefined
     ? threeWidth
@@ -504,76 +391,94 @@ export function SpatialSubscriber(props: { theme: string; coordinationScopes: Re
     : deckHeight;
 
   // Points data
-  const [obsPointsData, obsPointsDataStatus, obsPointsUrls, obsPointsErrors] = useMultiObsPoints(
+  // The data hooks return unknown data. The casts below give the shapes that the loaders return.
+  const [obsPointsDataRaw, obsPointsDataStatus, obsPointsUrls, obsPointsErrors] = useMultiObsPoints(
     coordinationScopes, coordinationScopesBy, loaders, dataset,
     mergeCoordination, uuid,
   );
+  const obsPointsData = obsPointsDataRaw as ByLayer<PointsLayerData>;
 
-  const [pointMultiObsLabelsData, pointMultiObsLabelsDataStatus, pointMultiObsLabelsErrors] = usePointMultiObsLabels(
+  const [pointMultiObsLabelsDataRaw, pointMultiObsLabelsDataStatus, pointMultiObsLabelsErrors] = usePointMultiObsLabels(
     coordinationScopes, coordinationScopesBy, loaders, dataset,
   );
+  const pointMultiObsLabelsData = pointMultiObsLabelsDataRaw as ByLayer<ObsLabelsData>;
 
-  const [pointMultiIndicesData, pointMultiIndicesDataStatus, pointMultiIndicesDataErrors] = usePointMultiObsFeatureMatrixIndices(
+  const [pointMultiIndicesDataRaw, pointMultiIndicesDataStatus, pointMultiIndicesDataErrors] = usePointMultiObsFeatureMatrixIndices(
     coordinationScopes, coordinationScopesBy, loaders, dataset,
   );
+  const pointMultiIndicesData = pointMultiIndicesDataRaw as ByLayer<MatrixIndicesData>;
 
   // Spots data
-  const [obsSpotsData, obsSpotsDataStatus, obsSpotsUrls, obsSpotsErrors] = useMultiObsSpots(
+  const [obsSpotsDataRaw, obsSpotsDataStatus, obsSpotsUrls, obsSpotsErrors] = useMultiObsSpots(
     coordinationScopes, coordinationScopesBy, loaders, dataset,
     mergeCoordination, uuid,
   );
+  const obsSpotsData = obsSpotsDataRaw as ByLayer<SpotsLayerData>;
 
-  const [obsSpotsSetsData, obsSpotsSetsDataStatus, obsSpotSetsUrls, obsSpotsSetsErrors] = useSpotMultiObsSets(
+  const [obsSpotsSetsDataRaw, obsSpotsSetsDataStatus, obsSpotSetsUrls, obsSpotsSetsErrors] = useSpotMultiObsSets(
     coordinationScopes, coordinationScopesBy, loaders, dataset,
   );
+  const obsSpotsSetsData = obsSpotsSetsDataRaw as ByLayer<ObsSetsData>;
 
-  const [obsSpotsFeatureLabelsData, obsSpotsFeatureLabelsDataStatus, obsSpotsFeatureLabelsUrls, obsSpotsFeatureLabelsErrors] = useSpotMultiFeatureLabels(
+  const [obsSpotsFeatureLabelsDataRaw, obsSpotsFeatureLabelsDataStatus, obsSpotsFeatureLabelsUrls, obsSpotsFeatureLabelsErrors] = useSpotMultiFeatureLabels(
     coordinationScopes, coordinationScopesBy, loaders, dataset,
   );
+  const obsSpotsFeatureLabelsData = obsSpotsFeatureLabelsDataRaw as ByLayer<FeatureLabelsData>;
 
   const [
-    spotMultiExpressionData,
+    spotMultiExpressionDataRaw,
     spotMultiLoadedFeatureSelection,
-    spotMultiExpressionExtents,
-    spotMultiExpressionNormData,
+    spotMultiExpressionExtentsRaw,
+    spotMultiExpressionNormDataRaw,
     spotMultiFeatureSelectionStatus,
     spotMultiFeatureSelectionErrors,
   ] = useSpotMultiFeatureSelection(
     coordinationScopes, coordinationScopesBy, loaders, dataset,
   );
+  const spotMultiExpressionData = spotMultiExpressionDataRaw as LayerAggregationInput['multiExpressionData'];
+  const spotMultiExpressionExtents = spotMultiExpressionExtentsRaw as LayerAggregationInput['multiExpressionExtents'];
+  const spotMultiExpressionNormData = spotMultiExpressionNormDataRaw as LayerAggregationInput['multiExpressionNormData'];
 
-  const [spotMultiIndicesData, spotMultiIndicesDataStatus, spotMultiIndicesDataErrors] = useSpotMultiObsFeatureMatrixIndices(
+  const [spotMultiIndicesDataRaw, spotMultiIndicesDataStatus, spotMultiIndicesDataErrors] = useSpotMultiObsFeatureMatrixIndices(
     coordinationScopes, coordinationScopesBy, loaders, dataset,
   );
+  const spotMultiIndicesData = spotMultiIndicesDataRaw as ByLayer<MatrixIndicesData>;
 
   // Segmentations data
-  const [obsSegmentationsLocationsData, obsSegmentationsLocationsDataStatus, obsSegmentationsLocationsDataErrors] = useSegmentationMultiObsLocations(
+  const [obsSegmentationsLocationsDataRaw, obsSegmentationsLocationsDataStatus, obsSegmentationsLocationsDataErrors] = useSegmentationMultiObsLocations(
     coordinationScopes, coordinationScopesBy, loaders, dataset,
   );
+  const obsSegmentationsLocationsData = obsSegmentationsLocationsDataRaw as ByChannel<ObsLocationsData>;
 
-  const [obsSegmentationsData, obsSegmentationsDataStatus, obsSegmentationsUrls, obsSegmentationsDataErrors] = useMultiObsSegmentations(
+  const [obsSegmentationsDataRaw, obsSegmentationsDataStatus, obsSegmentationsUrls, obsSegmentationsDataErrors] = useMultiObsSegmentations(
     coordinationScopes, coordinationScopesBy, loaders, dataset,
     mergeCoordination, uuid,
   );
+  const obsSegmentationsData = obsSegmentationsDataRaw as ByLayer<SegmentationsLayerData>;
 
-  const [obsSegmentationsSetsData, obsSegmentationsSetsDataStatus, obsSegmentationsSetsDataErrors] = useSegmentationMultiObsSets(
+  const [obsSegmentationsSetsDataRaw, obsSegmentationsSetsDataStatus, obsSegmentationsSetsDataErrors] = useSegmentationMultiObsSets(
     coordinationScopes, coordinationScopesBy, loaders, dataset,
   );
+  const obsSegmentationsSetsData = obsSegmentationsSetsDataRaw as ByChannel<ObsSetsData>;
 
   const [
-    segmentationMultiExpressionData,
+    segmentationMultiExpressionDataRaw,
     segmentationMultiLoadedFeatureSelection,
-    segmentationMultiExpressionExtents,
-    segmentationMultiExpressionNormData,
+    segmentationMultiExpressionExtentsRaw,
+    segmentationMultiExpressionNormDataRaw,
     segmentationMultiFeatureSelectionStatus,
     segmentationMultiFeatureSelectionErrors,
   ] = useSegmentationMultiFeatureSelection(
     coordinationScopes, coordinationScopesBy, loaders, dataset,
   );
+  const segmentationMultiExpressionData = segmentationMultiExpressionDataRaw as ChannelAggregationInput['multiExpressionData'];
+  const segmentationMultiExpressionExtents = segmentationMultiExpressionExtentsRaw as ChannelAggregationInput['multiExpressionExtents'];
+  const segmentationMultiExpressionNormData = segmentationMultiExpressionNormDataRaw as ChannelAggregationInput['multiExpressionNormData'];
 
-  const [segmentationMultiIndicesData, segmentationMultiIndicesDataStatus, segmentationMultiIndicesDataErrors] = useSegmentationMultiObsFeatureMatrixIndices(
+  const [segmentationMultiIndicesDataRaw, segmentationMultiIndicesDataStatus, segmentationMultiIndicesDataErrors] = useSegmentationMultiObsFeatureMatrixIndices(
     coordinationScopes, coordinationScopesBy, loaders, dataset,
   );
+  const segmentationMultiIndicesData = segmentationMultiIndicesDataRaw as ByChannel<MatrixIndicesData>;
 
   // Hooks that aggregate and normalize expression data for spot layers and segmentation channels.
   const [
@@ -595,16 +500,16 @@ export function SpatialSubscriber(props: { theme: string; coordinationScopes: Re
     multiExpressionNormData: segmentationMultiExpressionNormData,
     multiExpressionExtents: segmentationMultiExpressionExtents,
     layerScopes: segmentationLayerScopes,
-    layerCoordination: segmentationLayerCoordination,
     channelScopesByLayer: segmentationChannelScopesByLayer,
     channelCoordination: segmentationChannelCoordination,
   });
 
   // Image data
-  const [imageData, imageDataStatus, imageUrls, imageDataErrors] = useMultiImages(
+  const [imageDataRaw, imageDataStatus, imageUrls, imageDataErrors] = useMultiImages(
     coordinationScopes, coordinationScopesBy, loaders, dataset,
     mergeCoordination, uuid,
   );
+  const imageData = imageDataRaw as ByLayer<ImageLayerData>;
 
   // Initialize the windows of image channels that do not have one
   // (the loader leaves them null when the image metadata lacks a window),
@@ -612,26 +517,25 @@ export function SpatialSubscriber(props: { theme: string; coordinationScopes: Re
   const queryClient = useQueryClient();
   const [imageChannelValues, imageChannelSetters] = imageChannelCoordination;
   useEffect(() => {
-    const channelsWithoutWindow = (imageLayerScopes ?? []).flatMap(layerScope => (
-      (imageChannelScopesByLayer?.[layerScope] ?? []).map(channelScope => ({
-        layerScope,
-        channelScope,
-        image: imageData?.[layerScope]?.image?.instance,
-        channelValues: imageChannelValues?.[layerScope]?.[channelScope],
-      }))
-    )).filter(({ image, channelValues }) => (
-      image
-      && channelValues
-      && channelValues.spatialChannelWindow == null
-      && channelValues.spatialTargetC != null
+    const channelsWithoutWindow = imageLayerScopes.flatMap(layerScope => (
+      (imageChannelScopesByLayer[layerScope] ?? []).flatMap((channelScope) => {
+        const image = imageData?.[layerScope]?.image?.instance;
+        const channelValues = imageChannelValues[layerScope]?.[channelScope];
+        const spatialTargetC = channelValues?.spatialTargetC;
+        return (image && channelValues?.spatialChannelWindow == null && spatialTargetC != null)
+          ? [{
+            layerScope, channelScope, image, spatialTargetC,
+          }]
+          : [];
+      })
     ));
     if (channelsWithoutWindow.length === 0) {
       return undefined;
     }
     let isCancelled = false;
-    Promise.all(channelsWithoutWindow.map(({ image, channelValues }) => (
+    Promise.all(channelsWithoutWindow.map(({ image, spatialTargetC }) => (
       image.getChannelWindow(
-        queryClient, channelValues.spatialTargetC, targetZ, targetT, is3dMode,
+        queryClient, spatialTargetC, targetZ, targetT, is3dMode,
       )
     ))).then((statsList) => {
       if (isCancelled) {
@@ -731,16 +635,16 @@ export function SpatialSubscriber(props: { theme: string; coordinationScopes: Re
     annotationStoryStatus,
   ]);
   const urls = useUrls([
-    Object.values(obsSpotsUrls || {}).flat(),
-    Object.values(obsPointsUrls || {}).flat(),
-    Object.values(obsSegmentationsUrls || {}).flat(),
-    Object.values(imageUrls || {}).flat(),
+    Object.values(obsSpotsUrls).flatMap(u => u ?? []),
+    Object.values(obsPointsUrls).flatMap(u => u ?? []),
+    Object.values(obsSegmentationsUrls).flatMap(u => u ?? []),
+    Object.values(imageUrls).flatMap(u => u ?? []),
     annotationStoryUrls,
     // TODO: more urls
     // TODO: a bit of memoization
   ]);
 
-  const [originalViewState, setOriginalViewState] = useState(null);
+  const [originalViewState, setOriginalViewState] = useState<ViewState | null>(null);
   const [isSelectionPending, setIsSelectionPending] = useState(false);
 
   // Compute initial viewState values to use if targetX and targetY are not
@@ -796,8 +700,8 @@ export function SpatialSubscriber(props: { theme: string; coordinationScopes: Re
     };
   }, [spatialCameraSnapshot, sceneMetersPerUnit]);
 
-  const setSceneCameraSnapshot = useCallback((snapshot) => {
-    setSpatialCameraSnapshot({ ...snapshot, metersPerUnit: sceneMetersPerUnit });
+  const setSceneCameraSnapshot = useCallback((snapshot: SpatialCameraSnapshot) => {
+    setSpatialCameraSnapshot({ ...snapshot, metersPerUnit: sceneMetersPerUnit ?? undefined });
   }, [setSpatialCameraSnapshot, sceneMetersPerUnit]);
 
   useEffect(() => {
@@ -845,7 +749,7 @@ export function SpatialSubscriber(props: { theme: string; coordinationScopes: Re
   // resolution (see LayerOptions in @vitessce/layer-controller).
   const prevIs3dMode = useRef(is3dMode);
   // The 2D slice to return to after leaving 3D, where spatialTargetZ is the camera target.
-  const sliceBefore3d = useRef(null);
+  const sliceBefore3d = useRef<number | null>(null);
   useEffect(() => {
     if (prevIs3dMode.current === is3dMode) {
       return;
@@ -886,12 +790,16 @@ export function SpatialSubscriber(props: { theme: string; coordinationScopes: Re
   const annotationFrameCoordinationValues = getAnnotationFrameCoordinationValues(
     annotationStory, annotationFrameIndex, uuid,
   );
+  const getFrameNumber = (coordinationType: string) => {
+    const value = annotationFrameCoordinationValues?.[coordinationType];
+    return typeof value === 'number' ? value : undefined;
+  };
   const annotationTransitionProps = useAnnotationFrameTransition(
     { zoom, targetX, targetY },
     {
-      zoom: annotationFrameCoordinationValues?.[CoordinationType.SPATIAL_ZOOM],
-      targetX: annotationFrameCoordinationValues?.[CoordinationType.SPATIAL_TARGET_X],
-      targetY: annotationFrameCoordinationValues?.[CoordinationType.SPATIAL_TARGET_Y],
+      zoom: getFrameNumber(CoordinationType.SPATIAL_ZOOM),
+      targetX: getFrameNumber(CoordinationType.SPATIAL_TARGET_X),
+      targetY: getFrameNumber(CoordinationType.SPATIAL_TARGET_Y),
     },
     // Only 2D transitions are supported.
     is3dMode ? 0 : annotationTransitionDuration,
@@ -903,7 +811,7 @@ export function SpatialSubscriber(props: { theme: string; coordinationScopes: Re
     rotationX: newRotationX,
     rotationOrbit: newRotationOrbit,
     orbitAxis: newOrbitAxis,
-  }) => {
+  }: ViewState) => {
     setZoom(newZoom);
     setTargetX(target[0]);
     setTargetY(target[1]);
@@ -911,13 +819,13 @@ export function SpatialSubscriber(props: { theme: string; coordinationScopes: Re
       if (target[2] !== undefined) {
         setTargetZ(target[2]);
       }
-      setRotationX(newRotationX);
-      setRotationOrbit(newRotationOrbit);
+      setRotationX(newRotationX ?? null);
+      setRotationOrbit(newRotationOrbit ?? null);
       // spatialOrbitAxis is a declared camera coordination type for this view,
       // so it has to round-trip through here like the rest of the camera state.
       // DeckGL does not emit it (orbitAxis is an OrbitView prop rather than part
       // of its viewState), but callers that reset the camera do supply it.
-      if (newOrbitAxis !== undefined) {
+      if (typeof newOrbitAxis === 'string') {
         setOrbitAxis(newOrbitAxis);
       }
     }
@@ -946,12 +854,13 @@ export function SpatialSubscriber(props: { theme: string; coordinationScopes: Re
       .reduce((a, h) => a + (h?.length || 0), 0);
     const totalNumImages = imageLayerScopes?.length || 0;
 
-    return [
+    const layerCounts: [number, string][] = [
       [totalNumPoints, 'point'],
       [totalNumSpots, 'spot'],
       [totalNumSegmentations, 'segmentation'],
       [totalNumImages, 'image'],
-    ]
+    ];
+    return layerCounts
       .filter(([numItems]) => numItems > 0)
       .map(([numItems, layerType]) => `${commaNumber(numItems)} ${pluralize(layerType, numItems)}`)
       .join(', ');
@@ -966,7 +875,7 @@ export function SpatialSubscriber(props: { theme: string; coordinationScopes: Re
     imageLayerScopes,
   ]);
 
-  const [hoverCoord, setHoverCoord] = useState(null);
+  const [hoverCoord, setHoverCoord] = useState<number[] | null>(null);
 
   // Without useMemo, this would propagate a change every time the component
   // re - renders as opposed to when it has to.
@@ -991,7 +900,7 @@ export function SpatialSubscriber(props: { theme: string; coordinationScopes: Re
   /**
    * @param hoverInfo The hoverInfo object passed to the DeckGL layer's onHover callback.
    */
-  const delegateHover = useCallback((hoverInfo, layerType, layerScope) => {
+  const delegateHover = useCallback<DelegateHover>((hoverInfo, layerType, layerScope) => {
     const { coordinate } = hoverInfo;
     let showAnyTooltip = false;
 
@@ -999,9 +908,9 @@ export function SpatialSubscriber(props: { theme: string; coordinationScopes: Re
 
     // We always iterate over everything because we want to clear
     // any highlights that are not the current hover.
-    imageLayerScopes?.forEach((imageLayerScope) => {
-      const { setPixelHighlight } = imageLayerCoordination?.[1]?.[imageLayerScope] || {};
-      if (hoverData && layerType === 'image' && layerScope === imageLayerScope) {
+    imageLayerScopes.forEach((imageLayerScope) => {
+      const { setPixelHighlight } = imageLayerCoordination[1][imageLayerScope];
+      if (Array.isArray(hoverData) && layerType === 'image' && layerScope === imageLayerScope) {
         showAnyTooltip = true;
         setPixelHighlight(hoverData);
       } else {
@@ -1009,14 +918,15 @@ export function SpatialSubscriber(props: { theme: string; coordinationScopes: Re
       }
     });
 
-    segmentationLayerScopes?.forEach((segmentationLayerScope) => {
-      const channelScopes = segmentationChannelScopesByLayer?.[segmentationLayerScope];
+    segmentationLayerScopes.forEach((segmentationLayerScope) => {
+      const channelScopes = segmentationChannelScopesByLayer[segmentationLayerScope];
       channelScopes?.forEach((channelScope, channelI) => {
         const { setObsHighlight } = segmentationChannelCoordination[1][segmentationLayerScope][channelScope];
-        if (hoverData && ['segmentation-bitmask', 'segmentation-polygon'].includes(layerType) && layerScope === segmentationLayerScope) {
+        if (Array.isArray(hoverData) && (layerType === 'segmentation-bitmask' || layerType === 'segmentation-polygon') && layerScope === segmentationLayerScope) {
           const channelValue = hoverData[channelI];
           let obsI = channelValue;
-          if (channelValue > 0) {
+          // Bitmask pixel values of 0 are the background, while polygon indices start at 0.
+          if (layerType === 'segmentation-polygon' ? channelValue >= 0 : channelValue > 0) {
             let obsId;
             if (layerType === 'segmentation-bitmask') {
               const { obsIndex } = segmentationMultiIndicesData?.[segmentationLayerScope]?.[channelScope] || {};
@@ -1048,12 +958,11 @@ export function SpatialSubscriber(props: { theme: string; coordinationScopes: Re
       });
     });
 
-    spotLayerScopes?.forEach((spotLayerScope) => {
-      const { setObsHighlight } = spotLayerCoordination?.[1]?.[spotLayerScope] || {};
-      if (hoverData && layerType === 'spot' && layerScope === spotLayerScope) {
-        const obsI = hoverData;
+    spotLayerScopes.forEach((spotLayerScope) => {
+      const { setObsHighlight } = spotLayerCoordination[1][spotLayerScope];
+      if (typeof hoverData === 'number' && layerType === 'spot' && layerScope === spotLayerScope) {
         const { obsIndex } = obsSpotsData?.[spotLayerScope] || {};
-        const obsId = obsIndex?.[obsI];
+        const obsId = obsIndex?.[hoverData];
         if (obsIndex && obsId) {
           showAnyTooltip = true;
           setObsHighlight(obsId);
@@ -1064,20 +973,19 @@ export function SpatialSubscriber(props: { theme: string; coordinationScopes: Re
         setObsHighlight(null);
       }
     });
-    pointLayerScopes?.forEach((pointLayerScope) => {
-      const { setObsHighlight } = pointLayerCoordination?.[1]?.[pointLayerScope] || {};
-      if (hoverData && layerType === 'point' && layerScope === pointLayerScope) {
-        if (typeof hoverData === 'object' && hoverData?.pointIndex) {
+    pointLayerScopes.forEach((pointLayerScope) => {
+      const { setObsHighlight } = pointLayerCoordination[1][pointLayerScope];
+      if (hoverData !== null && !Array.isArray(hoverData) && layerType === 'point' && layerScope === pointLayerScope) {
+        if (typeof hoverData === 'object') {
           // When using Tiled layers, hoverData is an object with x, y, featureIndex, pointIndex.
           // Note: the hoverData only seems to be correct for the first tile.
           // This may be fixed in DeckGL v9.
           showAnyTooltip = true;
-          setObsHighlight(hoverData.pointIndex);
+          setObsHighlight(String(hoverData.pointIndex));
         } else {
           // Not tiled.
-          const obsI = hoverData;
           const { obsIndex } = obsPointsData?.[pointLayerScope] || {};
-          const obsId = obsIndex?.[obsI];
+          const obsId = obsIndex?.[hoverData];
           if (obsIndex && obsId) {
             showAnyTooltip = true;
             setObsHighlight(obsId);
@@ -1091,7 +999,7 @@ export function SpatialSubscriber(props: { theme: string; coordinationScopes: Re
     });
 
     if (showAnyTooltip) {
-      setHoverCoord(coordinate);
+      setHoverCoord(coordinate ?? null);
       setComponentHover(uuid);
     } else {
       setHoverCoord(null);
@@ -1113,7 +1021,7 @@ export function SpatialSubscriber(props: { theme: string; coordinationScopes: Re
   );
 
   // For SpatialThree
-  const onEntitySelected = (obsId, layerScope, channelScope) => {
+  const onEntitySelected = (obsId: string, layerScope: string, channelScope: string) => {
     if (layerScope && channelScope) {
       const channelCoordinationValues = segmentationChannelCoordination[0][layerScope][channelScope];
       const channelCoordinationSetters = segmentationChannelCoordination[1][layerScope][channelScope];
@@ -1144,7 +1052,6 @@ export function SpatialSubscriber(props: { theme: string; coordinationScopes: Re
       info={subtitle}
       isSpatial
       urls={urls}
-      theme={theme}
       closeButtonVisible={closeButtonVisible}
       downloadButtonVisible={downloadButtonVisible}
       removeGridComponent={removeGridComponent}
@@ -1176,53 +1083,17 @@ export function SpatialSubscriber(props: { theme: string; coordinationScopes: Re
             <SpatialAcceleratedAdapter
               ref={threeRef}
               uuid={uuid}
-              width={width}
-              height={height}
-              theme={theme}
               spatialBackgroundTheme={spatialBackgroundTheme ?? 'dark'}
-              hideTools={!isSelectable}
-              rotation={[rotationX, rotationY, rotationZ]}
-              setRotationX={setRotationX}
-              setRotationY={setRotationY}
-              setRotationZ={setRotationZ}
-              targetT={targetT}
-              targetZ={targetZ}
               // The camera is shared with the other 3D views (spatialBeta,
               // Neuroglancer) via the snapshot, which the view converts to
               // the units of its scene, rather than via spatialZoom etc.
               spatialCameraSnapshot={is3dMode ? spatialCameraSnapshot : null}
               setSpatialCameraSnapshot={is3dMode ? setSpatialCameraSnapshot : null}
-              orbitAxis={orbitAxis}
-              spatialAxisFixed={spatialAxisFixed}
-              originalViewState={originalViewState}
               spatialRenderingMode={spatialRenderingMode}
-              updateViewInfo={setComponentViewInfo}
-              delegateHover={delegateHover}
-              onEntitySelected={onEntitySelected}
               onVolumeLoadingUpdate={handleVolumeLoadingUpdate}
               volumeZReduction={volumeZReduction}
               volumeMaxConcurrentBrickRequests={maxConcurrentBrickRequests}
               volumeProgressiveLoading={isProgressiveLoadingEnabled}
-              obsPoints={obsPointsData}
-              pointLayerScopes={pointLayerScopes}
-              pointLayerCoordination={pointLayerCoordination}
-              pointMultiObsLabels={pointMultiObsLabelsData}
-              obsSpots={obsSpotsData}
-              spotLayerScopes={spotLayerScopes}
-              spotLayerCoordination={spotLayerCoordination}
-              obsSpotsSets={obsSpotsSetsData}
-              spotMatrixIndices={spotMultiIndicesData}
-              spotMultiExpressionData={spotMultiExpressionNormDataAggregated || spotMultiExpressionNormData}
-              segmentationLayerScopes={segmentationLayerScopes}
-              segmentationLayerCoordination={segmentationLayerCoordination}
-              segmentationChannelScopesByLayer={segmentationChannelScopesByLayer}
-              segmentationChannelCoordination={segmentationChannelCoordination}
-              obsSegmentations={obsSegmentationsData}
-              obsSegmentationsLocations={obsSegmentationsLocationsData}
-              obsSegmentationsSets={obsSegmentationsSetsData}
-              segmentationMatrixIndices={segmentationMultiIndicesData}
-              segmentationMultiExpressionData={segmentationMultiExpressionNormDataAggregated || segmentationMultiExpressionNormData}
-              bitmaskValueIsIndex={bitmaskValueIsIndex}
               images={imageData}
               imageLayerScopes={imageLayerScopes}
               imageLayerCoordination={imageLayerCoordination}
@@ -1236,48 +1107,15 @@ export function SpatialSubscriber(props: { theme: string; coordinationScopes: Re
               width={width}
               height={height}
               theme={theme}
-              hideTools={!isSelectable}
-              rotation={[rotationX, rotationY, rotationZ]}
-              setRotationX={setRotationX}
-              setRotationY={setRotationY}
-              setRotationZ={setRotationZ}
-              targetT={targetT}
-              targetZ={targetZ}
-              viewState={isValidViewState ? ({
-                zoom,
-                target: [targetX, targetY, targetZ],
-                rotationX,
-                rotationOrbit,
-              }) : DEFAULT_VIEW_STATE}
-              orbitAxis={orbitAxis}
-              spatialAxisFixed={spatialAxisFixed}
-              setViewState={isValidViewState ? setViewState : SET_VIEW_STATE_NOOP}
-              originalViewState={originalViewState}
               spatialRenderingMode={spatialRenderingMode}
               updateViewInfo={setComponentViewInfo}
-              delegateHover={delegateHover}
               onEntitySelected={onEntitySelected}
-              obsPoints={obsPointsData}
-              pointLayerScopes={pointLayerScopes}
-              pointLayerCoordination={pointLayerCoordination}
-              pointMultiObsLabels={pointMultiObsLabelsData}
-              obsSpots={obsSpotsData}
-              spotLayerScopes={spotLayerScopes}
-              spotLayerCoordination={spotLayerCoordination}
-              obsSpotsSets={obsSpotsSetsData}
-              spotMatrixIndices={spotMultiIndicesData}
-              spotMultiExpressionData={spotMultiExpressionNormDataAggregated || spotMultiExpressionNormData}
-              segmentationLayerScopes={segmentationLayerScopes}
               segmentationLayerCoordination={segmentationLayerCoordination}
               segmentationChannelScopesByLayer={segmentationChannelScopesByLayer}
               segmentationChannelCoordination={segmentationChannelCoordination}
-              obsSegmentations={obsSegmentationsData}
-              obsSegmentationsLocations={obsSegmentationsLocationsData}
-              obsSegmentationsSets={obsSegmentationsSetsData}
-              segmentationMatrixIndices={segmentationMultiIndicesData}
-              segmentationMultiExpressionData={segmentationMultiExpressionNormDataAggregated || segmentationMultiExpressionNormData}
-              bitmaskValueIsIndex={bitmaskValueIsIndex}
-              images={imageData}
+              // spatial-three declares the parts of the mesh and image data that it reads.
+              obsSegmentations={obsSegmentationsDataRaw as SpatialThreeAdapterProps['obsSegmentations']}
+              images={imageDataRaw as SpatialThreeAdapterProps['images']}
               imageLayerScopes={imageLayerScopes}
               imageLayerCoordination={imageLayerCoordination}
               imageChannelScopesByLayer={imageChannelScopesByLayer}
@@ -1298,8 +1136,9 @@ export function SpatialSubscriber(props: { theme: string; coordinationScopes: Re
             viewState={isValidViewState ? ({
               zoom,
               target: [targetX, targetY, targetZ],
-              rotationX,
-              rotationOrbit,
+              // Null in 2D, where the view state has no rotation.
+              rotationX: rotationX ?? undefined,
+              rotationOrbit: rotationOrbit ?? undefined,
               ...annotationTransitionProps,
             }) : DEFAULT_VIEW_STATE}
             orbitAxis={orbitAxis}
@@ -1337,7 +1176,7 @@ export function SpatialSubscriber(props: { theme: string; coordinationScopes: Re
             imageChannelCoordination={imageChannelCoordination}
             setTiledPointsLoadingProgress={setTiledPointsLoadingProgress}
             spatialCameraSnapshot={hasSpatialCameraSnapshot ? sceneCameraSnapshot : null}
-            setSpatialCameraSnapshot={hasSpatialCameraSnapshot ? setSceneCameraSnapshot : null}
+            setSpatialCameraSnapshot={hasSpatialCameraSnapshot ? setSceneCameraSnapshot : undefined}
             annotationShapes={annotationShapes}
             annotationOverlayVisible={annotationOverlayVisible}
             annotationSemanticZoom={annotationSemanticZoom}
@@ -1347,7 +1186,7 @@ export function SpatialSubscriber(props: { theme: string; coordinationScopes: Re
           />
         )
       }
-      {!disableTooltip && (
+      {!disableTooltip && width !== undefined && height !== undefined && (
         <SpatialTooltipSubscriber
           parentUuid={uuid}
           width={width}
