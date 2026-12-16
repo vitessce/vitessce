@@ -1,14 +1,16 @@
 import React, { useEffect } from 'react';
+import type { ReactNode } from 'react';
 import { Stepper, Step, StepLabel, Button, Grid, Box, Typography } from '@vitessce/styles';
 import { ConfirmatoryCart } from './cart.js';
 import { SelectStratification } from './select-stratification.js';
 import { useStyles } from './styles.js';
+import type { BiomarkerStepProps } from './utils.js';
 
 const steps = [
   'Define case-control stratification',
 ];
 
-export function ExploratoryStepper(props) {
+export function ExploratoryStepper(props: BiomarkerStepProps & { onFinish: () => void }) {
   const {
     autocompleteNode,
 
@@ -25,11 +27,11 @@ export function ExploratoryStepper(props) {
   } = props;
   const { classes } = useStyles();
   const [activeStep, setActiveStep] = React.useState(0);
-  const [skipped, setSkipped] = React.useState(new Set());
+  const [skipped, setSkipped] = React.useState(new Set<number>());
 
-  const isStepOptional = step => step === 2;
+  const isStepOptional = (step: number) => step === 2;
 
-  const isStepSkipped = step => skipped.has(step);
+  const isStepSkipped = (step: number) => skipped.has(step);
 
   const handleNext = () => {
     let newSkipped = skipped;
@@ -77,8 +79,8 @@ export function ExploratoryStepper(props) {
         <Box className={classes.fullWidthBox}>
           <Stepper activeStep={activeStep}>
             {steps.map((label, index) => {
-              const stepProps = {};
-              const labelProps = {};
+              const stepProps: { completed?: boolean } = {};
+              const labelProps: { optional?: ReactNode } = {};
               if (isStepOptional(index)) {
                 labelProps.optional = (
                   <Typography variant="caption">Optional</Typography>
@@ -159,7 +161,7 @@ export function ExploratoryStepper(props) {
                 color="inherit"
                 disabled={activeStep === 0}
                 onClick={handleBack}
-                style={{ mr: 1 }}
+                sx={{ mr: 1 }}
               >
                 Back
               </Button>

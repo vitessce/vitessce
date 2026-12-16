@@ -5,7 +5,7 @@ import { csvParse } from 'd3-dsv';
 import Fuse from 'fuse.js/basic';
 
 import type { KgNode, KgEdge, TargetModalityType, AutocompleteFeatureFunc, TransformFeatureFunc, GetAlternativeTermsFunc, GetTermMappingFunc } from '@vitessce/types';
-import type { QueryClient, QueryFunctionContext } from '@tanstack/react-query';
+import type { QueryClient } from '@tanstack/react-query';
 
 const KG_BASE_URL = 'https://storage.googleapis.com/vitessce-demo-data/enrichr-kg-september-2023';
 const ENSG_TO_GENE_SYMBOL_URL = 'https://data-1.vitessce.io/genes_filtered.json';
@@ -14,9 +14,9 @@ function loadGeneNodes(): Promise<KgNode[]> {
     .then(res => res.text())
     .then((res) => {
       const result = csvParse(res);
-      return result.map((/** @type */ d: unknown) => ({
-        kgId: d.id,
-        label: d.label,
+      return result.map((d): KgNode => ({
+        kgId: d.id ?? '',
+        label: d.label ?? '',
         term: `hgnc.symbol:${d.label}`,
         nodeType: 'gene',
       }));
@@ -28,10 +28,10 @@ function loadCellTypeNodes(): Promise<KgNode[]> {
     .then(res => res.text())
     .then((res) => {
       const result = csvParse(res);
-      return result.map((/** @type */ d: unknown) => ({
-        kgId: d.id,
-        label: d.label,
-        term: d.cell_id.length ? d.cell_id : null,
+      return result.map((d): KgNode => ({
+        kgId: d.id ?? '',
+        label: d.label ?? '',
+        term: d.cell_id || undefined,
         nodeType: 'cell-type',
       }));
     });
@@ -44,9 +44,9 @@ function loadPathwayNodes(): Promise<KgNode[]> {
   return reactomeNodes.then(res => res.text())
     .then((res) => {
       const result = csvParse(res);
-      return result.map((/** @type */ d: unknown) => ({
-        kgId: d.id,
-        label: d.pathway, // For reactome
+      return result.map((d): KgNode => ({
+        kgId: d.id ?? '',
+        label: d.pathway ?? '', // For reactome
         term: `REACTOME:${d.acc}`, // For reactome
         // label: d.ontology_label, // For GO_BP
         // term: d.acc, // For GO_BP
@@ -64,9 +64,7 @@ function loadEnsgToGeneSymbolMapping(): Promise<Record<string, string>> {
 // (to every async function) so that functions can call .fetchQuery
 // Reference: https://tanstack.com/query/latest/docs/reference/QueryClient#queryclientfetchquery
 
-async function loadFuseObject(ctx: QueryFunctionContext) {
-  const queryClient = /** @type */ (ctx.meta?.queryClient);
-
+async function loadFuseObject(queryClient: QueryClient) {
   const [geneNodes, cellTypeNodes, pathwayNodes] = await Promise.all([
     queryClient.fetchQuery({
       queryKey: ['geneNodes'],
@@ -90,7 +88,7 @@ async function loadFuseObject(ctx: QueryFunctionContext) {
   };
 
   // For fuzzy searching using fuse.js
-  return new Fuse(
+  return new Fuse<KgNode>(
     [
       ...geneNodes,
       ...cellTypeNodes,
@@ -109,12 +107,11 @@ export async function autocompleteFeature({ queryClient }: { queryClient: QueryC
   const fuse = await queryClient.fetchQuery({
     queryKey: ['autocompleteFeature', 'fuseObject'],
     staleTime: Infinity,
-    queryFn: loadFuseObject,
-    meta: { queryClient },
+    queryFn: () => loadFuseObject(queryClient),
   });
 
   const results = fuse.search(partial);
-  return results.map((/** @type */ result: unknown) => result.item);
+  return results.map(result => result.item);
 }
 
 async function loadPathwayToGeneEdges() {
@@ -125,10 +122,10 @@ async function loadPathwayToGeneEdges() {
     .then(res => res.text())
     .then((res) => {
       const result = csvParse(res);
-      return result.map((/** @type */ d: unknown) => ({
-        source: d.source,
-        target: d.target,
-        relation: d.relation,
+      return result.map((d): KgEdge => ({
+        source: d.source ?? '',
+        target: d.target ?? '',
+        relation: d.relation ?? '',
       }));
     });
 }
@@ -170,8 +167,8 @@ export async function transformFeature({ queryClient }: { queryClient: QueryClie
       }
 
       // TODO: support matching using ontology term (rather than requiring kgId)?
-      const matchingEdges = pathwayGeneEdges.filter((/** @type */ d: KgEdge) => d.source === node.kgId);
-      const matchingGeneIds = matchingEdges.map((/** @type */ d: KgEdge) => d.target);
+      const matchingEdges = pathwayGeneEdges.filter(d => d.source === node.kgId);
+      const matchingGeneIds = matchingEdges.map(d => d.target);
       const matchingGenes = geneNodes.filter(d => matchingGeneIds.includes(d.kgId));
       return matchingGenes;
     }

@@ -1,15 +1,18 @@
 import React from 'react';
+import type { ReactNode, SyntheticEvent } from 'react';
+import type { KgNode } from '@vitessce/types';
 import {
   Grid, Button, TextField, Typography, Add as AddIcon, Info as InfoIcon, Autocomplete,
   VirtualizedListbox,
 } from '@vitessce/styles';
 import { useStyles } from './styles.js';
+import type { BiomarkerStepProps } from './utils.js';
 
-function getItemLabel(option) {
+function getItemLabel(option: KgNode) {
   return `${option.label} (${option.nodeType})`;
 }
 
-export function SelectAgnostic(props) {
+export function SelectAgnostic(props: BiomarkerStepProps) {
   const {
     autocompleteNode,
     currentModalityAgnosticSelection,
@@ -17,12 +20,13 @@ export function SelectAgnostic(props) {
   } = props;
   const { classes } = useStyles();
 
-  const [selectedItem, setSelectedItem] = React.useState(null);
+  const [selectedItem, setSelectedItem] = React.useState<KgNode | null>(null);
 
-  const [potentialItems, setPotentialItems] = React.useState([]);
+  const [potentialItems, setPotentialItems] = React.useState<KgNode[]>([]);
 
-  const handleChange = async (event) => {
-    const { value } = event.target;
+  const handleChange = async (event: SyntheticEvent) => {
+    // The target is the input element when the user types (but not when selecting an option).
+    const value = event.target instanceof HTMLInputElement ? event.target.value : undefined;
     if (!value) {
       return;
     }
@@ -59,7 +63,8 @@ export function SelectAgnostic(props) {
               <TextField label="Search" variant="outlined" onChange={handleChange} {...params} />
             )}
             getOptionLabel={option => option.label}
-            renderOption={(props0, option) => [props0, option, getItemLabel]}
+            // The VirtualizedListbox renders the [props, option, getItemLabel] items.
+            renderOption={(props0, option) => [props0, option, getItemLabel] as ReactNode}
             slotProps={{
               listbox: {
                 component: VirtualizedListbox,

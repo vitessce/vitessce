@@ -3,9 +3,13 @@ import { CoordinationType, DataType, STATUS } from '@vitessce/constants-internal
 import { useQuery, useQueries } from '@tanstack/react-query';
 import type { DataLoader, DataLoaderResult } from '@vitessce/plugins';
 import type {
+  ComparisonMetadata,
   CoordinationScopes,
   CoordinationScopesBy,
   FeatureLabelsData,
+  FeatureSetStatsData,
+  FeatureStatsData,
+  ObsSetStatsData,
   ObsEmbeddingData,
   ObsFeatureMatrixAttrs,
   ObsFeatureMatrixData,
@@ -325,8 +329,8 @@ export function useComparisonMetadata(
   loaders: Loaders, dataset: string | null, isRequired: boolean,
   coordinationSetters: CoordinationSetters, initialCoordinationValues: Record<string, unknown>,
   matchOn: Record<string, unknown>,
-): DataHookResult {
-  return useDataType(
+): DataHookResult<Partial<ComparisonMetadata>> {
+  return useDataType<Partial<ComparisonMetadata>>(
     DataType.COMPARISON_METADATA,
     loaders, dataset, isRequired,
     coordinationSetters, initialCoordinationValues, matchOn,
@@ -435,10 +439,10 @@ export function useFeatureSelection(
  * df is an object in which each column is stored
  * as an array like { col1: arr1, col2: arr2 }.
  */
-export function useComparativeDataType(
+export function useComparativeDataType<T = unknown>(
   loaders: Loaders, dataset: string | null, isRequired: boolean, matchOn: Record<string, unknown>,
   volcanoOptions: Record<string, unknown>, dataType: string,
-): DataHookResult {
+): DataHookResult<T> {
   const placeholderObject = useMemo((): DataQueryResult => ({}), []);
   const statsQuery = useQuery({
     // TODO: only enable once `loaders` is available?
@@ -491,7 +495,8 @@ export function useComparativeDataType(
   const dataStatus = isFetching ? STATUS.LOADING : status;
   const urls = data?.urls;
 
-  return [loadedData, dataStatus, urls, error];
+  // The loaders of a data type return data of the same shape.
+  return [loadedData as T, dataStatus, urls, error];
 }
 
 /**
@@ -501,8 +506,8 @@ export function useComparativeDataType(
 export function useFeatureStatsData(
   loaders: Loaders, dataset: string | null, isRequired: boolean,
   matchOn: Record<string, unknown>, volcanoOptions: Record<string, unknown>,
-): DataHookResult {
-  return useComparativeDataType(
+): DataHookResult<Partial<FeatureStatsData>> {
+  return useComparativeDataType<Partial<FeatureStatsData>>(
     loaders, dataset, isRequired, matchOn, volcanoOptions,
     DataType.FEATURE_STATS,
   );
@@ -515,8 +520,8 @@ export function useFeatureStatsData(
 export function useFeatureSetStatsData(
   loaders: Loaders, dataset: string | null, isRequired: boolean,
   matchOn: Record<string, unknown>, volcanoOptions: Record<string, unknown>,
-): DataHookResult {
-  return useComparativeDataType(
+): DataHookResult<Partial<FeatureSetStatsData>> {
+  return useComparativeDataType<Partial<FeatureSetStatsData>>(
     loaders, dataset, isRequired, matchOn, volcanoOptions,
     DataType.FEATURE_SET_STATS,
   );
@@ -547,8 +552,8 @@ export function useAnnotationStoryData(
 export function useObsSetStatsData(
   loaders: Loaders, dataset: string | null, isRequired: boolean,
   matchOn: Record<string, unknown>, volcanoOptions: Record<string, unknown>,
-): DataHookResult {
-  return useComparativeDataType(
+): DataHookResult<Partial<ObsSetStatsData>> {
+  return useComparativeDataType<Partial<ObsSetStatsData>>(
     loaders, dataset, isRequired, matchOn, volcanoOptions,
     DataType.OBS_SET_STATS,
   );

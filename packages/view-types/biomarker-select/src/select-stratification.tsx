@@ -1,7 +1,9 @@
 import React from 'react';
+import type { ChangeEvent } from 'react';
 import { Grid, RadioGroup, FormControl, FormLabel, Radio, FormControlLabel, Typography } from '@vitessce/styles';
+import type { BiomarkerStepProps } from './utils.js';
 
-export function SelectStratification(props) {
+export function SelectStratification(props: BiomarkerStepProps) {
   const {
     stratifications,
     currentStratificationSelection: currentStratificationSelectionProp,
@@ -12,9 +14,9 @@ export function SelectStratification(props) {
   const currentStratificationSelection = currentStratificationSelectionProp === null
     ? '__all__'
     : currentStratificationSelectionProp.stratificationId;
-  function setCurrentStratificationSelection(event, value) {
+  function setCurrentStratificationSelection(event: ChangeEvent<HTMLInputElement>, value: string) {
     setCurrentStratificationSelectionProp(
-      stratifications.find(s => s.stratificationId === value) ?? null,
+      stratifications?.find(s => s.stratificationId === value) ?? null,
     );
   }
 

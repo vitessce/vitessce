@@ -1,7 +1,11 @@
 import React, { useMemo } from 'react';
+import type { ComponentProps } from 'react';
 import { useQueries } from '@tanstack/react-query';
 import { Grid, FormHelperText, Typography, NativeSelect, FormControl, DataGrid } from '@vitessce/styles';
 import { useStyles } from './styles.js';
+import type { BiomarkerStepProps } from './utils.js';
+
+type RowSelectionModel = NonNullable<ComponentProps<typeof DataGrid>['rowSelectionModel']>;
 
 const columns = [
   {
@@ -27,7 +31,7 @@ const initialState = {
 };
 const pageSizeOptions = [10];
 
-export function SelectSpecific(props) {
+export function SelectSpecific(props: BiomarkerStepProps) {
   const {
     currentModalityAgnosticSelection,
     currentModalitySpecificSelection,
@@ -53,9 +57,7 @@ export function SelectSpecific(props) {
   // eslint-disable-next-line no-nested-ternary
   const dataStatus = anyLoading ? 'loading' : (anyError ? 'error' : 'success');
 
-  const data = queries
-    .flatMap(q => q.data)
-    .filter(Boolean);
+  const data = queries.flatMap(q => q.data ?? []);
 
   const rows = useMemo(() => data.map(d => ({
     id: d.target.kgId,
@@ -69,7 +71,7 @@ export function SelectSpecific(props) {
 
   // Derive the set of selected row ids from the
   // currentModalitySpecificSelection.
-  const rowSelectionModel = useMemo(
+  const rowSelectionModel = useMemo<RowSelectionModel>(
     () => ({
       ids: new Set(currentModalitySpecificSelection?.map(d => d.kgId) || []),
       type: 'include',
@@ -77,10 +79,11 @@ export function SelectSpecific(props) {
     [rows, currentModalitySpecificSelection],
   );
 
-  function handleSelection(newRowSelectionModel) {
-    const newSelection = Array.from(newRowSelectionModel.ids)
-      .map(kgId => data.find(d => d.target.kgId === kgId)?.target)
-      .filter(Boolean);
+  function handleSelection(newRowSelectionModel: RowSelectionModel) {
+    const newSelection = Array.from(newRowSelectionModel.ids).flatMap((kgId) => {
+      const target = data.find(d => d.target.kgId === kgId)?.target;
+      return target ? [target] : [];
+    });
     // console.log('New specific selection:', newSelection);
     setCurrentModalitySpecificSelection(newSelection);
   }

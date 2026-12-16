@@ -1,8 +1,9 @@
 import React from 'react';
 import { Accordion, AccordionDetails, AccordionSummary, Typography, ExpandMore as ExpandMoreIcon } from '@vitessce/styles';
 import { useStyles } from './styles.js';
+import type { BiomarkerStepProps } from './utils.js';
 
-export function ConfirmatoryCart(props) {
+export function ConfirmatoryCart(props: Omit<BiomarkerStepProps, 'autocompleteNode' | 'getEdges'>) {
   const {
     currentModalityAgnosticSelection,
     // eslint-disable-next-line no-unused-vars
@@ -19,7 +20,7 @@ export function ConfirmatoryCart(props) {
     'agnostic', 'specific', 'stratification',
   ]);
 
-  const handleAccordionChange = panel => (event, isExpanded) => {
+  const handleAccordionChange = (panel: string) => (event: unknown, isExpanded: boolean) => {
     if (isExpanded) {
       setExpandedAccordions([...expandedAccordions, panel]);
     } else {
