@@ -11,14 +11,17 @@
   "type": "module",
   "main": "dist/index.js",
   "module": "dist/index.js",
+  "types": "index.d.ts",
   "exports": {
     ".": {
+      "types": "./index.d.ts",
       "import": "./dist/index.js"
     }
   },
   "files": [
     "scripts",
-    "dist"
+    "dist",
+    "index.d.ts"
   ],
   "scripts": {
     "build": "node scripts/build.mjs"

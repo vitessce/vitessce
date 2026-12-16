@@ -429,7 +429,8 @@ export default class Neuroglancer extends React.Component<ReactNeuroglancerProps
         // eslint-disable-next-line no-underscore-dangle
         statedColors.set_(BigInt(id), BigInt(colorInt));
       }
-      statedColors.changed.dispatch();
+      // Same arguments as Uint64Map.clear(): the whole map changed.
+      statedColors.changed.dispatch(null, false);
       usedDirectUpdate = true;
     }
 
