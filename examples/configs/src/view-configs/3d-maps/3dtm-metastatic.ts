@@ -40,7 +40,10 @@ const phenotypeColorByName = {
 };
 
 // Only pair names that actually exist in each group.
-function colorsForGroups(groupNames, colorByName = phenotypeColorByName) {
+function colorsForGroups(
+  groupNames: (keyof typeof GROUP_LEAVES)[],
+  colorByName: Record<string, number[]> = phenotypeColorByName,
+) {
   return groupNames.flatMap(groupName => GROUP_LEAVES[groupName]
     .filter(name => colorByName[name])
     .map(name => ({ path: [groupName, name], color: colorByName[name] })));

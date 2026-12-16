@@ -198,11 +198,11 @@ export const eng2019 = {
   ],
 };
 
-export function getEngViewConfig(name, description) {
+export function getEngViewConfig(name: string, description: string) {
   const vc = new vapi.VitessceConfig({ schemaVersion: '1.0.15', name, description });
   const dataset = vc.addDataset(name, description);
   eng2019.datasets[0].files.forEach((fileDef) => {
     dataset.addFile(fileDef);
   });
-  return [vc, dataset];
+  return [vc, dataset] as const;
 }

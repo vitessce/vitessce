@@ -36,7 +36,7 @@ const scivisNames = [
   'tooth', 'vertebra', 'vis_male', 'woodbranch', 'zeiss',
 ];
 
-const idToUrl = {
+const idToUrl: Record<string, string> = {
   'lsp-1': 'https://data-2.vitessce.io/data/sorger/f8ii/',
   'lsp-2': 'https://data-2.vitessce.io/data/sorger/lightsheet_colon/',
   'lsp-3': 'https://data-2.vitessce.io/data/sorger/melanoma_zarr_32/',
@@ -85,7 +85,7 @@ const idToUrl = {
   'hubmap-sample16-5x-tiff': `${hubmapSample16Urls['5x']}/ometiff-pyramids/lab_processed/images/Sample16_5x_stitched.ome.tif`,
 };
 
-const idToFileType = {
+const idToFileType: Record<string, string> = {
   'idr0106-tiff': 'image.ome-tiff',
   'brain-tiff': 'image.ome-tiff',
   'luca-tiff': 'image.ome-tiff',
@@ -99,7 +99,7 @@ const idToFileType = {
   'hubmap-sample16-5x-tiff': 'image.ome-tiff',
 };
 
-const idToOptions = {
+const idToOptions: Record<string, Record<string, unknown>> = {
   // NGFF 0.1 has no transforms. Physical voxel sizes, as TCZYX scales, from the
   // OME-XML of the same image in idr0106.pyramid.ome.tif (XY 3.22 µm, Z 10 µm).
   idr0106: { coordinateTransformations: [{ type: 'scale', scale: [1, 1, 10, 3.22, 3.22] }] },
@@ -121,6 +121,16 @@ const idToOptions = {
 
 const defaultChannels = [{ spatialTargetC: 0, spatialChannelColor: [255, 0, 0] }];
 
+export type VolumeZReduction = 'auto' | 'none' | 'sample' | 'mean' | 'max';
+
+export type SpatialAcceleratedPreset = {
+  name?: string;
+  channels?: Record<string, unknown>[];
+  camera?: Record<string, unknown> | null;
+  layer?: Record<string, unknown>;
+  viewProps?: Record<string, unknown>;
+};
+
 /**
  * @param imageId A key of idToUrl.
  * @param [preset] Initial view settings (see three-spatial-accelerated-figures.js).
@@ -137,13 +147,13 @@ const defaultChannels = [{ spatialTargetC: 0, spatialChannelColor: [255, 0, 0] }
  * @param [preset.viewProps] Props of the 3D view: volumeProjection
  * ('perspective' | 'orthographic'), volumeColorByResolution.
  */
-export function generateSpatialAcceleratedConfiguration(imageId: string, volumeZReduction: 'auto' | 'none' | 'sample' | 'mean' | 'max' = 'auto', {
+export function generateSpatialAcceleratedConfiguration(imageId: string, volumeZReduction: VolumeZReduction = 'auto', {
   name = `Spatial Accelerated: ${imageId}`,
   channels = defaultChannels,
   camera = null,
   layer = {},
   viewProps = {},
-}: Record<string, unknown> = {}) {
+}: SpatialAcceleratedPreset = {}) {
   const config = new VitessceConfig({
     schemaVersion: '1.0.16',
     name,

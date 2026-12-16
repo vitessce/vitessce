@@ -1,10 +1,12 @@
 /* eslint-disable react/button-has-type */
 /* eslint-disable react-refresh/only-export-components */
 import React from 'react';
+import type { ComponentType } from 'react';
 import {
   TitleInfo,
   useCoordination,
 } from '@vitessce/vit-s';
+import type { ViewProps } from '@vitessce/vit-s';
 import {
   CoordinationType,
 } from '@vitessce/constants';
@@ -13,7 +15,12 @@ import {
 } from '@vitessce/plugins';
 
 // For plugin views to use:
-function MyPluginView(props) {
+type MyPluginViewProps = {
+  spatialZoom: number | null;
+  setSpatialZoom: (spatialZoom: number) => void;
+};
+
+function MyPluginView(props: MyPluginViewProps) {
   const {
     spatialZoom,
     setSpatialZoom,
@@ -32,11 +39,10 @@ function MyPluginView(props) {
   );
 }
 
-function MyPluginViewSubscriber(props) {
+function MyPluginViewSubscriber(props: ViewProps & { title?: string }) {
   const {
     coordinationScopes,
     removeGridComponent,
-    theme,
     title = 'My plugin view',
   } = props;
 
@@ -56,7 +62,6 @@ function MyPluginViewSubscriber(props) {
   return (
     <TitleInfo
       title={title}
-      theme={theme}
       removeGridComponent={removeGridComponent}
       isReady
     >
@@ -72,7 +77,8 @@ export const pluginViewTypeProps = {
   pluginViewTypes: [
     new PluginViewType(
       'myCustomZoomController',
-      MyPluginViewSubscriber,
+      // VitS provides the view props.
+      MyPluginViewSubscriber as ComponentType,
       [
         CoordinationType.DATASET,
         CoordinationType.SPATIAL_ZOOM,

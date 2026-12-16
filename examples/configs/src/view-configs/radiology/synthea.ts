@@ -19,7 +19,7 @@ const PATIENTS = {
   },
 };
 
-function makeDataset(uid) {
+function makeDataset(uid: keyof typeof PATIENTS) {
   const { name, url, description } = PATIENTS[uid];
   return {
     uid,

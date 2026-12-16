@@ -1,8 +1,7 @@
-// Lets TypeScript name the loader parameter type in the emitted declarations.
-import type { LoaderParams } from '@vitessce/types';
 import { range } from 'lodash-es';
-import { JsonLoader, JsonSource } from '@vitessce/json';
+import { JsonSource } from '@vitessce/json';
 import {
+  AbstractTwoStepLoader,
   LoaderResult,
 } from '@vitessce/abstract';
 import {
@@ -13,7 +12,7 @@ import { z } from '@vitessce/schemas';
 const numCells = 60;
 const numGenes = 90;
 
-class InMemoryMatrixLoader extends JsonLoader {
+class InMemoryMatrixLoader extends AbstractTwoStepLoader<JsonSource> {
   // eslint-disable-next-line class-methods-use-this
   async load() {
     const data = {
@@ -33,7 +32,7 @@ class InMemoryMatrixLoader extends JsonLoader {
     // Normalize for each gene (column) independently.
     const normalizedMatrix = matrix.map((col) => {
       const [min, max] = [0, 1];
-      const normalize = d => Math.floor(((d - min) / (max - min)) * 255);
+      const normalize = (d: number) => Math.floor(((d - min) / (max - min)) * 255);
       return col.map(normalize);
     });
     // Transpose the normalized matrix.

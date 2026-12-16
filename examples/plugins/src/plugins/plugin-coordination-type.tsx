@@ -1,10 +1,12 @@
 /* eslint-disable react-refresh/only-export-components */
 import React from 'react';
+import type { ComponentType } from 'react';
 import { Slider } from '@vitessce/styles';
 import {
   TitleInfo,
   useCoordination,
 } from '@vitessce/vit-s';
+import type { ViewProps } from '@vitessce/vit-s';
 import {
   CoordinationType,
 } from '@vitessce/constants';
@@ -14,13 +16,18 @@ import {
 } from '@vitessce/plugins';
 import { z } from '@vitessce/schemas';
 
-function MyPluginSlider(props) {
+type MyPluginSliderProps = {
+  myCustomCoordinationType: number;
+  setMyCustomCoordinationType: (value: number) => void;
+};
+
+function MyPluginSlider(props: MyPluginSliderProps) {
   const {
     myCustomCoordinationType,
     setMyCustomCoordinationType,
   } = props;
 
-  function handleChange(event, newValue) {
+  function handleChange(_event: Event, newValue: number) {
     setMyCustomCoordinationType(newValue);
   }
 
@@ -37,11 +44,10 @@ function MyPluginSlider(props) {
   );
 }
 
-function MyPluginSliderSubscriber(props) {
+function MyPluginSliderSubscriber(props: ViewProps & { title?: string }) {
   const {
     coordinationScopes,
     removeGridComponent,
-    theme,
     title = 'My plugin slider',
   } = props;
 
@@ -61,12 +67,12 @@ function MyPluginSliderSubscriber(props) {
   return (
     <TitleInfo
       title={title}
-      theme={theme}
       removeGridComponent={removeGridComponent}
       isReady
     >
       <MyPluginSlider
-        myCustomCoordinationType={myCustomCoordinationType}
+        // The z.number() schema of the plugin coordination type validates the value.
+        myCustomCoordinationType={myCustomCoordinationType as number}
         setMyCustomCoordinationType={setMyCustomCoordinationType}
       />
     </TitleInfo>
@@ -84,7 +90,8 @@ export const pluginCoordinationTypeProps = {
   pluginViewTypes: [
     new PluginViewType(
       'myCustomSlider',
-      MyPluginSliderSubscriber,
+      // VitS provides the view props.
+      MyPluginSliderSubscriber as ComponentType,
       [
         CoordinationType.DATASET,
         'myCustomCoordinationType',
