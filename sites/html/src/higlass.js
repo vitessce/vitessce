@@ -5,7 +5,7 @@ import { Vitessce } from 'vitessce';
 
 const e = React.createElement;
 
-// Config copied from examples/configs/src/view-configs/rao.js
+// Config copied from examples/configs/src/view-configs/rao.ts
 const justHiglass = {
   public: false,
   initStrategy: 'auto',
