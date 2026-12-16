@@ -12,6 +12,7 @@ import {
   CoordinationLevel as CL,
 } from '@vitessce/config';
 import { usePageModeView } from '@vitessce/vit-s';
+import type { ViewConfig } from '@vitessce/vit-s';
 import StickyModule from 'react-sticky-el';
 import clsx from 'clsx';
 import { isEqual } from 'lodash-es';
@@ -22,7 +23,8 @@ import { Tabs, Tab, Link } from '@vitessce/styles';
 // ("type": "module") package resolves to the whole `module.exports` object,
 // rather than to `exports.default`. Handle both cases.
 // Reference: https://vite.dev/guide/migration#consistent-commonjs-interop
-const Sticky = StickyModule.default ?? StickyModule;
+const Sticky = (StickyModule as typeof StickyModule & { default?: typeof StickyModule }).default
+  ?? StickyModule;
 
 // The coordination scope name used for the `dataset` coordination type,
 // which is shared by all views, so that the currently-viewed
@@ -34,18 +36,26 @@ export const BIOMARKER_SELECT_VIEW_UID = 'biomarker-select';
 
 // Supported data modalities. Each modality corresponds to one dataset
 // in the generated view config (with the modality `uid` as the dataset uid).
+export type DatasetUrls = {
+  singleCellDatasetUrl?: string;
+  singleNucleusDatasetUrl?: string;
+};
+
+/** The selected modality-agnostic item (e.g., gene or pathway). */
+export type BiomarkerSelection = { label: string; nodeType: string };
+
 export const COMPARATIVE_MODALITIES = [
   {
     uid: 'sc-rna-seq',
     name: 'Single-cell RNA sequencing',
-    urlKey: 'singleCellDatasetUrl',
+    urlKey: 'singleCellDatasetUrl' as const,
     // TODO: this is a hack. adjust the Densmap extent in the pipeline itself
     circleScaleFactor: 0.8,
   },
   {
     uid: 'sn-rna-seq',
     name: 'Single-nucleus RNA sequencing',
-    urlKey: 'singleNucleusDatasetUrl',
+    urlKey: 'singleNucleusDatasetUrl' as const,
     circleScaleFactor: 0.5,
   },
 ];
@@ -53,10 +63,11 @@ export const COMPARATIVE_MODALITIES = [
 /**
  * Get the list of modalities for which a dataset URL was provided.
  */
-export function getAvailableModalities(datasetUrls: { singleCellDatasetUrl: string | undefined; singleNucleusDatasetUrl: string | undefined; }): { uid: string; name: string; url: string; circleScaleFactor: number; }[] {
-  return COMPARATIVE_MODALITIES
-    .filter(m => typeof datasetUrls?.[m.urlKey] === 'string' && datasetUrls[m.urlKey].length > 0)
-    .map(m => ({ ...m, url: datasetUrls[m.urlKey] }));
+export function getAvailableModalities(datasetUrls: DatasetUrls) {
+  return COMPARATIVE_MODALITIES.flatMap((m) => {
+    const url = datasetUrls?.[m.urlKey];
+    return typeof url === 'string' && url.length > 0 ? [{ ...m, url }] : [];
+  });
 }
 
 /**
@@ -64,7 +75,7 @@ export function getAvailableModalities(datasetUrls: { singleCellDatasetUrl: stri
  * if the requested one is not available.
  */
 export function resolveSelectedModality(availableModalityUids: string[], requestedModality: string | null | undefined): string | undefined {
-  if (availableModalityUids.includes(requestedModality)) {
+  if (requestedModality && availableModalityUids.includes(requestedModality)) {
     return requestedModality;
   }
   return availableModalityUids[0];
@@ -73,8 +84,9 @@ export function resolveSelectedModality(availableModalityUids: string[], request
 /**
  * Get the currently-selected modality (dataset uid) from a view config.
  */
-export function getSelectedModality(config: Record<string, unknown> | null): string | undefined {
-  return config?.coordinationSpace?.dataset?.[COMPARATIVE_DATASET_SCOPE];
+export function getSelectedModality(config: ViewConfig | null): string | undefined {
+  const modality = config?.coordinationSpace?.dataset?.[COMPARATIVE_DATASET_SCOPE];
+  return typeof modality === 'string' ? modality : undefined;
 }
 
 /**
@@ -88,7 +100,7 @@ export function getSelectedModality(config: Record<string, unknown> | null): str
  * config if the modality is not present in the config
  * or is already selected).
  */
-export function withSelectedModality(config: Record<string, unknown>, modality: string): Record<string, unknown> {
+export function withSelectedModality(config: ViewConfig, modality: string | undefined): ViewConfig {
   const hasDataset = config?.datasets?.some(d => d.uid === modality);
   if (!hasDataset || getSelectedModality(config) === modality) {
     return config;
@@ -118,10 +130,22 @@ export function withSelectedModality(config: Record<string, unknown>, modality: 
 }
 
 /**
+ * Check whether a value is a valid biomarkerSelection (or null, representing a cleared selection).
+ */
+function isValidBiomarkerSelection(value: unknown): value is BiomarkerSelection | null {
+  return value === null || (
+    typeof value === 'object'
+    && 'label' in value && typeof value.label === 'string'
+    && 'nodeType' in value && typeof value.nodeType === 'string'
+  );
+}
+
+/**
  * Get the biomarkerSelection value from the props of the biomarkerSelectAlt view.
  */
-export function getBiomarkerSelection(config: Record<string, unknown> | null): { label: string; nodeType: string; } | null | undefined {
-  return config?.layout?.find(v => v.uid === BIOMARKER_SELECT_VIEW_UID)?.props?.biomarkerSelection;
+export function getBiomarkerSelection(config: ViewConfig | null): BiomarkerSelection | null | undefined {
+  const biomarkerSelection = config?.layout?.find(v => v.uid === BIOMARKER_SELECT_VIEW_UID)?.props?.biomarkerSelection;
+  return isValidBiomarkerSelection(biomarkerSelection) ? biomarkerSelection : undefined;
 }
 
 /**
@@ -130,7 +154,7 @@ export function getBiomarkerSelection(config: Record<string, unknown> | null): {
  * @param config A view config generated by generateComparativeConfig.
  * @returns The updated view config (or the original config if unchanged).
  */
-export function withBiomarkerSelection(config: Record<string, unknown>, biomarkerSelection: { label: string; nodeType: string; } | null): Record<string, unknown> {
+export function withBiomarkerSelection(config: ViewConfig, biomarkerSelection: BiomarkerSelection | null | undefined): ViewConfig {
   if (isEqual(getBiomarkerSelection(config), biomarkerSelection)) {
     return config;
   }
@@ -147,25 +171,16 @@ export function withBiomarkerSelection(config: Record<string, unknown>, biomarke
 /**
  * Check whether a value is a valid gene selection (or null, representing a cleared selection).
  */
-function isValidGeneSelection(value: unknown): boolean {
+function isValidGeneSelection(value: unknown): value is string[] | null {
   return value === null || (Array.isArray(value) && value.every(g => typeof g === 'string'));
 }
 
 /**
  * Check whether a value is a valid sample set selection (or null, representing a cleared selection).
  */
-function isValidSampleSetSelection(value: unknown): boolean {
+function isValidSampleSetSelection(value: unknown): value is string[][] | null {
   return value === null || (
     Array.isArray(value) && value.every(s => Array.isArray(s) && s.every(t => typeof t === 'string'))
-  );
-}
-
-/**
- * Check whether a value is a valid biomarkerSelection (or null, representing a cleared selection).
- */
-function isValidBiomarkerSelection(value: unknown): boolean {
-  return value === null || (
-    typeof value?.label === 'string' && typeof value?.nodeType === 'string'
   );
 }
 
@@ -187,7 +202,7 @@ export function mergeBiomarkerSelectConfig({
   biomarkerSelection,
   selectedModality,
   createUid,
-}: { currentConfig: Record<string, unknown> | null; initialConfig: Record<string, unknown>; geneSelection: string[] | null; sampleSetSelection: string[][] | null; biomarkerSelection: { label: string; nodeType: string; } | null; selectedModality: string; createUid: () => string; }): Record<string, unknown> {
+}: { currentConfig: ViewConfig | null; initialConfig: ViewConfig; geneSelection: string[] | null; sampleSetSelection: string[][] | null; biomarkerSelection: BiomarkerSelection | null; selectedModality: string | undefined; createUid: () => string; }): ViewConfig {
   // Prior to the first onConfigChange, use the initial config as the base,
   // so that values from outside Vitessce (e.g., URL params on initial page load)
   // are present from the very first render.
@@ -234,7 +249,7 @@ export function mergeBiomarkerSelectConfig({
  * @param dataset A VitessceConfigDataset instance.
  * @param baseUrl URL to the root of the AnnData-Zarr store.
  */
-function addComparativeFiles(dataset: Record<string, unknown>, baseUrl: string) {
+function addComparativeFiles(dataset: ReturnType<VitessceConfig['addDataset']>, baseUrl: string) {
   dataset.addFile({
     fileType: 'comparisonMetadata.anndata.zarr',
     url: baseUrl,
@@ -431,7 +446,7 @@ function addComparativeFiles(dataset: Record<string, unknown>, baseUrl: string) 
  * By default, the first available modality.
  * @returns The view config JSON.
  */
-export function generateComparativeConfig(datasetUrls: { singleCellDatasetUrl: string | undefined; singleNucleusDatasetUrl: string | undefined; }, isBiomarkerSelectOnly: boolean, selectedModality: string | undefined = undefined): Record<string, unknown> {
+export function generateComparativeConfig(datasetUrls: DatasetUrls, isBiomarkerSelectOnly: boolean, selectedModality: string | undefined = undefined): ViewConfig {
   const modalities = getAvailableModalities(datasetUrls);
   if (modalities.length === 0) {
     throw new Error('At least one of singleCellDatasetUrl or singleNucleusDatasetUrl must be provided.');
@@ -509,7 +524,7 @@ export function generateComparativeConfig(datasetUrls: { singleCellDatasetUrl: s
     const comparativeHeading = vc.addView(dataset, 'comparativeHeading', { uid: 'comparative-heading' });
     const dualScatterplot = vc.addView(dataset, 'dualScatterplot', { uid: 'scatterplot' }).setProps({
       // Note: this value is updated upon modality changes via withSelectedModality.
-      circleScaleFactor: initialModalityInfo.circleScaleFactor,
+      circleScaleFactor: initialModalityInfo?.circleScaleFactor,
     });
     const obsSets = vc.addView(dataset, 'obsSets', { uid: 'cell-sets' }).setProps({ title: 'Cell Types' });
     const obsSetSelector = vc.addView(dataset, 'singleObsSetSelector', { uid: 'single-cell-set' });

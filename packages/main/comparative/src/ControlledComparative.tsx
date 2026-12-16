@@ -3,6 +3,7 @@
 import React, { useMemo, useState, useCallback } from 'react';
 import { Vitessce } from '@vitessce/all';
 import { isEqual } from 'lodash-es';
+import type { ViewConfig } from '@vitessce/vit-s';
 import {
   ComparativePageComponent,
   generateComparativeConfig,
@@ -10,6 +11,19 @@ import {
   resolveSelectedModality,
   withSelectedModality,
 } from './ComparativeConfig.js';
+import type { DatasetUrls } from './ComparativeConfig.js';
+
+export type ControlledComparativeProps = DatasetUrls & {
+  selectedModality?: string | null;
+  setSelectedModality?: (selectedModality: string) => void;
+  geneSelection: string[] | null;
+  setGeneSelection: (geneSelection: string[] | null) => void;
+  sampleSetSelection: string[][] | null;
+  setSampleSetSelection: (sampleSetSelection: string[][] | null) => void;
+  theme?: string;
+  debugMode?: boolean;
+  logLevel?: string;
+};
 
 /**
  * A controlled component for comparative visualization that synchronizes
@@ -36,7 +50,7 @@ import {
  * @param props.logLevel - Log level.
  * @returns The comparative visualization component.
  */
-export function ControlledComparative(props: { singleCellDatasetUrl?: string; singleNucleusDatasetUrl?: string; selectedModality?: string; setSelectedModality?: ((...args: unknown[]) => unknown); geneSelection: string[]; setGeneSelection: ((...args: unknown[]) => unknown); sampleSetSelection: string[][]; setSampleSetSelection: ((...args: unknown[]) => unknown); theme?: string; debugMode?: boolean; logLevel: string; }): React.ReactElement {
+export function ControlledComparative(props: ControlledComparativeProps): React.ReactElement {
   const {
     singleCellDatasetUrl,
     singleNucleusDatasetUrl,
@@ -60,7 +74,7 @@ export function ControlledComparative(props: { singleCellDatasetUrl?: string; si
     initialConfig.datasets.map(d => d.uid),
     selectedModalityProp,
   ), [initialConfig, selectedModalityProp]);
-  const [currentConfig, setCurrentConfig] = useState(null);
+  const [currentConfig, setCurrentConfig] = useState<ViewConfig | null>(null);
   // Merge currentConfig with geneSelection and sampleSetSelection,
   // which may have been updated from outside Vitessce (e.g., from URL params).
   const mergedConfig = useMemo(() => {
@@ -112,7 +126,7 @@ export function ControlledComparative(props: { singleCellDatasetUrl?: string; si
     return newConfig;
   }, [initialConfig, currentConfig, geneSelection, sampleSetSelection, selectedModality]);
 
-  const onConfigChange = useCallback((newConfig) => {
+  const onConfigChange = useCallback((newConfig: ViewConfig) => {
     // Listen for changes to the config from inside vITESSCE
     setCurrentConfig(newConfig);
 
