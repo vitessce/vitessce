@@ -32,7 +32,7 @@ describe('capture-utils', () => {
     const categories = getCaptureCategories(ViewType.SPATIAL_BETA);
     ['imageLayers', 'segmentationLayers', 'spotLayers', 'pointLayers'].forEach((key) => {
       const category = categories.find(c => c.key === key);
-      expect(category.coordinationTypes).toContain('spatialLayerOpacity');
+      expect(category?.coordinationTypes).toContain('spatialLayerOpacity');
     });
   });
 

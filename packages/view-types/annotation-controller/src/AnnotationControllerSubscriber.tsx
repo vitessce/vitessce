@@ -18,6 +18,7 @@ import {
   getAnnotationFrameUpdate,
   getViewCoordinationValuesForFrame,
 } from '@vitessce/vit-s';
+import type { ViewProps } from '@vitessce/vit-s';
 import {
   ViewType,
   COMPONENT_COORDINATION_TYPES,
@@ -25,6 +26,7 @@ import {
 } from '@vitessce/constants-internal';
 import { annotationShapeObj } from '@vitessce/schemas';
 import { AnnotationController } from './AnnotationController.js';
+import type { GetViewCoordinationValues } from './types.js';
 import { isAnnotatableView } from './capture-utils.js';
 import { addShape, createStory, drawingToShape } from './story-utils.js';
 
@@ -34,7 +36,6 @@ import { addShape, createStory, drawingToShape } from './story-utils.js';
  * each edit results in a new story object, which is set via setAnnotationStory.
  * @param props.uuid The unique identifier for this component, also used as its
  * view uid for looking up its coordination mapping via `useViewMapping`.
- * @param props.theme The current theme name.
  * @param props.removeGridComponent The callback function to pass to TitleInfo,
  * to call when the component has been removed from the grid.
  * @param props.title The component title.
@@ -42,11 +43,16 @@ import { addShape, createStory, drawingToShape } from './story-utils.js';
  * passed down from the ancestor <Vitessce/> or <VitS/> component.
  * Editing also requires the annotationEditable coordination value to be true.
  */
-export function AnnotationControllerSubscriber(props: { uuid: string; theme: string; removeGridComponent: ((...args: unknown[]) => unknown); title: string; areAnnotationsEditable: boolean; }) {
+export function AnnotationControllerSubscriber(props: ViewProps & {
+  uuid: string;
+  title?: string;
+  closeButtonVisible?: boolean;
+  downloadButtonVisible?: boolean;
+  helpText?: string;
+}) {
   const {
     uuid,
     removeGridComponent,
-    theme,
     title = 'Annotation',
     closeButtonVisible,
     downloadButtonVisible,
@@ -55,10 +61,7 @@ export function AnnotationControllerSubscriber(props: { uuid: string; theme: str
   } = props;
 
   const loaders = useLoaders();
-  const [
-    // eslint-disable-next-line no-unused-vars
-    coordinationScopes, _coordinationScopesBy, coordinationValues,
-  ] = useViewMapping(uuid);
+  const [coordinationScopes, , coordinationValues] = useViewMapping(uuid);
 
   const [{
     dataset,
@@ -113,7 +116,7 @@ export function AnnotationControllerSubscriber(props: { uuid: string; theme: str
 
   // Read the latest values at the time of capture (rather than subscribing to them),
   // since they change upon every zoom/pan interaction.
-  const getViewCoordinationValues = useCallback(
+  const getViewCoordinationValues: GetViewCoordinationValues = useCallback(
     (viewUid, coordinationTypes) => getViewCoordinationValuesForFrame(
       viewConfigStoreApi.getState().viewConfig, viewUid, coordinationTypes,
     ),
@@ -144,7 +147,8 @@ export function AnnotationControllerSubscriber(props: { uuid: string; theme: str
   // Re-apply all values of the current frame to the views
   // (e.g., after the user has zoomed/panned away from the frame).
   const handleRecenter = useCallback(() => {
-    const frame = annotationStory?.frames?.[annotationFrameIndex];
+    if (!annotationStory || typeof annotationFrameIndex !== 'number') return;
+    const frame = annotationStory.frames[annotationFrameIndex];
     (frame?.layout || []).forEach(({ uid: viewUid }) => {
       const update = getAnnotationFrameUpdate(
         annotationStory, undefined, annotationFrameIndex, viewUid,
@@ -169,7 +173,7 @@ export function AnnotationControllerSubscriber(props: { uuid: string; theme: str
     setAnnotationOverlayVisible(false);
     setAnnotationEditable(false);
     annotationEditingStoreApi.getState().resetAnnotationEditing();
-    removeGridComponent();
+    removeGridComponent?.();
   }, [
     setAnnotationFrameIndex, setAnnotationOverlayVisible, setAnnotationEditable,
     annotationEditingStoreApi, removeGridComponent,
@@ -178,7 +182,6 @@ export function AnnotationControllerSubscriber(props: { uuid: string; theme: str
   return (
     <TitleInfo
       title={title}
-      theme={theme}
       closeButtonVisible={closeButtonVisible}
       downloadButtonVisible={downloadButtonVisible}
       // In page mode, removeGridComponent is null (views cannot be removed).

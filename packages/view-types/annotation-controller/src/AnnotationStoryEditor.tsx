@@ -1,6 +1,7 @@
 import React, {
   useCallback, useEffect, useMemo, useRef, useState,
 } from 'react';
+import type { ReactNode, SyntheticEvent } from 'react';
 import {
   Button,
   IconButton,
@@ -23,6 +24,7 @@ import {
 } from '@vitessce/styles';
 import { useAnnotationEditingStoreShallow } from '@vitessce/vit-s';
 import { annotationStoryObj } from '@vitessce/schemas';
+import type { AnnotationStory } from '@vitessce/schemas';
 import {
   STORY_DESCRIPTION_TYPES,
   updateStory,
@@ -39,6 +41,8 @@ import {
   getFrameIndexAfterRemove,
   getFrameIndexAfterMove,
 } from './story-utils.js';
+import type { TextUpdates } from './story-utils.js';
+import type { AnnotatableView, GetViewCoordinationValues } from './types.js';
 import { FrameCaptureEditor } from './FrameCaptureEditor.js';
 import { ShapeEditor } from './ShapeEditor.js';
 import { ShapeIcon } from './ShapeIcon.js';
@@ -61,9 +65,9 @@ const STORY_JSON_FILENAME = 'annotation-story.json';
  * @returns Whether the confirmation is visible,
  * and a function to show the confirmation.
  */
-function useConfirmation(): [boolean, ((...args: unknown[]) => unknown)] {
+function useConfirmation(): [boolean, () => void] {
   const [isConfirmed, setIsConfirmed] = useState(false);
-  const timeoutRef = useRef(null);
+  const timeoutRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(timeoutRef.current), []);
   const confirm = useCallback(() => {
     setIsConfirmed(true);
@@ -73,7 +77,12 @@ function useConfirmation(): [boolean, ((...args: unknown[]) => unknown)] {
   return [isConfirmed, confirm];
 }
 
-function Section(props) {
+function Section(props: {
+  label: string;
+  action?: ReactNode;
+  children?: ReactNode;
+  isInitiallyOpen?: boolean;
+}) {
   const {
     label, action, children, isInitiallyOpen = true,
   } = props;
@@ -98,7 +107,10 @@ function Section(props) {
   );
 }
 
-function TextFields(props) {
+function TextFields(props: TextUpdates & {
+  onChange: (updates: TextUpdates) => void;
+  titlePlaceholder: string;
+}) {
   const {
     title, description, descriptionType, onChange, titlePlaceholder,
   } = props;
@@ -128,7 +140,7 @@ function TextFields(props) {
       />
       <NativeSelect
         value={descriptionType ?? STORY_DESCRIPTION_TYPES[0]}
-        onChange={e => onChange({ descriptionType: e.target.value })}
+        onChange={e => onChange({ descriptionType: e.target.value === 'markdown' ? 'markdown' : 'text' })}
         inputProps={{ 'aria-label': 'Description format' }}
       >
         {STORY_DESCRIPTION_TYPES.map(t => <option key={t} value={t}>{t}</option>)}
@@ -137,8 +149,8 @@ function TextFields(props) {
   );
 }
 
-function stopPropagation(handler) {
-  return (e) => {
+function stopPropagation(handler: () => void) {
+  return (e: SyntheticEvent) => {
     e.stopPropagation();
     handler();
   };
@@ -158,7 +170,15 @@ function stopPropagation(handler) {
  * coordination values of a view, as (viewUid, coordinationTypes) => values.
  * @param props.onDone Callback, called when the user is finished editing.
  */
-export function AnnotationStoryEditor(props: { story: Record<string, unknown>; frameIndex: number | null; onStoryChange: ((...args: unknown[]) => unknown); onFrameIndexChange: ((...args: unknown[]) => unknown); views: Record<string, unknown>[]; getViewCoordinationValues: ((...args: unknown[]) => unknown); onDone: ((...args: unknown[]) => unknown); }) {
+export function AnnotationStoryEditor(props: {
+  story: AnnotationStory;
+  frameIndex: number | null;
+  onStoryChange: (story: AnnotationStory) => void;
+  onFrameIndexChange: (frameIndex: number | null) => void;
+  views: AnnotatableView[];
+  getViewCoordinationValues: GetViewCoordinationValues;
+  onDone: () => void;
+}) {
   const {
     story,
     frameIndex,
@@ -192,7 +212,7 @@ export function AnnotationStoryEditor(props: { story: Record<string, unknown>; f
   // Keyboard shortcuts while drawing: Enter to finish, Escape to cancel.
   useEffect(() => {
     if (!activeTool) return undefined;
-    function onKeyDown(e) {
+    function onKeyDown(e: KeyboardEvent) {
       if (e.key === 'Enter' && drawing) {
         finishDrawing();
       } else if (e.key === 'Escape') {
@@ -231,7 +251,7 @@ export function AnnotationStoryEditor(props: { story: Record<string, unknown>; f
     ])].filter(viewUid => getFrameViewShapes(activeFrame, viewUid).length > 0)
     : [];
 
-  function selectFrame(nextFrameIndex) {
+  function selectFrame(nextFrameIndex: number | null) {
     cancelDrawing();
     setSelectedShape(null);
     onFrameIndexChange(nextFrameIndex);
@@ -243,23 +263,24 @@ export function AnnotationStoryEditor(props: { story: Record<string, unknown>; f
     selectFrame(insertIndex);
   }
 
-  function handleDuplicateFrame(i) {
+  function handleDuplicateFrame(i: number) {
     onStoryChange(duplicateFrame(story, i));
     selectFrame(i + 1);
   }
 
-  function handleRemoveFrame(i) {
+  function handleRemoveFrame(i: number) {
     onStoryChange(removeFrame(story, i));
     selectFrame(getFrameIndexAfterRemove(frameIndex, i, numFrames - 1));
   }
 
-  function handleMoveFrame(i, toIndex) {
+  function handleMoveFrame(i: number, toIndex: number) {
     onStoryChange(moveFrame(story, i, toIndex));
     onFrameIndexChange(getFrameIndexAfterMove(frameIndex, i, toIndex));
   }
 
   // Capture one or more views at once, as a single story update.
-  function handleCapture(coordinationTypesByView) {
+  function handleCapture(coordinationTypesByView: Record<string, string[]>) {
+    if (typeof frameIndex !== 'number') return;
     const nextStory = Object.entries(coordinationTypesByView)
       .reduce((prevStory, [viewUid, coordinationTypes]) => setFrameViewCoordinationValues(
         prevStory, frameIndex, viewUid, getViewCoordinationValues(viewUid, coordinationTypes),
@@ -267,7 +288,7 @@ export function AnnotationStoryEditor(props: { story: Record<string, unknown>; f
     onStoryChange(nextStory);
   }
 
-  function handleToolClick(type) {
+  function handleToolClick(type: string) {
     setActiveTool(activeTool === type ? null : type);
   }
 
@@ -385,7 +406,7 @@ export function AnnotationStoryEditor(props: { story: Record<string, unknown>; f
           </div>
         </Section>
 
-        {activeFrame ? (
+        {typeof frameIndex === 'number' && activeFrame ? (
           <>
             <Section label="Frame details">
               <TextFields

@@ -136,3 +136,7 @@ export const annotationStoryObj = z.object({
   descriptionType: z.enum(['text', 'markdown']).optional(),
   frames: z.array(annotationFrameObj),
 });
+
+export type AnnotationFrame = z.infer<typeof annotationFrameObj>;
+export type AnnotationFrameView = NonNullable<AnnotationFrame['layout']>[number];
+export type AnnotationStory = z.infer<typeof annotationStoryObj>;

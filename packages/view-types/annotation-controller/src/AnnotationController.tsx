@@ -12,6 +12,7 @@ import { AnnotationStoryEditor } from './AnnotationStoryEditor.js';
 import { StoryOverview } from './StoryOverview.js';
 import { StoryPlayer } from './StoryPlayer.js';
 import { useStyles } from './styles.js';
+import type { AnnotationControllerProps } from './types.js';
 
 /**
  * The annotation story controller.
@@ -37,7 +38,7 @@ import { useStyles } from './styles.js';
  * @param props.getViewCoordinationValues Function which returns the current
  * coordination values of a view, as (viewUid, coordinationTypes) => values.
  */
-export function AnnotationController(props: { story: Record<string, unknown> | null; frameIndex: number | null; onFrameIndexChange: ((...args: unknown[]) => unknown); onStoryChange: ((...args: unknown[]) => unknown); canEdit: boolean; isEditing: boolean; onEditingChange: ((...args: unknown[]) => unknown); onCreateStory: ((...args: unknown[]) => unknown); isOverlayVisible: boolean; onOverlayVisibleChange: ((...args: unknown[]) => unknown); isSemanticZoomEnabled: boolean; onSemanticZoomChange: ((...args: unknown[]) => unknown); onRecenter: ((...args: unknown[]) => unknown); views: Record<string, unknown>[]; getViewCoordinationValues: ((...args: unknown[]) => unknown); }) {
+export function AnnotationController(props: AnnotationControllerProps) {
   const {
     story,
     frameIndex,
@@ -51,9 +52,7 @@ export function AnnotationController(props: { story: Record<string, unknown> | n
     getViewCoordinationValues,
   } = props;
   const { classes } = useStyles();
-  const isEditMode = Boolean(canEdit && isEditing && story);
-
-  if (isEditMode) {
+  if (canEdit && isEditing && story) {
     return (
       <AnnotationStoryEditor
         story={story}
@@ -89,7 +88,12 @@ export function AnnotationController(props: { story: Record<string, unknown> | n
 
   const isFrameActive = typeof frameIndex === 'number' && Boolean(story.frames[frameIndex]);
   return isFrameActive ? (
-    <StoryPlayer {...props} onEdit={() => onEditingChange(true)} />
+    <StoryPlayer
+      {...props}
+      story={story}
+      frameIndex={frameIndex}
+      onEdit={() => onEditingChange(true)}
+    />
   ) : (
     <StoryOverview
       story={story}

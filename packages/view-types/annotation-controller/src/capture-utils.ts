@@ -3,8 +3,30 @@ import {
   COMPONENT_COORDINATION_TYPES,
   ViewType,
 } from '@vitessce/constants-internal';
+import type { ViewConfigView } from '@vitessce/vit-s';
 
 const CT = CoordinationType;
+
+/** A category of coordination types which may be captured into a frame. */
+export type CaptureCategory = {
+  key: string;
+  label: string;
+  isDefault: boolean;
+  coordinationTypes: readonly string[];
+};
+
+const COORDINATION_TYPES_BY_COMPONENT: Partial<Record<string, readonly string[]>> = (
+  COMPONENT_COORDINATION_TYPES
+);
+
+/**
+ * Get the coordination types which a view type supports.
+ * @param component The view type.
+ * @returns The coordination types (empty for view types which are not built in).
+ */
+export function getComponentCoordinationTypes(component: string): readonly string[] {
+  return COORDINATION_TYPES_BY_COMPONENT[component] ?? [];
+}
 
 // Per-layer settings which are shared across the layer types of the spatialBeta view.
 const SHARED_SPATIAL_LAYER_TYPES = [
@@ -22,7 +44,7 @@ const SHARED_SPATIAL_LAYER_TYPES = [
 // For the (legacy) spatial view, channel settings and visibility are stored
 // within the spatial*Layer values. For the spatialBeta view, they are stored
 // within the multi-level *Layer values (serialized as `{ "$CL": [...] }`).
-export const CAPTURE_CATEGORIES = [
+export const CAPTURE_CATEGORIES: CaptureCategory[] = [
   {
     key: 'spatialPanZoom',
     label: 'Spatial pan/zoom',
@@ -198,7 +220,7 @@ const OTHER_CATEGORY = {
 // Coordination types which cannot be captured into a frame:
 // the annotation types (which are managed by the annotation controller),
 // and structural types (such as data types, which select the data to load).
-const NON_CAPTURABLE_COORDINATION_TYPES = [
+const NON_CAPTURABLE_COORDINATION_TYPES: string[] = [
   CoordinationType.DATASET,
   CoordinationType.FILE_UID,
   CoordinationType.OBS_TYPE,
@@ -225,11 +247,13 @@ const NON_CAPTURABLE_COORDINATION_TYPES = [
  * @param view A view definition from the layout.
  * @returns True if the view can be annotated.
  */
-export function isAnnotatableView(view: Record<string, unknown>): boolean {
+export function isAnnotatableView(
+  view: Pick<ViewConfigView, 'uid' | 'component'>,
+): view is ViewConfigView & { uid: string } {
   return Boolean(view.uid)
     && view.component !== ViewType.ANNOTATION_CONTROLLER
-    && Boolean(COMPONENT_COORDINATION_TYPES[view.component]
-      ?.includes(CoordinationType.ANNOTATION_SHAPES));
+    && getComponentCoordinationTypes(view.component)
+      .includes(CoordinationType.ANNOTATION_SHAPES);
 }
 
 /**
@@ -238,7 +262,7 @@ export function isAnnotatableView(view: Record<string, unknown>): boolean {
  * @returns The coordination types.
  */
 export function getCapturableCoordinationTypes(component: string): string[] {
-  return (COMPONENT_COORDINATION_TYPES[component] || [])
+  return getComponentCoordinationTypes(component)
     .filter(t => !NON_CAPTURABLE_COORDINATION_TYPES.includes(t));
 }
 
@@ -249,7 +273,7 @@ export function getCapturableCoordinationTypes(component: string): string[] {
  * @param component The view type.
  * @returns The categories, as { key, label, isDefault, coordinationTypes }.
  */
-export function getCaptureCategories(component: string): Record<string, unknown>[] {
+export function getCaptureCategories(component: string): CaptureCategory[] {
   const capturableTypes = getCapturableCoordinationTypes(component);
   const categories = CAPTURE_CATEGORIES.map(category => ({
     ...category,
