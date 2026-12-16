@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { UncontrolledLauncher } from '@vitessce/launcher';
 import { META_VERSION } from '@vitessce/constants-internal';
-import { Logo } from './logo.jsx';
+import { Logo } from './logo.js';
 
 import './index.css';
 

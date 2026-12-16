@@ -28,7 +28,6 @@ const betaMrKeys = [
 ];
 // End TODO
 
-
 function logConfigUpgrade(prevConfig, nextConfig) {
   // eslint-disable-next-line no-console
   console.log(`Upgrade view config schema from ${prevConfig.version} to ${nextConfig.version}`);
