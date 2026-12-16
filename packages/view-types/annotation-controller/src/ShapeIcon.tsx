@@ -8,7 +8,7 @@ const COLOR = 'currentColor';
  * @param props.type The shape type.
  * @param props.size The icon size, in pixels.
  */
-export function ShapeIcon(props: { type: string; size: number; }) {
+export function ShapeIcon(props: { type: string; size?: number }) {
   const { type, size = 13 } = props;
   let content = null;
   if (type === 'rectangle') {

@@ -6,7 +6,7 @@ import {
 } from '@vitessce/styles';
 import { useStyles } from './styles.js';
 
-export function EditButton(props) {
+export function EditButton(props: { onClick: () => void }) {
   const { onClick } = props;
   const { classes } = useStyles();
   return (

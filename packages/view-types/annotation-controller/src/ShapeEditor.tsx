@@ -6,19 +6,23 @@ import {
   TextField,
 } from '@vitessce/styles';
 import { getMeasurementLabel } from '@vitessce/gl';
+import type { AnnotationFrame, AnnotationShape } from '@vitessce/schemas';
 import { DEFAULT_SHAPE_STROKE_COLOR, DEFAULT_SHAPE_STROKE_WIDTH } from './story-utils.js';
+import type { ShapeUpdates } from './story-utils.js';
 import { useStyles } from './styles.js';
 
 const FILLED_SHAPE_TYPES = ['rectangle', 'ellipse', 'polygon'];
 const MARKER_SHAPE_TYPES = ['line', 'polyline'];
 
-const DASH_OPTIONS = [
+type Option = { value: string | undefined; label: string };
+
+const DASH_OPTIONS: Option[] = [
   { value: undefined, label: 'Solid' },
   { value: '8 4', label: 'Dash' },
   { value: '2 4', label: 'Dot' },
 ];
 
-const MARKER_OPTIONS = [
+const MARKER_OPTIONS: Option[] = [
   { value: undefined, label: 'None' },
   { value: 'Arrow', label: 'Arrow' },
   { value: 'Tick', label: 'Tick' },
@@ -27,7 +31,7 @@ const MARKER_OPTIONS = [
 const TEXT_POSITION_OPTIONS = ['start', 'middle', 'end'];
 
 // The geometry fields of each shape type, grouped into rows of [label, [[field, label], ...]].
-const GEOMETRY_FIELDS = {
+const GEOMETRY_FIELDS: Partial<Record<string, [string, [string, string][]][]>> = {
   rectangle: [
     ['Origin', [['x', 'x'], ['y', 'y']]],
     ['Size', [['width', 'w'], ['height', 'h']]],
@@ -42,20 +46,24 @@ const GEOMETRY_FIELDS = {
   ],
 };
 
-function rgbToHex(rgb) {
+function rgbToHex(rgb: number[]) {
   return `#${rgb.slice(0, 3)
     .map(c => Math.max(0, Math.min(255, Math.round(c))).toString(16).padStart(2, '0'))
     .join('')}`;
 }
 
-function hexToRgb(hex) {
+function hexToRgb(hex: string) {
   const match = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
   return match
     ? [parseInt(match[1], 16), parseInt(match[2], 16), parseInt(match[3], 16)]
     : DEFAULT_SHAPE_STROKE_COLOR;
 }
 
-function OptionButtons(props) {
+function OptionButtons(props: {
+  options: Option[];
+  value: string | undefined;
+  onChange: (value: string | undefined) => void;
+}) {
   const { options, value, onChange } = props;
   const { classes } = useStyles();
   return (
@@ -75,7 +83,12 @@ function OptionButtons(props) {
   );
 }
 
-function NumberField(props) {
+function NumberField(props: {
+  label: string;
+  value: number | undefined;
+  onChange: (value: number) => void;
+  min?: number;
+}) {
   const {
     label, value, onChange, min,
   } = props;
@@ -113,7 +126,14 @@ function NumberField(props) {
  * @param props.onUpdate Callback, called with the shape properties to update.
  * @param props.onCopyToFrame Callback, called with the target frame index.
  */
-export function ShapeEditor(props: { shape: Record<string, unknown>; viewType: string; frames: Record<string, unknown>[]; frameIndex: number; onUpdate: ((...args: unknown[]) => unknown); onCopyToFrame: ((...args: unknown[]) => unknown); }) {
+export function ShapeEditor(props: {
+  shape: AnnotationShape;
+  viewType: string | undefined;
+  frames: AnnotationFrame[];
+  frameIndex: number;
+  onUpdate: (updates: ShapeUpdates) => void;
+  onCopyToFrame: (toFrameIndex: number) => void;
+}) {
   const {
     shape, viewType, frames, frameIndex, onUpdate, onCopyToFrame,
   } = props;
@@ -123,6 +143,17 @@ export function ShapeEditor(props: { shape: Record<string, unknown>; viewType: s
   const hasFill = FILLED_SHAPE_TYPES.includes(shape.type);
   const hasMarkers = MARKER_SHAPE_TYPES.includes(shape.type);
   const strokeColor = shape.strokeColor ?? DEFAULT_SHAPE_STROKE_COLOR;
+  // The properties which only some shape types have.
+  const fillColor = 'fillColor' in shape ? shape.fillColor : undefined;
+  const fillOpacity = 'fillOpacity' in shape ? shape.fillOpacity : undefined;
+  const markerStart = 'markerStart' in shape ? shape.markerStart : undefined;
+  const markerEnd = 'markerEnd' in shape ? shape.markerEnd : undefined;
+  const points = 'points' in shape ? shape.points : undefined;
+  const shapeFields: Record<string, unknown> = shape;
+  const getNumberField = (field: string) => {
+    const value = shapeFields[field];
+    return typeof value === 'number' ? value : undefined;
+  };
   const measurement = getMeasurementLabel(shape, null, viewType);
   const numDigits = String(frames.length).length;
 
@@ -185,7 +216,7 @@ export function ShapeEditor(props: { shape: Record<string, unknown>; viewType: s
           <input
             type="color"
             className={classes.colorSwatch}
-            value={rgbToHex(shape.fillColor ?? strokeColor)}
+            value={rgbToHex(fillColor ?? strokeColor)}
             onChange={e => onUpdate({ fillColor: hexToRgb(e.target.value) })}
             aria-label="Fill color"
           />
@@ -194,8 +225,8 @@ export function ShapeEditor(props: { shape: Record<string, unknown>; viewType: s
             min={0}
             max={1}
             step={0.05}
-            value={shape.fillOpacity ?? 0}
-            onChange={(_, fillOpacity) => onUpdate({ fillOpacity })}
+            value={fillOpacity ?? 0}
+            onChange={(_, value) => onUpdate({ fillOpacity: value })}
             valueLabelDisplay="auto"
             valueLabelFormat={v => v.toFixed(2)}
             className={classes.annotationSlider}
@@ -209,16 +240,16 @@ export function ShapeEditor(props: { shape: Record<string, unknown>; viewType: s
             <span className={classes.shapeEditorLabel}>Start</span>
             <OptionButtons
               options={MARKER_OPTIONS}
-              value={shape.markerStart ?? undefined}
-              onChange={markerStart => onUpdate({ markerStart })}
+              value={markerStart ?? undefined}
+              onChange={value => onUpdate({ markerStart: value })}
             />
           </div>
           <div className={classes.shapeEditorRow}>
             <span className={classes.shapeEditorLabel}>End</span>
             <OptionButtons
               options={MARKER_OPTIONS}
-              value={shape.markerEnd ?? undefined}
-              onChange={markerEnd => onUpdate({ markerEnd })}
+              value={markerEnd ?? undefined}
+              onChange={value => onUpdate({ markerEnd: value })}
             />
           </div>
         </>
@@ -262,17 +293,17 @@ export function ShapeEditor(props: { shape: Record<string, unknown>; viewType: s
                 <NumberField
                   key={field}
                   label={fieldLabel}
-                  value={shape[field]}
+                  value={getNumberField(field)}
                   min={['width', 'height', 'radiusX', 'radiusY'].includes(field) ? 0 : undefined}
                   onChange={value => onUpdate({ [field]: value })}
                 />
               ))}
             </div>
           ))}
-          {shape.points ? (
+          {points ? (
             <div className={classes.shapeEditorRow}>
               <span className={classes.shapeEditorLabel}>Points</span>
-              <span className={classes.measurement}>{`${shape.points.length} vertices`}</span>
+              <span className={classes.measurement}>{`${points.length} vertices`}</span>
             </div>
           ) : null}
         </>

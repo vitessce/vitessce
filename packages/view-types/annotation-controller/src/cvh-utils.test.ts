@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { cloneDeep } from 'lodash-es';
+import type { ViewConfigView } from '@vitessce/vit-s';
 import {
   hasAnnotationControllerView,
   addAnnotationControllerView,
@@ -10,7 +11,12 @@ import {
   disableAnnotationEditing,
 } from './cvh-utils.js';
 
-function makeConfig() {
+type TestConfig = Parameters<typeof addAnnotationControllerView>[0] & {
+  layout: ViewConfigView[];
+  coordinationSpace: Record<string, Record<string, unknown> | undefined>;
+};
+
+function makeConfig(): TestConfig {
   return {
     version: '1.0.18',
     name: 'Test',
@@ -24,14 +30,32 @@ function makeConfig() {
   };
 }
 
-function isWholeNumberInGrid(view) {
-  return [view.x, view.y, view.w, view.h].every(Number.isInteger)
-    && view.x >= 0 && view.w >= 1 && view.x + view.w <= 12
-    && view.y >= 0 && view.h >= 1 && view.y + view.h <= 12;
+function isWholeNumberInGrid(view: ViewConfigView) {
+  const {
+    x, y, w = NaN, h = NaN,
+  } = view;
+  return [x, y, w, h].every(Number.isInteger)
+    && x >= 0 && w >= 1 && x + w <= 12
+    && y >= 0 && h >= 1 && y + h <= 12;
 }
 
-function overlaps(a, b) {
-  return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+// The right edge of a view (NaN when the view has no width).
+function getRight(view: ViewConfigView) {
+  return view.x + (view.w ?? NaN);
+}
+
+function overlaps(a: ViewConfigView, b: ViewConfigView) {
+  const bottomA = a.y + (a.h ?? NaN);
+  const bottomB = b.y + (b.h ?? NaN);
+  return a.x < getRight(b) && b.x < getRight(a) && a.y < bottomB && b.y < bottomA;
+}
+
+function getView(layout: ViewConfigView[], predicate: (view: ViewConfigView) => boolean) {
+  const view = layout.find(predicate);
+  if (!view) {
+    throw new Error('The layout does not contain the view.');
+  }
+  return view;
 }
 
 describe('hasAnnotationControllerView', () => {
@@ -65,11 +89,11 @@ describe('addAnnotationControllerView', () => {
         { uid: 'c', component: 'featureList', x: 6, y: 3, w: 6, h: 5 },
       ],
     };
-    expect(addAnnotationControllerView(config).layout.at(-1).h).toEqual(8);
+    expect(addAnnotationControllerView(config).layout.at(-1)?.h).toEqual(8);
   });
 
   it('uses the full grid height when the layout is empty', () => {
-    expect(addAnnotationControllerView({ layout: [] }).layout.at(-1).h).toEqual(12);
+    expect(addAnnotationControllerView({ layout: [] }).layout.at(-1)?.h).toEqual(12);
   });
 
   it('fits all views into the grid without overlaps', () => {
@@ -77,9 +101,9 @@ describe('addAnnotationControllerView', () => {
     layout.forEach(view => expect(isWholeNumberInGrid(view)).toBe(true));
     layout.forEach((a, i) => layout.slice(i + 1).forEach(b => expect(overlaps(a, b)).toBe(false)));
     // Adjacent views remain adjacent.
-    const spatial = layout.find(v => v.uid === 'spatial');
-    const layers = layout.find(v => v.uid === 'layers');
-    expect(spatial.x + spatial.w).toEqual(layers.x);
+    const spatial = getView(layout, v => v.uid === 'spatial');
+    const layers = getView(layout, v => v.uid === 'layers');
+    expect(getRight(spatial)).toEqual(layers.x);
   });
 
   it('keeps every view at least one column wide', () => {
@@ -88,7 +112,14 @@ describe('addAnnotationControllerView', () => {
     };
     const { layout } = addAnnotationControllerView(config);
     layout.forEach(view => expect(view.w).toBeGreaterThanOrEqual(1));
-    layout.forEach(view => expect(view.x + view.w).toBeLessThanOrEqual(12));
+    layout.forEach(view => expect(getRight(view)).toBeLessThanOrEqual(12));
+  });
+
+  it('gives views without a width a width of one column', () => {
+    const { layout } = addAnnotationControllerView({
+      layout: [{ uid: 'a', component: 'spatial', x: 0, y: 0 }],
+    });
+    expect(layout[0]).toMatchObject({ x: 0, w: 1 });
   });
 
   it('uses a unique uid and does not modify the input config', () => {
@@ -96,14 +127,14 @@ describe('addAnnotationControllerView', () => {
     config.layout[0].uid = 'annotation-controller';
     const before = cloneDeep(config);
     const result = addAnnotationControllerView(config);
-    expect(result.layout.at(-1).uid).toEqual('annotation-controller-1');
+    expect(result.layout.at(-1)?.uid).toEqual('annotation-controller-1');
     expect(config).toEqual(before);
   });
 
   it('sets props.closeButtonVisible only when provided', () => {
     expect(addAnnotationControllerView(makeConfig()).layout.at(-1)).not.toHaveProperty('props');
     const result = addAnnotationControllerView(makeConfig(), { closeButtonVisible: false });
-    expect(result.layout.at(-1).props).toEqual({ closeButtonVisible: false });
+    expect(result.layout.at(-1)?.props).toEqual({ closeButtonVisible: false });
   });
 
   it('rejects invalid widths', () => {
@@ -122,11 +153,11 @@ describe('removeAnnotationControllerView', () => {
     layout.forEach(view => expect(isWholeNumberInGrid(view)).toBe(true));
     layout.forEach((a, i) => layout.slice(i + 1).forEach(b => expect(overlaps(a, b)).toBe(false)));
     expect(Math.min(...layout.map(v => v.x))).toEqual(0);
-    expect(Math.max(...layout.map(v => v.x + v.w))).toEqual(12);
+    expect(Math.max(...layout.map(getRight))).toEqual(12);
     // Adjacent views remain adjacent.
-    const spatial = layout.find(v => v.uid === 'spatial');
-    const layers = layout.find(v => v.uid === 'layers');
-    expect(spatial.x + spatial.w).toEqual(layers.x);
+    const spatial = getView(layout, v => v.uid === 'spatial');
+    const layers = getView(layout, v => v.uid === 'layers');
+    expect(getRight(spatial)).toEqual(layers.x);
   });
 
   it('fills the space of an annotationController that is not on the right side', () => {
@@ -167,7 +198,9 @@ describe('hasAnyAnnotationStory', () => {
     expect(hasAnyAnnotationStory(makeConfig())).toBe(false);
     expect(hasAnyAnnotationStory({
       coordinationSpace: { annotationStory: { S: emptyStory } },
-      layout: [{ uid: 'v', component: 'spatial', coordinationValues: { annotationStory: emptyStory } }],
+      layout: [{
+        uid: 'v', component: 'spatial', coordinationValues: { annotationStory: emptyStory }, x: 0, y: 0,
+      }],
     })).toBe(false);
   });
 
@@ -180,7 +213,9 @@ describe('hasAnyAnnotationStory', () => {
 
   it('detects a non-empty story defined directly by a view', () => {
     expect(hasAnyAnnotationStory({
-      layout: [{ uid: 'v', component: 'spatial', coordinationValues: { annotationStory: story } }],
+      layout: [{
+        uid: 'v', component: 'spatial', coordinationValues: { annotationStory: story }, x: 0, y: 0,
+      }],
     })).toBe(true);
   });
 });
@@ -213,12 +248,12 @@ describe('enableAnnotationEditing and disableAnnotationEditing', () => {
     const result = enableAnnotationEditing(config);
     expect(config).toEqual(before);
     expect(result.coordinationSpace.annotationEditable).toEqual({ A: true });
-    const controller = result.layout.find(v => v.component === 'annotationController');
-    const spatial = result.layout.find(v => v.uid === 'spatial');
-    expect(controller.coordinationScopes.annotationEditable).toEqual('A');
-    expect(spatial.coordinationScopes.annotationEditable).toEqual('A');
+    const controller = getView(result.layout, v => v.component === 'annotationController');
+    const spatial = getView(result.layout, v => v.uid === 'spatial');
+    expect(controller.coordinationScopes?.annotationEditable).toEqual('A');
+    expect(spatial.coordinationScopes?.annotationEditable).toEqual('A');
     // Views which do not support annotationEditable are not modified.
-    expect(result.layout.find(v => v.uid === 'sets').coordinationScopes).toBeUndefined();
+    expect(getView(result.layout, v => v.uid === 'sets').coordinationScopes).toBeUndefined();
     expect(isAnyAnnotationEditing(result)).toBe(true);
 
     const disabled = disableAnnotationEditing(result);
@@ -228,20 +263,24 @@ describe('enableAnnotationEditing and disableAnnotationEditing', () => {
 
   it('sets all existing scopes and view-level values', () => {
     const config = addAnnotationControllerView(makeConfig());
-    config.coordinationSpace.annotationEditable = { A: false, B: false };
-    config.layout.find(v => v.component === 'annotationController').coordinationScopes.annotationEditable = 'B';
+    config.coordinationSpace = {
+      ...config.coordinationSpace, annotationEditable: { A: false, B: false },
+    };
+    const controller = getView(config.layout, v => v.component === 'annotationController');
+    controller.coordinationScopes = { ...controller.coordinationScopes, annotationEditable: 'B' };
     config.layout[0].coordinationValues = { annotationEditable: false };
     const result = enableAnnotationEditing(config);
     expect(result.coordinationSpace.annotationEditable).toEqual({ A: true, B: true });
-    expect(result.layout[0].coordinationValues.annotationEditable).toBe(true);
+    expect(result.layout[0].coordinationValues?.annotationEditable).toBe(true);
   });
 
   it('reuses the scope of the annotationController for other unmapped views', () => {
     const config = addAnnotationControllerView(makeConfig());
-    config.coordinationSpace.annotationEditable = { E: false };
-    config.layout.find(v => v.component === 'annotationController').coordinationScopes.annotationEditable = 'E';
+    config.coordinationSpace = { ...config.coordinationSpace, annotationEditable: { E: false } };
+    const controller = getView(config.layout, v => v.component === 'annotationController');
+    controller.coordinationScopes = { ...controller.coordinationScopes, annotationEditable: 'E' };
     const result = enableAnnotationEditing(config);
-    expect(result.layout.find(v => v.uid === 'spatial').coordinationScopes.annotationEditable).toEqual('E');
+    expect(getView(result.layout, v => v.uid === 'spatial').coordinationScopes?.annotationEditable).toEqual('E');
     expect(result.coordinationSpace.annotationEditable).toEqual({ E: true });
   });
 });

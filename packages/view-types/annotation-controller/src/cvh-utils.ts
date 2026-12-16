@@ -1,10 +1,15 @@
 // These are methods that the community visualization hub can use
 // to display UIs related to annotation of Vitessce configs.
-import {
-  ViewType,
-  CoordinationType,
-  COMPONENT_COORDINATION_TYPES,
-} from '@vitessce/constants-internal';
+import { get } from 'lodash-es';
+import { ViewType, CoordinationType } from '@vitessce/constants-internal';
+import type { ViewConfig, ViewConfigView } from '@vitessce/vit-s';
+import { getComponentCoordinationTypes } from './capture-utils.js';
+
+/** A view config (JSON). The functions below also accept partial view configs. */
+type Config = Partial<ViewConfig>;
+type ConfigWithLayout = Config & { layout: ViewConfigView[] };
+type CoordinationSpace = NonNullable<ViewConfig['coordinationSpace']>;
+type ConfigWithSpace = ConfigWithLayout & { coordinationSpace: CoordinationSpace };
 
 // The grid of views is 12 columns by 12 rows.
 const NUM_GRID_COLUMNS = 12;
@@ -17,7 +22,7 @@ const DEFAULT_ANNOTATION_CONTROLLER_WIDTH = 3;
  * @param config A view config object (JSON).
  * @returns True if the layout contains an annotationController view.
  */
-export function hasAnnotationControllerView(config: Record<string, unknown>): boolean {
+export function hasAnnotationControllerView(config: Config): boolean {
   return (config?.layout || []).some(
     view => view.component === ViewType.ANNOTATION_CONTROLLER,
   );
@@ -29,7 +34,7 @@ export function hasAnnotationControllerView(config: Record<string, unknown>): bo
  * @param baseUid The preferred uid.
  * @returns A unique uid.
  */
-function getUniqueViewUid(layout: Record<string, unknown>[], baseUid: string): string {
+function getUniqueViewUid(layout: ViewConfigView[], baseUid: string): string {
   const usedUids = new Set(layout.map(view => view.uid).filter(Boolean));
   if (!usedUids.has(baseUid)) {
     return baseUid;
@@ -49,11 +54,12 @@ function getUniqueViewUid(layout: Record<string, unknown>[], baseUid: string): s
  * @param coordinationType The coordination type.
  * @returns The first scope found, if any.
  */
-function getExistingScope(layout: Record<string, unknown>[], coordinationType: string): string | undefined {
-  const scope = layout
+function getExistingScope(
+  layout: ViewConfigView[], coordinationType: string,
+): string | undefined {
+  return layout
     .map(view => view.coordinationScopes?.[coordinationType])
     .find(s => typeof s === 'string');
-  return scope;
 }
 
 /**
@@ -63,9 +69,10 @@ function getExistingScope(layout: Record<string, unknown>[], coordinationType: s
  * @param layout The layout array.
  * @returns The height in grid rows.
  */
-function getMaxColumnHeight(layout: Record<string, unknown>[]): number {
+function getMaxColumnHeight(layout: ViewConfigView[]): number {
   const bottoms = layout
-    .map(view => view.y + view.h)
+    // Views without a height are not finite, so they are filtered out below.
+    .map(view => view.y + (view.h ?? NaN))
     .filter(bottom => Number.isFinite(bottom) && bottom >= 1);
   return bottoms.length > 0 ? Math.max(...bottoms) : NUM_GRID_ROWS;
 }
@@ -94,7 +101,10 @@ function getMaxColumnHeight(layout: Record<string, unknown>[]): number {
  * @returns The new view config.
  * @throws {Error} If options.width is not a whole number between 1 and 11.
  */
-export function addAnnotationControllerView(config: Record<string, unknown>, options: Record<string, unknown> = {}): Record<string, unknown> {
+export function addAnnotationControllerView(
+  config: Config,
+  options: { width?: number; uid?: string; closeButtonVisible?: boolean } = {},
+): ConfigWithLayout {
   const {
     width = DEFAULT_ANNOTATION_CONTROLLER_WIDTH,
     uid = DEFAULT_ANNOTATION_CONTROLLER_UID,
@@ -105,14 +115,14 @@ export function addAnnotationControllerView(config: Record<string, unknown>, opt
   }
   const layout = config?.layout || [];
   const remainingColumns = NUM_GRID_COLUMNS - width;
-  const scaleX = value => Math.round(
+  const scaleX = (value: number) => Math.round(
     (Math.min(Math.max(value, 0), NUM_GRID_COLUMNS) * remainingColumns) / NUM_GRID_COLUMNS,
   );
 
-  const newLayout = layout.map((view) => {
+  const newLayout: ViewConfigView[] = layout.map((view) => {
     const x = scaleX(view.x);
     // Ensure every view keeps a width of at least one column.
-    const right = Math.max(scaleX(view.x + view.w), x + 1);
+    const right = Math.max(scaleX(view.x + (view.w ?? 0)), x + 1);
     return {
       ...view,
       x: Math.min(x, remainingColumns - 1),
@@ -126,8 +136,10 @@ export function addAnnotationControllerView(config: Record<string, unknown>, opt
       CoordinationType.ANNOTATION_FRAME_INDEX,
       CoordinationType.ANNOTATION_OVERLAY_VISIBLE,
     ]
-      .map(coordinationType => ([coordinationType, getExistingScope(layout, coordinationType)]))
-      .filter(([, scope]) => scope !== undefined),
+      .flatMap((coordinationType): [string, string][] => {
+        const scope = getExistingScope(layout, coordinationType);
+        return scope === undefined ? [] : [[coordinationType, scope]];
+      }),
   );
 
   newLayout.push({
@@ -160,15 +172,17 @@ export function addAnnotationControllerView(config: Record<string, unknown>, opt
  * @param config A view config object (JSON).
  * @returns The new view config.
  */
-export function removeAnnotationControllerView(config: Record<string, unknown>): Record<string, unknown> {
+export function removeAnnotationControllerView(config: Config): ConfigWithLayout {
   const layout = (config?.layout || [])
     .filter(view => view.component !== ViewType.ANNOTATION_CONTROLLER);
-  const clampX = value => Math.min(Math.max(value, 0), NUM_GRID_COLUMNS);
+  const clampX = (value: number) => Math.min(Math.max(value, 0), NUM_GRID_COLUMNS);
+  // Views without a width do not occupy any columns.
+  const getRight = (view: ViewConfigView) => view.x + (view.w ?? 0);
 
   // Determine which grid columns are occupied by at least one of the remaining views.
   const isColumnOccupied = Array.from(
     { length: NUM_GRID_COLUMNS },
-    (_, col) => layout.some(view => clampX(view.x) <= col && col < clampX(view.x + view.w)),
+    (_, col) => layout.some(view => clampX(view.x) <= col && col < clampX(getRight(view))),
   );
   const numOccupiedColumns = isColumnOccupied.filter(Boolean).length;
   if (numOccupiedColumns === 0) {
@@ -180,7 +194,7 @@ export function removeAnnotationControllerView(config: Record<string, unknown>):
 
   // Map an edge position to its position after removing unoccupied columns,
   // and then stretch to the full width of the grid.
-  const scaleX = (value) => {
+  const scaleX = (value: number) => {
     const edge = clampX(value);
     const numOccupiedBefore = isColumnOccupied.filter((isOccupied, col) => isOccupied && col < edge)
       .length;
@@ -190,7 +204,7 @@ export function removeAnnotationControllerView(config: Record<string, unknown>):
   const newLayout = layout.map((view) => {
     const x = Math.min(scaleX(view.x), NUM_GRID_COLUMNS - 1);
     // Ensure every view keeps a width of at least one column.
-    const right = Math.min(Math.max(scaleX(view.x + view.w), x + 1), NUM_GRID_COLUMNS);
+    const right = Math.min(Math.max(scaleX(getRight(view)), x + 1), NUM_GRID_COLUMNS);
     return {
       ...view,
       x,
@@ -211,13 +225,14 @@ export function removeAnnotationControllerView(config: Record<string, unknown>):
  * @param config A view config object (JSON).
  * @returns True if any annotationStory value is non-empty.
  */
-export function hasAnyAnnotationStory(config: Record<string, unknown>): boolean {
+export function hasAnyAnnotationStory(config: Config): boolean {
   const type = CoordinationType.ANNOTATION_STORY;
   const scopeValues = Object.values(config?.coordinationSpace?.[type] || {});
   const viewValues = (config?.layout || [])
     .map(view => view.coordinationValues?.[type]);
   return [...scopeValues, ...viewValues]
-    .some(value => Array.isArray(value?.frames) && value.frames.length > 0);
+    .some(value => typeof value === 'object' && value !== null && 'frames' in value
+      && Array.isArray(value.frames) && value.frames.length > 0);
 }
 
 /**
@@ -228,7 +243,7 @@ export function hasAnyAnnotationStory(config: Record<string, unknown>): boolean 
  * @param config A view config object (JSON).
  * @returns True if any annotationEditable value is true.
  */
-export function isAnyAnnotationEditing(config: Record<string, unknown>): boolean {
+export function isAnyAnnotationEditing(config: Config): boolean {
   const type = CoordinationType.ANNOTATION_EDITABLE;
   const scopeValues = Object.values(config?.coordinationSpace?.[type] || {});
   const viewValues = (config?.layout || [])
@@ -244,14 +259,22 @@ export function isAnyAnnotationEditing(config: Record<string, unknown>): boolean
  * @param coordinationType The coordination type.
  * @returns True if the view is mapped to a scope.
  */
-function hasScopeMapping(view: Record<string, unknown>, coordinationSpace: Record<string, unknown>, coordinationType: string): boolean {
+function hasScopeMapping(
+  view: ViewConfigView, coordinationSpace: CoordinationSpace, coordinationType: string,
+): boolean {
   if (view.coordinationScopes?.[coordinationType] !== undefined) {
     return true;
   }
   const metaScopes = view.coordinationScopes?.[CoordinationType.META_COORDINATION_SCOPES];
-  const metaScopesArr = Array.isArray(metaScopes) ? metaScopes : [metaScopes].filter(Boolean);
+  let metaScopesArr: string[] = [];
+  if (Array.isArray(metaScopes)) {
+    metaScopesArr = metaScopes;
+  } else if (metaScopes) {
+    metaScopesArr = [metaScopes];
+  }
   const metaSpace = coordinationSpace?.[CoordinationType.META_COORDINATION_SCOPES] || {};
-  return metaScopesArr.some(metaScope => metaSpace[metaScope]?.[coordinationType] !== undefined);
+  return metaScopesArr
+    .some(metaScope => get(metaSpace, [metaScope, coordinationType]) !== undefined);
 }
 
 /**
@@ -260,14 +283,14 @@ function hasScopeMapping(view: Record<string, unknown>, coordinationSpace: Recor
  * @param coordinationType The coordination type.
  * @returns An unused scope name.
  */
-function getUnusedScopeName(config: Record<string, unknown>, coordinationType: string): string {
+function getUnusedScopeName(config: Config, coordinationType: string): string {
   const usedScopes = new Set([
     ...Object.keys(config?.coordinationSpace?.[coordinationType] || {}),
     ...(config?.layout || []).map(view => view.coordinationScopes?.[coordinationType]),
   ]);
   let i = 0;
   // Use A, B, ..., Z, then AA, AB, ...
-  const toName = n => (n < 26
+  const toName = (n: number): string => (n < 26
     ? String.fromCharCode(65 + n)
     : toName(Math.floor(n / 26) - 1) + String.fromCharCode(65 + (n % 26)));
   while (usedScopes.has(toName(i))) {
@@ -289,34 +312,38 @@ function getUnusedScopeName(config: Record<string, unknown>, coordinationType: s
  * @returns The new view config.
  * @throws {Error} If the config does not contain an annotationController view.
  */
-function setAnnotationEditing(config: Record<string, unknown>, value: boolean): Record<string, unknown> {
+function setAnnotationEditing(
+  config: Config, value: boolean,
+): ConfigWithSpace {
   if (!hasAnnotationControllerView(config)) {
     throw new Error('The view config does not contain an annotationController view. Call addAnnotationControllerView first.');
   }
   const type = CoordinationType.ANNOTATION_EDITABLE;
   const coordinationSpace = config.coordinationSpace || {};
-  const supportsEditable = view => (
+  const layout = config.layout || [];
+  const supportsEditable = (view: ViewConfigView) => (
     view.component === ViewType.ANNOTATION_CONTROLLER
-    || COMPONENT_COORDINATION_TYPES[view.component]?.includes(type)
+    || getComponentCoordinationTypes(view.component).includes(type)
   );
   // Views which support annotationEditable but are not yet mapped to a scope for it
   // (and do not define the value directly) are mapped to a shared scope, so that
   // editing is enabled/disabled for the annotationController and those views together.
-  const needsScope = view => supportsEditable(view)
+  const needsScope = (view: ViewConfigView) => supportsEditable(view)
     && view.coordinationValues?.[type] === undefined
     && !hasScopeMapping(view, coordinationSpace, type);
 
   // Reuse the scope of the annotationController (if any), otherwise create a new scope.
-  const existingControllerScope = config.layout
+  const existingControllerScope = layout
     .filter(view => view.component === ViewType.ANNOTATION_CONTROLLER)
     .map(view => view.coordinationScopes?.[type])
     .find(scope => typeof scope === 'string');
-  const newScope = config.layout.some(needsScope)
+  const newScope = layout.some(needsScope)
     ? (existingControllerScope ?? getUnusedScopeName(config, type))
     : undefined;
 
-  const newLayout = config.layout.map((view) => {
-    if (needsScope(view)) {
+  const newLayout = layout.map((view) => {
+    // newScope is defined when any view needs a scope.
+    if (newScope !== undefined && needsScope(view)) {
       return {
         ...view,
         coordinationScopes: { ...view.coordinationScopes, [type]: newScope },
@@ -358,7 +385,7 @@ function setAnnotationEditing(config: Record<string, unknown>, value: boolean): 
  * @returns The new view config.
  * @throws {Error} If the config does not contain an annotationController view.
  */
-export function enableAnnotationEditing(config: Record<string, unknown>): Record<string, unknown> {
+export function enableAnnotationEditing(config: Config): ConfigWithSpace {
   return setAnnotationEditing(config, true);
 }
 
@@ -373,6 +400,6 @@ export function enableAnnotationEditing(config: Record<string, unknown>): Record
  * @returns The new view config.
  * @throws {Error} If the config does not contain an annotationController view.
  */
-export function disableAnnotationEditing(config: Record<string, unknown>): Record<string, unknown> {
+export function disableAnnotationEditing(config: Config): ConfigWithSpace {
   return setAnnotationEditing(config, false);
 }

@@ -4,6 +4,7 @@ import {
   Typography,
   MenuBook,
 } from '@vitessce/styles';
+import type { AnnotationStory } from '@vitessce/schemas';
 import { AnnotationText } from './AnnotationText.js';
 import { EditButton } from './EditButton.js';
 import { useStyles } from './styles.js';
@@ -11,7 +12,12 @@ import { useStyles } from './styles.js';
 /**
  * The story overview, shown when no frame is active.
  */
-export function StoryOverview(props) {
+export function StoryOverview(props: {
+  story: AnnotationStory;
+  canEdit: boolean;
+  onEdit: () => void;
+  onBegin: () => void;
+}) {
   const {
     story, canEdit, onEdit, onBegin,
   } = props;

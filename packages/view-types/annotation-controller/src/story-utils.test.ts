@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { cloneDeep } from 'lodash-es';
 import { annotationStoryObj, annotationShapeObj } from '@vitessce/schemas';
+import type { AnnotationShape, AnnotationStory } from '@vitessce/schemas';
 import {
   createStory,
   updateStory,
@@ -20,9 +21,9 @@ import {
   getFrameIndexAfterMove,
 } from './story-utils.js';
 
-const line = { uid: 's1', type: 'line', x1: 0, y1: 0, x2: 1, y2: 1 };
+const line: AnnotationShape = { uid: 's1', type: 'line', x1: 0, y1: 0, x2: 1, y2: 1 };
 
-function makeStory() {
+function makeStory(): AnnotationStory {
   return {
     uid: 'story',
     title: 'Story',
@@ -76,7 +77,7 @@ describe('story-utils', () => {
     expect(story.frames[1].uid).not.toBe('f0');
     const [copiedShape] = getFrameViewShapes(story.frames[1], 'spatial');
     expect(copiedShape.uid).not.toBe('s1');
-    expect(story.frames[1].layout[0].coordinationValues.spatialZoom).toBe(-2);
+    expect(story.frames[1].layout?.[0].coordinationValues?.spatialZoom).toBe(-2);
   });
 
   it('moves and removes frames', () => {
@@ -94,10 +95,10 @@ describe('story-utils', () => {
 
   it('sets captured coordination values, replacing previous values and keeping the shapes', () => {
     const captured = setFrameViewCoordinationValues(makeStory(), 0, 'spatial', { spatialZoom: 3, spatialTargetX: 10 });
-    expect(captured.frames[0].layout[0].coordinationValues)
+    expect(captured.frames[0].layout?.[0].coordinationValues)
       .toEqual({ spatialZoom: 3, spatialTargetX: 10, annotationShapes: [line] });
     const recaptured = setFrameViewCoordinationValues(captured, 0, 'spatial', { spatialTargetX: 20 });
-    expect(recaptured.frames[0].layout[0].coordinationValues)
+    expect(recaptured.frames[0].layout?.[0].coordinationValues)
       .toEqual({ spatialTargetX: 20, annotationShapes: [line] });
     const cleared = setFrameViewCoordinationValues(makeStory(), 1, 'spatial', {});
     expect(cleared.frames[1].layout).toEqual([]);
@@ -136,13 +137,14 @@ describe('drawingToShape', () => {
   });
 
   it('creates shapes which conform to the schema', () => {
-    [
+    const drawings: { type: string; vertices: [number, number][] }[] = [
       { type: 'rectangle', vertices: [[0, 0], [1, 1]] },
       { type: 'line', vertices: [[0, 0], [1, 1]] },
       { type: 'ellipse', vertices: [[0, 0], [1, 1]] },
       { type: 'polygon', vertices: [[0, 0], [1, 0], [1, 1]] },
       { type: 'polyline', vertices: [[0, 0], [1, 1]] },
-    ].forEach((drawing) => {
+    ];
+    drawings.forEach((drawing) => {
       expect(annotationShapeObj.safeParse(drawingToShape(drawing)).success).toBe(true);
     });
   });

@@ -10,14 +10,23 @@ import {
   ExpandMore,
 } from '@vitessce/styles';
 import { CoordinationType } from '@vitessce/constants-internal';
+import type { AnnotationFrame } from '@vitessce/schemas';
 import {
   getCaptureCategories,
   getDefaultCaptureCoordinationTypes,
 } from './capture-utils.js';
+import type { CaptureCategory } from './capture-utils.js';
+import type { AnnotatableView } from './types.js';
 import { getFrameViewCoordinationValues } from './story-utils.js';
 import { useStyles } from './styles.js';
 
-function CaptureTypeCheckbox(props) {
+type SelectedTypesUpdater = (prevSelectedTypes: string[]) => string[];
+
+function CaptureTypeCheckbox(props: {
+  coordinationType: string;
+  isChecked: boolean;
+  onToggle: (coordinationType: string) => void;
+}) {
   const { coordinationType, isChecked, onToggle } = props;
   const { classes } = useStyles();
   return (
@@ -44,7 +53,12 @@ function CaptureTypeCheckbox(props) {
  * @param props.onToggleType Callback, called with a coordination type.
  * @param props.onCategoryChange Callback, called with (coordinationTypes, isChecked).
  */
-function CaptureCategoryCheckbox(props: { category: Record<string, unknown>; selectedTypes: string[]; onToggleType: ((...args: unknown[]) => unknown); onCategoryChange: ((...args: unknown[]) => unknown); }) {
+function CaptureCategoryCheckbox(props: {
+  category: CaptureCategory;
+  selectedTypes: string[];
+  onToggleType: (coordinationType: string) => void;
+  onCategoryChange: (coordinationTypes: readonly string[], isChecked: boolean) => void;
+}) {
   const {
     category, selectedTypes, onToggleType, onCategoryChange,
   } = props;
@@ -106,7 +120,7 @@ function CaptureCategoryCheckbox(props: { category: Record<string, unknown>; sel
  * @param view The view definition, as { uid, component }.
  * @returns The coordination types.
  */
-function getInitialSelectedTypes(frame: Record<string, unknown>, view: Record<string, unknown>): string[] {
+function getInitialSelectedTypes(frame: AnnotationFrame, view: AnnotatableView): string[] {
   const capturedTypes = Object.keys(getFrameViewCoordinationValues(frame, view.uid))
     .filter(t => t !== CoordinationType.ANNOTATION_SHAPES);
   return capturedTypes.length > 0
@@ -122,7 +136,12 @@ function getInitialSelectedTypes(frame: Record<string, unknown>, view: Record<st
  * which receives the previous selected types and returns the new selected types.
  * @param props.onCapture Callback, called with no arguments.
  */
-function ViewCaptureEditor(props: { view: Record<string, unknown>; selectedTypes: string[]; onSelectedTypesChange: ((...args: unknown[]) => unknown); onCapture: ((...args: unknown[]) => unknown); }) {
+function ViewCaptureEditor(props: {
+  view: AnnotatableView;
+  selectedTypes: string[];
+  onSelectedTypesChange: (updater: SelectedTypesUpdater) => void;
+  onCapture: () => void;
+}) {
   const {
     view, selectedTypes, onSelectedTypesChange, onCapture,
   } = props;
@@ -130,13 +149,13 @@ function ViewCaptureEditor(props: { view: Record<string, unknown>; selectedTypes
 
   const categories = getCaptureCategories(view.component);
 
-  function toggleType(coordinationType) {
+  function toggleType(coordinationType: string) {
     onSelectedTypesChange(prev => (prev.includes(coordinationType)
       ? prev.filter(t => t !== coordinationType)
       : [...prev, coordinationType]));
   }
 
-  function setCategoryChecked(coordinationTypes, isChecked) {
+  function setCategoryChecked(coordinationTypes: readonly string[], isChecked: boolean) {
     onSelectedTypesChange(prev => (isChecked
       ? [...new Set([...prev, ...coordinationTypes])]
       : prev.filter(t => !coordinationTypes.includes(t))));
@@ -180,22 +199,29 @@ function ViewCaptureEditor(props: { view: Record<string, unknown>; selectedTypes
  * @param props.onCapture Callback, called with an object
  * mapping view uids to the coordination types to capture.
  */
-export function FrameCaptureEditor(props: { frame: Record<string, unknown>; views: Record<string, unknown>[]; onCapture: ((...args: unknown[]) => unknown); }) {
+export function FrameCaptureEditor(props: {
+  frame: AnnotationFrame;
+  views: AnnotatableView[];
+  onCapture: (coordinationTypesByView: Record<string, string[]>) => void;
+}) {
   const { frame, views, onCapture } = props;
   const { classes } = useStyles();
   // The user's selection of coordination types per view uid, for the frame with frameUid.
   // Views which are not in byView use their initial selection.
   // The selection is reset when switching to a different frame.
-  const [selection, setSelection] = useState({ frameUid: frame?.uid, byView: {} });
-  const selectedTypesByView = selection.frameUid === frame?.uid ? selection.byView : {};
+  const [selection, setSelection] = useState<{
+    frameUid: string;
+    byView: Record<string, string[]>;
+  }>({ frameUid: frame.uid, byView: {} });
+  const selectedTypesByView = selection.frameUid === frame.uid ? selection.byView : {};
 
-  function getSelectedTypes(view) {
+  function getSelectedTypes(view: AnnotatableView): string[] {
     return selectedTypesByView[view.uid] ?? getInitialSelectedTypes(frame, view);
   }
 
-  function updateSelectedTypes(view, updater) {
+  function updateSelectedTypes(view: AnnotatableView, updater: SelectedTypesUpdater) {
     setSelection({
-      frameUid: frame?.uid,
+      frameUid: frame.uid,
       byView: {
         ...selectedTypesByView,
         [view.uid]: updater(getSelectedTypes(view)),

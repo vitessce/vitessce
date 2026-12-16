@@ -10,6 +10,8 @@ import {
   Visibility,
   VisibilityOff,
 } from '@vitessce/styles';
+import type { AnnotationStory } from '@vitessce/schemas';
+import type { AnnotationControllerProps } from './types.js';
 import { AnnotationText } from './AnnotationText.js';
 import { EditButton } from './EditButton.js';
 import { countFrameShapes } from './story-utils.js';
@@ -18,7 +20,14 @@ import { useStyles } from './styles.js';
 /**
  * The story player, shown when a frame is active.
  */
-export function StoryPlayer(props) {
+export function StoryPlayer(props: Pick<AnnotationControllerProps,
+  'onFrameIndexChange' | 'isOverlayVisible' | 'onOverlayVisibleChange'
+  | 'isSemanticZoomEnabled' | 'onSemanticZoomChange' | 'onRecenter' | 'canEdit'
+> & {
+  story: AnnotationStory;
+  frameIndex: number;
+  onEdit: () => void;
+}) {
   const {
     story,
     frameIndex,

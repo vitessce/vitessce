@@ -3,7 +3,7 @@ import { DescriptionType } from '@vitessce/constants-internal';
 import Markdown from 'react-markdown';
 import { useStyles } from './styles.js';
 
-export function AnnotationText(props) {
+export function AnnotationText(props: { text?: string; textType?: string }) {
   const { text, textType } = props;
   const { classes } = useStyles();
   if (!text) {
