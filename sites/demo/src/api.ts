@@ -1,7 +1,6 @@
 import { configs, publicConfigs, configStores, configPages } from '@vitessce/example-configs';
 import { configsWithPlugins as pluginConfigs, pluginProps } from '@vitessce/example-plugins';
 
-
 const configsWithPlugins = {
   ...configs,
   ...pluginConfigs,

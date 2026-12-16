@@ -16,8 +16,8 @@ import { UncontrolledComparative } from '@vitessce/comparative';
 import { DEFAULT_LOG_LEVEL, LogLevel } from '@vitessce/globals';
 import { fetchConfigFromGist } from '@vitessce/config';
 import { getConfig, listConfigs, getPlugins, getStores, getPage } from './api.js';
-import { Welcome } from './welcome.jsx';
-import { Warning } from './warning.jsx';
+import { Welcome } from './welcome.js';
+import { Warning } from './warning.js';
 
 import './index.scss';
 
@@ -95,22 +95,21 @@ function checkResponse(response, theme, debug) {
   return response.text().then(text => tryConfigText(text, theme, debug));
 }
 
-
 /**
  * Use the theme provided if it is valid, otherwise fall back to the 'dark' theme.
- * @param {string} theme A potentially invalid theme name.
- * @returns {string} A valid theme name.
+ * @param theme A potentially invalid theme name.
+ * @returns A valid theme name.
  */
-function validateTheme(theme) {
+function validateTheme(theme: string): string {
   return (['light', 'dark', 'light2'].includes(theme) ? theme : 'dark');
 }
 
 /**
  * Use the logLevel provided if it is valid, otherwise fall back to 'trace'
- * @param {string} logLevel A potentially invalid value.
- * @returns {string}.
+ * @param logLevel A potentially invalid value.
+ * @returns .
  */
-function validateLogLevel(logLevel) {
+function validateLogLevel(logLevel: string): string {
   if (logLevel && typeof logLevel === 'string') {
     const upperLogLevel = logLevel.toUpperCase();
     if (Object.keys(LogLevel).includes(upperLogLevel)) {

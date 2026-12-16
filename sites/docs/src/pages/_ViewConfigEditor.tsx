@@ -107,7 +107,6 @@ export default function ViewConfigEditor(props) {
   }, []);
   const { getRootProps, getInputProps, isDragActive } = useDropzone({ onDrop, maxFiles: 1 });
 
-
   function validateConfig(nextConfig) {
     let upgradeSuccess;
     let failureReason;
