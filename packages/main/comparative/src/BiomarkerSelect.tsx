@@ -3,6 +3,7 @@
 import React, { useMemo, useState, useCallback } from 'react';
 import { Vitessce } from '@vitessce/all';
 import { isEqual } from 'lodash-es';
+import type { ViewConfig } from '@vitessce/vit-s';
 import {
   BiomarkerSelectPageComponent,
   generateComparativeConfig,
@@ -11,6 +12,13 @@ import {
   resolveSelectedModality,
   mergeBiomarkerSelectConfig,
 } from './ComparativeConfig.js';
+import type { BiomarkerSelection } from './ComparativeConfig.js';
+import type { ControlledComparativeProps } from './ControlledComparative.js';
+
+type BiomarkerSelectProps = ControlledComparativeProps & {
+  biomarkerSelection: BiomarkerSelection | null;
+  setBiomarkerSelection?: (biomarkerSelection: BiomarkerSelection | null) => void;
+};
 
 /**
  * Renders the biomarkerSelectAlt view, synchronizing
@@ -22,7 +30,7 @@ import {
  * @param [props.setBiomarkerSelection] Setter function
  * called when the biomarker selection has been updated from inside.
  */
-export function BiomarkerSelect(props: Record<string, unknown>) {
+export function BiomarkerSelect(props: BiomarkerSelectProps) {
   const {
     singleCellDatasetUrl,
     singleNucleusDatasetUrl,
@@ -48,7 +56,7 @@ export function BiomarkerSelect(props: Record<string, unknown>) {
     initialConfig.datasets.map(d => d.uid),
     selectedModalityProp,
   ), [initialConfig, selectedModalityProp]);
-  const [currentConfig, setCurrentConfig] = useState(null);
+  const [currentConfig, setCurrentConfig] = useState<ViewConfig | null>(null);
 
   // Merge currentConfig with the selections that may have been
   // updated from outside Vitessce (e.g., from URL params or ControlledComparative).
@@ -62,13 +70,16 @@ export function BiomarkerSelect(props: Record<string, unknown>) {
     createUid: () => `biomarker-select-${Date.now()}`,
   }), [initialConfig, currentConfig, biomarkerSelection, geneSelection, sampleSetSelection, selectedModality]);
 
-  const onConfigChange = useCallback((newConfig) => {
+  const onConfigChange = useCallback((newConfig: ViewConfig) => {
     // Listen for changes to the config from inside vITESSCE
     setCurrentConfig(newConfig);
 
     // Listen for changes to featureSelection and sampleSetSelection in the coordination space.
-    const newFeatureSelection = newConfig.coordinationSpace?.featureSelection?.__comparison__;
-    const newSampleSetSelection = newConfig.coordinationSpace?.sampleSetSelection?.__comparison__;
+    // Vitessce validates the coordination values against their schemas.
+    const newFeatureSelection = newConfig.coordinationSpace?.featureSelection
+      ?.__comparison__ as string[] | null | undefined;
+    const newSampleSetSelection = newConfig.coordinationSpace?.sampleSetSelection
+      ?.__comparison__ as string[][] | null | undefined;
 
     // Was there a new selection made from inside Vitessce?
     // Note: unlike in ControlledComparative, here we allow CLEARING the selections

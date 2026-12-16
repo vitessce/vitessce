@@ -1,5 +1,6 @@
 /* eslint-disable no-underscore-dangle */
 import { describe, it, expect } from 'vitest';
+import type { ViewConfig } from '@vitessce/vit-s';
 import {
   generateComparativeConfig,
   getSelectedModality,
@@ -12,7 +13,7 @@ import {
 const singleCellDatasetUrl = 'https://example.com/sc.adata.zarr';
 const singleNucleusDatasetUrl = 'https://example.com/sn.adata.zarr';
 
-function getScatterplot(config) {
+function getScatterplot(config: ViewConfig) {
   return config.layout.find(v => v.uid === 'scatterplot');
 }
 
@@ -23,7 +24,8 @@ describe('generateComparativeConfig', () => {
       false,
     );
     expect(both.datasets.map(d => d.uid)).toEqual(['sc-rna-seq', 'sn-rna-seq']);
-    expect(both.datasets[1].files.every(f => f.url.startsWith(singleNucleusDatasetUrl))).toBe(true);
+    expect(both.datasets[1].files.every(f => f.url?.startsWith(singleNucleusDatasetUrl)))
+      .toBe(true);
     expect(getSelectedModality(both)).toEqual('sc-rna-seq');
 
     const snOnly = generateComparativeConfig({ singleNucleusDatasetUrl }, true);
@@ -38,8 +40,8 @@ describe('generateComparativeConfig', () => {
   it('links every view to the shared dataset scope', () => {
     const config = generateComparativeConfig({ singleCellDatasetUrl, singleNucleusDatasetUrl }, false, 'sn-rna-seq');
     expect(getSelectedModality(config)).toEqual('sn-rna-seq');
-    expect(config.layout.every(v => v.coordinationScopes.dataset === '__comparison__')).toBe(true);
-    expect(getScatterplot(config).props.circleScaleFactor).toEqual(0.5);
+    expect(config.layout.every(v => v.coordinationScopes?.dataset === '__comparison__')).toBe(true);
+    expect(getScatterplot(config)?.props?.circleScaleFactor).toEqual(0.5);
   });
 });
 
@@ -52,8 +54,8 @@ describe('withSelectedModality', () => {
   it('switches the selected dataset and modality-specific view props', () => {
     const newConfig = withSelectedModality(config, 'sn-rna-seq');
     expect(getSelectedModality(newConfig)).toEqual('sn-rna-seq');
-    expect(getScatterplot(newConfig).props.circleScaleFactor).toEqual(0.5);
-    expect(getScatterplot(config).props.circleScaleFactor).toEqual(0.8);
+    expect(getScatterplot(newConfig)?.props?.circleScaleFactor).toEqual(0.5);
+    expect(getScatterplot(config)?.props?.circleScaleFactor).toEqual(0.8);
   });
 
   it('resets obsSetSelection to null upon a change of modality', () => {
@@ -68,7 +70,7 @@ describe('withSelectedModality', () => {
       },
     };
     const newConfig = withSelectedModality(withSelection, 'sn-rna-seq');
-    expect(newConfig.coordinationSpace.obsSetSelection).toEqual({
+    expect(newConfig.coordinationSpace?.obsSetSelection).toEqual({
       __multi__: null,
       __single__: null,
     });
@@ -133,7 +135,7 @@ describe('mergeBiomarkerSelectConfig', () => {
     });
     expect(merged.uid).toEqual('B');
     expect(getBiomarkerSelection(merged)).toEqual({ label: 'AKR1B1', nodeType: 'gene' });
-    expect(merged.coordinationSpace.featureSelection.__comparison__).toEqual(['AKR1B1']);
+    expect(merged.coordinationSpace?.featureSelection?.__comparison__).toEqual(['AKR1B1']);
   });
 
   it('assigns a new uid upon a change of modality', () => {
@@ -146,6 +148,6 @@ describe('mergeBiomarkerSelectConfig', () => {
     const merged = mergeBiomarkerSelectConfig({ ...params, currentConfig: null });
     expect(merged.uid).toBeUndefined();
     expect(getBiomarkerSelection(merged)).toEqual({ label: 'GPRIN3', nodeType: 'gene' });
-    expect(merged.coordinationSpace.featureSelection.__comparison__).toEqual(['GPRIN3']);
+    expect(merged.coordinationSpace?.featureSelection?.__comparison__).toEqual(['GPRIN3']);
   });
 });

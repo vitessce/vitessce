@@ -9,6 +9,7 @@ import {
 import { ControlledComparative } from './ControlledComparative.js';
 import { BiomarkerSelect } from './BiomarkerSelect.js';
 import { COMPARATIVE_MODALITIES } from './ComparativeConfig.js';
+import type { BiomarkerSelection, DatasetUrls } from './ComparativeConfig.js';
 import { parseAsBiomarker } from './url-params.js';
 
 const MODALITY_UIDS = COMPARATIVE_MODALITIES.map(m => m.uid);
@@ -30,7 +31,9 @@ const MODALITY_UIDS = COMPARATIVE_MODALITIES.map(m => m.uid);
  * The `feature` URL param is formatted like `nodeType:label`,
  * e.g., `?feature=gene:UMOD` or `?feature=pathway:Cell Cycle R-HSA-1640170`.
  */
-function UncontrolledComparativeInner(props: { singleCellDatasetUrl?: string; singleNucleusDatasetUrl?: string; enableQueryParams: boolean; }): JSX.Element {
+type UncontrolledComparativeProps = DatasetUrls & { enableQueryParams?: boolean };
+
+function UncontrolledComparativeInner(props: UncontrolledComparativeProps) {
   const {
     singleCellDatasetUrl,
     singleNucleusDatasetUrl,
@@ -50,9 +53,13 @@ function UncontrolledComparativeInner(props: { singleCellDatasetUrl?: string; si
     parseAsStringLiteral(MODALITY_UIDS),
   );
 
-  const [biomarkerSelectionNonUrl, setBiomarkerSelectionNonUrl] = useState(null);
-  const [sampleSetSelectionNonUrl, setSampleSetSelectionNonUrl] = useState([]);
-  const [modalitySelectionNonUrl, setModalitySelectionNonUrl] = useState(null);
+  const [
+    biomarkerSelectionNonUrl, setBiomarkerSelectionNonUrl,
+  ] = useState<BiomarkerSelection | null>(null);
+  const [
+    sampleSetSelectionNonUrl, setSampleSetSelectionNonUrl,
+  ] = useState<string[][] | null>([]);
+  const [modalitySelectionNonUrl, setModalitySelectionNonUrl] = useState<string | null>(null);
 
   // Depending on the value of enableQueryParams,
   // we either use the state that is synced to the URL query parameters,
@@ -67,11 +74,11 @@ function UncontrolledComparativeInner(props: { singleCellDatasetUrl?: string; si
   // The gene selection is not synced to the URL, since it is derived
   // from the biomarker selection (e.g., the member genes of a selected pathway)
   // by the biomarkerSelectAlt view.
-  const [geneSelection, setGeneSelection] = useState(null);
+  const [geneSelection, setGeneSelection] = useState<string[] | null>(null);
 
   // When genes are selected from inside the comparative views
   // (e.g., by clicking a point in the volcano plot), update the biomarker selection accordingly.
-  const setGeneSelectionFromComparative = useCallback((newGeneSelection) => {
+  const setGeneSelectionFromComparative = useCallback((newGeneSelection: string[] | null) => {
     setGeneSelection(newGeneSelection);
     setBiomarkerSelection(
       Array.isArray(newGeneSelection) && newGeneSelection.length === 1
@@ -119,7 +126,7 @@ function UncontrolledComparativeInner(props: { singleCellDatasetUrl?: string; si
  * See the UncontrolledComparativeInner component documentation
  * for details on the props (all props are simply passed through).
  */
-export function UncontrolledComparative(props: unknown) {
+export function UncontrolledComparative(props: UncontrolledComparativeProps) {
   return (
     <NuqsAdapter>
       <UncontrolledComparativeInner
