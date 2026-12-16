@@ -1,5 +1,4 @@
 /* eslint-disable jsx-a11y/label-has-associated-control */
-/* eslint-disable no-unused-vars */
 // eslint gets confused by the "id" being within MUI's inputProps.
 import React, { useState, useMemo, useCallback, useEffect, useRef } from 'react';
 import { useId } from 'react-aria';
@@ -34,7 +33,9 @@ import {
 } from '@vitessce/styles';
 import { PopperMenu } from '@vitessce/vit-s';
 import { PointsIconSVG } from '@vitessce/icons';
-import { capitalize, getDefaultColor, PALETTE } from '@vitessce/utils';
+import {
+  capitalize, getDefaultColor, PALETTE, type Theme,
+} from '@vitessce/utils';
 import {
   useControllerSectionStyles,
   useEllipsisMenuStyles,
@@ -46,6 +47,21 @@ import {
 } from './styles.js';
 import ChannelColorPickerMenu from './ChannelColorPickerMenu.js';
 import LayerPerFeatureController from './LayerPerFeatureController.js';
+import {
+  isObsColorEncoding,
+  type PointLayerSetters,
+  type PointLayerValues,
+  type Setter,
+  type Value,
+} from './coordination-parameters.js';
+
+/** The loading status of each tile of a tiled point layer. */
+export type TiledPointsLoadingProgress = Record<string, string>;
+
+/** The feature index of the point layer, as usePointMultiObsFeatureMatrixIndices returns it. */
+export type PointMatrixIndicesData = {
+  featureIndex?: string[] | null;
+};
 
 const DEFAULT_POINT_RADIUS = 2.5;
 
@@ -78,9 +94,27 @@ const useStyles = makeStyles()(() => ({
   },
 }));
 
-function PointLayerEllipsisMenu(props) {
+function PointLayerEllipsisMenu(props: {
+  featureFilterMode: Value<'featureFilterMode'>;
+  setFeatureFilterMode: Setter<'featureFilterMode'>;
+  obsColorEncoding: Value<'obsColorEncoding'>;
+  setObsColorEncoding: Setter<'obsColorEncoding'>;
+  featureValueColormap: string | null;
+  setFeatureValueColormap: Setter<'featureValueColormap'>;
+  featureValueColormapRange: number[];
+  setFeatureValueColormapRange: Setter<'featureValueColormapRange'>;
+  tooltipsVisible: boolean;
+  setTooltipsVisible: Setter<'tooltipsVisible'>;
+  tooltipCrosshairsVisible: boolean;
+  setTooltipCrosshairsVisible: Setter<'tooltipCrosshairsVisible'>;
+  legendVisible: boolean;
+  setLegendVisible: Setter<'legendVisible'>;
+  strokeWidth: number;
+  setStrokeWidth: Setter<'spatialPointStrokeWidth'>;
+  pointRadius: number;
+  setpointRadius: Setter<'spatialPointRadius'>;
+}) {
   const {
-    featureSelection,
     featureFilterMode,
     setFeatureFilterMode,
     obsColorEncoding,
@@ -122,7 +156,7 @@ function PointLayerEllipsisMenu(props) {
       buttonClassName={menuClasses.imageLayerMenuButton}
       containerClassName={menuClasses.imageLayerPopperContainer}
       withPaper
-      getAriaLabel={() => 'Open point layer options menu'}
+      aria-label="Open point layer options menu"
     >
       <MenuItem dense disableGutters>
         <label className={menuClasses.imageLayerMenuLabel} htmlFor={colormapSelectorId}>
@@ -130,7 +164,7 @@ function PointLayerEllipsisMenu(props) {
         </label>
         <NativeSelect
           onChange={e => setFeatureValueColormap(e.target.value)}
-          value={featureValueColormap}
+          value={featureValueColormap ?? undefined}
           inputProps={{ id: colormapSelectorId, 'aria-label': 'Colormap selector' }}
           classes={{ root: selectClasses.selectRoot }}
         >
@@ -144,7 +178,9 @@ function PointLayerEllipsisMenu(props) {
           Color Encoding:&nbsp;
         </label>
         <NativeSelect
-          onChange={e => setObsColorEncoding(e.target.value)}
+          onChange={(e) => {
+            if (isObsColorEncoding(e.target.value)) setObsColorEncoding(e.target.value);
+          }}
           value={obsColorEncoding}
           inputProps={{ id: quantitativeColormapId, 'aria-label': 'Color encoding selector' }}
           classes={{ root: selectClasses.selectRoot }}
@@ -249,7 +285,7 @@ function PointLayerEllipsisMenu(props) {
           max={20.0}
           step={0.1}
           valueLabelDisplay="auto"
-          onChange={(e, v) => setpointRadius?.(v)}
+          onChange={(e, v) => setpointRadius(v)}
           className={menuClasses.menuItemSlider}
           orientation="horizontal"
           id={pointRadiusId}
@@ -260,10 +296,17 @@ function PointLayerEllipsisMenu(props) {
   );
 }
 
-export default function PointLayerController(props) {
+export default function PointLayerController(props: {
+  theme: Theme;
+  layerCoordination: PointLayerValues;
+  setLayerCoordination: PointLayerSetters;
+  palette?: number[][] | null;
+  pointMatrixIndicesData: PointMatrixIndicesData | undefined;
+  tiledPointsLoadingProgress: TiledPointsLoadingProgress | undefined;
+  layerPerFeatureForPoints: boolean;
+}) {
   const {
     theme,
-    layerScope,
     layerCoordination,
     setLayerCoordination,
     palette = null,
@@ -352,11 +395,11 @@ export default function PointLayerController(props) {
   const isStaticColor = colorEditable;
   const isColormap = obsColorEncoding === 'geneSelection' && !hasSublayers;
   const color = usesLayerColor ? spatialLayerColor : null;
-  const setColor = useCallback((newColor) => {
+  const setColor = useCallback((newColor: number[]) => {
     setSpatialLayerColor(newColor);
   }, [setSpatialLayerColor]);
 
-  let colorTooltip = null;
+  let colorTooltip: string | null = null;
   if (hasSublayers && usesLayerColor) {
     colorTooltip = 'Colors are set per feature in the rows below.';
   } else if (!usesLayerColor) {
@@ -372,9 +415,11 @@ export default function PointLayerController(props) {
     setVisible(nextVisible);
   }, [visible, setVisible]);
 
-  const handleOpacityChange = useCallback((e, v) => setOpacity(v), [setOpacity]);
+  const handleOpacityChange = useCallback(
+    (e: Event, v: number) => setOpacity(v), [setOpacity],
+  );
   const handleUnselectedOpacityChange = useCallback(
-    (e, v) => setSpatialLayerOpacityUnselected?.(v),
+    (e: Event, v: number) => setSpatialLayerOpacityUnselected(v),
     [setSpatialLayerOpacityUnselected],
   );
 
@@ -384,7 +429,7 @@ export default function PointLayerController(props) {
 
   const [coloringTabIndex, setColoringTabIndex] = useState(0);
 
-  const handleColoringTabChange = (event, newValue) => {
+  const handleColoringTabChange = (event: React.SyntheticEvent, newValue: number) => {
     setColoringTabIndex(newValue);
   };
 
@@ -486,7 +531,6 @@ export default function PointLayerController(props) {
           </Grid>
           <Grid size={1} sx={channelControlCellSx}>
             <PointLayerEllipsisMenu
-              featureSelection={featureSelection}
               obsColorEncoding={obsColorEncoding}
               setObsColorEncoding={setObsColorEncoding}
               featureValueColormapRange={featureValueColormapRange}

@@ -5,6 +5,7 @@ import {
 } from '@vitessce/styles';
 import { isEqual } from 'lodash-es';
 import { toRgbUIString } from '@vitessce/spatial-utils';
+import type { Theme } from '@vitessce/utils';
 
 const useStyles = makeStyles()(() => ({
   visibilityCheckbox: {
@@ -12,7 +13,7 @@ const useStyles = makeStyles()(() => ({
   },
 }));
 
-function getCheckboxColor(colormapOn, color, theme) {
+function getCheckboxColor(colormapOn: boolean, color: number[] | null, theme: Theme) {
   if (theme !== 'dark' && isEqual(color, [255, 255, 255])) {
     // Use gray instead of white on white background.
     return toRgbUIString(colormapOn, [132, 132, 132], theme);
@@ -24,7 +25,14 @@ function getCheckboxColor(colormapOn, color, theme) {
  * Checkbox for toggling on/off of a channel.
  * @prop color Current color for this channel.
  */
-export default function ChannelVisibilityCheckbox(props) {
+export default function ChannelVisibilityCheckbox(props: {
+  color: number[] | null;
+  visible: boolean;
+  setVisible: (visible: boolean) => void;
+  disabled?: boolean;
+  theme: Theme;
+  colormapOn: boolean;
+}) {
   const {
     color,
     visible,
@@ -42,7 +50,7 @@ export default function ChannelVisibilityCheckbox(props) {
       checked={visible}
       disabled={disabled}
       className={classes.visibilityCheckbox}
-      style={{ color: rgbColor, '&$checked': { color: rgbColor } }}
+      style={{ color: rgbColor }}
       slotProps={{ input: { 'aria-label': 'Toggle channel visibility' } }}
     />
   );

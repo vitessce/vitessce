@@ -7,6 +7,14 @@ import {
   toRgbUIString,
   DOMAINS,
 } from '@vitessce/spatial-utils';
+import type { AbstractImageWrapper } from '@vitessce/types';
+import type { Theme } from '@vitessce/utils';
+
+/** The value range of a channel, and the range to use for its initial window. */
+export type ChannelDomain = {
+  minMax: number[];
+  upperThreeQuarters: number[];
+};
 
 const useStyles = makeStyles()(() => ({
   channelSlider: {
@@ -24,7 +32,17 @@ const useStyles = makeStyles()(() => ({
  * @prop showValueExtent Whether or not to use
  * minMaxDomain vs. fullDomain for the slider extent.
  */
-export default function ChannelSlider(props) {
+export default function ChannelSlider(props: {
+  image: AbstractImageWrapper | undefined;
+  color: number[] | null;
+  window: number[] | null;
+  setWindow: (window: number[]) => void;
+  showValueExtent: boolean;
+  disabled: boolean;
+  minMaxDomain: ChannelDomain | null | undefined;
+  colormapOn: boolean;
+  theme: Theme;
+}) {
   const {
     image,
     color,
@@ -48,7 +66,7 @@ export default function ChannelSlider(props) {
     // auto-initialized using the min/max domain. This can occur
     // upon first load, or when the channel is changed.
     if (!window && !disabled && Array.isArray(minMaxDomain?.upperThreeQuarters)) {
-      setWindow(minMaxDomain?.upperThreeQuarters);
+      setWindow(minMaxDomain.upperThreeQuarters);
     }
   }, [minMaxDomain, window, disabled]);
 
@@ -56,7 +74,7 @@ export default function ChannelSlider(props) {
   const step = max - min < 500 && dtype?.startsWith('Float') ? (max - min) / 500 : 1;
 
   const handleChangeDebounced = useCallback(
-    debounce(setWindow || (() => {}), 3, { trailing: true }),
+    debounce(setWindow, 3, { trailing: true }),
     [setWindow],
   );
 

@@ -6,7 +6,10 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   useRemoveImageChannelInMetaCoordinationScopes,
 } from '@vitessce/vit-s';
-import { VIEWER_PALETTE } from '@vitessce/utils';
+import { VIEWER_PALETTE, type Theme } from '@vitessce/utils';
+import type { AbstractImageWrapper, CoordinationScopes } from '@vitessce/types';
+import type { ChannelDomain } from './ChannelSlider.js';
+import type { Setter, Value } from './coordination-parameters.js';
 import ChannelOptions from './ChannelOptions.js';
 import ChannelSlider from './ChannelSlider.js';
 import ChannelVisibilityCheckbox from './ChannelVisibilityCheckbox.js';
@@ -19,7 +22,31 @@ import {
   channelControlCellSx,
 } from './styles.js';
 
-export default function ImageChannelController(props) {
+export default function ImageChannelController(props: {
+  theme: Theme;
+  coordinationScopesRaw: CoordinationScopes;
+  layerScope: string;
+  channelScope: string;
+  targetT: number | null;
+  targetZ: number | null;
+  /** The index of the channel, or undefined when the image or its channel is not known. */
+  targetC: number | undefined;
+  setTargetC: Setter<'spatialTargetC'>;
+  visible: boolean;
+  setVisible: Setter<'spatialChannelVisible'>;
+  color: number[] | null;
+  setColor: Setter<'spatialChannelColor'>;
+  window: number[] | null;
+  setWindow: Setter<'spatialChannelWindow'>;
+  colormapOn: boolean;
+  featureIndex: string[] | undefined;
+  image: AbstractImageWrapper | undefined;
+  spatialRenderingMode: Value<'spatialRenderingMode'>;
+  numResolutions: number;
+  spatialMaxResolution: number | null;
+  setSpatialMaxResolution: Setter<'spatialMaxResolution'>;
+  channelsSortOrder: string;
+}) {
   const {
     theme,
     coordinationScopesRaw,
@@ -31,8 +58,6 @@ export default function ImageChannelController(props) {
     setTargetC,
     visible,
     setVisible,
-    // opacity, // TODO: support per-channel opacity?
-    // setOpacity,
     color,
     setColor,
     window,
@@ -62,17 +87,20 @@ export default function ImageChannelController(props) {
   }
 
   const queryClient = useQueryClient();
+  const targetZForQuery = is3dMode ? 0 : targetZ;
   const minMaxQuery = useQuery({
-    enabled: Boolean(image?.getData()) && !isLoading,
+    enabled: Boolean(image?.getData()) && targetC !== undefined && !isLoading,
     structuralSharing: false,
-    queryKey: ['minMaxDomain', image?.getName(), targetT, targetC, is3dMode ? 0 : targetZ, is3dMode],
-    queryFn: async (ctx) => {
-      const stats = await ctx.meta.image.getChannelWindow(
-        ctx.meta.queryClient,
-        ctx.queryKey[3],
-        ctx.queryKey[4],
-        ctx.queryKey[2],
-        ctx.queryKey[5],
+    queryKey: ['minMaxDomain', image?.getName(), targetT, targetC, targetZForQuery, is3dMode],
+    queryFn: async (): Promise<ChannelDomain | null> => {
+      // The query is enabled only when the image and channel are known.
+      if (!image || targetC === undefined) return null;
+      const stats = await image.getChannelWindow(
+        queryClient,
+        targetC,
+        targetZForQuery,
+        targetT,
+        is3dMode,
       );
       return stats ? {
         minMax: stats.minMax,
@@ -81,15 +109,14 @@ export default function ImageChannelController(props) {
         upperThreeQuarters: [stats.iqr[0], stats.minMax[1]],
       } : null;
     },
-    meta: { image, queryClient },
   });
 
   const minMaxDomain = minMaxQuery.data;
   const disabled = isLoading || minMaxQuery.isLoading;
 
   function handleResetWindowUsingIQR() {
-    if (!disabled) {
-      setWindow(minMaxDomain?.upperThreeQuarters);
+    if (!disabled && minMaxDomain) {
+      setWindow(minMaxDomain.upperThreeQuarters);
     }
   }
 
@@ -104,7 +131,6 @@ export default function ImageChannelController(props) {
       <Grid size={1} sx={channelControlCellSx}>
         <ChannelVisibilityCheckbox
           color={color}
-          setColor={setColor}
           visible={visible}
           setVisible={setVisible}
           disabled={isLoading}
@@ -117,8 +143,6 @@ export default function ImageChannelController(props) {
           color={color}
           setColor={setColor}
           visible={visible}
-          setVisible={setVisible}
-          disabled={isLoading}
           theme={theme}
           isStaticColor={!colormapOn}
           palette={VIEWER_PALETTE}
@@ -138,9 +162,6 @@ export default function ImageChannelController(props) {
       <Grid size={3} sx={channelSliderCellSx}>
         <ChannelSlider
           image={image}
-          targetT={targetT}
-          targetZ={targetZ}
-          targetC={targetC}
           window={window}
           setWindow={setWindow}
           disabled={disabled}

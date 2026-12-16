@@ -1,11 +1,87 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, type RefObject } from 'react';
+import type { CoordinationSettersByScope, CoordinationValuesByScope } from '@vitessce/vit-s';
+import type { CoordinationScopes, ImageData } from '@vitessce/types';
+import type { Theme } from '@vitessce/utils';
 import SpotLayerController from './SpotLayerController.js';
-import PointLayerController from './PointLayerController.js';
+import PointLayerController, {
+  type PointMatrixIndicesData,
+  type TiledPointsLoadingProgress,
+} from './PointLayerController.js';
 import SegmentationLayerController from './SegmentationLayerController.js';
 import ImageLayerController from './ImageLayerController.js';
 import GlobalDimensionSlider from './GlobalDimensionSlider.js';
+import type { LoadingProgress } from './LoadingStatusIndicator.js';
+import type {
+  IMAGE_CHANNEL_PARAMETERS,
+  IMAGE_LAYER_PARAMETERS,
+  POINT_LAYER_PARAMETERS,
+  SEGMENTATION_CHANNEL_PARAMETERS,
+  SEGMENTATION_LAYER_PARAMETERS,
+  SPOT_LAYER_PARAMETERS,
+  Setter,
+  Value,
+} from './coordination-parameters.js';
 
-export default function LayerController(props) {
+/** The [values, setters] by layer scope, as useComplexCoordination returns them. */
+type LayerCoordination<P extends readonly string[]> = [
+  CoordinationValuesByScope<P>, CoordinationSettersByScope<P>,
+];
+
+/**
+ * The [values, setters] by layer scope, then by channel scope,
+ * as useComplexCoordinationSecondary returns them.
+ */
+type ChannelCoordination<P extends readonly string[]> = [
+  Record<string, CoordinationValuesByScope<P>>,
+  Record<string, CoordinationSettersByScope<P>>,
+];
+
+/** The volume loading status, which the spatial-accelerated view reports. */
+export type VolumeLoadingStatus = {
+  loadingProgress?: LoadingProgress | null;
+  onStopLoading?: () => void;
+  onRestartLoading?: () => void;
+  stillRef?: RefObject<boolean>;
+};
+
+export type LayerControllerProps = {
+  theme: Theme;
+  coordinationScopesRaw: CoordinationScopes;
+
+  segmentationLayerScopes: string[];
+  segmentationLayerCoordination: LayerCoordination<typeof SEGMENTATION_LAYER_PARAMETERS>;
+
+  segmentationChannelScopesByLayer: Record<string, string[]>;
+  segmentationChannelCoordination: ChannelCoordination<typeof SEGMENTATION_CHANNEL_PARAMETERS>;
+
+  images: Record<string, ImageData | undefined>;
+  imageLayerScopes: string[];
+  imageLayerCoordination: LayerCoordination<typeof IMAGE_LAYER_PARAMETERS>;
+  targetT: number | null;
+  targetZ: number | null;
+  setTargetT: Setter<'spatialTargetT'>;
+  setTargetZ: Setter<'spatialTargetZ'>;
+  spatialRenderingMode: Value<'spatialRenderingMode'>;
+  setSpatialRenderingMode: Setter<'spatialRenderingMode'>;
+
+  imageChannelScopesByLayer: Record<string, string[]>;
+  imageChannelCoordination: ChannelCoordination<typeof IMAGE_CHANNEL_PARAMETERS>;
+
+  spotLayerScopes: string[];
+  spotLayerCoordination: LayerCoordination<typeof SPOT_LAYER_PARAMETERS>;
+
+  pointLayerScopes: string[];
+  pointLayerCoordination: LayerCoordination<typeof POINT_LAYER_PARAMETERS>;
+  pointMultiIndicesData: Record<string, PointMatrixIndicesData | undefined> | undefined;
+
+  volumeLoadingStatus: VolumeLoadingStatus | undefined;
+  tiledPointsLoadingProgress: TiledPointsLoadingProgress | undefined;
+  layerPerFeatureForPoints: boolean;
+  globalDisable3d: boolean;
+  forceEnable3d: boolean;
+};
+
+export default function LayerController(props: LayerControllerProps) {
   const {
     theme,
     coordinationScopesRaw,
@@ -52,9 +128,9 @@ export default function LayerController(props) {
     .some(image => image?.image?.instance.hasZStack());
 
   const maxT = Object.values(images || {})
-    .reduce((a, h) => Math.max(a, h?.image?.instance.getNumT()), 1) - 1;
+    .reduce((a, h) => Math.max(a, h?.image?.instance.getNumT() ?? 1), 1) - 1;
   const maxZ = Object.values(images || {})
-    .reduce((a, h) => Math.max(a, h?.image?.instance.getNumZ()), 1) - 1;
+    .reduce((a, h) => Math.max(a, h?.image?.instance.getNumZ() ?? 1), 1) - 1;
 
   const reversedImageLayerScopes = useMemo(() => (
     [...(imageLayerScopes || [])].reverse()
@@ -98,7 +174,6 @@ export default function LayerController(props) {
         <PointLayerController
           key={layerScope}
           theme={theme}
-          layerScope={layerScope}
           layerCoordination={pointLayerCoordination[0][layerScope]}
           setLayerCoordination={pointLayerCoordination[1][layerScope]}
           pointMatrixIndicesData={pointMultiIndicesData?.[layerScope]}
@@ -111,7 +186,6 @@ export default function LayerController(props) {
         <SpotLayerController
           key={layerScope}
           theme={theme}
-          layerScope={layerScope}
           layerCoordination={spotLayerCoordination[0][layerScope]}
           setLayerCoordination={spotLayerCoordination[1][layerScope]}
         />
@@ -123,7 +197,6 @@ export default function LayerController(props) {
           theme={theme}
           layerScope={layerScope}
           layerCoordination={segmentationLayerCoordination[0][layerScope]}
-          setLayerCoordination={segmentationLayerCoordination[1][layerScope]}
           channelScopes={segmentationChannelScopesByLayer[layerScope]}
           channelCoordination={segmentationChannelCoordination[0][layerScope]}
           setChannelCoordination={segmentationChannelCoordination[1][layerScope]}

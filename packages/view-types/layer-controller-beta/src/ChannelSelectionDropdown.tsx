@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, type ChangeEvent } from 'react';
 import {
   makeStyles,
   NativeSelect,
@@ -20,7 +20,14 @@ const useStyles = makeStyles()(() => ({
  * @prop featureIndex The feature index.
  * @prop channelsSortOrder Either 'original' or 'alphabetical'.
  */
-export default function ChannelSelectionDropdown(props) {
+export default function ChannelSelectionDropdown(props: {
+  featureIndex: string[] | undefined;
+  channelsSortOrder: string;
+  targetC: number | undefined;
+  setTargetC: (targetC: number | null) => void;
+  setWindow: (window: null) => void;
+  disabled: boolean;
+}) {
   const {
     featureIndex,
     channelsSortOrder,
@@ -32,21 +39,21 @@ export default function ChannelSelectionDropdown(props) {
   const { classes } = useStyles();
   const { classes: selectClasses } = useSelectStyles();
 
-  function handleChange(event) {
+  function handleChange(event: ChangeEvent<HTMLSelectElement>) {
     setTargetC(event.target.value === '' ? null : Number(event.target.value));
     setWindow(null); // Clear the window value so that it can be re-auto-calculated.
     // TODO: also clear the window and re-calculate upon change of Z/T.
   }
 
   const sortedOptions = useMemo(
-    () => getSortedChannelOptions(featureIndex, channelsSortOrder),
+    () => getSortedChannelOptions(featureIndex ?? [], channelsSortOrder),
     [featureIndex, channelsSortOrder],
   );
   return (Array.isArray(featureIndex) ? (
     <NativeSelect
       classes={{ root: selectClasses.selectRoot }}
       className={classes.oneLineChannelSelect}
-      value={targetC === null ? '' : targetC}
+      value={targetC ?? ''}
       onChange={handleChange}
       inputProps={{ 'aria-label': 'Channel selector' }}
     >

@@ -6,9 +6,9 @@ import {
 import clsx from 'clsx';
 import { isEqual } from 'lodash-es';
 import { PopperMenu } from '@vitessce/vit-s';
-import { TwitterPicker } from 'react-color-with-lodash';
+import { TwitterPicker, type ColorResult } from 'react-color-with-lodash';
 import { colorArrayToString } from '@vitessce/sets-utils';
-import { PATHOLOGY_PALETTE, getDefaultColor } from '@vitessce/utils';
+import { PATHOLOGY_PALETTE, getDefaultColor, type Theme } from '@vitessce/utils';
 import { getXlinkHref } from '@vitessce/legend';
 
 const useStyles = makeStyles()(() => ({
@@ -61,7 +61,17 @@ const useStyles = makeStyles()(() => ({
   },
 }));
 
-export default function ChannelColorPickerMenu(props) {
+export default function ChannelColorPickerMenu(props: {
+  theme: Theme;
+  color: number[] | null;
+  /** Null when the color is read-only. */
+  setColor: ((color: number[]) => void) | null;
+  palette?: number[][] | null;
+  isStaticColor: boolean;
+  isColormap?: boolean;
+  featureValueColormap?: string | null;
+  visible: boolean;
+}) {
   const {
     theme,
     color,
@@ -79,7 +89,7 @@ export default function ChannelColorPickerMenu(props) {
 
   const [open, setOpen] = useState(false);
 
-  function handleColorChange({ rgb }) {
+  function handleColorChange({ rgb }: ColorResult) {
     if (rgb && setColor) {
       setColor([rgb.r, rgb.g, rgb.b]);
       // TODO: set obsColorEncoding when user changes color also

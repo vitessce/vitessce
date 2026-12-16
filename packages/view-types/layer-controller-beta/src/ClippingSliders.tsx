@@ -5,8 +5,15 @@ import {
   Slider,
 } from '@vitessce/styles';
 import { abbreviateNumber } from '@vitessce/spatial-utils';
+import type { AbstractImageWrapper } from '@vitessce/types';
+import type { Setter } from './coordination-parameters.js';
 
-function DimensionSlider(props) {
+function DimensionSlider(props: {
+  boundingSlice: [number, number];
+  sliceValue: number[] | null;
+  setSliceValue: (value: number[]) => void;
+  label: string;
+}) {
   const {
     boundingSlice,
     sliceValue,
@@ -51,7 +58,15 @@ function DimensionSlider(props) {
   );
 }
 
-export default function ClippingSliders(props) {
+export default function ClippingSliders(props: {
+  image: Pick<AbstractImageWrapper, 'getBoundingCube'>;
+  spatialSliceX: number[] | null;
+  spatialSliceY: number[] | null;
+  spatialSliceZ: number[] | null;
+  setSpatialSliceX: Setter<'spatialSliceX'>;
+  setSpatialSliceY: Setter<'spatialSliceY'>;
+  setSpatialSliceZ: Setter<'spatialSliceZ'>;
+}) {
   const {
     image,
     spatialSliceX,

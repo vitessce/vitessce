@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { type ReactNode, type RefObject } from 'react';
 import {
   Grid,
   LinearProgress,
@@ -9,10 +9,28 @@ import {
   Pause,
   Replay,
 } from '@vitessce/styles';
+import type { Value } from './coordination-parameters.js';
 
-function useStatusChipProps(isLoading, stillRef, noNewRequests, initializing) {
+/** The volume loading progress, which the spatial-accelerated view reports. */
+export type LoadingProgress = {
+  bricksLoaded?: number;
+  totalBricksRequested?: number;
+  isLoading?: boolean;
+  percentage?: number;
+  noNewRequests?: boolean;
+  isManuallyStopped?: boolean;
+};
+
+type StatusColor = 'default' | 'warning' | 'primary' | 'success';
+
+function useStatusChipProps(
+  isLoading: boolean,
+  stillRef: RefObject<boolean> | null | undefined,
+  noNewRequests: boolean,
+  initializing: boolean,
+) {
   // Determine status
-  let statusColor = 'default';
+  let statusColor: StatusColor = 'default';
   let statusLabel = 'Idle';
 
   if (initializing) {
@@ -34,7 +52,7 @@ function useStatusChipProps(isLoading, stillRef, noNewRequests, initializing) {
   return { statusColor, statusLabel };
 }
 
-function StatusChip({ label, color }) {
+function StatusChip({ label, color }: { label: string; color: StatusColor }) {
   return (
     <Chip
       label={label}
@@ -44,7 +62,15 @@ function StatusChip({ label, color }) {
   );
 }
 
-function LoadingControlButton({ startIcon, onClick, disabled, tooltip, children }) {
+function LoadingControlButton({
+  startIcon, onClick, disabled, tooltip, children,
+}: {
+  startIcon: ReactNode;
+  onClick: () => void;
+  disabled?: boolean;
+  tooltip: string;
+  children: ReactNode;
+}) {
   // A disabled button fires no mouse events, so the Tooltip listens on a
   // wrapping element instead, and shows the explanation in either state.
   // The wrapper has a fixed half width, so the button stays put as the
@@ -67,7 +93,13 @@ function LoadingControlButton({ startIcon, onClick, disabled, tooltip, children 
   );
 }
 
-export default function LoadingStatusIndicator(props) {
+export default function LoadingStatusIndicator(props: {
+  loadingProgress: LoadingProgress | null;
+  onStopLoading: () => void;
+  onRestartLoading: () => void;
+  stillRef: RefObject<boolean> | null;
+  spatialRenderingMode: Value<'spatialRenderingMode'>;
+}) {
   const {
     loadingProgress,
     onStopLoading,

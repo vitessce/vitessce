@@ -1,6 +1,4 @@
 /* eslint-disable max-len */
-/* eslint-disable dot-notation */
-/* eslint-disable no-unused-vars */
 import React, { useRef, useEffect, useCallback } from 'react';
 import {
   TitleInfo,
@@ -30,7 +28,42 @@ import {
   COMPONENT_COORDINATION_TYPES,
   ViewHelpMapping,
 } from '@vitessce/constants-internal';
-import LayerController from './LayerController.js';
+import type { ViewProps } from '@vitessce/vit-s';
+import LayerController, { type LayerControllerProps } from './LayerController.js';
+import {
+  IMAGE_CHANNEL_PARAMETERS,
+  IMAGE_LAYER_PARAMETERS,
+  POINT_LAYER_PARAMETERS,
+  SEGMENTATION_CHANNEL_PARAMETERS,
+  SEGMENTATION_LAYER_PARAMETERS,
+  SPOT_LAYER_PARAMETERS,
+} from './coordination-parameters.js';
+
+/**
+ * A camera preset. Each property is a coordination value to set
+ * when the preset is applied.
+ */
+export type CameraPreset = {
+  spatialZoom?: number;
+  spatialTargetX?: number;
+  spatialTargetY?: number;
+  spatialTargetZ?: number;
+  spatialTargetT?: number;
+  spatialRotationX?: number;
+  spatialRotationOrbit?: number;
+};
+
+export type LayerControllerSubscriberProps = Omit<ViewProps, 'uuid'> & {
+  uuid: string;
+  closeButtonVisible?: boolean;
+  downloadButtonVisible?: boolean;
+  title?: string;
+  layerPerFeatureForPoints?: boolean;
+  globalDisable3d?: boolean;
+  forceEnable3d?: boolean;
+  cameraPresets?: CameraPreset[];
+  helpText?: string;
+};
 
 /**
  * A subscriber component for the spatial layer controller.
@@ -48,7 +81,7 @@ import LayerController from './LayerController.js';
  * spatialTargetX, spatialTargetY, spatialTargetZ, spatialTargetT,
  * spatialRotationX, spatialRotationOrbit, and spatialZoom.
  */
-export function LayerControllerSubscriber(props: { theme: string; coordinationScopes: Record<string, unknown>; removeGridComponent: ((...args: unknown[]) => unknown); title: string; globalDisable3d: boolean; cameraPresets: Record<string, unknown>[]; }) {
+export function LayerControllerSubscriber(props: LayerControllerSubscriberProps) {
   const {
     coordinationScopes: coordinationScopesRaw,
     coordinationScopesBy: coordinationScopesByRaw,
@@ -63,7 +96,6 @@ export function LayerControllerSubscriber(props: { theme: string; coordinationSc
     forceEnable3d = false,
     cameraPresets,
     helpText = ViewHelpMapping.LAYER_CONTROLLER_BETA,
-    showViewerOptions = false,
     helpViewTypes,
   } = props;
 
@@ -80,8 +112,6 @@ export function LayerControllerSubscriber(props: { theme: string; coordinationSc
       spatialTargetT: targetT,
       spatialTargetZ: targetZ,
       spatialRenderingMode,
-      spatialAxisLinesVisible,
-      spatialBoundsVisible,
     },
     {
       setSpatialTargetX: setTargetX,
@@ -92,8 +122,6 @@ export function LayerControllerSubscriber(props: { theme: string; coordinationSc
       setSpatialRotationOrbit: setRotationOrbit,
       setSpatialZoom: setZoom,
       setSpatialRenderingMode,
-      setSpatialAxisLinesVisible,
-      setSpatialBoundsVisible,
     },
   ] = useCoordination(
     COMPONENT_COORDINATION_TYPES[ViewType.LAYER_CONTROLLER_BETA],
@@ -101,7 +129,7 @@ export function LayerControllerSubscriber(props: { theme: string; coordinationSc
   );
 
   // Apply a camera preset by calling the coordination setters.
-  const applyPreset = useCallback((preset) => {
+  const applyPreset = useCallback((preset: CameraPreset) => {
     if (!preset) return;
     if (typeof preset?.spatialZoom === 'number') setZoom(preset.spatialZoom);
     if (typeof preset?.spatialTargetX === 'number') setTargetX(preset.spatialTargetX);
@@ -117,7 +145,7 @@ export function LayerControllerSubscriber(props: { theme: string; coordinationSc
     // Do not set up any listeners if no camera presets were passed.
     if (!Array.isArray(cameraPresets)) return undefined;
 
-    const handleKeyDown = (e) => {
+    const handleKeyDown = (e: KeyboardEvent) => {
       const isCtrl = e.ctrlKey;
       if (!isCtrl) return;
       const digitMatch = e.code.match(/^Digit(\d)$/);
@@ -164,13 +192,7 @@ export function LayerControllerSubscriber(props: { theme: string; coordinationSc
 
   // Object keys are coordination scope names for spatialSegmentationLayer.
   const segmentationLayerCoordination = useComplexCoordination(
-    [
-      CoordinationType.FILE_UID,
-      CoordinationType.SEGMENTATION_CHANNEL,
-      CoordinationType.SPATIAL_LAYER_VISIBLE,
-      CoordinationType.SPATIAL_LAYER_LABEL,
-      CoordinationType.SPATIAL_LAYER_OPACITY,
-    ],
+    SEGMENTATION_LAYER_PARAMETERS,
     coordinationScopes,
     coordinationScopesBy,
     CoordinationType.SEGMENTATION_LAYER,
@@ -178,23 +200,7 @@ export function LayerControllerSubscriber(props: { theme: string; coordinationSc
 
   // Object keys are coordination scope names for spatialSegmentationChannel.
   const segmentationChannelCoordination = useComplexCoordinationSecondary(
-    [
-      CoordinationType.OBS_TYPE,
-      CoordinationType.SPATIAL_TARGET_C,
-      CoordinationType.SPATIAL_CHANNEL_VISIBLE,
-      CoordinationType.SPATIAL_CHANNEL_OPACITY,
-      CoordinationType.SPATIAL_CHANNEL_COLOR,
-      CoordinationType.SPATIAL_SEGMENTATION_FILLED,
-      CoordinationType.SPATIAL_SEGMENTATION_STROKE_WIDTH,
-      CoordinationType.OBS_COLOR_ENCODING,
-      CoordinationType.FEATURE_SELECTION,
-      CoordinationType.FEATURE_AGGREGATION_STRATEGY,
-      CoordinationType.FEATURE_VALUE_COLORMAP,
-      CoordinationType.FEATURE_VALUE_COLORMAP_RANGE,
-      CoordinationType.TOOLTIPS_VISIBLE,
-      CoordinationType.TOOLTIP_CROSSHAIRS_VISIBLE,
-      CoordinationType.LEGEND_VISIBLE,
-    ],
+    SEGMENTATION_CHANNEL_PARAMETERS,
     coordinationScopes,
     coordinationScopesBy,
     CoordinationType.SEGMENTATION_LAYER,
@@ -202,28 +208,7 @@ export function LayerControllerSubscriber(props: { theme: string; coordinationSc
   );
 
   const imageLayerCoordination = useComplexCoordination(
-    [
-      CoordinationType.FILE_UID,
-      CoordinationType.IMAGE_CHANNEL,
-      CoordinationType.SPATIAL_LAYER_VISIBLE,
-      CoordinationType.SPATIAL_LAYER_LABEL,
-      CoordinationType.SPATIAL_LAYER_OPACITY,
-      CoordinationType.SPATIAL_LAYER_COLORMAP,
-      CoordinationType.SPATIAL_LAYER_TRANSPARENT_COLOR,
-      CoordinationType.SPATIAL_LAYER_MODEL_MATRIX,
-      CoordinationType.PHOTOMETRIC_INTERPRETATION,
-      CoordinationType.VOLUMETRIC_RENDERING_ALGORITHM,
-      CoordinationType.SPATIAL_TARGET_RESOLUTION,
-      CoordinationType.SPATIAL_LOD_FACTOR,
-      CoordinationType.SPATIAL_SLICE_X,
-      CoordinationType.SPATIAL_SLICE_Y,
-      CoordinationType.SPATIAL_SLICE_Z,
-      CoordinationType.TOOLTIPS_VISIBLE,
-      CoordinationType.SPATIAL_CHANNEL_LABELS_VISIBLE,
-      CoordinationType.SPATIAL_CHANNEL_LABELS_ORIENTATION,
-      CoordinationType.SPATIAL_CHANNEL_LABEL_SIZE,
-      CoordinationType.SPATIAL_CHANNELS_SORT_ORDER,
-    ],
+    IMAGE_LAYER_PARAMETERS,
     coordinationScopes,
     coordinationScopesBy,
     CoordinationType.IMAGE_LAYER,
@@ -231,13 +216,7 @@ export function LayerControllerSubscriber(props: { theme: string; coordinationSc
 
   // Object keys are coordination scope names for spatialImageChannel.
   const imageChannelCoordination = useComplexCoordinationSecondary(
-    [
-      CoordinationType.SPATIAL_TARGET_C,
-      CoordinationType.SPATIAL_CHANNEL_VISIBLE,
-      CoordinationType.SPATIAL_CHANNEL_COLOR,
-      CoordinationType.SPATIAL_CHANNEL_WINDOW,
-      CoordinationType.SPATIAL_MAX_RESOLUTION,
-    ],
+    IMAGE_CHANNEL_PARAMETERS,
     coordinationScopes,
     coordinationScopesBy,
     CoordinationType.IMAGE_LAYER,
@@ -246,24 +225,7 @@ export function LayerControllerSubscriber(props: { theme: string; coordinationSc
 
   // Spot layer
   const spotLayerCoordination = useComplexCoordination(
-    [
-      CoordinationType.OBS_TYPE,
-      CoordinationType.SPATIAL_LAYER_VISIBLE,
-      CoordinationType.SPATIAL_LAYER_LABEL,
-      CoordinationType.SPATIAL_LAYER_OPACITY,
-      CoordinationType.SPATIAL_SPOT_RADIUS,
-      CoordinationType.SPATIAL_SPOT_FILLED,
-      CoordinationType.SPATIAL_SPOT_STROKE_WIDTH,
-      CoordinationType.OBS_COLOR_ENCODING,
-      CoordinationType.FEATURE_SELECTION,
-      CoordinationType.FEATURE_AGGREGATION_STRATEGY,
-      CoordinationType.FEATURE_VALUE_COLORMAP,
-      CoordinationType.FEATURE_VALUE_COLORMAP_RANGE,
-      CoordinationType.SPATIAL_LAYER_COLOR,
-      CoordinationType.TOOLTIPS_VISIBLE,
-      CoordinationType.TOOLTIP_CROSSHAIRS_VISIBLE,
-      CoordinationType.LEGEND_VISIBLE,
-    ],
+    SPOT_LAYER_PARAMETERS,
     coordinationScopes,
     coordinationScopesBy,
     CoordinationType.SPOT_LAYER,
@@ -271,26 +233,7 @@ export function LayerControllerSubscriber(props: { theme: string; coordinationSc
 
   // Point layer
   const pointLayerCoordination = useComplexCoordination(
-    [
-      CoordinationType.OBS_TYPE,
-      CoordinationType.SPATIAL_LAYER_VISIBLE,
-      CoordinationType.SPATIAL_LAYER_LABEL,
-      CoordinationType.SPATIAL_LAYER_OPACITY,
-      CoordinationType.SPATIAL_LAYER_OPACITY_UNSELECTED,
-      CoordinationType.SPATIAL_SPOT_RADIUS,
-      CoordinationType.OBS_COLOR_ENCODING,
-      CoordinationType.FEATURE_COLOR,
-      CoordinationType.FEATURE_FILTER_MODE,
-      CoordinationType.FEATURE_SELECTION,
-      CoordinationType.FEATURE_VALUE_COLORMAP,
-      CoordinationType.FEATURE_VALUE_COLORMAP_RANGE,
-      CoordinationType.SPATIAL_LAYER_COLOR,
-      CoordinationType.TOOLTIPS_VISIBLE,
-      CoordinationType.TOOLTIP_CROSSHAIRS_VISIBLE,
-      CoordinationType.LEGEND_VISIBLE,
-      CoordinationType.SPATIAL_POINT_STROKE_WIDTH,
-      CoordinationType.SPATIAL_POINT_RADIUS,
-    ],
+    POINT_LAYER_PARAMETERS,
     coordinationScopes,
     coordinationScopesBy,
     CoordinationType.POINT_LAYER,
@@ -333,30 +276,35 @@ export function LayerControllerSubscriber(props: { theme: string; coordinationSc
   // Dimensions of the Spatial component can be inferred and used for resetting view state to
   // a nice, centered view.
   const [spatialLayout] = useComponentLayout('spatial', ['spatialImageLayer'], coordinationScopes);
-  const layerControllerRef = useRef();
+  const layerControllerRef = useRef<HTMLDivElement>(null);
   const [componentWidth, componentHeight] = useClosestVitessceContainerSize(layerControllerRef);
   const { height: windowHeight, width: windowWidth } = useWindowDimensions();
 
-  const [obsSegmentationsData, obsSegmentationsDataStatus, obsSegmentationsUrls, obsSegmentationsErrors] = useMultiObsSegmentations(
+  const [, obsSegmentationsDataStatus, , obsSegmentationsErrors] = useMultiObsSegmentations(
     coordinationScopes, coordinationScopesBy, loaders, dataset,
     mergeCoordination, uuid,
   );
-  const [imageData, imageDataStatus, imageUrls, imageErrors] = useMultiImages(
+  const [imageDataRaw, imageDataStatus, , imageErrors] = useMultiImages(
     coordinationScopes, coordinationScopesBy, loaders, dataset,
     mergeCoordination, uuid,
   );
-  const [obsSpotsData, obsSpotsDataStatus, obsSpotsUrls, obsSpotsErrors] = useMultiObsSpots(
+  const [, obsSpotsDataStatus, , obsSpotsErrors] = useMultiObsSpots(
     coordinationScopes, coordinationScopesBy, loaders, dataset,
     mergeCoordination, uuid,
   );
-  const [obsPointsData, obsPointsDataStatus, obsPointsUrls, obsPointsErrors] = useMultiObsPoints(
+  const [, obsPointsDataStatus, , obsPointsErrors] = useMultiObsPoints(
     coordinationScopes, coordinationScopesBy, loaders, dataset,
     mergeCoordination, uuid,
   );
 
-  const [pointMultiIndicesData, pointMultiIndicesDataStatus, pointMultiIndicesDataErrors] = usePointMultiObsFeatureMatrixIndices(
+  const [pointMultiIndicesDataRaw, pointMultiIndicesDataStatus, pointMultiIndicesDataErrors] = usePointMultiObsFeatureMatrixIndices(
     coordinationScopes, coordinationScopesBy, loaders, dataset,
   );
+
+  // The data hooks and the auxiliary store return unknown values.
+  // The casts below give the shapes that the loaders and the spatial views provide.
+  const imageData = imageDataRaw as LayerControllerProps['images'];
+  const pointMultiIndicesData = pointMultiIndicesDataRaw as LayerControllerProps['pointMultiIndicesData'];
 
   // Consolidate error values from data hooks.
   const errors = [
@@ -382,7 +330,6 @@ export function LayerControllerSubscriber(props: { theme: string; coordinationSc
       closeButtonVisible={closeButtonVisible}
       downloadButtonVisible={downloadButtonVisible}
       removeGridComponent={removeGridComponent}
-      theme={theme}
       isReady={isReady}
       errors={errors}
       helpText={helpText}
@@ -421,8 +368,10 @@ export function LayerControllerSubscriber(props: { theme: string; coordinationSc
         layerPerFeatureForPoints={layerPerFeatureForPoints}
         globalDisable3d={globalDisable3d}
         forceEnable3d={forceEnable3d}
-        volumeLoadingStatus={volumeLoadingStatus}
-        tiledPointsLoadingProgress={tiledPointsLoadingProgress}
+        volumeLoadingStatus={volumeLoadingStatus as LayerControllerProps['volumeLoadingStatus']}
+        tiledPointsLoadingProgress={
+          tiledPointsLoadingProgress as LayerControllerProps['tiledPointsLoadingProgress']
+        }
       />
     </TitleInfo>
   );

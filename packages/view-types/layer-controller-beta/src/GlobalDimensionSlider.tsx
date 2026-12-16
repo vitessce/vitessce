@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { type ChangeEvent } from 'react';
 import {
   makeStyles,
   Grid,
@@ -19,6 +19,7 @@ import {
   channelSelectorCellSx,
   channelControlCellSx,
 } from './styles.js';
+import type { Setter, Value } from './coordination-parameters.js';
 
 const useStyles = makeStyles()(theme => ({
   dimensionsIcon: {
@@ -51,7 +52,19 @@ const useStyles = makeStyles()(theme => ({
  * (`ImageWrapper.getName()`) rather than from the view config, so a config author has no names to
  * match against.
  */
-export default function GlobalDimensionSlider(props) {
+export type GlobalDimensionSliderProps = {
+  label: string;
+  targetValue: number | null;
+  setTargetValue: (value: number) => void;
+  min?: number;
+  max?: number;
+  /** Only the Z slider has a rendering mode. */
+  spatialRenderingMode?: Value<'spatialRenderingMode'>;
+  setSpatialRenderingMode?: Setter<'spatialRenderingMode'> | null;
+  enable3d?: boolean;
+};
+
+export default function GlobalDimensionSlider(props: GlobalDimensionSliderProps) {
   const {
     label,
     targetValue,
@@ -68,12 +81,12 @@ export default function GlobalDimensionSlider(props) {
   const isForZ = spatialRenderingMode !== null;
   const is3dMode = spatialRenderingMode === '3D';
 
-  function handleRenderingModeChange(event) {
-    setSpatialRenderingMode(event.target.checked ? '3D' : '2D');
+  function handleRenderingModeChange(event: ChangeEvent<HTMLInputElement>) {
+    setSpatialRenderingMode?.(event.target.checked ? '3D' : '2D');
     if (!event.target.checked) {
       // From 3D to 2D
       // Need to make sure that the targetZ is an integer
-      setTargetValue(Math.floor(targetValue));
+      setTargetValue(Math.floor(targetValue ?? 0));
     }
   }
 
@@ -102,7 +115,7 @@ export default function GlobalDimensionSlider(props) {
             * at a single value. */}
             {!is3dMode && max > min ? (
               <Slider
-                value={targetValue}
+                value={targetValue ?? min}
                 min={min}
                 max={max}
                 step={1}
@@ -110,7 +123,6 @@ export default function GlobalDimensionSlider(props) {
                 className={classes.dimensionSlider}
                 valueLabelDisplay="auto"
                 orientation="horizontal"
-                disabled={spatialRenderingMode === '3D'}
                 aria-label={`${label}-slice slider`}
               />
             ) : null}

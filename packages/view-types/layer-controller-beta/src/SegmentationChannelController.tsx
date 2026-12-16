@@ -1,5 +1,4 @@
 /* eslint-disable jsx-a11y/label-has-associated-control */
-/* eslint-disable no-unused-vars */
 // eslint gets confused by the "id" being within MUI's inputProps.
 import React, { useState, useMemo, useCallback } from 'react';
 import { useId } from 'react-aria';
@@ -21,7 +20,7 @@ import {
 } from '@vitessce/styles';
 import { PopperMenu } from '@vitessce/vit-s';
 import { VectorIconSVG } from '@vitessce/icons';
-import { capitalize } from '@vitessce/utils';
+import { capitalize, type Theme } from '@vitessce/utils';
 import { GLSL_COLORMAPS } from '@vitessce/gl';
 import {
   useControllerSectionStyles,
@@ -34,6 +33,26 @@ import {
 } from './styles.js';
 import ChannelColorPickerMenu from './ChannelColorPickerMenu.js';
 import { SingleFeatureSelect } from './SingleFeatureSelect.js';
+import { isObsColorEncoding, type Setter, type Value } from './coordination-parameters.js';
+
+type SegmentationChannelEllipsisMenuProps = {
+  strokeWidth: number;
+  setStrokeWidth: Setter<'spatialSegmentationStrokeWidth'>;
+  filled: boolean;
+  setFilled: Setter<'spatialSegmentationFilled'>;
+  obsColorEncoding: Value<'obsColorEncoding'>;
+  setObsColorEncoding: Setter<'obsColorEncoding'>;
+  featureValueColormap: string | null;
+  setFeatureValueColormap: Setter<'featureValueColormap'>;
+  featureValueColormapRange: number[];
+  setFeatureValueColormapRange: Setter<'featureValueColormapRange'>;
+  tooltipsVisible: boolean;
+  setTooltipsVisible: Setter<'tooltipsVisible'>;
+  tooltipCrosshairsVisible: boolean;
+  setTooltipCrosshairsVisible: Setter<'tooltipCrosshairsVisible'>;
+  legendVisible: boolean;
+  setLegendVisible: Setter<'legendVisible'>;
+};
 
 const useStyles = makeStyles()(() => ({
   // Cap the channel name's width; imageLayerName ellipsizes the overflow.
@@ -52,16 +71,12 @@ const useStyles = makeStyles()(() => ({
   },
 }));
 
-function SegmentationChannelEllipsisMenu(props) {
+function SegmentationChannelEllipsisMenu(props: SegmentationChannelEllipsisMenuProps) {
   const {
-    obsType,
-    featureType,
-    featureValueType,
     strokeWidth,
     setStrokeWidth,
     filled,
     setFilled,
-    featureSelection,
     obsColorEncoding,
     setObsColorEncoding,
     featureValueColormap,
@@ -76,7 +91,6 @@ function SegmentationChannelEllipsisMenu(props) {
     setLegendVisible,
   } = props;
   const [open, setOpen] = useState(false);
-  const { classes } = useStyles();
   const { classes: selectClasses } = useSelectStyles();
   const { classes: menuClasses } = useEllipsisMenuStyles();
 
@@ -133,7 +147,9 @@ function SegmentationChannelEllipsisMenu(props) {
           Color Encoding:&nbsp;
         </label>
         <NativeSelect
-          onChange={e => setObsColorEncoding(e.target.value)}
+          onChange={(e) => {
+            if (isObsColorEncoding(e.target.value)) setObsColorEncoding(e.target.value);
+          }}
           value={obsColorEncoding}
           inputProps={{ id: colorEncodingId, 'aria-label': 'Color encoding selector' }}
           classes={{ root: selectClasses.selectRoot }}
@@ -151,7 +167,7 @@ function SegmentationChannelEllipsisMenu(props) {
         {/* TODO: disable the Select when obsColorEncoding is not 'geneSelection'? */}
         <NativeSelect
           onChange={e => setFeatureValueColormap(e.target.value)}
-          value={featureValueColormap}
+          value={featureValueColormap ?? undefined}
           inputProps={{ id: quantitativeColormapId, 'aria-label': 'Colormap selector' }}
           classes={{ root: selectClasses.selectRoot }}
         >
@@ -217,13 +233,25 @@ function SegmentationChannelEllipsisMenu(props) {
   );
 }
 
-export default function SegmentationChannelController(props) {
+export default function SegmentationChannelController(
+  props: SegmentationChannelEllipsisMenuProps & {
+    label: string;
+    theme: Theme;
+    opacity: number;
+    setOpacity: Setter<'spatialChannelOpacity'>;
+    visible: boolean;
+    setVisible: Setter<'spatialChannelVisible'>;
+    color: number[] | null;
+    setColor: Setter<'spatialChannelColor'>;
+    palette?: number[][] | null;
+    featureSelection: string[] | null;
+    featureAggregationStrategy: string | number | null;
+    setFeatureAggregationStrategy: Setter<'featureAggregationStrategy'>;
+  },
+) {
   const {
     label,
     theme,
-    obsType,
-    featureType,
-    featureValueType,
     opacity,
     setOpacity,
     visible,
@@ -275,7 +303,9 @@ export default function SegmentationChannelController(props) {
     setVisible(nextVisible);
   }, [visible, setVisible]);
 
-  const handleOpacityChange = useCallback((e, v) => setOpacity(v), [setOpacity]);
+  const handleOpacityChange = useCallback(
+    (e: Event, v: number) => setOpacity(v), [setOpacity],
+  );
 
   return (
     <>
@@ -332,14 +362,10 @@ export default function SegmentationChannelController(props) {
             </Grid>
             <Grid size={1} sx={channelControlCellSx}>
               <SegmentationChannelEllipsisMenu
-                obsType={obsType}
-                featureType={featureType}
-                featureValueType={featureValueType}
                 strokeWidth={strokeWidth}
                 setStrokeWidth={setStrokeWidth}
                 filled={filled}
                 setFilled={setFilled}
-                featureSelection={featureSelection}
                 obsColorEncoding={obsColorEncoding}
                 setObsColorEncoding={setObsColorEncoding}
                 featureValueColormap={featureValueColormap}

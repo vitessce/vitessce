@@ -1,7 +1,6 @@
 /* eslint-disable jsx-a11y/label-has-associated-control */
-/* eslint-disable no-unused-vars */
 import { useState, useMemo, useCallback } from 'react';
-import { PALETTE } from '@vitessce/utils';
+import { PALETTE, type Theme } from '@vitessce/utils';
 import {
   makeStyles,
   Grid,
@@ -21,6 +20,7 @@ import {
   useEllipsisMenuStyles,
 } from './styles.js';
 import ChannelColorPickerMenu from './ChannelColorPickerMenu.js';
+import type { Setter, Value } from './coordination-parameters.js';
 
 const useStyles = makeStyles()(() => ({
   layerFeatureControllerGrid: {
@@ -45,7 +45,20 @@ const useStyles = makeStyles()(() => ({
   },
 }));
 
-export default function LayerPerFeatureController(props) {
+export default function LayerPerFeatureController(props: {
+  theme: Theme;
+  palette?: number[][] | null;
+  featureName: string;
+  featureColor: Value<'featureColor'>;
+  setFeatureColor: Setter<'featureColor'>;
+  featureValueColormap: string | null;
+  featureSelection: string[];
+  setFeatureSelection: Setter<'featureSelection'>;
+  spatialLayerColor: number[] | null;
+  featureIndex: string[] | null | undefined;
+  obsColorEncoding: Value<'obsColorEncoding'>;
+  loadingDoneFraction: number;
+}) {
   const {
     theme,
     palette = null,
@@ -67,9 +80,9 @@ export default function LayerPerFeatureController(props) {
 
   const featureOpacity = featureColor?.[featureColorIndex]?.opacity ?? 1.0;
 
-  const handleFeatureOpacityChange = useCallback((e, newValue) => {
+  const handleFeatureOpacityChange = useCallback((e: Event, newValue: number) => {
     if (featureColorIndex >= 0) {
-      const nextFeatureColor = [...featureColor];
+      const nextFeatureColor = [...(featureColor ?? [])];
       nextFeatureColor[featureColorIndex] = {
         ...nextFeatureColor[featureColorIndex],
         opacity: newValue,
@@ -98,9 +111,9 @@ export default function LayerPerFeatureController(props) {
     setFeatureSelection(featureSelection.filter(f => f !== featureName));
   }, [featureName, featureSelection, setFeatureSelection]);
 
-  const handleColorChange = useCallback((newColor) => {
+  const handleColorChange = useCallback((newColor: number[]) => {
     if (featureColorIndex >= 0) {
-      const nextFeatureColor = [...featureColor];
+      const nextFeatureColor = [...(featureColor ?? [])];
       nextFeatureColor[featureColorIndex] = {
         ...nextFeatureColor[featureColorIndex],
         color: newColor,

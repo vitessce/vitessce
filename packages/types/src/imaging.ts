@@ -122,6 +122,8 @@ export interface AbstractImageWrapper {
 
   getMultiResolutionStats(): ResolutionObject[];
 
+  getNumResolutions(): number;
+
   /**
    * Compute an index of an array element returned by getMultiResolutionStats()
    * which corresponds to a "good" automatic target resolution to select.
