@@ -104,7 +104,7 @@ export function UncontrolledLauncher(props: UncontrolledLauncherProps) {
     exampleIdParamName = 'example',
     isEditingParamName = 'edit',
     // TODO: Optional mapping from example IDs to their full JSON config, and potentially more values such as PageComponent, Plugins, etc.
-    // See https://github.com/vitessce/vitessce/blob/main/sites/demo/src/api.js
+    // See https://github.com/vitessce/vitessce/blob/main/sites/demo/src/api.ts
     exampleConfigs = null,
   } = props;
 
