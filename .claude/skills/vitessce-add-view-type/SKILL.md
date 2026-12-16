@@ -151,7 +151,7 @@ note in particular that `makeStyles` keys must be unique across the whole monore
 
 ## Tests
 
-`vitest.workspace.ts` already globs `packages/view-types/*`, so a new view package is picked up with
+The `test.projects` list in the root `vitest.config.mts` already globs `packages/view-types/*`, so a new view package is picked up with
 no config change. Test files must live under the package's `src/` directory.
 
 ## Examples to Study

@@ -2,7 +2,7 @@ export type SetsTreeNodeLeaf = {
   name: string;
   color?: number[];
   set: Array<[string, number | null]>;
-}
+};
 
 export type SetsTreeNodeNonLeaf = {
   name: string;

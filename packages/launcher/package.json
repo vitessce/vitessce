@@ -1,6 +1,6 @@
 {
   "name": "@vitessce/launcher",
-  "version": "4.3.4",
+  "version": "5.0.0",
   "author": "HIDIVE Lab at HMS",
   "homepage": "http://vitessce.io",
   "repository": {
@@ -39,8 +39,7 @@
     "@vitessce/vit-s": "workspace:*",
     "@vitessce/config": "workspace:*",
     "clsx": "catalog:",
-    "use-query-params": "^1.1.9",
-    "react-dropzone": "^14.3.8",
+    "use-query-params": "^2.2.2",
     "@tanstack/react-query": "catalog:"
   },
   "devDependencies": {
@@ -49,6 +48,6 @@
     "vitest": "catalog:"
   },
   "peerDependencies": {
-    "react": "^16.8.0 || ^17.0.0 || ^18.0.0 || ^19.0.0"
+    "react": "^19.0.0"
   }
 }

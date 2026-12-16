@@ -1,6 +1,6 @@
 import { viv } from '@vitessce/gl';
 import { open as zarrOpen } from 'zarrita';
-import { createZarrArrayAdapter, flattenOmeAttrs } from '@vitessce/zarr-utils';
+import { flattenOmeAttrs } from '@vitessce/zarr-utils';
 import { ZarrNodeNotFoundError } from '@vitessce/error';
 
 function prevPowerOf2(x) {
@@ -98,31 +98,16 @@ async function loadMultiscales(root) {
   };
 }
 
-export class ZarritaPixelSource extends viv.ZarrPixelSource {
-  constructor(arr, labels, tileSize) {
-    super(arr, labels, tileSize);
-    // We prevent reading chunks directly, since Zarrita does not
-    // handle x/y chunk differences the same as zarr.js.
-    // TODO: fix this once fixed in either zarrita getChunk or
-    // in createZarrArrayAdapter.
-    // Reference: https://github.com/hms-dbmi/vizarr/pull/172#issuecomment-1714497516
-    // eslint-disable-next-line no-underscore-dangle
-    this._readChunks = false;
-  }
-}
-
+// Viv's ZarrPixelSource uses Zarrita (since Viv v0.19), so it can read our Zarrita arrays directly.
+export const ZarritaPixelSource = viv.ZarrPixelSource;
 
 // We use our own loadOmeZarr function (instead of viv.loadOmeZarr)
-// to bypass usage of zarr.js which is used in Viv's version.
+// to use our own Zarrita store and OME-NGFF metadata handling.
 export async function loadOmeZarr(root) {
   const { data, rootAttrs, labels } = await loadMultiscales(root);
   const tileSize = guessTileSize(data[0]);
   const pyramid = data
-    .map(arr => new ZarritaPixelSource(
-      createZarrArrayAdapter(arr),
-      labels,
-      tileSize,
-    ));
+    .map(arr => new ZarritaPixelSource(arr, labels, tileSize));
   return {
     data: pyramid,
     metadata: rootAttrs,

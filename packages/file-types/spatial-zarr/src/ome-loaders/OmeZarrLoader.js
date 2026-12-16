@@ -21,6 +21,7 @@ export default class OmeZarrLoader extends AbstractTwoStepLoader {
     super(dataSource, params);
     this.storeRoot = this.dataSource.storeRoot;
   }
+
   // Subclasses may override this to adjust the loaded metadata
   // (e.g. NgOmeZarrImageLoader adds default channel metadata).
   async loadVivLoader() {

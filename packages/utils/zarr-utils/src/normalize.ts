@@ -54,9 +54,10 @@ const CHUNK_GC_TIME = 30_000;
 const UNDEFINED_SENTINEL = null;
 
 // Reads that fail with an AbortError although their own caller did not abort are
-// retried this many times. A shared read is aborted only when all of its callers
-// abort, but zarrita's withRangeCoalescing merges the signals of the ranges it
-// coalesces with AbortSignal.any, so one aborted range fails its neighbors too.
+// retried this many times. After the last caller of a key aborts, the key leaves
+// `inflight` at once, but its query can still be fetching under the QueryClient's
+// default `retry`; a new read of the same key then joins that query and receives
+// its AbortError.
 const MAX_ABORT_RETRIES = 2;
 
 type CacheFetchFn = (

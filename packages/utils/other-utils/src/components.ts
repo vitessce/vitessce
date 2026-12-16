@@ -85,8 +85,6 @@ export const COLORMAP_OPTIONS = [
   'inferno',
 ];
 
-export const DEFAULT_GL_OPTIONS = { webgl2: true };
-
 export function createDefaultUpdateStatus(componentName: string) {
   return (message: string) => log.warn(`${componentName} updateStatus: ${message}`);
 }

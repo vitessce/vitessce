@@ -218,6 +218,7 @@ export default function ViewConfigEditor(props) {
           {showReset && <button type="button" onClick={resetEditor}>Reset the editor</button>}
         </p>
         <div className={styles.viewConfigEditorType}>
+          {/* eslint-disable-next-line jsx-a11y/label-has-associated-control */}
           <label htmlFor="editor-syntax">
             <select
               className={styles.viewConfigEditorTypeSelect}

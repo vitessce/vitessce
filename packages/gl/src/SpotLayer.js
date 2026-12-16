@@ -9,10 +9,22 @@ import { log } from '@vitessce/globals';
 const DIST_TO_CENTER_ORIGINAL = 'float distToCenter = length(unitPosition) * outerRadiusPixels;';
 const DIST_TO_CENTER_REPLACEMENT = `\
 float distToCenter = (
-    uIsSquare
+    spot.isSquare > 0.5
     ? max(abs(unitPosition.x), abs(unitPosition.y))
     : length(unitPosition)
   ) * outerRadiusPixels;`;
+
+const spotUniforms = {
+  name: 'spot',
+  fs: `\
+layout(std140) uniform spotUniforms {
+  float isSquare;
+} spot;
+`,
+  uniformTypes: {
+    isSquare: 'f32',
+  },
+};
 
 const defaultProps = {
   spotShape: { type: 'string', value: 'circle', compare: true },
@@ -31,21 +43,17 @@ export default class SpotLayer extends ScatterplotLayer {
     }
     return {
       ...shaders,
-      fs: shaders.fs
-        .replace('uniform bool antialiasing;', 'uniform bool antialiasing;\nuniform bool uIsSquare;')
-        .replace(DIST_TO_CENTER_ORIGINAL, DIST_TO_CENTER_REPLACEMENT),
+      modules: [...shaders.modules, spotUniforms],
+      fs: shaders.fs.replace(DIST_TO_CENTER_ORIGINAL, DIST_TO_CENTER_REPLACEMENT),
     };
   }
 
   draw(opts) {
     const { spotShape } = this.props;
-    super.draw({
-      ...opts,
-      uniforms: {
-        ...opts.uniforms,
-        uIsSquare: spotShape === 'square',
-      },
+    this.state.model?.shaderInputs.setProps({
+      spot: { isSquare: spotShape === 'square' ? 1 : 0 },
     });
+    super.draw(opts);
   }
 }
 

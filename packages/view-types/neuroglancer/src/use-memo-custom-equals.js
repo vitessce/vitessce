@@ -68,6 +68,7 @@ export function customIsEqualForCellColors(prevDeps, nextDeps) {
               'featureValueColormap',
               'featureValueColormapRange',
               'featureSelection',
+              'featureAggregationStrategy',
               'spatialLayerOpacityUnselected',
             ])
             || curriedShallowDiffByChannel('segmentationMultiIndicesData', layerScope, channelScope)

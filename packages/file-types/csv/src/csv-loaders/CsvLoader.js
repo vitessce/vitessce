@@ -1,4 +1,6 @@
 import { AbstractTwoStepLoader, LoaderResult } from '@vitessce/abstract';
+// Lets TypeScript name the inherited constructor parameter type in the declaration file.
+/** @import { LoaderParams } from '@vitessce/types' */
 
 export default class CsvLoader extends AbstractTwoStepLoader {
   async getSourceData() {

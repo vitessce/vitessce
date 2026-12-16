@@ -27,6 +27,7 @@ import {
   useGridItemSize,
   useMemoCustomComparison,
   useMultiImages,
+  useAggregatedNormalizedExpressionDataForChannels,
 } from '@vitessce/vit-s';
 import {
   ViewHelpMapping,
@@ -77,16 +78,21 @@ import {
   getAnnotationPropertyIndices,
   parseAnnotationById,
   ngMetersPerUnit,
+  getVisibleAnnotationChunks,
 } from './utils.js';
 import NeuroglancerOptions from './NeuroglancerOptions.js';
 
 const ROTATION_EPS = 1e-3;
 const TARGET_EPS = 0.5;
 const MESH_LOAD_THRESHOLD = 100;
-const MESH_LOADING_OVERLAY_TIMEOUT = 1500;
+// Wait up to MAX_MAT_RETRIES * MAT_RETRY_DELAY_MS (5 s) for NG's view-projection matrix.
+const MAX_MAT_RETRIES = 20;
+const MAT_RETRY_DELAY_MS = 250;
 
 const GUIDE_URL = 'https://vitessce.io/docs/ng-guide/';
 const DEFAULT_UNSELECTED_OPACITY = 0.25;
+// Culling margin on each side, as a fraction of the viewport size on that axis.
+const MESH_LOAD_VIEWPORT_MARGIN = 0.25;
 
 const LAST_INTERACTION_SOURCE = {
   vitessce: 'vitessce',
@@ -108,12 +114,9 @@ export function NeuroglancerSubscriber(props) {
     subtitle = 'Powered by Neuroglancer',
     helpText = ViewHelpMapping.NEUROGLANCER,
     meshLoadProjectionScaleThreshold,
-    // Note: this is a temporary mechanism
-    // to pass an initial NG camera state.
-    // Ideally, all camera state should be passed via
-    // the existing spatialZoom, spatialTargetX, spatialRotationOrbit, etc,
-    // and then NeuroglancerSubscriber should internally convert
-    // to NG-compatible values, which would eliminate the need for this.
+    // Extra area around the view (for on-demand loading) in which meshes are loaded (for panning), per side,
+    // as a fraction of the viewport width (x) and height (y). Default 0.25.
+    meshLoadViewportMargin,
     initialNgCameraState,
     // Detail mode: render only the meshes selected (obsSets) or hovered
     // (obsHighlight) elsewhere, with an independent camera.
@@ -140,6 +143,8 @@ export function NeuroglancerSubscriber(props) {
 
   const initialRotationPushedRef = useRef(false);
   const getViewProjectionMatRef = useRef(null);
+  // Retries while NG's perspective panel has no view-projection matrix yet.
+  const matRetryCountRef = useRef(0);
   // meshId -> [x, y, z] in viewer coordinates, filled from decoded centroid chunks.
   const centroidPosByMeshIdRef = useRef(new Map());
   // const obsIdToMeshIdRef = useRef({});
@@ -163,6 +168,8 @@ export function NeuroglancerSubscriber(props) {
   const [isLayersLoaded, setIsLayersLoaded] = useState(false);
   // For overlay when meshes are loaded on demand (from NG's chunk stats)
   const [isMeshLoading, setIsMeshLoading] = useState(false);
+  // True once NG reports the meshes needed for the current view as loaded.
+  const [meshesLoaded, setMeshesLoaded] = useState(false);
 
   // Incremented whenever a centroid point layer has both its info JSON and
   // its NG chunk transform available (one bump per newly-ready layer).
@@ -431,6 +438,21 @@ export function NeuroglancerSubscriber(props) {
   const [segmentationMultiIndicesData, segmentationMultiIndicesDataStatus, segmentationMultiIndicesDataErrors] = useSegmentationMultiObsFeatureMatrixIndices(
     coordinationScopes, coordinationScopesBy, loaders, dataset,
   );
+
+  // When multiple features are selected, combine them into a single array per channel
+  // according to featureAggregationStrategy (e.g., 'first', 'last', 'sum', 'mean',
+  // 'difference', a feature index, or a feature name).
+  const [
+    segmentationMultiExpressionNormDataAggregated,
+    segmentationMultiExpressionExtentsAggregated,
+  ] = useAggregatedNormalizedExpressionDataForChannels({
+    multiExpressionData: segmentationMultiExpressionData,
+    multiExpressionNormData: segmentationMultiExpressionNormData,
+    multiExpressionExtents: segmentationMultiExpressionExtents,
+    layerScopes: segmentationLayerScopes,
+    channelScopesByLayer: segmentationChannelScopesByLayer,
+    channelCoordination: segmentationChannelCoordination,
+  });
 
   // Stabilize by value so an inline object prop doesn't rebuild the viewer state each render.
   const viewerDimensionsKey = viewerDimensions ? JSON.stringify(viewerDimensions) : null;
@@ -879,7 +901,8 @@ export function NeuroglancerSubscriber(props) {
           const restrictedObsIndex = instanceObsIndex?.filter(id => knownIdSet.has(String(id)));
           const matrixObsIndex = segmentationMultiIndicesData
             ?.[layerScope]?.[channelScope]?.obsIndex;
-          const expressionData = segmentationMultiExpressionNormData
+          // Already aggregated across the selected features (featureAggregationStrategy).
+          const expressionData = segmentationMultiExpressionNormDataAggregated
             ?.[layerScope]?.[channelScope];
           if (restrictedObsIndex && matrixObsIndex && expressionData?.[0]) {
             // matrixObsIndex uses 'MIS_X' format, instanceObsIndex uses 'X'
@@ -964,7 +987,7 @@ export function NeuroglancerSubscriber(props) {
     obsSegmentationsColorsData,
     segmentationChannelCoordination,
     theme,
-    segmentationMultiExpressionNormData,
+    segmentationMultiExpressionNormData: segmentationMultiExpressionNormDataAggregated,
     segmentationMultiIndicesData,
     csvLoaded,
     meshLayerScopesKey,
@@ -1064,11 +1087,12 @@ export function NeuroglancerSubscriber(props) {
    ** Following are the steps/Pseudocode that provide the on-demand-mesh-loading
       Zoom in past threshold
       updateVisibleSegments() fires (throttled 500ms)
-      Fetch all chunks across all spatial levels (cached after first fetch)
+      Use the spatial index to pick, at every spatial level, only the chunks whose
+      bounding box projects into the (margin-extended) viewport; fetch those (cached)
       Parse binary to array of { id, x, y, z, ... } per point
       Deduplicate by id across LOD levels
       Project each centroid through NG's view-projection matrix to screen pixels
-      Keep only centroids within [-margin, ngWidth+margin] × [-margin, ngHeight+margin]
+      Keep only centroids within [-marginX, ngWidth+marginX] × [-marginY, ngHeight+marginY]
       visibleSegmentIdsBySegLayerRef[segLayer] = surviving IDs (per centroid layer, routed by obsType)
       Increment latestViewerStateIteration, derivedViewerState re-runs
       derivedViewerState puts IDs into segmentation layer's segments array
@@ -1121,6 +1145,25 @@ export function NeuroglancerSubscriber(props) {
     }
     const { width, height } = viewportSizeRef.current;
     if (!width || !height) return;
+    // Current view-projection matrix from the NG panel. It is missing until the
+    // perspective panel has rendered once; culling without it would load every
+    // mesh, so retry shortly instead.
+    const mat = getViewProjectionMatRef.current?.();
+    if (!mat) {
+      if (matRetryCountRef.current < MAX_MAT_RETRIES) {
+        matRetryCountRef.current += 1;
+        setTimeout(() => updateVisibleSegmentsThrottledRef.current?.(), MAT_RETRY_DELAY_MS);
+      } else {
+        console.warn('[updateVisibleSegments] No viewProjectionMatrix from Neuroglancer; meshes not loaded.');
+      }
+      return;
+    }
+    matRetryCountRef.current = 0;
+    // Extend the viewport on each side (to allow mesh-loading when panning around),
+    // per axis: a margin from the larger side would be several view heights tall
+    // in a wide, short panel and pull in nearly every centroid.
+    const marginFraction = meshLoadViewportMargin ?? MESH_LOAD_VIEWPORT_MARGIN;
+    const margin = { x: width * marginFraction, y: height * marginFraction };
 
     const fetchChunkWithPositions = async (cellsInfoUrl, serializer, layout, { level, cx, cy, cz }) => {
       const chunkUrl = `${cellsInfoUrl}/${level}/${cx}_${cy}_${cz}`;
@@ -1143,9 +1186,8 @@ export function NeuroglancerSubscriber(props) {
         return [];
       }
     };
-
-    // Fetch all annotation chunks across all spatial levels of one centroid layer,
-    // deduplicated by mesh ID across LOD levels.
+    // Fetch the spatial-index chunks of one centroid layer that intersect the
+    // view (at every level), deduplicated by mesh ID across LOD levels.
     const collectEntriesForScope = async (scope) => {
       const info = infoByScope[scope];
       const { serializers, serializer: defaultSerializer } = transformByScope[scope];
@@ -1163,20 +1205,11 @@ export function NeuroglancerSubscriber(props) {
         );
         return [];
       }
-      const allLevelCoords = info.spatial.flatMap((level) => {
-        const [gx, gy, gz] = level.grid_shape;
-        const coords = [];
-        for (let cx = 0; cx < gx; cx++) {
-          for (let cy = 0; cy < gy; cy++) {
-            for (let cz = 0; cz < gz; cz++) {
-              coords.push({ level: level.key, cx, cy, cz });
-            }
-          }
-        }
-        return coords;
-      });
+      const chunkCoords = getVisibleAnnotationChunks(
+        info, transformByScope[scope], mat, width, height, margin,
+      );
       const results = await Promise.all(
-        allLevelCoords.map(c => fetchChunkWithPositions(info.url, serializer, layout, c)),
+        chunkCoords.map(c => fetchChunkWithPositions(info.url, serializer, layout, c)),
       );
       const seenIds = new Set();
       return results.flat().filter(({ id }) => {
@@ -1190,14 +1223,6 @@ export function NeuroglancerSubscriber(props) {
       const entriesByScope = await Promise.all(readyScopes.map(collectEntriesForScope));
       // A newer call (e.g. zoomed out past the threshold) has started since; drop this result.
       if (reqId !== visibleSegReqIdRef.current) return;
-      // Get current view-projection matrix from NG panel
-      const mat = getViewProjectionMatRef.current?.();
-      if (!mat) {
-        // Fallback: load all if projection matrix not available
-        console.warn('No viewProjectionMatrix, loading all');
-      }
-      // Extend the viewport by 50% on each side (to allow mesh-loading when panning around)
-      const margin = Math.max(width, height) * 0.5;
 
       const nextBySegLayer = {};
       readyScopes.forEach((scope, i) => {
@@ -1219,7 +1244,7 @@ export function NeuroglancerSubscriber(props) {
 
         // Screen-space culling: project each centroid from annotation space
         // to screen pixels and keep only those within the viewport bounds.
-        const visibleEntries = !mat ? allEntries : allEntries.filter(({ x, y, z }) => {
+        const visibleEntries = allEntries.filter(({ x, y, z }) => {
           // Annotation to viewer coordinates (per-layer transform)
           const vx = x / transform.x;
           const vy = y / transform.y;
@@ -1231,8 +1256,8 @@ export function NeuroglancerSubscriber(props) {
           // Perspective divide to screen pixels
           const screenX = ((cx / cw) + 1) * 0.5 * width;
           const screenY = (1 - (cy / cw)) * 0.5 * height;
-          return screenX >= -margin && screenX <= width + margin
-            && screenY >= -margin && screenY <= height + margin;
+          return screenX >= -margin.x && screenX <= width + margin.x
+            && screenY >= -margin.y && screenY <= height + margin.y;
         });
 
         // Route this centroid layer's visible IDs to every segmentation layer
@@ -1249,7 +1274,7 @@ export function NeuroglancerSubscriber(props) {
     } catch (e) {
       console.warn('[updateVisibleSegments] error:', e);
     }
-  }, [segmentationLayerScopes, centroidLayerRoles, meshLoadProjectionScaleThreshold, detailMode]);
+  }, [segmentationLayerScopes, centroidLayerRoles, meshLoadProjectionScaleThreshold, meshLoadViewportMargin, detailMode]);
 
   useEffect(() => {
     updateVisibleSegmentsThrottledRef.current = throttle(updateVisibleSegments, 500);
@@ -1496,8 +1521,9 @@ export function NeuroglancerSubscriber(props) {
 
   // Centroid layer name -> true while its meshes are shown (on-demand meshes are
   // loaded once zoomed in past the mesh-load threshold). Centroids are hidden
-  // after a delay, to give the meshes time to load, and shown again immediately
-  // once the meshes are unloaded (zoomed out, or panned to an empty area).
+  // only once NG reports the meshes for the view as loaded (so the view never
+  // goes empty while they load), and shown again immediately once the meshes
+  // are unloaded (zoomed out, or panned to an empty area).
   const [centroidsHiddenByMeshes, setCentroidsHiddenByMeshes] = useState({});
   // Centroid layer name -> 'show' | 'auto' | 'hide' (gear menu).
   const centroidVisibilityByNameRef = useRef({});
@@ -1526,7 +1552,7 @@ export function NeuroglancerSubscriber(props) {
     });
     // Hide after a delay.
     clearTimeout(hideCentroidsTimerRef.current);
-    if (meshesShownNames.length > 0) {
+    if (meshesShownNames.length > 0 && meshesLoaded) {
       hideCentroidsTimerRef.current = setTimeout(() => {
         setCentroidsHiddenByMeshes((prev) => {
           const next = { ...prev };
@@ -1535,7 +1561,7 @@ export function NeuroglancerSubscriber(props) {
         });
       }, 100);
     }
-  }, [latestViewerStateIteration, centroidLayerRoles]);
+  }, [latestViewerStateIteration, centroidLayerRoles, meshesLoaded]);
   useEffect(() => () => clearTimeout(hideCentroidsTimerRef.current), []);
 
 
@@ -2121,6 +2147,7 @@ export function NeuroglancerSubscriber(props) {
               segmentationLayerCoordination={segmentationLayerCoordination}
               segmentationChannelScopesByLayer={segmentationChannelScopesByLayer}
               segmentationChannelCoordination={segmentationChannelCoordination}
+              segmentationMultiExpressionExtents={segmentationMultiExpressionExtentsAggregated}
 
               // Points
               pointLayerScopes={legendPointLayerScopes}
@@ -2158,6 +2185,7 @@ export function NeuroglancerSubscriber(props) {
             orthographic={orthographicEffective}
             cameraResetRequest={cameraResetTick}
             backgroundTheme={spatialBackgroundTheme ?? 'dark'}
+            onMeshesLoadedChange={setMeshesLoaded}
           />
           {!disableTooltip && !detailMode ? (
           // Overlay pinned to the container's top-left so the tooltip anchor's (x, y)

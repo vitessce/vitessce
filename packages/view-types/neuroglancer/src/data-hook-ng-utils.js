@@ -416,7 +416,7 @@ const NG_VOLUME_RENDERING_BY_ALGORITHM = {
  * @param {string|undefined} fileOption The image.ng-zarr `volumeRendering` option.
  * @returns {string|undefined}
  */
-export function getNgVolumeRendering(spatialRenderingMode, volumetricRenderingAlgorithm, 
+export function getNgVolumeRendering(spatialRenderingMode, volumetricRenderingAlgorithm,
   fileOption) {
   if (spatialRenderingMode === '3D' && NG_VOLUME_RENDERING_BY_ALGORITHM[volumetricRenderingAlgorithm]) {
     return NG_VOLUME_RENDERING_BY_ALGORITHM[volumetricRenderingAlgorithm];

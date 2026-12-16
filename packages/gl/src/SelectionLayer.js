@@ -2,13 +2,16 @@
 /* eslint-disable no-underscore-dangle */
 // File adopted from nebula.gl's SelectionLayer
 // https://github.com/uber/nebula.gl/blob/8e9c2ec8d7cf4ca7050909ed826eb847d5e2cd9c/modules/layers/src/layers/selection-layer.js
-import { CompositeLayer } from 'deck.gl';
+import { CompositeLayer } from '@deck.gl/core';
 import { polygon as turfPolygon } from '@turf/helpers';
 import { booleanPointInPolygon } from '@turf/boolean-point-in-polygon';
 import { ScatterplotLayer } from '@deck.gl/layers';
-import { SELECTION_TYPE } from 'nebula.gl';
-import { EditableGeoJsonLayer } from '@nebula.gl/layers';
-import { DrawPolygonByDraggingMode, ViewMode } from '@nebula.gl/edit-modes';
+import {
+  EditableGeoJsonLayer,
+  DrawPolygonByDraggingMode,
+  ViewMode,
+} from '@deck.gl-community/editable-layers';
+import { SELECTION_TYPE } from './constants.js';
 import { runSelectionWithBusySignal } from './selection-busy.js';
 
 const EDIT_TYPE_ADD = 'addFeature';
@@ -158,9 +161,6 @@ export default class SelectionLayer extends CompositeLayer {
           id: LAYER_ID_GEOJSON,
           pickable: true,
           mode,
-          modeConfig: {
-            dragToDraw: true,
-          },
           selectedFeatureIndexes: [],
           data: EMPTY_DATA,
           onEdit: ({ updatedData, editType }) => {

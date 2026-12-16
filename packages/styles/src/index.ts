@@ -15,10 +15,9 @@ export {
 } from '@mui/material/styles';
 export { grey } from '@mui/material/colors';
 
-// This hook provides the same functionality as react 19's useEffectEvent,
-// but is compatible with react 18.
-// Once backwards compatibility with react 18 is no longer needed,
-// or if there is a better way to polyfill useEffectEvent, this can be removed.
+// A stable callback that always calls the latest function.
+// Unlike React's useEffectEvent, the returned function may be passed to
+// child components and called from any event handler.
 export { useEventCallback } from '@mui/material/utils';
 
 // Components
@@ -125,12 +124,18 @@ export { default as ClearIcon } from '@mui/icons-material/Clear';
 export { default as SortIcon } from '@mui/icons-material/Sort';
 export { default as ContentCopy } from '@mui/icons-material/ContentCopy';
 export { default as Check } from '@mui/icons-material/Check';
+export { default as WaterDrop } from '@mui/icons-material/WaterDrop';
+export { default as WaterDropOutlined } from '@mui/icons-material/WaterDropOutlined';
 
 // Data Grid
 export { DataGrid } from '@mui/x-data-grid/DataGrid';
 
+// Tree View (MIT package only; drag-and-drop reordering is a paid feature.)
+export { SimpleTreeView } from '@mui/x-tree-view/SimpleTreeView';
+export { TreeItem } from '@mui/x-tree-view/TreeItem';
+
 // Local exports
 export { Popper as PopperV4 } from './Popper.js';
 export { ScopedGlobalStyles } from './ScopedGlobalStyles.js';
-export { SimpleAutocomplete } from './SimpleAutocomplete.js';
+export { SimpleAutocomplete, VirtualizedListbox } from './SimpleAutocomplete.js';
 export type { SimpleAutocompleteProps, AutocompleteItem } from './SimpleAutocomplete.js';

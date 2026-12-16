@@ -1,6 +1,6 @@
 {
   "name": "@vitessce/json-schema",
-  "version": "4.3.4",
+  "version": "5.0.0",
   "author": "HIDIVE Lab at HMS",
   "homepage": "http://vitessce.io",
   "repository": {
@@ -15,12 +15,11 @@
     "build-json-schema": "vite-node scripts/convert-schemas.mjs"
   },
   "dependencies": {
-    "@vitessce/schemas": "workspace:*",
-    "zod-to-json-schema": "^3.20.4"
+    "@vitessce/schemas": "workspace:*"
   },
   "devDependencies": {
     "@vitessce/all": "workspace:*",
-    "jsdom": "^26.1.0",
+    "jsdom": "^31.0.1",
     "vite-node": "catalog:"
   }
 }

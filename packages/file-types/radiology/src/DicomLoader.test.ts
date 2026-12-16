@@ -234,7 +234,7 @@ function makeZipLoader() {
  * The CRC-32 values are left as 0, which unzipit does not check.
  */
 async function deflateRaw(data: Uint8Array) {
-  const stream = (new Response(data).body as ReadableStream<Uint8Array>)
+  const stream = (new Response(data as BodyInit).body as ReadableStream)
     .pipeThrough(new CompressionStream('deflate-raw' as CompressionFormat));
   return new Uint8Array(await new Response(stream).arrayBuffer());
 }

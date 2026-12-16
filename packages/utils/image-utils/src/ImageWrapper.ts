@@ -66,6 +66,10 @@ export default class ImageWrapper implements AbstractImageWrapper {
 
   imageType?: ImageType;
 
+  private strippedData: VivLoaderDataType|null = null;
+
+  private strippedDataSource: VivLoaderDataType|null = null;
+
   /**
    * @param imageType The format of the image, when its metadata does not show it
    * (such as radiology images, whose OME-NGFF metadata is synthesized).
@@ -123,6 +127,11 @@ export default class ImageWrapper implements AbstractImageWrapper {
     // Reference: https://github.com/hms-dbmi/viv/blob/ec590278f8f5591c64200be9ce189aa5c12215fc/packages/layers/src/utils.js#L162
     if (stripPhysicalSizes) {
       const { data } = this.vivLoader;
+      // Return the same array until the loader data changes, since Viv layers
+      // compare `loader` by identity and reload their tiles when it changes.
+      if (this.strippedData && this.strippedDataSource === data) {
+        return this.strippedData;
+      }
       // Clone each pixel source rather than spreading it into a plain object,
       // so that its prototype methods (e.g. getRaster, getTile) are preserved.
       const newData = data.map((d) => {
@@ -138,7 +147,9 @@ export default class ImageWrapper implements AbstractImageWrapper {
         }
         return d;
       });
-      return newData as VivLoaderDataType;
+      this.strippedDataSource = data;
+      this.strippedData = newData as VivLoaderDataType;
+      return this.strippedData;
     }
 
     return this.vivLoader.data;

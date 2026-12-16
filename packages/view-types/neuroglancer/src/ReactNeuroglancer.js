@@ -12,9 +12,8 @@
 */
 
 /* eslint-disable import/no-unresolved */
-/* eslint-disable max-len, consistent-return, react/destructuring-assignment,  class-methods-use-this, no-restricted-syntax, no-continue, no-unused-vars, react/forbid-prop-types, no-dupe-keys */
+/* eslint-disable max-len, consistent-return, react/destructuring-assignment,  class-methods-use-this, no-restricted-syntax, no-continue, no-unused-vars, react/forbid-prop-types, no-dupe-keys, react-refresh/only-export-components */
 import React from 'react';
-/* global BigInt */
 // eslint-plugin-import's node resolver does not support package.json "exports",
 // which mainline neuroglancer uses for its `neuroglancer/unstable/*` subpaths.
 // MUST be the first neuroglancer import: installs Symbol.dispose/asyncDispose
@@ -84,6 +83,9 @@ const MIN_RELATIVE_DEPTH = 50; // NG default projectionDepth (-50)
  * @property {(isLoading: boolean) => void} onMeshLoadingChange
  * Called when segmentation layers start (`true`) or finish (`false`) loading the
  * mesh chunks needed for the current view, from NG's own chunk statistics.
+ * @property {(isLoaded: boolean) => void} onMeshesLoadedChange
+ * Called with `true` once the mesh chunks needed for the current view have
+ * arrived (at least one needed), and `false` otherwise.
  * @property {Array<Object>} callbacks
  * // ngServer: string,
  */
@@ -431,6 +433,7 @@ export default class Neuroglancer extends React.Component {
     key: null,
     callbacks: [],
     ngServer: 'https://neuroglancer-demo.appspot.com/',
+    onMeshesLoadedChange: null,
   };
 
   constructor(props) {
@@ -940,6 +943,7 @@ export default class Neuroglancer extends React.Component {
       // Meshes (and segmentation chunks) needed for the current view. Reported on
       // every check: React ignores an unchanged value.
       this.props.onMeshLoadingChange?.(meshNeeded > 0 && !isLoaded(meshNeeded, meshAvailable));
+      this.props.onMeshesLoadedChange?.(meshNeeded > 0 && isLoaded(meshNeeded, meshAvailable));
 
       // Initial load: every segmentation/annotation source is ready and the chunks
       // needed for the first view (meshes and points) have arrived.
