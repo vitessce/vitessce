@@ -9,6 +9,7 @@
 // node scripts/create-view.mjs line-plot
 
 import fs from 'fs';
+import { execFileSync } from 'child_process';
 import path from 'path';
 import pkg from '@ast-grep/napi';
 const { parse, Lang } = pkg;
@@ -322,6 +323,8 @@ function main() {
   updateConstants(viewName);
   updateBasePluginsInMainPackage(viewName);
   updateCoordination(viewName);
+  // Add the project references that match the new workspace dependencies.
+  execFileSync(process.execPath, ['scripts/check-tsconfig-references.mjs', '--fix'], { stdio: 'inherit' });
 
   createExampleConfig(viewName);
   

@@ -10,5 +10,17 @@
     "dist",
     "scripts",
     "vite.config.mjs"
+  ],
+  "references": [
+    { "path": "../../config" },
+    { "path": "../../constants" },
+    { "path": "../../constants-internal" },
+    { "path": "../../error" },
+    { "path": "../../file-types/abstract" },
+    { "path": "../../file-types/zarr" },
+    { "path": "../../styles" },
+    { "path": "../../utils/export-utils" },
+    { "path": "../../vit-s" },
+    { "path": "../all" }
   ]
 }

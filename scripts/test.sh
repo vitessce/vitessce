@@ -29,6 +29,7 @@ fi
 # tsconfig checks
 # Check that the root tsconfig.json file
 # references all subdirectories that contain tsconfig.json files,
+# and that each project references its workspace dependencies,
 # since we are using TypeScript project references.
 node scripts/check-tsconfig-references.mjs
 # end tsconfig checks

@@ -7,5 +7,18 @@
     "allowSyntheticDefaultImports": true,
     "resolveJsonModule": true
   },
-  "include": ["src", "src/**/*.json"]
+  "include": ["src", "src/**/*.json"],
+  "references": [
+    { "path": "../../config" },
+    { "path": "../../constants-internal" },
+    { "path": "../../error" },
+    { "path": "../../globals" },
+    { "path": "../../schemas" },
+    { "path": "../../types" },
+    { "path": "../../utils/image-utils" },
+    { "path": "../../utils/other-utils" },
+    { "path": "../../utils/sets-utils" },
+    { "path": "../../utils/zarr-utils" },
+    { "path": "../abstract" }
+  ]
 }
