@@ -6,6 +6,22 @@ import { Checkbox, Slider, TableCell, TableRow } from '@vitessce/styles';
 import { usePlotOptionsStyles, OptionsContainer, OptionSelect } from '@vitessce/vit-s';
 import { GLSL_COLORMAPS } from '@vitessce/gl';
 
+const FEATURE_SORT_ORDER_OPTIONS = [
+  { value: 'original', label: 'Original' },
+  { value: 'alphabetical', label: 'Alphabetical' },
+  { value: 'expression', label: 'Total expression (highest first)' },
+] as const;
+
+const OBS_SET_SORT_ORDER_OPTIONS = [
+  { value: 'original', label: 'Original' },
+  { value: 'alphabetical', label: 'Alphabetical' },
+  { value: 'size', label: 'Size (largest first)' },
+] as const;
+
+export type FeatureSortOrder = typeof FEATURE_SORT_ORDER_OPTIONS[number]['value'];
+export type FeatureSortKey = 'featureLabels' | 'featureIndex';
+export type ObsSetSortOrder = typeof OBS_SET_SORT_ORDER_OPTIONS[number]['value'];
+
 type HeatmapOptionsProps = {
   geneExpressionColormap: string | null;
   setGeneExpressionColormap: (colormap: string) => void;
@@ -13,6 +29,14 @@ type HeatmapOptionsProps = {
   setGeneExpressionColormapRange: (range: number[]) => void;
   tooltipsVisible: boolean;
   setTooltipsVisible: (isVisible: boolean) => void;
+  featureSortOrder: FeatureSortOrder;
+  setFeatureSortOrder: (sortOrder: FeatureSortOrder) => void;
+  featureSortKey: FeatureSortKey;
+  setFeatureSortKey: (sortKey: FeatureSortKey) => void;
+  obsSetSortOrder: ObsSetSortOrder;
+  setObsSetSortOrder: (sortOrder: ObsSetSortOrder) => void;
+  hasFeatureLabels: boolean;
+  primaryColumnName: string;
 };
 
 export default function HeatmapOptions(props: HeatmapOptionsProps) {
@@ -23,6 +47,14 @@ export default function HeatmapOptions(props: HeatmapOptionsProps) {
     setGeneExpressionColormapRange,
     tooltipsVisible,
     setTooltipsVisible,
+    featureSortOrder,
+    setFeatureSortOrder,
+    featureSortKey,
+    setFeatureSortKey,
+    obsSetSortOrder,
+    setObsSetSortOrder,
+    hasFeatureLabels,
+    primaryColumnName,
   } = props;
 
   const { classes } = usePlotOptionsStyles();
@@ -34,6 +66,27 @@ export default function HeatmapOptions(props: HeatmapOptionsProps) {
 
   function handleTooltipsVisibilityChange(event: ChangeEvent<HTMLInputElement>) {
     setTooltipsVisible(event.target.checked);
+  }
+
+  function handleFeatureSortOrderChange(event: ChangeEvent<HTMLSelectElement>) {
+    const option = FEATURE_SORT_ORDER_OPTIONS.find(o => o.value === event.target.value);
+    if (option) {
+      setFeatureSortOrder(option.value);
+    }
+  }
+
+  function handleFeatureSortKeyChange(event: ChangeEvent<HTMLSelectElement>) {
+    const { value } = event.target;
+    if (value === 'featureLabels' || value === 'featureIndex') {
+      setFeatureSortKey(value);
+    }
+  }
+
+  function handleObsSetSortOrderChange(event: ChangeEvent<HTMLSelectElement>) {
+    const option = OBS_SET_SORT_ORDER_OPTIONS.find(o => o.value === event.target.value);
+    if (option) {
+      setObsSetSortOrder(option.value);
+    }
   }
 
   function handleColormapRangeChange(event: Event, value: number | number[]) {
@@ -118,6 +171,66 @@ export default function HeatmapOptions(props: HeatmapOptionsProps) {
             min={0.0}
             max={1.0}
           />
+        </TableCell>
+      </TableRow>
+      <TableRow>
+        <TableCell className={classes.labelCell} variant="head" scope="row">
+          <label htmlFor={`heatmap-feature-sort-order-${heatmapOptionsId}`}>Feature Sort Ordering</label>
+        </TableCell>
+        <TableCell className={classes.inputCell} variant="body">
+          <OptionSelect
+            className={classes.select}
+            value={featureSortOrder}
+            onChange={handleFeatureSortOrderChange}
+            inputProps={{
+              id: `heatmap-feature-sort-order-${heatmapOptionsId}`,
+            }}
+          >
+            {FEATURE_SORT_ORDER_OPTIONS.map(({ value, label }) => (
+              <option key={value} value={value}>{label}</option>
+            ))}
+          </OptionSelect>
+        </TableCell>
+      </TableRow>
+      {hasFeatureLabels ? (
+        <TableRow>
+          <TableCell className={classes.labelCell} variant="head" scope="row">
+            <label htmlFor={`heatmap-feature-sort-key-${heatmapOptionsId}`}>Feature Sort Key</label>
+          </TableCell>
+          <TableCell className={classes.inputCell} variant="body">
+            <OptionSelect
+              className={classes.select}
+              disabled={featureSortOrder !== 'alphabetical'}
+              value={featureSortKey}
+              onChange={handleFeatureSortKeyChange}
+              inputProps={{
+                'aria-label': 'Select the feature sort key',
+                id: `heatmap-feature-sort-key-${heatmapOptionsId}`,
+              }}
+            >
+              <option value="featureLabels">{primaryColumnName}</option>
+              <option value="featureIndex">Alternate ID</option>
+            </OptionSelect>
+          </TableCell>
+        </TableRow>
+      ) : null}
+      <TableRow>
+        <TableCell className={classes.labelCell} variant="head" scope="row">
+          <label htmlFor={`heatmap-obs-set-sort-order-${heatmapOptionsId}`}>Obs Set Sort Ordering</label>
+        </TableCell>
+        <TableCell className={classes.inputCell} variant="body">
+          <OptionSelect
+            className={classes.select}
+            value={obsSetSortOrder}
+            onChange={handleObsSetSortOrderChange}
+            inputProps={{
+              id: `heatmap-obs-set-sort-order-${heatmapOptionsId}`,
+            }}
+          >
+            {OBS_SET_SORT_ORDER_OPTIONS.map(({ value, label }) => (
+              <option key={value} value={value}>{label}</option>
+            ))}
+          </OptionSelect>
         </TableCell>
       </TableRow>
     </OptionsContainer>
