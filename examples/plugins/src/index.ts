@@ -14,7 +14,8 @@ export const configsWithPlugins = {
   'plugin-help-view': pluginHelpView,
 };
 
-export const pluginProps = {
+/** The plugin props to pass to <Vitessce/> for each example config. */
+export const pluginProps: Record<string, Record<string, unknown[]>> = {
   'plugin-view-type': pluginViewTypeProps,
   'plugin-coordination-type': pluginCoordinationTypeProps,
   'plugin-file-type': pluginFileTypeProps,

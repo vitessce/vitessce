@@ -44,3 +44,5 @@ export {
 } from './constants.js';
 export type { ImageLoader, ImageSource, RasterLayerMeta } from './spatial.js';
 export type { RasterSource } from './layer-controller.js';
+// The return types of the matrix functions refer to this type.
+export type { Matrix4 } from 'math.gl';
