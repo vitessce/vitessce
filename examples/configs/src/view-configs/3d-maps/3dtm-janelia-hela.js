@@ -16,7 +16,7 @@ const BASE = 'https://janelia-cosem-datasets.s3.amazonaws.com/jrc_hela-2';
 function generateJaneliaHela3dtmConfig() {
   const config = new VitessceConfig({
     schemaVersion: '1.0.16',
-    name: 'Janelia jrc_hela-2: OME-Zarr EM  precomputed mito meshes',
+    name: 'Janelia jrc_hela-2: OME-Zarr EM + precomputed mito meshes',
   });
 
   const dataset = config.addDataset('jrc_hela-2');

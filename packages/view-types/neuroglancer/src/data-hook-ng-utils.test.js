@@ -8,6 +8,9 @@ import {
   sanitizeNgCameraState,
   getNgVolumeRendering,
   toNgImageChannelLayer,
+  isNgReadableImage,
+  hasNgChannelAxis,
+  getNgInfoFromImageWrapper,
 } from './data-hook-ng-utils.js';
 import { getPointsShader } from './shader-utils.js';
 
@@ -190,26 +193,96 @@ describe('sanitizeNgCameraState', () => {
   });
 });
 describe('getNgVolumeRendering', () => {
-  it('maps the layer controller algorithm in 3D mode', () => {
+  it('maps the volumetric rendering algorithm in 3D mode', () => {
     expect(getNgVolumeRendering('3D', 'maximumIntensityProjection')).toBe('max');
-    expect(getNgVolumeRendering('3D', 'additive', 'max')).toBe('on');
+    expect(getNgVolumeRendering('3D', 'additive')).toBe('on');
   });
-  it('falls back to the file option otherwise', () => {
-    expect(getNgVolumeRendering('2D', 'maximumIntensityProjection', 'max')).toBe('max');
-    expect(getNgVolumeRendering('3D', null, 'min')).toBe('min');
-    expect(getNgVolumeRendering(null, null, undefined)).toBeUndefined();
+  it('gives no volume rendering otherwise', () => {
+    expect(getNgVolumeRendering('2D', 'maximumIntensityProjection')).toBeUndefined();
+    expect(getNgVolumeRendering('3D', null)).toBeUndefined();
+    expect(getNgVolumeRendering(null, null)).toBeUndefined();
   });
 });
 
 describe('toNgImageChannelLayer', () => {
   const base = { name: 'img', url: 'https://example.com/a.zarr', channelIndex: 0 };
-  it('uses the given volume rendering mode over the file option', () => {
-    expect(toNgImageChannelLayer({ ...base, volumeRendering: 'max', ngOptions: { volumeRendering: 'on' } }).volumeRendering).toBe('max');
-    expect(toNgImageChannelLayer({ ...base, ngOptions: { volumeRendering: 'on' } }).volumeRendering).toBe('on');
+  it('sets the volume rendering mode and additive blending', () => {
+    const layer = toNgImageChannelLayer({ ...base, volumeRendering: 'max' });
+    expect(layer.volumeRendering).toBe('max');
+    expect(layer.blend).toBe('additive');
     expect(toNgImageChannelLayer(base).volumeRendering).toBeUndefined();
+  });
+  it('applies the opacity also in volume rendering', () => {
+    const layer = toNgImageChannelLayer({ ...base, opacity: 0.5 });
+    expect(layer.opacity).toBe(0.5);
+    expect(layer.shaderControls.volumeOpacity).toBe(0.5);
   });
   it('enables the zero-transparent shader branch', () => {
     expect(toNgImageChannelLayer({ ...base, zeroTransparent: true }).shader.startsWith('#define ZERO_TRANSPARENT\n')).toBe(true);
     expect(toNgImageChannelLayer(base).shader.includes('#define ZERO_TRANSPARENT')).toBe(false);
+  });
+});
+
+// Minimal stand-in for an ImageWrapper of an OME-Zarr image.
+function fakeImageWrapper({
+  type = 'ome-zarr', metadata = {}, labels = ['z', 'y', 'x'], shape = [10, 20, 30],
+} = {}) {
+  return {
+    getType: () => {
+      if (type instanceof Error) throw type;
+      return type;
+    },
+    vivLoader: { metadata, data: [{ labels, shape }] },
+  };
+}
+
+describe('isNgReadableImage', () => {
+  const url = 'https://example.com/image.ome.zarr';
+  it('accepts OME-Zarr images with a supported (or no) OME-NGFF version', () => {
+    expect(isNgReadableImage(fakeImageWrapper({ metadata: { multiscales: [{ version: '0.4' }] } }), url)).toBe(true);
+    expect(isNgReadableImage(fakeImageWrapper({ metadata: { version: '0.5', multiscales: [{}] } }), url)).toBe(true);
+    const unversioned = fakeImageWrapper({ metadata: { multiscales: [{}] } });
+    expect(isNgReadableImage(unversioned, url)).toBe(true);
+  });
+  it('rejects other formats, zipped stores and unsupported versions', () => {
+    expect(isNgReadableImage(fakeImageWrapper({ type: 'ome-tiff' }), url)).toBe(false);
+    const unknown = fakeImageWrapper({ type: new Error('Unknown image type.') });
+    expect(isNgReadableImage(unknown, url)).toBe(false);
+    expect(isNgReadableImage(fakeImageWrapper(), 'https://example.com/image.ome.zarr.zip')).toBe(false);
+    expect(isNgReadableImage(fakeImageWrapper({ metadata: { version: '0.5-dev-spatialdata' } }), url)).toBe(false);
+    expect(isNgReadableImage(undefined, url)).toBe(false);
+  });
+});
+
+describe('hasNgChannelAxis', () => {
+  it('detects a c axis', () => {
+    expect(hasNgChannelAxis(fakeImageWrapper({ labels: ['c', 'z', 'y', 'x'] }))).toBe(true);
+    expect(hasNgChannelAxis(fakeImageWrapper())).toBe(false);
+  });
+});
+
+describe('getNgInfoFromImageWrapper', () => {
+  it('converts the first scale to x, y, z sizes and nm resolutions', () => {
+    const info = getNgInfoFromImageWrapper(fakeImageWrapper({
+      labels: ['c', 'z', 'y', 'x'],
+      shape: [2, 6368, 1600, 12000],
+      metadata: {
+        multiscales: [{
+          axes: [
+            { name: 'c', type: 'channel' },
+            { name: 'z', type: 'space', unit: 'nanometer' },
+            { name: 'y', type: 'space', unit: 'nanometer' },
+            { name: 'x', type: 'space', unit: 'micrometer' },
+          ],
+          datasets: [{ path: 's0', coordinateTransformations: [{ type: 'scale', scale: [1, 5.24, 4, 0.004] }] }],
+        }],
+      },
+    }));
+    expect(info.scales[0].size).toEqual([12000, 1600, 6368]);
+    expect(info.scales[0].resolution).toEqual([4, 4, 5.24]);
+  });
+  it('uses resolution 1 without OME axes, and null without data', () => {
+    expect(getNgInfoFromImageWrapper(fakeImageWrapper()).scales[0].resolution).toEqual([1, 1, 1]);
+    expect(getNgInfoFromImageWrapper(undefined)).toBeNull();
   });
 });
