@@ -61,6 +61,8 @@ const DTYPE_RANGES: Record<string, [number, number]> = {
   int8: [-128, 127],
   int16: [-32768, 32767],
   int32: [-2147483648, 2147483647],
+  // TODO: we may want to extend these ranges,
+  // but we can defer this until we encounter such images.
   float32: [0, 1],
   float64: [0, 1],
 };
@@ -100,6 +102,7 @@ export function makeDefaultOmero(vivLoader: VivLoaderType) {
    */
 function withDefaultOmero(vivLoader: VivLoaderType): VivLoaderType {
   const metadata = vivLoader?.metadata as Record<string, unknown> | undefined;
+  // TODO: consider using ImageWrapper.getType() here instead
   if (!metadata || 'omero' in metadata || 'Pixels' in metadata
       || !Array.isArray(metadata.multiscales)
       || metadata.channels_metadata || metadata['image-label'] || metadata.spatialdata_attrs) {

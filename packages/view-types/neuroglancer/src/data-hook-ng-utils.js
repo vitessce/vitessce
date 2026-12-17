@@ -392,6 +392,8 @@ void main() {
 }
 `;
 
+// TODO: consider whether an existing rgbToHex function
+// in the codebase can be reused.
 function rgbToNgHex(rgb) {
   if (!Array.isArray(rgb) || rgb.length < 3) return '#ffffff';
   return `#${rgb.slice(0, 3)
@@ -436,6 +438,9 @@ const OME_UNIT_TO_NM = {
 /**
    * The OME-NGFF version of the (flattened) metadata of an ImageWrapper:
    * `version` at the root (v0.5) or per multiscale (v0.4).
+   * TODO: consider whether the `getOmeNgffVersion` function in
+   * zarr-utils can be reused. Alternatively, consider moving
+   * this logic into ImageWrapper.
    * @param {object|undefined} metadata
    * @returns {string|null}
    */
@@ -476,6 +481,7 @@ export function isNgReadableImage(imageWrapper, url) {
      * @returns {boolean}
      */
 export function hasNgChannelAxis(imageWrapper) {
+  // TODO: consider reusing imageWrapper.hasCStack instead
   return Boolean(imageWrapper?.vivLoader?.data?.[0]?.labels?.includes('c'));
 }
 
@@ -488,6 +494,9 @@ export function hasNgChannelAxis(imageWrapper) {
      * @returns {object|null} { scales: [{ size, resolution, voxel_offset }] } or null.
      */
 export function getNgInfoFromImageWrapper(imageWrapper) {
+  // TODO: consider an approach that uses an imageWrapper method,
+  // making more agnostic to the particular format and metadata
+  // schema, as well as making robust to more types of transformations.
   const { labels, shape } = imageWrapper?.vivLoader?.data?.[0] ?? {};
   if (!Array.isArray(labels) || !Array.isArray(shape)) return null;
   const multiscale = imageWrapper.vivLoader.metadata?.multiscales?.[0];
