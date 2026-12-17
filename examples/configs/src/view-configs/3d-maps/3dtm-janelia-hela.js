@@ -21,13 +21,10 @@ function generateJaneliaHela3dtmConfig() {
 
   const dataset = config.addDataset('jrc_hela-2');
   dataset.addFile({
-    fileType: 'image.ng-zarr',
+    fileType: 'image.ome-zarr',
     url: `${BASE}/jrc_hela-2.zarr/recon-1/em/fibsem-uint8`,
     coordinationValues: {
       fileUid: 'em',
-    },
-    options: {
-      volumeRendering: 'max',
     },
   });
   dataset.addFile({
@@ -64,6 +61,11 @@ function generateJaneliaHela3dtmConfig() {
     },
   });
 
+  // 3D rendering mode: the image is volume-rendered with the layer's
+  // volumetricRenderingAlgorithm (Neuroglancer volumeRendering 'max').
+  config.linkViewsByObject([neuroglancerView, layerController], {
+    spatialRenderingMode: '3D',
+  }, { meta: false });
   const [mitoSetSelection, mitoSetColor] = config.addCoordination('obsSetSelection', 'obsSetColor');
 
   config.linkViewsByObject([neuroglancerView, layerController], {
@@ -93,6 +95,7 @@ function generateJaneliaHela3dtmConfig() {
         fileUid: 'em',
         spatialLayerOpacity: 1,
         spatialLayerVisible: true,
+        volumetricRenderingAlgorithm: 'maximumIntensityProjection',
         imageChannel: CL([
           {
             spatialTargetC: 0,

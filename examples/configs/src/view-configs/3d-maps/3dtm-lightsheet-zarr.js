@@ -25,7 +25,7 @@ function generateWashUKidneyZarr3dtmConfig() {
     },
   });
   dataset.addFile({
-    fileType: 'obsSegmentations.ng-zarr',
+    fileType: 'obsSegmentations.ome-zarr',
     url: 'https://data-2.vitessce.io/data/washu-kidney/tissue_maps/sep-2026-conversions/gloms_labeled.ome.zarr',
     coordinationValues: {
       fileUid: 'gloms',
@@ -34,7 +34,7 @@ function generateWashUKidneyZarr3dtmConfig() {
   });
 
   dataset.addFile({
-    fileType: 'obsSegmentations.ng-zarr',
+    fileType: 'obsSegmentations.ome-zarr',
     url: 'https://data-2.vitessce.io/data/washu-kidney/tissue_maps/sep-2026-conversions/nerves_labeled.ome.zarr',
     coordinationValues: {
       fileUid: 'nerves',

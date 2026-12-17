@@ -346,8 +346,8 @@ export function toNgSource(url, dataSource = 'precomputed') {
 /**
 * Build the Neuroglancer `source` of a segmentation layer.
 * @param {string} url The data URL.
-* @param {string} [dataSource='precomputed'] The datasource protocol, set by
-* the file type's loader (obsSegmentations.ng-zarr: 'zarr').
+* @param {string} [dataSource='precomputed'] The datasource protocol
+* ('zarr' for obsSegmentations.ome-zarr).
 * @param {object} [ngOptions] The file definition's options
 * (`subsources`, `enableDefaultSubsources`).
 * @returns {string|object} A Neuroglancer layer source.
@@ -407,21 +407,110 @@ const NG_VOLUME_RENDERING_BY_ALGORITHM = {
 };
 
 /**
- * Neuroglancer volume rendering mode for an image layer. In 3D rendering mode
- * the layer controller's algorithm decides it; otherwise the file option
- * (`volumeRendering`) applies, and without one the image is only drawn on the
- * slice planes.
+* Neuroglancer volume rendering mode for an image layer, from the
+* volumetricRenderingAlgorithm coordination value. Only in 3D rendering mode;
+* otherwise the image is drawn on the slice planes only.
  * @param {string|null} spatialRenderingMode '2D' or '3D'.
  * @param {string|null} volumetricRenderingAlgorithm
  * @param {string|undefined} fileOption The image.ng-zarr `volumeRendering` option.
- * @returns {string|undefined}
+ * @returns {string|undefined} 'max' or 'on', or undefined (no volume rendering).
  */
-export function getNgVolumeRendering(spatialRenderingMode, volumetricRenderingAlgorithm,
-  fileOption) {
-  if (spatialRenderingMode === '3D' && NG_VOLUME_RENDERING_BY_ALGORITHM[volumetricRenderingAlgorithm]) {
-    return NG_VOLUME_RENDERING_BY_ALGORITHM[volumetricRenderingAlgorithm];
+export function getNgVolumeRendering(spatialRenderingMode, volumetricRenderingAlgorithm) {
+    return spatialRenderingMode === '3D'
+      ? NG_VOLUME_RENDERING_BY_ALGORITHM[volumetricRenderingAlgorithm]
+      : undefined;
   }
-  return fileOption;
+  
+  // OME-NGFF versions that Neuroglancer's zarr datasource reads.
+  const NG_OME_NGFF_VERSIONS = ['0.4', '0.5-dev', '0.5'];
+  
+  // Conversion factors from OME-NGFF axis units to nanometers.
+  const OME_UNIT_TO_NM = {
+    angstrom: 0.1,
+    nanometer: 1,
+    micrometer: 1e3,
+    millimeter: 1e6,
+    centimeter: 1e7,
+    meter: 1e9,
+  };
+  
+  /**
+   * The OME-NGFF version of the (flattened) metadata of an ImageWrapper:
+   * `version` at the root (v0.5) or per multiscale (v0.4).
+   * @param {object|undefined} metadata
+   * @returns {string|null}
+   */
+  function getOmeNgffVersion(metadata) {
+    if (typeof metadata?.version === 'string') return metadata.version;
+    const version = metadata?.multiscales?.[0]?.version;
+    return typeof version === 'string' ? version : null;
+  }
+  
+  /**
+   * Whether Neuroglancer can read the data of an ImageWrapper directly from its
+   * URL (with the zarr:// datasource): an OME-Zarr image or segmentation
+   * (image.ome-zarr, obsSegmentations.ome-zarr), not zipped, with an OME-NGFF
+   * version that Neuroglancer supports. OME-TIFF images, SpatialData elements
+   * ('0.5-dev-spatialdata') and other formats are not drawn.
+   * @param {object|undefined} imageWrapper
+   * @param {string|undefined} url
+   * @returns {boolean}
+   */
+  export function isNgReadableImage(imageWrapper, url) {
+    if (!imageWrapper || !url || /\.zip\/?$/i.test(url)) return false;
+    let type;
+    try {
+      type = imageWrapper.getType();
+    } catch {
+      return false;
+     }
+     if (type !== 'ome-zarr') return false;
+     const version = getOmeNgffVersion(imageWrapper.vivLoader?.metadata);
+     // Without a declared version, let Neuroglancer try.
+     return version === null || NG_OME_NGFF_VERSIONS.includes(version);
+     }
+     
+     /**
+     * Whether the data of an ImageWrapper has a channel axis `c`, which
+     * Neuroglancer exposes as the local dimension c'.
+     * @param {object|undefined} imageWrapper
+     * @returns {boolean}
+     */
+     export function hasNgChannelAxis(imageWrapper) {
+     return Boolean(imageWrapper?.vivLoader?.data?.[0]?.labels?.includes('c'));
+     }
+     
+     /**
+     * Summarize the first (highest-resolution) scale of an OME-Zarr ImageWrapper
+     * in the shape of a Neuroglancer precomputed `info` (x, y, z order,
+     * resolution in nm), so that it can be used like the info of a precomputed
+     * source (to center the camera and set the default 2D zoom).
+     * @param {object|undefined} imageWrapper
+     * @returns {object|null} { scales: [{ size, resolution, voxel_offset }] } or null.
+     */
+     export function getNgInfoFromImageWrapper(imageWrapper) {
+     const { labels, shape } = imageWrapper?.vivLoader?.data?.[0] ?? {};
+     if (!Array.isArray(labels) || !Array.isArray(shape)) return null;
+     const multiscale = imageWrapper.vivLoader.metadata?.multiscales?.[0];
+     const axes = (multiscale?.axes ?? []).map(ax => (typeof ax === 'string' ? { name: ax } : ax));
+     const scale = multiscale?.datasets?.[0]?.coordinateTransformations
+       ?.find(t => t.type === 'scale')?.scale;
+     const xyz = ['x', 'y', 'z'].map((name) => {
+       const i = labels.indexOf(name);
+       const axisIndex = axes.findIndex(ax => ax.name === name);
+       return {
+         size: i >= 0 ? shape[i] : 1,
+         resolution: (scale?.[axisIndex] ?? 1) * (OME_UNIT_TO_NM[axes[axisIndex]?.unit] ?? 1),
+       };
+     });
+     if (!xyz.every(({ size }) => Number.isFinite(size))) return null;
+     return {
+       scales: [{
+         size: xyz.map(({ size }) => size),
+         resolution: xyz.map(({ resolution }) => resolution),
+         voxel_offset: [0, 0, 0],
+       }],
+     };
 }
 
 /**
@@ -438,11 +527,10 @@ export function getNgVolumeRendering(spatialRenderingMode, volumetricRenderingAl
  * when null, Neuroglancer computes a default range from the data.
  * @param {boolean} [params.visible=true]
  * @param {number} [params.opacity=1]
- * @param {object} [params.ngOptions] File options (blend, volumeRendering).
- * @returns {object} A Neuroglancer image layer.
  * @param {boolean} [params.zeroTransparent=false] Draw zero-valued voxels as transparent.
- * @param {string|null} [params.volumeRendering] Neuroglancer volume rendering mode
- * ('off' | 'on' | 'max' | 'min'); overrides the file option when given.
+ * @param {string} [params.volumeRendering] Neuroglancer volume rendering mode
+ * ('on' | 'max'), see getNgVolumeRendering.
+ * @returns {object} A Neuroglancer image layer.
  */
 export function toNgImageChannelLayer({
   name,
@@ -455,11 +543,8 @@ export function toNgImageChannelLayer({
   visible = true,
   opacity = 1.0,
   zeroTransparent = false,
-  volumeRendering = null,
-  ngOptions,
+  volumeRendering,
 }) {
-  const { blend } = ngOptions ?? {};
-  const volumeRenderingMode = volumeRendering ?? ngOptions?.volumeRendering;
   return {
     type: 'image',
     name,
@@ -476,8 +561,8 @@ export function toNgImageChannelLayer({
         ? { contrast: { range: [window[0], window[1]] } }
         : {}),
     },
-    blend: blend ?? 'additive',
-    ...(volumeRenderingMode ? { volumeRendering: volumeRenderingMode } : {}),
+    blend: 'additive',
+    ...(volumeRendering ? { volumeRendering } : {}),
     opacity,
     visible,
 
@@ -497,7 +582,7 @@ function isInNanometerRange(value, unit, minNm = 1, maxNm = 100) {
 
 /**
  * Default Neuroglancer layout for the given layers. Zarr volumes
- * (obsSegmentations.ng-zarr, image.ng-zarr) are drawn in the 2D cross-section
+ * (obsSegmentations.ome-zarr, image.ome-zarr) are drawn in the 2D cross-section
  * panels only (segmentations have no meshes; images have no volume rendering
  * by default), so a 3D-only layout would show nothing: use one with 2D panels.
  * @param {object[]} layers Neuroglancer layer specs.
@@ -784,10 +869,12 @@ export function useNeuroglancerViewerState(
     // added first so that segmentations and points are drawn on top.
     (imageLayerScopes ?? []).forEach((layerScope) => {
       const layerData = imageData?.[layerScope];
-      const layerUrl = imageUrls?.[layerScope]?.[0]?.url;
-      // Only image.ng-zarr data (its loader sets neuroglancerDataSource);
-      // other image file types (e.g. image.ome-tiff) are not drawn by Neuroglancer.
-      if (!layerUrl || !layerData?.neuroglancerDataSource) return;
+      const layerUrl = layerData?.image?.storeUrl;
+      const imageInstance = layerData?.image?.instance;
+      // Only OME-Zarr images, read by Neuroglancer from their URL;
+      // other image file types (e.g. image.ome-tiff) are not drawn.
+      if (!isNgReadableImage(imageInstance, layerUrl)) return;
+      const hasChannelAxis = hasNgChannelAxis(imageInstance);
       const {
         spatialLayerVisible = true,
         spatialLayerOpacity = 1.0,
@@ -796,9 +883,8 @@ export function useNeuroglancerViewerState(
       } = imageLayerCoordination?.[0]?.[layerScope] ?? {};
       const volumeRendering = getNgVolumeRendering(
         spatialRenderingMode, volumetricRenderingAlgorithm,
-        layerData.neuroglancerOptions?.volumeRendering,
       );
-      const imageInstance = layerData.image?.instance;
+
       (imageChannelScopesByLayer?.[layerScope] ?? []).forEach((channelScope) => {
         const {
           spatialTargetC,
@@ -807,9 +893,7 @@ export function useNeuroglancerViewerState(
           spatialChannelWindow,
           spatialChannelOpacity = 1.0,
         } = imageChannelCoordination?.[0]?.[layerScope]?.[channelScope] ?? {};
-        const channelIndex = imageInstance?.getChannelIndex
-          ? imageInstance.getChannelIndex(spatialTargetC ?? 0)
-          : (spatialTargetC ?? 0);
+        const channelIndex = imageInstance.getChannelIndex(spatialTargetC ?? 0);
         if (typeof channelIndex !== 'number' || channelIndex < 0) return;
         result = {
           ...result,
@@ -818,16 +902,14 @@ export function useNeuroglancerViewerState(
             toNgImageChannelLayer({
               name: toNgLayerName(DataType.IMAGE, layerScope, channelScope),
               url: layerUrl,
-              dataSource: layerData.neuroglancerDataSource,
               channelIndex,
-              hasChannelAxis: layerData.neuroglancerHasChannelAxis ?? true,
+              hasChannelAxis,
               color: spatialChannelColor,
               window: spatialChannelWindow,
               visible: Boolean(spatialLayerVisible && spatialChannelVisible),
               opacity: spatialLayerOpacity * (spatialChannelOpacity ?? 1.0),
               zeroTransparent: Array.isArray(spatialLayerTransparentColor),
               volumeRendering,
-              ngOptions: layerData.neuroglancerOptions,
             }),
           ],
         };
@@ -841,9 +923,16 @@ export function useNeuroglancerViewerState(
       const layerCoordination = segmentationLayerCoordination[0][layerScope];
       const channelScopes = segmentationChannelScopesByLayer[layerScope] || [];
       const layerData = obsSegmentationsData[layerScope];
-      const layerUrl = obsSegmentationsUrls[layerScope]?.[0]?.url;
 
-      if (layerUrl && layerData) {
+      // A bitmask (label image) segmentation is drawn by Neuroglancer only when it
+      // is an OME-Zarr (obsSegmentations.ome-zarr), read from its URL with zarr://.
+      // Otherwise (obsSegmentations.ng-precomputed), the URL is a precomputed source.
+      const isBitmask = layerData?.obsSegmentationsType === 'bitmask';
+      const bitmaskInstance = isBitmask ? layerData.obsSegmentations?.instance : null;
+      const layerUrl = isBitmask
+        ? layerData.obsSegmentations?.storeUrl
+        : obsSegmentationsUrls[layerScope]?.[0]?.url;
+      if (layerUrl && layerData && (!isBitmask || isNgReadableImage(bitmaskInstance, layerUrl))) {
         const {
           spatialLayerVisible,
         } = layerCoordination || {};
@@ -852,13 +941,20 @@ export function useNeuroglancerViewerState(
             ?.[layerScope]?.[channelScope];
           const {
             spatialChannelVisible,
+            spatialTargetC,
           } = channelCoordination || {};
           const { source: ngSource, ...otherNgOptions } = layerData.neuroglancerOptions ?? {};
           const source = toNgSegmentationSource(
             layerUrl,
-            layerData.neuroglancerDataSource,
+            isBitmask ? 'zarr' : 'precomputed',
             layerData.neuroglancerOptions,
           );
+          // A bitmask with a channel axis (one channel per segmentation, e.g.
+          // per obsType): one Neuroglancer layer per channel, positioned along c'.
+          const channelIndex = isBitmask && hasNgChannelAxis(bitmaskInstance)
+            ? bitmaskInstance.getChannelIndex(spatialTargetC ?? 0)
+            : null;
+          if (typeof channelIndex === 'number' && channelIndex < 0) return;
           result = {
             ...result,
             showAxisLines,
@@ -869,6 +965,8 @@ export function useNeuroglancerViewerState(
                 source,
                 segments: [],
                 name: toNgLayerName(DataType.OBS_SEGMENTATIONS, layerScope, channelScope),
+                // Neuroglancer positions within a voxel: index i spans [i, i + 1).
+                ...(typeof channelIndex === 'number' ? { localPosition: [channelIndex + 0.5] } : {}),
                 visible: spatialLayerVisible && spatialChannelVisible, // Both layer and channel
                 // visibility must be true for the layer to be visible.
                 // TODO: update this to extract specific properties from

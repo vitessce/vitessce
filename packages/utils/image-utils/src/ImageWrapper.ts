@@ -53,6 +53,64 @@ function getOmeroWindow(window: OmeroWindow | undefined): ChannelWindow {
     : undefined;
 }
 
+// Default contrast window (the full value range) by data type.
+const DTYPE_RANGES: Record<string, [number, number]> = {
+    uint8: [0, 255],
+    uint16: [0, 65535],
+    uint32: [0, 4294967295],
+    int8: [-128, 127],
+    int16: [-32768, 32767],
+    int32: [-2147483648, 2147483647],
+    float32: [0, 1],
+    float64: [0, 1],
+  };
+  
+  /**
+   * Default OME-NGFF `omero` channel metadata for an image without any
+   * (it is optional in OME-NGFF, e.g. absent for many electron microscopy
+   * volumes): one white channel per index of the `c` axis (or a single
+   * channel), with the full value range of the data type as contrast window.
+   * @param vivLoader The loader returned by loadOmeZarr.
+   * @returns An `omero` object.
+   */
+  export function makeDefaultOmero(vivLoader: VivLoaderType) {
+    const { labels = [], shape = [], dtype = '' } = (vivLoader?.data?.[0] ?? {}) as {
+      labels?: string[]; shape?: number[]; dtype?: string;
+    };
+    const cIndex = labels.indexOf('c');
+    const numChannels = cIndex >= 0 ? shape[cIndex] : 1;
+    const [min, max] = DTYPE_RANGES[String(dtype).toLowerCase()] ?? [0, 255];
+    return {
+      channels: Array.from({ length: numChannels }, (_, i) => ({
+        label: `Channel ${i}`,
+        color: 'FFFFFF',
+        active: true,
+        window: {
+          min, max, start: min, end: max,
+        },
+      })),
+    };
+  }
+  
+  /**
+   * Add default `omero` channel metadata to an OME-NGFF image without any,
+   * so that all methods can rely on it. OME-TIFF images and SpatialData
+   * elements (which carry `channels_metadata` / `image-label` instead) are
+   * returned unchanged.
+   */
+  function withDefaultOmero(vivLoader: VivLoaderType): VivLoaderType {
+    const metadata = vivLoader?.metadata as Record<string, unknown> | undefined;
+    if (!metadata || 'omero' in metadata || 'Pixels' in metadata
+      || !Array.isArray(metadata.multiscales)
+      || metadata.channels_metadata || metadata['image-label'] || metadata.spatialdata_attrs) {
+      return vivLoader;
+    }
+    return {
+      ...vivLoader,
+      metadata: { ...metadata, omero: makeDefaultOmero(vivLoader) },
+    } as unknown as VivLoaderType;
+  }
+
 /**
  * A wrapper around the Viv loader, to provide a common interface for
  * all image file types.
@@ -76,7 +134,8 @@ export default class ImageWrapper implements AbstractImageWrapper {
    */
   constructor(vivLoader: VivLoaderType, options: ImageOptions, imageType?: ImageType) {
     this.options = options || {};
-    this.vivLoader = vivLoader;
+    // OME-NGFF images without `omero` channel metadata get default channels.
+    this.vivLoader = withDefaultOmero(vivLoader);
     this.imageType = imageType;
   }
 

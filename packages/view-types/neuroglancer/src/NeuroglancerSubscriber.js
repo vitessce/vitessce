@@ -51,6 +51,7 @@ import {
   CENTROID_POINT_STROKE_WIDTH,
   countSelectedObs,
   getDefaultCrossSectionScale,
+  getNgInfoFromImageWrapper,
 } from './data-hook-ng-utils.js';
 import { DEFAULT_POINT_MARKER_SIZE } from './shader-utils.js';
 import {
@@ -264,7 +265,7 @@ export function NeuroglancerSubscriber(props) {
     coordinationScopes,
   );
 
-  // Image layers (image.ng-zarr): one Neuroglancer image layer per image channel.
+  // Image layers (image.ome-zarr): one Neuroglancer image layer per image channel.
   const [
     imageLayerScopes,
     imageChannelScopesByLayer,
@@ -558,13 +559,17 @@ export function NeuroglancerSubscriber(props) {
   ), [centroidLayerRoles, centroidLayerUrls]);
 
   // Contents of the precomputed `info` JSON files, fetched by the data loaders.
-  // Without a segmentation layer, use the first image layer's (image.ng-zarr)
-  // metadata, in the same shape, to center the camera.
-
-  const segmentationInfo = obsSegmentationsData?.[segmentationLayerScopes?.[0]]
-    ?.neuroglancerInfo
-      ?? imageData?.[imageLayerScopes?.[0]]?.neuroglancerInfo
-    ?? null;
+  // For OME-Zarr segmentations and images (read by Neuroglancer with zarr://),
+  // the same shape is derived from the ImageWrapper, to center the camera.
+  const segmentationInfo = useMemo(() => {
+    const firstSegmentations = obsSegmentationsData?.[segmentationLayerScopes?.[0]];
+    if (firstSegmentations?.neuroglancerInfo) return firstSegmentations.neuroglancerInfo;
+    const instance = firstSegmentations?.obsSegmentationsType === 'bitmask'
+      ? firstSegmentations.obsSegmentations?.instance
+      : imageData?.[imageLayerScopes?.[0]]?.image?.instance;
+    return getNgInfoFromImageWrapper(instance);
+  }, [obsSegmentationsData, segmentationLayerScopes, imageData, imageLayerScopes]);
+   
 
 
   const annotationInfoByScopeCacheRef = useRef({});

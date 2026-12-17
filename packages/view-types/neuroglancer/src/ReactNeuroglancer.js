@@ -970,7 +970,12 @@ export default class Neuroglancer extends React.Component {
     // Fallback: once the sources are ready, stop waiting for chunks when the view
     // needs none (e.g. Zarr segmentation volumes, which have no meshes, in a 3D-only
     // layout), which otherwise never reports chunk statistics.
-    const timeoutId3 = setTimeout(() => checkAndMarkLoaded(true), 5000);
+
+    const hasZarrLayer = () => (this.props.viewerState?.layers ?? []).some(l => [].concat(l?.source ?? [])
+      .some(s => (typeof s === 'string' ? s : s?.url)?.startsWith('zarr://')));
+    const timeoutId3 = setTimeout(() => {
+      if (hasZarrLayer()) checkAndMarkLoaded(true);
+    }, 5000);
     this.disposers.push(() => clearTimeout(timeoutId1));
     this.disposers.push(() => clearTimeout(timeoutId2));
     this.disposers.push(() => clearTimeout(timeoutId3));
