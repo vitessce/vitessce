@@ -79,8 +79,6 @@ import {
   ngPrecomputedMeshSchema,
   ngPointAnnotationSchema,
   ngLocationsAnnotationSchema,
-  ngZarrSegmentationsSchema,
-  ngZarrImageSchema,
   annotationStoryObj,
   annotationShapesArray,
 } from '@vitessce/schemas';
@@ -200,9 +198,6 @@ import {
   NgPrecomputedMeshLoader,
   NgAnnotationPointsLoader,
   NgAnnotationLocationsLoader,
-  // NG Zarr
-  NgZarrSegmentationsLoader,
-  NgOmeZarrImageLoader,
 } from '@vitessce/spatial-zarr';
 
 import {
@@ -383,8 +378,6 @@ export const baseFileTypes = [
 
   makeFileType(FileType.OBS_SEGMENTATIONS_GLB, DataType.OBS_SEGMENTATIONS, GlbLoader, GlbSource, meshGlbSchema),
   makeFileType(FileType.OBS_SEGMENTATIONS_NG_PRECOMPUTED, DataType.OBS_SEGMENTATIONS, NgPrecomputedMeshLoader, NgPassthroughSource, ngPrecomputedMeshSchema),
-  makeFileType(FileType.OBS_SEGMENTATIONS_NG_ZARR, DataType.OBS_SEGMENTATIONS, NgZarrSegmentationsLoader, NgPassthroughSource, ngZarrSegmentationsSchema),
-  makeFileType(FileType.IMAGE_NG_ZARR, DataType.IMAGE, NgOmeZarrImageLoader, ZarrDataSource, ngZarrImageSchema),
   makeFileType(FileType.OBS_POINTS_NG_ANNOTATIONS, DataType.OBS_POINTS, NgAnnotationPointsLoader, NgPassthroughSource, ngPointAnnotationSchema),
   makeFileType(FileType.OBS_LOCATIONS_NG_ANNOTATIONS, DataType.OBS_LOCATIONS, NgAnnotationLocationsLoader, NgPassthroughSource, ngLocationsAnnotationSchema),
 

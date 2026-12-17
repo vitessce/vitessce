@@ -304,7 +304,7 @@ export const meshGlbSchema = z.object({
 }).partial().nullable();
 
 // NG SegmentationLayer
-const ngSegmentationBaseSchema = z.object({
+export const ngPrecomputedMeshSchema = z.object({
   // TODO: Should this explicitly specify sharded vs. unsharded?
   // Or can/should that be inferred from the data?
 
@@ -326,18 +326,7 @@ const ngSegmentationBaseSchema = z.object({
   enableDefaultSubsources: z.boolean()
     .describe('When true (default), automatically loads all subsources (defined in mesh metadata), when false loads what is explicitly enabled in `subsources`.')
     .optional(),
-});
-
-export const ngPrecomputedMeshSchema = ngSegmentationBaseSchema.partial().nullable();
-export const ngZarrSegmentationsSchema = ngSegmentationBaseSchema.partial().nullable();
-
-export const ngZarrImageSchema = z.object({
-  blend: z.enum(['default', 'additive']).optional()
-    .describe('How Neuroglancer blends the channel layers.'),
-  volumeRendering: z.enum(['off', 'on', 'max', 'min']).optional()
-    .describe('Neuroglancer volume rendering mode for the image in the 3D view.'),
 }).partial().nullable();
-
 const ngAnnotationTransformSchema = z.object({
   matrix: z.array(z.array(z.number())),
   outputDimensions: z.record(z.string(), z.tuple([z.number(), z.string()])),
