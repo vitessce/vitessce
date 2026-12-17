@@ -26,6 +26,7 @@ import {
   useSegmentationMultiObsLocations,
   useGridItemSize,
   useMemoCustomComparison,
+  useMultiImages,
   useAggregatedNormalizedExpressionDataForChannels,
 } from '@vitessce/vit-s';
 import {
@@ -49,6 +50,8 @@ import {
   getObsSetColumnsByName,
   CENTROID_POINT_STROKE_WIDTH,
   countSelectedObs,
+  getDefaultCrossSectionScale,
+  getNgInfoFromImageWrapper,
 } from './data-hook-ng-utils.js';
 import { DEFAULT_POINT_MARKER_SIZE } from './shader-utils.js';
 import {
@@ -262,6 +265,48 @@ export function NeuroglancerSubscriber(props) {
     coordinationScopes,
   );
 
+  // Image layers (image.ome-zarr): one Neuroglancer image layer per image channel.
+  const [
+    imageLayerScopes,
+    imageChannelScopesByLayer,
+  ] = useMultiCoordinationScopesSecondaryNonNull(
+    CoordinationType.IMAGE_CHANNEL,
+    CoordinationType.IMAGE_LAYER,
+    coordinationScopes,
+    coordinationScopesBy,
+  );
+
+  // Object keys are coordination scope names for imageLayer.
+  const imageLayerCoordination = useComplexCoordination(
+    [
+      CoordinationType.FILE_UID,
+      CoordinationType.IMAGE_CHANNEL,
+      CoordinationType.SPATIAL_LAYER_VISIBLE,
+      CoordinationType.SPATIAL_LAYER_OPACITY,
+      CoordinationType.SPATIAL_LAYER_LABEL,
+      CoordinationType.SPATIAL_LAYER_TRANSPARENT_COLOR,
+      CoordinationType.VOLUMETRIC_RENDERING_ALGORITHM,
+    ],
+    coordinationScopes,
+    coordinationScopesBy,
+    CoordinationType.IMAGE_LAYER,
+  );
+
+  // Object keys are coordination scope names for imageChannel.
+  const imageChannelCoordination = useComplexCoordinationSecondary(
+    [
+      CoordinationType.SPATIAL_TARGET_C,
+      CoordinationType.SPATIAL_CHANNEL_VISIBLE,
+      CoordinationType.SPATIAL_CHANNEL_COLOR,
+      CoordinationType.SPATIAL_CHANNEL_WINDOW,
+      CoordinationType.SPATIAL_CHANNEL_OPACITY,
+    ],
+    coordinationScopes,
+    coordinationScopesBy,
+    CoordinationType.IMAGE_LAYER,
+    CoordinationType.IMAGE_CHANNEL,
+  );
+
   // Object keys are coordination scope names for spatialSegmentationLayer.
   const segmentationLayerCoordination = useComplexCoordination(
     [
@@ -354,6 +399,12 @@ export function NeuroglancerSubscriber(props) {
   );
 
 
+  // Images data
+  const [imageData, imageDataStatus, imageUrls, imageDataErrors] = useMultiImages(
+    coordinationScopes, coordinationScopesBy, loaders, dataset,
+    mergeCoordination, uuid,
+  );
+
   // Segmentations data
   const [obsSegmentationsData, obsSegmentationsDataStatus, obsSegmentationsUrls, obsSegmentationsDataErrors] = useMultiObsSegmentations(
     coordinationScopes, coordinationScopesBy, loaders, dataset,
@@ -429,6 +480,13 @@ export function NeuroglancerSubscriber(props) {
     viewerDimensionsOverride,
     obsSegmentationsSetsData,
     obsSetColumnsByName,
+    imageLayerScopes,
+    imageChannelScopesByLayer,
+    imageLayerCoordination,
+    imageChannelCoordination,
+    imageUrls,
+    imageData,
+    spatialRenderingMode,
   );
 
   // Validate the initial camera once. Invalid orientation falls back to Q_Y_UP,
@@ -501,8 +559,16 @@ export function NeuroglancerSubscriber(props) {
   ), [centroidLayerRoles, centroidLayerUrls]);
 
   // Contents of the precomputed `info` JSON files, fetched by the data loaders.
-  const segmentationInfo = obsSegmentationsData?.[segmentationLayerScopes?.[0]]
-    ?.neuroglancerInfo ?? null;
+  // For OME-Zarr segmentations and images (read by Neuroglancer with zarr://),
+  // the same shape is derived from the ImageWrapper, to center the camera.
+  const segmentationInfo = useMemo(() => {
+    const firstSegmentations = obsSegmentationsData?.[segmentationLayerScopes?.[0]];
+    if (firstSegmentations?.neuroglancerInfo) return firstSegmentations.neuroglancerInfo;
+    const instance = firstSegmentations?.obsSegmentationsType === 'bitmask'
+      ? firstSegmentations.obsSegmentations?.instance
+      : imageData?.[imageLayerScopes?.[0]]?.image?.instance;
+    return getNgInfoFromImageWrapper(instance);
+  }, [obsSegmentationsData, segmentationLayerScopes, imageData, imageLayerScopes]);
 
 
   const annotationInfoByScopeCacheRef = useRef({});
@@ -573,7 +639,29 @@ export function NeuroglancerSubscriber(props) {
     setHasResolvedInitialCamera(true);
   }, [segmentationUrl, derivedCenter, hasInitialNgPosition]);
 
+  // 2D zoom from the volume size, unless set in the config
+  // (initialNgCameraState.crossSectionScale).
+  const derivedCrossSectionScale = useMemo(
+    () => getDefaultCrossSectionScale(segmentationInfo),
+    [segmentationInfo],
+  );
+
+  // Only for layouts with 2D panels: precomputed-only (3D) views keep their
+  // camera state untouched.
+  const effectiveLayout = validInitialNgCamera.layout ?? initialViewerState.layout;
+
+
+  useEffect(() => {
+    if ('crossSectionScale' in validInitialNgCamera || !derivedCrossSectionScale) return;
+    if (effectiveLayout === '3d') return;
+    latestViewerStateRef.current = {
+      ...latestViewerStateRef.current,
+      crossSectionScale: derivedCrossSectionScale,
+    };
+    incrementLatestViewerStateIteration();
+  }, [derivedCrossSectionScale, validInitialNgCamera, effectiveLayout]);
   const errors = [
+    ...imageDataErrors,
     ...obsPointsErrors,
     ...obsSegmentationsDataErrors,
     ...obsSegmentationsSetsDataErrors,
@@ -585,6 +673,8 @@ export function NeuroglancerSubscriber(props) {
   ];
 
   const isReady = useReady([
+    // Images
+    imageDataStatus,
     // Points
     obsPointsDataStatus,
     pointMultiIndicesDataStatus,
@@ -1200,16 +1290,20 @@ export function NeuroglancerSubscriber(props) {
       position: latestViewerStateRef.current.position,
       projectionOrientation: latestViewerStateRef.current.projectionOrientation,
       projectionScale: latestViewerStateRef.current.projectionScale,
+      crossSectionScale: latestViewerStateRef.current.crossSectionScale,
     };
     latestViewerStateRef.current = {
       ...initialViewerState,
+      // A layout from the config (initialNgCameraState.layout) takes precedence
+      // over the data-derived default (getDefaultNgLayout).
+      ...(validInitialNgCamera.layout ? { layout: validInitialNgCamera.layout } : {}),
       ...prevNgCameraState,
     };
     // Force a re-render by incrementing a piece of state.
     // This works because we have made latestViewerStateIteration
     // a dependency for derivedViewerState, triggering the useMemo downstream.
     incrementLatestViewerStateIteration();
-  }, [initialViewerState]);
+  }, [initialViewerState, validInitialNgCamera]);
 
   // True when at least one centroid layer (obsType matches a segmentation
   // channel) has a source URL -- i.e., on-demand mesh culling is active for
@@ -1830,9 +1924,11 @@ export function NeuroglancerSubscriber(props) {
 
   const axisLinesVisibleEffective = spatialAxisLinesVisible ?? showAxisLines;
   const boundsVisibleEffective = spatialBoundsVisible ?? false;
-  // Neuroglancer only draws its scale bar in orthographic projection,
-  // so derive it from spatialRenderingMode
+  // Neuroglancer draws the scale bar of the 3D panel only in orthographic
+  // projection (derived from spatialRenderingMode), but always in the 2D
+  // cross-section panels (any layout other than '3d', e.g., for image layer).
   const orthographicEffective = spatialRenderingMode !== '3D';
+  const hasCrossSectionPanels = effectiveLayout !== '3d';
   const scaleBarVisibleEffective = spatialScaleBarVisible ?? true;
 
   // One options group per point layer and per centroid layer.
@@ -2027,6 +2123,7 @@ export function NeuroglancerSubscriber(props) {
           setAxisLinesVisible={setSpatialAxisLinesVisible}
           boundsVisible={boundsVisibleEffective}
           orthographic={orthographicEffective}
+          hasCrossSectionPanels={hasCrossSectionPanels}
           setBoundsVisible={setSpatialBoundsVisible}
           pointLayers={pointLayersForOptions}
           scaleBarVisible={scaleBarVisibleEffective}

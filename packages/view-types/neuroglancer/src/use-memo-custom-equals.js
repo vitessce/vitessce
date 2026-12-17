@@ -204,6 +204,36 @@ export function customIsEqualForInitialViewerState(prevDeps, nextDeps) {
       }
     });
   }
+  // Image layers/channels.
+  if (['imageLayerScopes', 'imageChannelScopesByLayer'].some(curriedShallowDiff)) {
+    forceUpdate = true;
+  } else {
+    nextDeps.imageLayerScopes?.forEach((layerScope) => {
+      if (
+        curriedShallowDiffByLayer('imageData', layerScope)
+        || curriedShallowDiffByLayer('imageUrls', layerScope)
+        || curriedShallowDiffByLayerCoordinationWithKeys('imageLayerCoordination', layerScope, [
+          'spatialLayerVisible',
+          'spatialLayerOpacity',
+          'spatialLayerTransparentColor',
+          'volumetricRenderingAlgorithm',
+        ])
+      ) {
+        forceUpdate = true;
+      }
+      nextDeps.imageChannelScopesByLayer?.[layerScope]?.forEach((channelScope) => {
+        if (curriedShallowDiffByChannelCoordinationWithKeys('imageChannelCoordination', layerScope, channelScope, [
+          'spatialTargetC',
+          'spatialChannelVisible',
+          'spatialChannelColor',
+          'spatialChannelWindow',
+          'spatialChannelOpacity',
+        ])) {
+          forceUpdate = true;
+        }
+      });
+    });
+  }
   // Return "isEqual" value.
   // (If forceUpdate is true, then isEqual should be false to trigger a re-render.)
   return !forceUpdate;

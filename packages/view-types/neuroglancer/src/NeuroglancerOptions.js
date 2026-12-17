@@ -179,6 +179,7 @@ export default function NeuroglancerOptions(props) {
     setBoundsVisible,
     pointLayers = [],
     orthographic,
+    hasCrossSectionPanels = false,
     scaleBarVisible,
     setScaleBarVisible,
     hideUnselected,
@@ -187,6 +188,10 @@ export default function NeuroglancerOptions(props) {
     setBackgroundTheme,
   } = props;
   const id = useId();
+
+  // Neuroglancer draws the scale bar in the 2D cross-section panels, and in the
+  // 3D panel only in orthographic projection.
+  const scaleBarShown = Boolean(orthographic) || Boolean(hasCrossSectionPanels);
 
   return (
     <OptionsContainer>
@@ -216,11 +221,10 @@ export default function NeuroglancerOptions(props) {
       ) : null}
       {setScaleBarVisible ? (
         <CheckboxRow
-          // Neuroglancer only draws the scale bar in orthographic projection.
           label="Scale bar"
           id={`ng-scale-bar-${id}`}
-          checked={Boolean(scaleBarVisible) && Boolean(orthographic)}
-          disabled={!orthographic}
+          checked={Boolean(scaleBarVisible) && scaleBarShown}
+          disabled={!scaleBarShown}
           onChange={setScaleBarVisible}
         />
       ) : null}

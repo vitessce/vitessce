@@ -539,11 +539,46 @@ export default class Neuroglancer extends React.Component {
     const stripColors = layers => (layers || []).map((l) => {
       if (!l) return l;
       const { segmentColors, visible, shader, objectAlpha, segments, ...rest } = l;
+      if (l.type === 'image') {
+        // Image channel colors/contrast and opacity are applied in place
+        // (applyImageLayerControls), without re-creating the layers.
+        const { shaderControls, opacity, ...imageRest } = rest;
+        return imageRest;
+      }
       return rest;
     });
     const prevLayers = stripColors(prevVS?.layers);
     const nextLayers = stripColors(nextVS?.layers);
     return JSON.stringify(prevLayers) !== JSON.stringify(nextLayers);
+  };
+
+  // Apply image layer shader controls (channel color, contrast window) and opacity
+  // directly on the existing layers: restoreState({ layers }) would dispose and
+  // re-create every layer (including meshes) on each slider change.
+  applyImageLayerControls = (prevLayers, nextLayers) => {
+    if (!this.viewer) return;
+    (nextLayers || []).filter(l => l?.type === 'image').forEach((spec) => {
+      const prevSpec = (prevLayers || []).find(l => l?.name === spec.name);
+      const controlsChanged = JSON.stringify(prevSpec?.shaderControls)
+        !== JSON.stringify(spec.shaderControls);
+      const opacityChanged = prevSpec?.opacity !== spec.opacity;
+      if (!controlsChanged && !opacityChanged) return;
+      const managedLayer = this.viewer.layerManager.managedLayers
+        .find(l => l.name === spec.name);
+      const userLayer = managedLayer?.layer;
+      if (!userLayer) return;
+      // Mute only when something is applied: withoutEmitting stays on until the
+      // next frame and would also swallow camera changes (e.g. recenter) emitted
+      // later in the same update.
+      this.withoutEmitting(() => {
+        if (controlsChanged && spec.shaderControls && userLayer.shaderControlState) {
+          userLayer.shaderControlState.restoreState(spec.shaderControls);
+        }
+        if (opacityChanged && typeof spec.opacity === 'number' && userLayer.opacity) {
+          userLayer.opacity.value = spec.opacity;
+        }
+      });
+    });
   };
 
   // Helper to preserve dimensions across restoreState calls to prevent
@@ -932,8 +967,18 @@ export default class Neuroglancer extends React.Component {
     // Also check immediately in case chunks already loaded (cached)
     const timeoutId1 = setTimeout(() => checkAndMarkLoaded(), 100);
     const timeoutId2 = setTimeout(() => checkAndMarkLoaded(), 1000);
+    // Fallback: once the sources are ready, stop waiting for chunks when the view
+    // needs none (e.g. Zarr segmentation volumes, which have no meshes, in a 3D-only
+    // layout), which otherwise never reports chunk statistics.
+
+    const hasZarrLayer = () => (this.props.viewerState?.layers ?? []).some(l => [].concat(l?.source ?? [])
+      .some(s => (typeof s === 'string' ? s : s?.url)?.startsWith('zarr://')));
+    const timeoutId3 = setTimeout(() => {
+      if (hasZarrLayer()) checkAndMarkLoaded(true);
+    }, 5000);
     this.disposers.push(() => clearTimeout(timeoutId1));
     this.disposers.push(() => clearTimeout(timeoutId2));
+    this.disposers.push(() => clearTimeout(timeoutId3));
 
     // Prevent browser pinch-zoom when using touchpad inside NG viewer
     document.addEventListener('wheel', (e) => {
@@ -1089,6 +1134,28 @@ export default class Neuroglancer extends React.Component {
       };
     }
 
+    // 2D (cross-section) zoom changes, e.g. the default derived from the volume
+    // size once its metadata is loaded; diffCameraState covers the 3D camera only.
+    if (Number.isFinite(viewerState.crossSectionScale)
+          && prevVS?.crossSectionScale !== viewerState.crossSectionScale) {
+      this.withoutEmitting(() => {
+        this.preserveDimensions(() => {
+          this.viewer.state.restoreState({ crossSectionScale: viewerState.crossSectionScale });
+        });
+      });
+    }
+
+    // Layout changes (e.g. the default switching to one with 2D panels once
+    // Zarr volume layers are loaded); not part of the camera or layer updates.
+    if (viewerState.layout
+      && JSON.stringify(prevVS?.layout) !== JSON.stringify(viewerState.layout)) {
+      this.withoutEmitting(() => {
+        this.preserveDimensions(() => {
+          this.viewer.state.restoreState({ layout: viewerState.layout });
+        });
+      });
+    }
+
     // Structural layer changes (source URL, layer type, name, subsources etc.)
     // segments/colors/visibility/opacity/shader are handled separately below
     if (this.didLayersChange(prevVS, viewerState)) {
@@ -1097,6 +1164,8 @@ export default class Neuroglancer extends React.Component {
           this.viewer.state.restoreState({ layers: nextLayers });
         });
       });
+    } else {
+      this.applyImageLayerControls(prevLayers, nextLayers);
     }
 
     // Colors or segments changed — re-apply colors and segment visibility.

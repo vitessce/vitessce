@@ -108,7 +108,14 @@ async function initLoader(imageData, queryClient) {
         );
 
         const transformMatrix = transformMatrixFromFile.multiplyLeft(transformMatrixFromOptions);
-        const { channels, name: omeroName } = omero;
+        // `omero` is optional in OME-NGFF: without it, one channel per index
+        // of the c axis (or a single channel).
+        const { labels = [], shape = [] } = loader.data?.[0] ?? {};
+        const numChannels = labels.includes('c') ? shape[labels.indexOf('c')] : 1;
+        const {
+          channels = Array.from({ length: numChannels }, () => ({})),
+          name: omeroName,
+        } = omero || {};
 
         return {
           name: omeroName || 'Image',

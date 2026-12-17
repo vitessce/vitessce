@@ -373,6 +373,44 @@ describe('ImageWrapper', () => {
     });
   });
 
+  describe('without omero channel metadata', () => {
+    const emSource = { labels: ['z', 'y', 'x'], shape: [64, 32, 128], dtype: 'Uint8' };
+    const emAttrs = {
+      multiscales: [{
+        axes: [
+          { name: 'z', type: 'space', unit: 'nanometer' },
+          { name: 'y', type: 'space', unit: 'nanometer' },
+          { name: 'x', type: 'space', unit: 'nanometer' },
+        ],
+        datasets: [{ path: 's0' }],
+        version: '0.4',
+      }],
+    };
+
+    it('gets one default channel for an OME-NGFF image without a c axis', () => {
+      const wrapper = createZarrWrapper(emAttrs, [emSource]);
+      expect(wrapper.getType()).toBe('ome-zarr');
+      expect(wrapper.getChannelNames()).toEqual(['Channel 0']);
+      expect((wrapper.vivLoader.metadata as any).omero.channels[0].window)
+        .toEqual({ min: 0, max: 255, start: 0, end: 255 });
+    });
+
+    it('gets one default channel per index of the c axis', () => {
+      const source = { labels: ['c', 'z', 'y', 'x'], shape: [3, 8, 8, 8], dtype: 'Uint16' };
+      const wrapper = createZarrWrapper(emAttrs, [source]);
+      expect(wrapper.getChannelNames()).toEqual(['Channel 0', 'Channel 1', 'Channel 2']);
+      expect((wrapper.vivLoader.metadata as any).omero.channels[2].window.end).toBe(65535);
+    });
+
+    it('keeps existing omero metadata and leaves SpatialData elements unchanged', () => {
+      const omero = { channels: [{ label: 'DAPI', color: '0000FF', window: { start: 0, end: 10 } }] };
+      const withOmero = createZarrWrapper({ ...emAttrs, omero }, [emSource]);
+      expect((withOmero.vivLoader.metadata as any).omero).toBe(omero);
+      const labels = createZarrWrapper({ ...emAttrs, 'image-label': {} }, [emSource]);
+      expect('omero' in labels.vivLoader.metadata).toBe(false);
+    });
+  });
+
   describe('isInterleaved', () => {
     it('detects viv\'s interleaved _c dimension', () => {
       const rgb = createTiffPixelSource({ labels: ['t', 'c', 'z', 'y', 'x', '_c'], shape: [1, 1, 1, 64, 64, 3] });

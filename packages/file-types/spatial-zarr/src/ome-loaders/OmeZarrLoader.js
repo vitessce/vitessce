@@ -22,6 +22,7 @@ export default class OmeZarrLoader extends AbstractTwoStepLoader {
     this.storeRoot = this.dataSource.storeRoot;
   }
 
+
   async load() {
     // const zattrs = await this.dataSource.getJson('.zattrs', this.storeRoot);
     const { coordinateTransformations: coordinateTransformationsFromOptions } = this.options || {};
@@ -29,8 +30,10 @@ export default class OmeZarrLoader extends AbstractTwoStepLoader {
     // Here, we use this.storeRoot as opposed to this.dataSource.storeRoot.
     // Loader sub-classes may override this.storeRoot in their constructor
     // if their OME-Zarr image is not at the root of the store.
-    const loader = await loadOmeZarr(this.storeRoot);
-    const imageWrapper = new ImageWrapper(loader, this.options);
+    const imageWrapper = new ImageWrapper(await loadOmeZarr(this.storeRoot), this.options);
+    // The wrapper's loader: OME-NGFF images without `omero` metadata
+    // have default channel metadata added.
+    const loader = imageWrapper.vivLoader;
 
     const { metadata, data } = loader;
     const {
@@ -50,10 +53,6 @@ export default class OmeZarrLoader extends AbstractTwoStepLoader {
     // `image-label` entirely and carry only `spatialdata_attrs` + `multiscales`.
     const isLabels = !!imageLabel
       || (isSpatialDataElement && !omero && !spatialDataChannels);
-
-    if (!isSpatialDataElement && !omero) {
-      throw new Error('image.ome-zarr must have omero metadata in attributes.');
-    }
 
     if (!Array.isArray(multiscales) || multiscales.length === 0) {
       log.error('Multiscales array must exist and have at least one element');
@@ -202,6 +201,9 @@ export default class OmeZarrLoader extends AbstractTwoStepLoader {
           loaders: imageLayerLoaders, // TODO: replace with imageWrapper
           meta: imageLayerMeta, // TODO: replace with imageWrapper
           instance: imageWrapper, // TODO: make this the root value of LoaderResult.image.
+          // URL of the OME-Zarr store, for views that read it directly (Neuroglancer).
+          // Not returned as the LoaderResult url, which is offered as a download.
+          storeUrl: this.url,
         },
         featureIndex: imageWrapper.getChannelNames(),
       },
