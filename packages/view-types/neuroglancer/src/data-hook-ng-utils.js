@@ -412,7 +412,6 @@ const NG_VOLUME_RENDERING_BY_ALGORITHM = {
 * otherwise the image is drawn on the slice planes only.
  * @param {string|null} spatialRenderingMode '2D' or '3D'.
  * @param {string|null} volumetricRenderingAlgorithm
- * @param {string|undefined} fileOption The image.ng-zarr `volumeRendering` option.
  * @returns {string|undefined} 'max' or 'on', or undefined (no volume rendering).
  */
 export function getNgVolumeRendering(spatialRenderingMode, volumetricRenderingAlgorithm) {
