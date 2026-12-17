@@ -569,7 +569,6 @@ export function NeuroglancerSubscriber(props) {
       : imageData?.[imageLayerScopes?.[0]]?.image?.instance;
     return getNgInfoFromImageWrapper(instance);
   }, [obsSegmentationsData, segmentationLayerScopes, imageData, imageLayerScopes]);
-   
 
 
   const annotationInfoByScopeCacheRef = useRef({});

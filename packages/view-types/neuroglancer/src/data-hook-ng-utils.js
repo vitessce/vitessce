@@ -415,37 +415,37 @@ const NG_VOLUME_RENDERING_BY_ALGORITHM = {
  * @returns {string|undefined} 'max' or 'on', or undefined (no volume rendering).
  */
 export function getNgVolumeRendering(spatialRenderingMode, volumetricRenderingAlgorithm) {
-    return spatialRenderingMode === '3D'
-      ? NG_VOLUME_RENDERING_BY_ALGORITHM[volumetricRenderingAlgorithm]
-      : undefined;
-  }
-  
-  // OME-NGFF versions that Neuroglancer's zarr datasource reads.
-  const NG_OME_NGFF_VERSIONS = ['0.4', '0.5-dev', '0.5'];
-  
-  // Conversion factors from OME-NGFF axis units to nanometers.
-  const OME_UNIT_TO_NM = {
-    angstrom: 0.1,
-    nanometer: 1,
-    micrometer: 1e3,
-    millimeter: 1e6,
-    centimeter: 1e7,
-    meter: 1e9,
-  };
-  
-  /**
+  return spatialRenderingMode === '3D'
+    ? NG_VOLUME_RENDERING_BY_ALGORITHM[volumetricRenderingAlgorithm]
+    : undefined;
+}
+
+// OME-NGFF versions that Neuroglancer's zarr datasource reads.
+const NG_OME_NGFF_VERSIONS = ['0.4', '0.5-dev', '0.5'];
+
+// Conversion factors from OME-NGFF axis units to nanometers.
+const OME_UNIT_TO_NM = {
+  angstrom: 0.1,
+  nanometer: 1,
+  micrometer: 1e3,
+  millimeter: 1e6,
+  centimeter: 1e7,
+  meter: 1e9,
+};
+
+/**
    * The OME-NGFF version of the (flattened) metadata of an ImageWrapper:
    * `version` at the root (v0.5) or per multiscale (v0.4).
    * @param {object|undefined} metadata
    * @returns {string|null}
    */
-  function getOmeNgffVersion(metadata) {
-    if (typeof metadata?.version === 'string') return metadata.version;
-    const version = metadata?.multiscales?.[0]?.version;
-    return typeof version === 'string' ? version : null;
-  }
-  
-  /**
+function getOmeNgffVersion(metadata) {
+  if (typeof metadata?.version === 'string') return metadata.version;
+  const version = metadata?.multiscales?.[0]?.version;
+  return typeof version === 'string' ? version : null;
+}
+
+/**
    * Whether Neuroglancer can read the data of an ImageWrapper directly from its
    * URL (with the zarr:// datasource): an OME-Zarr image or segmentation
    * (image.ome-zarr, obsSegmentations.ome-zarr), not zipped, with an OME-NGFF
@@ -455,31 +455,31 @@ export function getNgVolumeRendering(spatialRenderingMode, volumetricRenderingAl
    * @param {string|undefined} url
    * @returns {boolean}
    */
-  export function isNgReadableImage(imageWrapper, url) {
-    if (!imageWrapper || !url || /\.zip\/?$/i.test(url)) return false;
-    let type;
-    try {
-      type = imageWrapper.getType();
-    } catch {
-      return false;
-     }
-     if (type !== 'ome-zarr') return false;
-     const version = getOmeNgffVersion(imageWrapper.vivLoader?.metadata);
-     // Without a declared version, let Neuroglancer try.
-     return version === null || NG_OME_NGFF_VERSIONS.includes(version);
-     }
-     
-     /**
+export function isNgReadableImage(imageWrapper, url) {
+  if (!imageWrapper || !url || /\.zip\/?$/i.test(url)) return false;
+  let type;
+  try {
+    type = imageWrapper.getType();
+  } catch {
+    return false;
+  }
+  if (type !== 'ome-zarr') return false;
+  const version = getOmeNgffVersion(imageWrapper.vivLoader?.metadata);
+  // Without a declared version, let Neuroglancer try.
+  return version === null || NG_OME_NGFF_VERSIONS.includes(version);
+}
+
+/**
      * Whether the data of an ImageWrapper has a channel axis `c`, which
      * Neuroglancer exposes as the local dimension c'.
      * @param {object|undefined} imageWrapper
      * @returns {boolean}
      */
-     export function hasNgChannelAxis(imageWrapper) {
-     return Boolean(imageWrapper?.vivLoader?.data?.[0]?.labels?.includes('c'));
-     }
-     
-     /**
+export function hasNgChannelAxis(imageWrapper) {
+  return Boolean(imageWrapper?.vivLoader?.data?.[0]?.labels?.includes('c'));
+}
+
+/**
      * Summarize the first (highest-resolution) scale of an OME-Zarr ImageWrapper
      * in the shape of a Neuroglancer precomputed `info` (x, y, z order,
      * resolution in nm), so that it can be used like the info of a precomputed
@@ -487,29 +487,29 @@ export function getNgVolumeRendering(spatialRenderingMode, volumetricRenderingAl
      * @param {object|undefined} imageWrapper
      * @returns {object|null} { scales: [{ size, resolution, voxel_offset }] } or null.
      */
-     export function getNgInfoFromImageWrapper(imageWrapper) {
-     const { labels, shape } = imageWrapper?.vivLoader?.data?.[0] ?? {};
-     if (!Array.isArray(labels) || !Array.isArray(shape)) return null;
-     const multiscale = imageWrapper.vivLoader.metadata?.multiscales?.[0];
-     const axes = (multiscale?.axes ?? []).map(ax => (typeof ax === 'string' ? { name: ax } : ax));
-     const scale = multiscale?.datasets?.[0]?.coordinateTransformations
-       ?.find(t => t.type === 'scale')?.scale;
-     const xyz = ['x', 'y', 'z'].map((name) => {
-       const i = labels.indexOf(name);
-       const axisIndex = axes.findIndex(ax => ax.name === name);
-       return {
-         size: i >= 0 ? shape[i] : 1,
-         resolution: (scale?.[axisIndex] ?? 1) * (OME_UNIT_TO_NM[axes[axisIndex]?.unit] ?? 1),
-       };
-     });
-     if (!xyz.every(({ size }) => Number.isFinite(size))) return null;
-     return {
-       scales: [{
-         size: xyz.map(({ size }) => size),
-         resolution: xyz.map(({ resolution }) => resolution),
-         voxel_offset: [0, 0, 0],
-       }],
-     };
+export function getNgInfoFromImageWrapper(imageWrapper) {
+  const { labels, shape } = imageWrapper?.vivLoader?.data?.[0] ?? {};
+  if (!Array.isArray(labels) || !Array.isArray(shape)) return null;
+  const multiscale = imageWrapper.vivLoader.metadata?.multiscales?.[0];
+  const axes = (multiscale?.axes ?? []).map(ax => (typeof ax === 'string' ? { name: ax } : ax));
+  const scale = multiscale?.datasets?.[0]?.coordinateTransformations
+    ?.find(t => t.type === 'scale')?.scale;
+  const xyz = ['x', 'y', 'z'].map((name) => {
+    const i = labels.indexOf(name);
+    const axisIndex = axes.findIndex(ax => ax.name === name);
+    return {
+      size: i >= 0 ? shape[i] : 1,
+      resolution: (scale?.[axisIndex] ?? 1) * (OME_UNIT_TO_NM[axes[axisIndex]?.unit] ?? 1),
+    };
+  });
+  if (!xyz.every(({ size }) => Number.isFinite(size))) return null;
+  return {
+    scales: [{
+      size: xyz.map(({ size }) => size),
+      resolution: xyz.map(({ resolution }) => resolution),
+      voxel_offset: [0, 0, 0],
+    }],
+  };
 }
 
 /**
