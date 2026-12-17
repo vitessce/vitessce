@@ -114,7 +114,7 @@ async function initLoader(imageData, queryClient) {
         const numChannels = labels.includes('c') ? shape[labels.indexOf('c')] : 1;
         const {
           channels = Array.from({ length: numChannels }, () => ({})),
-         name: omeroName,
+          name: omeroName,
         } = omero || {};
 
         return {
