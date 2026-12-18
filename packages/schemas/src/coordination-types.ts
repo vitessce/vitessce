@@ -102,6 +102,19 @@ export const baseCoordinationTypeDefs = {
   [CoordinationType.HEATMAP_ZOOM_Y]: coordinationType(0, z.number()),
   [CoordinationType.HEATMAP_TARGET_X]: coordinationType(0, z.number()),
   [CoordinationType.HEATMAP_TARGET_Y]: coordinationType(0, z.number()),
+  [CoordinationType.HEATMAP_FEATURE_SORT_ORDER]: coordinationType(
+    'original',
+    z.enum(['original', 'alphabetical', 'expression']),
+  ),
+  // Null sorts by the feature labels when the dataset has them, like the feature list.
+  [CoordinationType.HEATMAP_FEATURE_SORT_KEY]: coordinationType(
+    null,
+    z.enum(['featureIndex', 'featureLabels']).nullable(),
+  ),
+  [CoordinationType.HEATMAP_OBS_SET_SORT_ORDER]: coordinationType(
+    'original',
+    z.enum(['original', 'alphabetical', 'size']),
+  ),
   [CoordinationType.OBS_FILTER]: coordinationType(null, z.array(z.string()).nullable()),
   [CoordinationType.OBS_HIGHLIGHT]: coordinationType(null, z.string().nullable()),
   [CoordinationType.OBS_SELECTION]: coordinationType(null, z.array(z.string()).nullable()),

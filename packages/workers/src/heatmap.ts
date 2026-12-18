@@ -8,10 +8,16 @@ export type TileParams = {
   numGenes: number;
   cellOrdering: string[];
   expressionRowLookUp: Map<string, number>;
+  /**
+   * The matrix column index of each displayed gene, in display order.
+   * If null, the original column order is used.
+   */
+  featureOrder?: Int32Array | null;
 };
 
 export function getGeneByCellTile(view: Uint8Array, {
   tileSize, tileI, tileJ, numCells, numGenes, cellOrdering, expressionRowLookUp,
+  featureOrder = null,
 }: TileParams): Uint8Array {
   const tileData = new Uint8Array(tileSize * tileSize);
   let offset: number;
@@ -29,7 +35,7 @@ export function getGeneByCellTile(view: Uint8Array, {
       if (sortedCellI !== undefined) {
         tileSizeRange.forEach((i) => {
           geneI = (tileI * tileSize) + i;
-          value = view[sortedCellI * numGenes + geneI];
+          value = view[sortedCellI * numGenes + (featureOrder ? featureOrder[geneI] : geneI)];
           offset = ((tileSize - i - 1) * tileSize + j);
           tileData[offset] = value;
         });
@@ -41,6 +47,7 @@ export function getGeneByCellTile(view: Uint8Array, {
 
 export function getCellByGeneTile(view: Uint8Array, {
   tileSize, tileI, tileJ, numCells, numGenes, cellOrdering, expressionRowLookUp,
+  featureOrder = null,
 }: TileParams): Uint8Array {
   const tileData = new Uint8Array(tileSize * tileSize);
   let offset: number;
@@ -59,7 +66,7 @@ export function getCellByGeneTile(view: Uint8Array, {
         tileSizeRange.forEach((j) => {
           geneI = (tileJ * tileSize) + j;
           if (geneI < numGenes) {
-            value = view[sortedCellI * numGenes + geneI];
+            value = view[sortedCellI * numGenes + (featureOrder ? featureOrder[geneI] : geneI)];
           } else {
             value = 0;
           }
