@@ -1,6 +1,6 @@
 {
   "name": "docs",
-  "version": "3.3.111",
+  "version": "3.3.112",
   "private": true,
   "scripts": {
     "docusaurus": "docusaurus",

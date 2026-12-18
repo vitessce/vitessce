@@ -1,4 +1,22 @@
 
+## 5.1.0
+
+### Minor Changes
+
+- Adds support for ome-zarr images and segmentations (2D) in Neuroglancer view. Volume rendering follows the `volumetricRenderingAlgorithm` coordination type in 3D rendering mode. OME-NGFF images without `omero` channel metadata are now supported (default channels are added by `ImageWrapper`). (`@vitessce/spatial-zarr`, `@vitessce/neuroglancer`, `@vitessce/constants-internal`, `@vitessce/all`, `@vitessce/example-configs`) ([#2774](https://github.com/vitessce/vitessce/pull/2774))
+
+### Patch Changes
+
+- Fix docs site styling regressions (primary color, "Load from editor" button size, highlighted code line colors) by disabling the Docusaurus v4 `useCssCascadeLayers` future flag, which let the theme CSS override custom styles. (`docs`) ([#2793](https://github.com/vitessce/vitessce/pull/2793))
+
+- Make "Zero Transparent" work for 3D volumes rendered with maximum or minimum intensity projection. (`@vitessce/gl`, `@vitessce/spatial-beta`) ([#2775](https://github.com/vitessce/vitessce/pull/2775))
+
+- `ImageWrapper.getData()` returns the same array of stripped pixel sources on repeated calls until the loader data changes, so Viv layers that compare `loader` by identity (such as the bitmask segmentation layer of the `spatialBeta` view) keep their tile cache across renders instead of fetching and decoding every visible tile again. (`@vitessce/image-utils`) ([#2769](https://github.com/vitessce/vitessce/pull/2769))
+
+- Point layers (i.e., transcripts) in Neuroglancer view don't show the cell count in the footer. (`@vitessce/neuroglancer`) ([#2800](https://github.com/vitessce/vitessce/pull/2800))
+  Points (transcripts) whose per-gene opacity is ≤ 0.01 are now discarded in the shader, so a gene at opacity 0 no longer leaves black holes hiding the points beneath it.
+
+
 ## 5.0.0
 
 ### Major Changes
