@@ -4,7 +4,7 @@ export default defineConfig({
   e2e: {
     baseUrl: 'http://localhost:3000',
     chromeWebSecurity: false,
-    specPattern: 'cypress/e2e/*.spec.cy.js',
+    specPattern: 'cypress/e2e/*.spec.cy.ts',
     supportFile: false,
   },
   video: false,

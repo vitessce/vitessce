@@ -131,6 +131,9 @@ catalogs:
     '@types/react':
       specifier: ^19.0.0
       version: 19.1.6
+    '@types/react-dom':
+      specifier: ~19.1.0
+      version: 19.1.11
     '@types/semver':
       specifier: ^7.3.13
       version: 7.5.0
@@ -371,7 +374,7 @@ importers:
         version: 6.6.3
       '@testing-library/react':
         specifier: 'catalog:'
-        version: 16.3.0(@testing-library/dom@10.4.0)(@types/react-dom@18.0.6)(@types/react@19.1.6)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
+        version: 16.3.0(@testing-library/dom@10.4.0)(@types/react-dom@19.1.11(@types/react@19.1.6))(@types/react@19.1.6)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
       '@testing-library/user-event':
         specifier: 'catalog:'
         version: 14.6.1(@testing-library/dom@10.4.0)
@@ -1235,7 +1238,7 @@ importers:
     devDependencies:
       '@testing-library/react':
         specifier: 'catalog:'
-        version: 16.3.0(@testing-library/dom@10.4.0)(@types/react-dom@18.0.6)(@types/react@19.1.6)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
+        version: 16.3.0(@testing-library/dom@10.4.0)(@types/react-dom@19.1.11(@types/react@19.1.6))(@types/react@19.1.6)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
       '@types/react':
         specifier: 'catalog:'
         version: 19.1.6
@@ -1803,7 +1806,7 @@ importers:
         version: 6.6.3
       '@testing-library/react':
         specifier: 'catalog:'
-        version: 16.3.0(@testing-library/dom@10.4.0)(@types/react-dom@18.0.6)(@types/react@19.1.6)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
+        version: 16.3.0(@testing-library/dom@10.4.0)(@types/react-dom@19.1.11(@types/react@19.1.6))(@types/react@19.1.6)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
       '@types/react':
         specifier: 'catalog:'
         version: 19.1.6
@@ -2132,7 +2135,7 @@ importers:
         version: 6.6.3
       '@testing-library/react':
         specifier: 'catalog:'
-        version: 16.3.0(@testing-library/dom@10.4.0)(@types/react-dom@18.0.6)(@types/react@19.1.6)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
+        version: 16.3.0(@testing-library/dom@10.4.0)(@types/react-dom@19.1.11(@types/react@19.1.6))(@types/react@19.1.6)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
       '@types/d3-dsv':
         specifier: 'catalog:'
         version: 3.0.7
@@ -2175,7 +2178,7 @@ importers:
         version: 6.6.3
       '@testing-library/react':
         specifier: 'catalog:'
-        version: 16.3.0(@testing-library/dom@10.4.0)(@types/react-dom@18.0.6)(@types/react@19.1.6)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
+        version: 16.3.0(@testing-library/dom@10.4.0)(@types/react-dom@19.1.11(@types/react@19.1.6))(@types/react@19.1.6)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
       '@types/react':
         specifier: 'catalog:'
         version: 19.1.6
@@ -2227,7 +2230,7 @@ importers:
         version: 6.6.3
       '@testing-library/react':
         specifier: 'catalog:'
-        version: 16.3.0(@testing-library/dom@10.4.0)(@types/react-dom@18.0.6)(@types/react@19.1.6)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
+        version: 16.3.0(@testing-library/dom@10.4.0)(@types/react-dom@19.1.11(@types/react@19.1.6))(@types/react@19.1.6)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
       '@testing-library/user-event':
         specifier: 'catalog:'
         version: 14.6.1(@testing-library/dom@10.4.0)
@@ -2282,7 +2285,7 @@ importers:
     devDependencies:
       '@testing-library/react':
         specifier: 'catalog:'
-        version: 16.3.0(@testing-library/dom@10.4.0)(@types/react-dom@18.0.6)(@types/react@19.1.6)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
+        version: 16.3.0(@testing-library/dom@10.4.0)(@types/react-dom@19.1.11(@types/react@19.1.6))(@types/react@19.1.6)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
       '@types/d3-array':
         specifier: 'catalog:'
         version: 3.2.1
@@ -2358,7 +2361,7 @@ importers:
         version: 6.6.3
       '@testing-library/react':
         specifier: 'catalog:'
-        version: 16.3.0(@testing-library/dom@10.4.0)(@types/react-dom@18.0.6)(@types/react@19.1.6)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
+        version: 16.3.0(@testing-library/dom@10.4.0)(@types/react-dom@19.1.11(@types/react@19.1.6))(@types/react@19.1.6)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
       '@types/lodash-es':
         specifier: 'catalog:'
         version: 4.17.12
@@ -2413,7 +2416,7 @@ importers:
     devDependencies:
       '@testing-library/react':
         specifier: 'catalog:'
-        version: 16.3.0(@testing-library/dom@10.4.0)(@types/react-dom@18.0.6)(@types/react@19.1.6)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
+        version: 16.3.0(@testing-library/dom@10.4.0)(@types/react-dom@19.1.11(@types/react@19.1.6))(@types/react@19.1.6)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
       '@types/lodash-es':
         specifier: 'catalog:'
         version: 4.17.12
@@ -2492,7 +2495,7 @@ importers:
     devDependencies:
       '@testing-library/react':
         specifier: 'catalog:'
-        version: 16.3.0(@testing-library/dom@10.4.0)(@types/react-dom@18.0.6)(@types/react@19.1.6)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
+        version: 16.3.0(@testing-library/dom@10.4.0)(@types/react-dom@19.1.11(@types/react@19.1.6))(@types/react@19.1.6)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
       '@types/lodash-es':
         specifier: 'catalog:'
         version: 4.17.12
@@ -2538,7 +2541,7 @@ importers:
         version: 6.6.3
       '@testing-library/react':
         specifier: 'catalog:'
-        version: 16.3.0(@testing-library/dom@10.4.0)(@types/react-dom@18.0.6)(@types/react@19.1.6)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
+        version: 16.3.0(@testing-library/dom@10.4.0)(@types/react-dom@19.1.11(@types/react@19.1.6))(@types/react@19.1.6)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
       '@types/react':
         specifier: 'catalog:'
         version: 19.1.6
@@ -2602,7 +2605,7 @@ importers:
         version: 6.6.3
       '@testing-library/react':
         specifier: 'catalog:'
-        version: 16.3.0(@testing-library/dom@10.4.0)(@types/react-dom@18.0.6)(@types/react@19.1.6)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
+        version: 16.3.0(@testing-library/dom@10.4.0)(@types/react-dom@19.1.11(@types/react@19.1.6))(@types/react@19.1.6)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
       '@types/lodash-es':
         specifier: 'catalog:'
         version: 4.17.12
@@ -2739,7 +2742,7 @@ importers:
         version: 6.6.3
       '@testing-library/react':
         specifier: 'catalog:'
-        version: 16.3.0(@testing-library/dom@10.4.0)(@types/react-dom@18.0.6)(@types/react@19.1.6)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
+        version: 16.3.0(@testing-library/dom@10.4.0)(@types/react-dom@19.1.11(@types/react@19.1.6))(@types/react@19.1.6)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
       '@types/d3-force':
         specifier: 'catalog:'
         version: 3.0.10
@@ -3137,7 +3140,7 @@ importers:
     devDependencies:
       '@testing-library/react':
         specifier: 'catalog:'
-        version: 16.3.0(@testing-library/dom@10.4.0)(@types/react-dom@18.0.6)(@types/react@19.1.6)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
+        version: 16.3.0(@testing-library/dom@10.4.0)(@types/react-dom@19.1.11(@types/react@19.1.6))(@types/react@19.1.6)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
       '@types/d3-array':
         specifier: 'catalog:'
         version: 3.2.1
@@ -3359,7 +3362,7 @@ importers:
         version: 6.6.3
       '@testing-library/react':
         specifier: 'catalog:'
-        version: 16.3.0(@testing-library/dom@10.4.0)(@types/react-dom@18.0.6)(@types/react@19.1.6)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
+        version: 16.3.0(@testing-library/dom@10.4.0)(@types/react-dom@19.1.11(@types/react@19.1.6))(@types/react@19.1.6)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
       '@types/react':
         specifier: 'catalog:'
         version: 19.1.6
@@ -3465,7 +3468,7 @@ importers:
         version: 6.6.3
       '@testing-library/react':
         specifier: 'catalog:'
-        version: 16.3.0(@testing-library/dom@10.4.0)(@types/react-dom@18.0.6)(@types/react@19.1.6)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
+        version: 16.3.0(@testing-library/dom@10.4.0)(@types/react-dom@19.1.11(@types/react@19.1.6))(@types/react@19.1.6)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
       '@types/d3-array':
         specifier: 'catalog:'
         version: 3.2.1
@@ -3540,6 +3543,12 @@ importers:
         specifier: '>=0.162.0'
         version: 0.165.0
     devDependencies:
+      '@types/react':
+        specifier: 'catalog:'
+        version: 19.1.6
+      '@types/react-dom':
+        specifier: 'catalog:'
+        version: 19.1.11(@types/react@19.1.6)
       '@vitejs/plugin-react':
         specifier: 'catalog:'
         version: 6.3.1(vite@8.4.1(@types/node@25.9.12)(jiti@1.21.7)(sass@1.89.1)(terser@5.40.0)(yaml@2.9.1))
@@ -3589,6 +3598,12 @@ importers:
         specifier: workspace:*
         version: link:../../packages/main/prod
     devDependencies:
+      '@types/react':
+        specifier: 'catalog:'
+        version: 19.1.6
+      '@types/react-dom':
+        specifier: 'catalog:'
+        version: 19.1.11(@types/react@19.1.6)
       '@vitejs/plugin-basic-ssl':
         specifier: ^2.0.0
         version: 2.2.0(vite@8.4.1(@types/node@25.9.12)(jiti@1.21.7)(sass@1.89.1)(terser@5.40.0)(yaml@2.9.1))
@@ -3686,6 +3701,21 @@ importers:
         specifier: '>=0.162.0'
         version: 0.165.0
     devDependencies:
+      '@docusaurus/module-type-aliases':
+        specifier: ^3.10.2
+        version: 3.10.2(@swc/core@1.16.30)(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
+      '@docusaurus/theme-classic':
+        specifier: ^3.10.2
+        version: 3.10.2(@docusaurus/faster@3.10.2(@docusaurus/types@3.10.2(@swc/core@1.16.30)(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)))(@rspack/core@1.7.12)(@swc/core@1.16.30)(@types/react@19.1.6)(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@6.0.3)
+      '@docusaurus/types':
+        specifier: ^3.10.2
+        version: 3.10.2(@swc/core@1.16.30)(acorn@6.4.2)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
+      '@types/react':
+        specifier: 'catalog:'
+        version: 19.1.6
+      '@types/react-dom':
+        specifier: 'catalog:'
+        version: 19.1.11(@types/react@19.1.6)
       playwright:
         specifier: ^1.65.0
         version: 1.65.0
@@ -8764,8 +8794,10 @@ packages:
   '@types/rbush@3.0.3':
     resolution: {integrity: sha512-lX55lR0iYCgapxD3IrgujpQA1zDxwZI5qMRelKvmKAsSMplFVr7wmMpG7/6+Op2tjrgEex8o3vjg8CRDrRNYxg==}
 
-  '@types/react-dom@18.0.6':
-    resolution: {integrity: sha512-/5OFZgfIPSwy+YuIBP/FgJnQnsxhZhjjrnxudMddeblOouIodEQ75X14Rr4wGSG/bknL+Omy9iWlLo1u/9GzAA==}
+  '@types/react-dom@19.1.11':
+    resolution: {integrity: sha512-3BKc/yGdNTYQVVw4idqHtSOcFsgGuBbMveKCOgF8wQ5QtrYOc3jDIlzg3jef04zcXFIHLelyGlj0T+BJ8+KN+w==}
+    peerDependencies:
+      '@types/react': ^19.0.0
 
   '@types/react-reconciler@0.28.9':
     resolution: {integrity: sha512-HHM3nxyUZ3zAylX8ZEyrDNd2XZOnQ0D5XfunJF5FLQnZbHHYq4UWvW1QfelQNXv1ICNkwYhfxjwfnqivYB6bFg==}
@@ -17465,7 +17497,7 @@ snapshots:
     dependencies:
       '@babel/compat-data': 7.27.3
       '@babel/helper-validator-option': 7.27.1
-      browserslist: 4.25.0
+      browserslist: 4.29.6
       lru-cache: 5.1.1
       semver: 6.3.1
 
@@ -23714,7 +23746,7 @@ snapshots:
       lodash: 4.17.21
       redent: 3.0.0
 
-  '@testing-library/react@16.3.0(@testing-library/dom@10.4.0)(@types/react-dom@18.0.6)(@types/react@19.1.6)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)':
+  '@testing-library/react@16.3.0(@testing-library/dom@10.4.0)(@types/react-dom@19.1.11(@types/react@19.1.6))(@types/react@19.1.6)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)':
     dependencies:
       '@babel/runtime': 7.27.4
       '@testing-library/dom': 10.4.0
@@ -23722,7 +23754,7 @@ snapshots:
       react-dom: 19.2.6(react@19.2.6)
     optionalDependencies:
       '@types/react': 19.1.6
-      '@types/react-dom': 18.0.6
+      '@types/react-dom': 19.1.11(@types/react@19.1.6)
 
   '@testing-library/user-event@14.6.1(@testing-library/dom@10.4.0)':
     dependencies:
@@ -24370,10 +24402,9 @@ snapshots:
 
   '@types/rbush@3.0.3': {}
 
-  '@types/react-dom@18.0.6':
+  '@types/react-dom@19.1.11(@types/react@19.1.6)':
     dependencies:
       '@types/react': 19.1.6
-    optional: true
 
   '@types/react-reconciler@0.28.9(@types/react@19.1.6)':
     dependencies:
@@ -25339,8 +25370,8 @@ snapshots:
 
   autoprefixer@10.4.21(postcss@8.5.34):
     dependencies:
-      browserslist: 4.25.0
-      caniuse-lite: 1.0.30001720
+      browserslist: 4.29.6
+      caniuse-lite: 1.0.30001832
       fraction.js: 4.3.7
       normalize-range: 0.1.2
       picocolors: 1.1.1
@@ -25733,8 +25764,8 @@ snapshots:
 
   caniuse-api@3.0.0:
     dependencies:
-      browserslist: 4.25.0
-      caniuse-lite: 1.0.30001720
+      browserslist: 4.29.6
+      caniuse-lite: 1.0.30001832
       lodash.memoize: 4.1.2
       lodash.uniq: 4.5.0
 
@@ -26119,7 +26150,7 @@ snapshots:
 
   core-js-compat@3.42.0:
     dependencies:
-      browserslist: 4.25.0
+      browserslist: 4.29.6
 
   core-js-pure@3.42.0: {}
 
@@ -26343,7 +26374,7 @@ snapshots:
   cssnano-preset-advanced@6.1.2(postcss@8.5.34):
     dependencies:
       autoprefixer: 10.4.21(postcss@8.5.34)
-      browserslist: 4.25.0
+      browserslist: 4.29.6
       cssnano-preset-default: 6.1.2(postcss@8.5.34)
       postcss: 8.5.34
       postcss-discard-unused: 6.0.5(postcss@8.5.34)
@@ -26353,7 +26384,7 @@ snapshots:
 
   cssnano-preset-default@6.1.2(postcss@8.5.34):
     dependencies:
-      browserslist: 4.25.0
+      browserslist: 4.29.6
       css-declaration-sorter: 7.2.0(postcss@8.5.34)
       cssnano-utils: 4.0.2(postcss@8.5.34)
       postcss: 8.5.34
@@ -30974,7 +31005,7 @@ snapshots:
 
   postcss-colormin@6.1.0(postcss@8.5.34):
     dependencies:
-      browserslist: 4.25.0
+      browserslist: 4.29.6
       caniuse-api: 3.0.0
       colord: 2.9.3
       postcss: 8.5.34
@@ -30982,7 +31013,7 @@ snapshots:
 
   postcss-convert-values@6.1.0(postcss@8.5.34):
     dependencies:
-      browserslist: 4.25.0
+      browserslist: 4.29.6
       postcss: 8.5.34
       postcss-value-parser: 4.2.0
 
@@ -31178,7 +31209,7 @@ snapshots:
 
   postcss-merge-rules@6.1.1(postcss@8.5.34):
     dependencies:
-      browserslist: 4.25.0
+      browserslist: 4.29.6
       caniuse-api: 3.0.0
       cssnano-utils: 4.0.2(postcss@8.5.34)
       postcss: 8.5.34
@@ -31198,7 +31229,7 @@ snapshots:
 
   postcss-minify-params@6.1.0(postcss@8.5.34):
     dependencies:
-      browserslist: 4.25.0
+      browserslist: 4.29.6
       cssnano-utils: 4.0.2(postcss@8.5.34)
       postcss: 8.5.34
       postcss-value-parser: 4.2.0
@@ -31273,7 +31304,7 @@ snapshots:
 
   postcss-normalize-unicode@6.1.0(postcss@8.5.34):
     dependencies:
-      browserslist: 4.25.0
+      browserslist: 4.29.6
       postcss: 8.5.34
       postcss-value-parser: 4.2.0
 
@@ -31466,7 +31497,7 @@ snapshots:
 
   postcss-reduce-initial@6.1.0(postcss@8.5.34):
     dependencies:
-      browserslist: 4.25.0
+      browserslist: 4.29.6
       caniuse-api: 3.0.0
       postcss: 8.5.34
 
@@ -33133,7 +33164,7 @@ snapshots:
 
   stylehacks@6.1.1(postcss@8.5.34):
     dependencies:
-      browserslist: 4.25.0
+      browserslist: 4.29.6
       postcss: 8.5.34
       postcss-selector-parser: 6.1.2
 
@@ -34437,7 +34468,7 @@ snapshots:
       '@webassemblyjs/wasm-edit': 1.14.1
       '@webassemblyjs/wasm-parser': 1.14.1
       acorn: 8.19.0
-      browserslist: 4.25.0
+      browserslist: 4.29.6
       chrome-trace-event: 1.0.3
       enhanced-resolve: 5.18.1
       es-module-lexer: 1.7.0
@@ -34468,7 +34499,7 @@ snapshots:
       '@webassemblyjs/wasm-edit': 1.14.1
       '@webassemblyjs/wasm-parser': 1.14.1
       acorn: 8.19.0
-      browserslist: 4.25.0
+      browserslist: 4.29.6
       chrome-trace-event: 1.0.3
       enhanced-resolve: 5.18.1
       es-module-lexer: 1.7.0
