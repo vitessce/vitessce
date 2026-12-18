@@ -38,9 +38,6 @@ describe('Vitessce Data URIs', () => {
   });
 
   it('handles errors from bad URL in config', () => {
-    cy.on('uncaught:exception', (err) => {
-      if (err.message.includes('WebGL context')) return false;
-    });
     const config = {
       "version": "0.1.0",
       "name": "fake",
