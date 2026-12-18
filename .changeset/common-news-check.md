@@ -2,4 +2,4 @@
 demo: patch
 ---
 
-Ignores rendering (webGL context) related errors when checking bad urls in the config.
+Enable SwiftShader software WebGL (`--enable-unsafe-swiftshader`, `--use-angle=swiftshader`) for Chromium in the demo and html Cypress configs, so e2e tests pass on CI runners without WebGL.
