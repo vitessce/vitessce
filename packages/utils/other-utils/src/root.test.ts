@@ -5,7 +5,7 @@ import {
   rollup as d3_rollup,
   index as d3_index,
 } from 'd3-array';
-import { unnestMap } from './root.js';
+import { unnestMap, headersToRecord } from './root.js';
 
 type Athlete = { name: string, sport: string, nation: string, earnings: number };
 
@@ -323,5 +323,15 @@ describe('root.ts', () => {
         ).entries()),
       ).toEqual(Array.from(m.entries()));
     });
+  });
+});
+
+describe('headersToRecord', () => {
+  it('converts each form of headers to an object', () => {
+    const expected = { authorization: 'Bearer x' };
+    expect(headersToRecord({ Authorization: 'Bearer x' })).toEqual(expected);
+    expect(headersToRecord([['Authorization', 'Bearer x']])).toEqual(expected);
+    expect(headersToRecord(new Headers({ Authorization: 'Bearer x' }))).toEqual(expected);
+    expect(headersToRecord(undefined)).toEqual(undefined);
   });
 });

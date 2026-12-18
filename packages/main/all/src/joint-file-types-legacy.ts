@@ -241,11 +241,13 @@ export function expandAnndataCellSetsZarr(fileDef: legacyFileDefSchema) {
     {
       ...baseFileDef,
       fileType: FileType.OBS_SETS_ANNDATA_ZARR,
-      options: options.map(option => ({
-        name: option.groupName,
-        path: option.setName,
-        scorePath: option.scoreName,
-      })),
+      options: {
+        obsSets: options.map(option => ({
+          name: option.groupName,
+          path: option.setName,
+          scorePath: option.scoreName,
+        })),
+      },
       coordinationValues: {
         obsType: baseFileDef.coordinationValues.obsType,
       },

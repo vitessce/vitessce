@@ -8,7 +8,7 @@ export {
   relaxedFetch,
   UNCACHED_READ,
 } from './normalize.js';
-export type { QueryClientLike } from './normalize.js';
+export type { QueryClientLike, ReadOptions } from './normalize.js';
 export { createStoreFromMapContents } from './base64-store.js';
 export {
   createAbortReason,

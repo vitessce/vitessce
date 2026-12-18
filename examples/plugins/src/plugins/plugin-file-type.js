@@ -1,3 +1,5 @@
+// Lets TypeScript name the loader parameter type in the emitted declarations.
+/** @import { LoaderParams } from '@vitessce/types' */
 import { range } from 'lodash-es';
 import { JsonLoader, JsonSource } from '@vitessce/json';
 import {

@@ -50,6 +50,9 @@ const annDataFeatureStats = z.object({
     .optional(),
   foldChangeTransformation: z.enum(['log2'])
     .optional(),
+  analysisType: z.string()
+    .optional()
+    .describe('Optionally, provide an analysis_type name. By default, pydeseq2.'),
 });
 
 const annDataFeatureSetStats = z.object({
