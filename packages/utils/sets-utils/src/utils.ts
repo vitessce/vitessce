@@ -161,7 +161,7 @@ export function setObsSelection(
 }
 
 export function mergeObsSets(
-  cellSets: SetsTree | null, additionalCellSets: SetsTree | null,
+  cellSets: SetsTree | null | undefined, additionalCellSets: SetsTree | null,
 ): SetsTree {
   return {
     version: HIERARCHICAL_SCHEMAS.latestVersion,

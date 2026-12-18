@@ -24,22 +24,24 @@ export const CoordinationType = {
 
 Use `UPPER_SNAKE_CASE` for the key, `camelCase` for the string value.
 
-### 2. Register the plugin
+### 2. Add the default value and schema
 
-In `packages/main/all/src/base-plugins.ts`, add to the `baseCoordinationTypes` array:
+In `packages/schemas/src/coordination-types.ts`, add an entry to `baseCoordinationTypeDefs`:
 
 ```ts
-new PluginCoordinationType(
-  CoordinationType.MY_NEW_TYPE,
+[CoordinationType.MY_NEW_TYPE]: coordinationType(
   defaultValue,    // initial value when a scope is auto-created
   z.string(),      // Zod schema for the value type
-)
+),
 ```
 
-The constructor is `(name, defaultValue, valueSchema)` — see `packages/plugins/src/index.ts`.
-Most existing types use a one-line form, e.g.
-`new PluginCoordinationType(CoordinationType.OBS_TYPE, 'cell', z.string())`. Types whose default is
-absent use `null` plus a `.nullable()` schema.
+`coordinationType()` makes TypeScript check the default against the schema. Types whose default is
+absent use `null` plus a `.nullable()` schema. The schema also types the value: `useCoordination`
+in vit-s returns `CoordinationValueOf<'myNewType'>` (from `@vitessce/schemas`) for this key, and
+its setter accepts the same type.
+
+`packages/main/all/src/base-plugins.ts` turns every entry into a `PluginCoordinationType`
+(`baseCoordinationTypes`), so no change is needed there.
 
 ### 3. Update COMPONENT_COORDINATION_TYPES
 
@@ -58,7 +60,7 @@ export const COMPONENT_COORDINATION_TYPES = {
 
 This is a common misconception. `packages/schemas/src/schema-builders.ts` builds the
 `coordinationSpace` sub-schema **dynamically** from the registered `PluginCoordinationType`
-instances, so registering the plugin in step 2 is what makes the new key valid in a view config.
+instances, so adding the entry in step 2 is what makes the new key valid in a view config.
 
 Schema versions (`packages/schemas/src/previous-config-schemas.ts`, currently latest `1.0.18`) are
 incremented only for **structural** changes to the config format — e.g. `1.0.16` introduced

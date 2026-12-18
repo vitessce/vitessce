@@ -1,6 +1,6 @@
 import { createElement } from 'react';
 import type { ReactNode } from 'react';
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, expectTypeOf } from 'vitest';
 import { renderHook } from '@testing-library/react';
 import {
   getParameterScope,
@@ -9,6 +9,7 @@ import {
   getScopesBy,
   createViewConfigStore,
   useComplexCoordinationSecondary,
+  useCoordination,
   ViewConfigProvider,
 } from './hooks.js';
 import type { ViewConfig } from '../view-config-types.js';
@@ -230,6 +231,36 @@ describe('vit-s/state/hooks.js', () => {
         'imageChannel',
       ), { wrapper });
       expect(result.current[0]).toEqual({ L0: { C0: { spatialTargetC: 2 } } });
+    });
+  });
+
+  describe('useCoordination', () => {
+    it('returns values and setters typed by the coordination type schemas', () => {
+      const config: ViewConfig = {
+        version: '1.0.16',
+        datasets: [],
+        coordinationSpace: {
+          obsType: { A: 'cell' },
+          embeddingZoom: { A: null },
+          myPluginType: { A: 3 },
+        },
+        layout: [],
+      };
+      const wrapper = ({ children }: { children?: ReactNode }) => createElement(
+        ViewConfigProvider, { createStore: () => createViewConfigStore({}, config) }, children,
+      );
+      const { result } = renderHook(() => useCoordination(
+        ['obsType', 'embeddingZoom', 'myPluginType'],
+        { obsType: 'A', embeddingZoom: 'A', myPluginType: 'A' },
+      ), { wrapper });
+      const [values, setters] = result.current;
+      expect(values).toEqual({ obsType: 'cell', embeddingZoom: null, myPluginType: 3 });
+      expect(Object.keys(setters)).toEqual(['setObsType', 'setEmbeddingZoom', 'setMyPluginType']);
+      expectTypeOf(values.obsType).toEqualTypeOf<string>();
+      expectTypeOf(values.embeddingZoom).toEqualTypeOf<number | null>();
+      // Coordination types registered by plugins have unknown values.
+      expectTypeOf(values.myPluginType).toEqualTypeOf<unknown>();
+      expectTypeOf(setters.setEmbeddingZoom).parameter(0).toEqualTypeOf<number | null>();
     });
   });
 });

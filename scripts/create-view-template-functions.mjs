@@ -167,9 +167,8 @@ export function ${pascalName}Subscriber(props: ${pascalName}SubscriberProps) {
   );
 
   // Get data from loaders using the data hooks.
-  // Coordination values are typed as unknown: the dataset value is a dataset uid.
   const [, matrixIndicesStatus, obsFeatureMatrixUrls] = useObsFeatureMatrixIndices(
-    loaders, String(dataset), true,
+    loaders, dataset, true,
     { obsType, featureType },
   );
 

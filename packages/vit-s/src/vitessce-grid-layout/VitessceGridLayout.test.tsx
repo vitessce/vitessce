@@ -33,6 +33,7 @@ describe('VitessceGridLayout.js', () => {
         layout={layoutJson}
         viewTypes={viewTypes}
         draggableHandle=".my-handle"
+        theme="light"
       />);
 
       expect(await screen.findByText('Hello World'));
@@ -50,6 +51,7 @@ describe('VitessceGridLayout.js', () => {
         layout={layoutJson}
         viewTypes={viewTypes}
         draggableHandle=".my-handle"
+        theme="light"
         rowHeight={123}
       />);
 
@@ -62,6 +64,7 @@ describe('VitessceGridLayout.js', () => {
         layout={layoutJson}
         viewTypes={viewTypes}
         draggableHandle=".my-handle"
+        theme="light"
       />);
 
       // One row: the window height minus the container padding (10px on each side).

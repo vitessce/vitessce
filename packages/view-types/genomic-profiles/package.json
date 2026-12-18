@@ -41,6 +41,7 @@
     "lodash-es": "catalog:"
   },
   "devDependencies": {
+    "@testing-library/react": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:",
     "vite": "catalog:",

@@ -10,6 +10,7 @@ import type {
   PluginViewType,
 } from '@vitessce/plugins';
 import type { CoordinationScopes, CoordinationScopesBy } from '@vitessce/types';
+import type { Theme } from '@vitessce/utils';
 import { getChangedPositions, getMaxRows, resolveLayout } from './layout-utils.js';
 import { PageModeViewContext } from '../contexts.js';
 import { FallbackForView } from '../FallbackForView.js';
@@ -26,11 +27,11 @@ class ResponsiveHeightGridLayout extends ResponsiveGridLayout {
 }
 
 /** The props that the grid passes to each view component. */
-type GridViewProps = Record<string, unknown> & {
+export type ViewProps = {
   uuid: string | undefined;
   coordinationScopes: CoordinationScopes;
   coordinationScopesBy: CoordinationScopesBy;
-  theme: string | undefined;
+  theme: Theme;
   removeGridComponent: (() => void) | null;
   viewTypes: PluginViewType[] | undefined;
   fileTypes: PluginFileType[] | undefined;
@@ -39,6 +40,9 @@ type GridViewProps = Record<string, unknown> & {
   areAnnotationsEditable: boolean | undefined;
   helpViewTypes: PluginHelpViewType[] | undefined;
 };
+
+/** The view-level props from the view config, plus the props from the grid. */
+type GridViewProps = Record<string, unknown> & ViewProps;
 
 type VitessceGridLayoutProps = {
   layout: Parameters<typeof resolveLayout>[0];
@@ -52,7 +56,7 @@ type VitessceGridLayoutProps = {
   onResize?: () => void;
   onResizeStop?: () => void;
   rowHeight?: number;
-  theme?: string;
+  theme: Theme;
   height?: number;
   onRemoveComponent?: (uid: string) => void;
   onLayoutChange?: (newComponentProps: ReturnType<typeof getChangedPositions>) => void;
