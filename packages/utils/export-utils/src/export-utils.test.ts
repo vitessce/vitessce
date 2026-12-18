@@ -34,7 +34,7 @@ const fakeConfig = {
   ],
 };
 
-function makeLongString(length) {
+function makeLongString(length: number) {
   let result = '';
   const characters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
   const charactersLength = characters.length;
@@ -56,10 +56,11 @@ describe('src/app/export-utils.js', () => {
     });
 
     it('Calls onOverMaximumUrlLength for conf too long', () => {
-      let browsers;
-      // eslint-disable-next-line no-return-assign
-      const onOverMaximumUrlLength = ({ willWorkOn }) => browsers = willWorkOn;
-      encodeConfInUrl({ conf: { foo: makeLongString(69000) }, onOverMaximumUrlLength });
+      let browsers: string[] | undefined;
+      encodeConfInUrl({
+        conf: { foo: makeLongString(69000) },
+        onOverMaximumUrlLength: ({ willWorkOn }) => { browsers = willWorkOn; },
+      });
       expect(browsers).toEqual([]);
     });
 
@@ -69,6 +70,11 @@ describe('src/app/export-utils.js', () => {
 
       const viewConfig2 = decodeURLParamsToConf('vitessce_conf_length=327&vitessce_conf_version=0.0.1&vitessce_conf=N4IgbgpgTgzglgewHYgFwgAwDoCMWMgA0IADgK4BGANnAMZoBmAhlTBMVUwJ7QxoDaoJEwC2ENCFoQqrIiAAuXEuPQBhAKIAZTQGU5DOFQgAVJSsnTWWAFYxkcslCoSAFvPklUAei8QAHqIkRli0CCJeUjIwNnYoAL4AusTCYhIAUmQw8gAEMLRM7tBBCPJyWQV0mtwIZKWogpJhJMgQSHUgeQXyRVQlciRQCCR8qKAiTCQkcEgA5hLyALQ6AHLqcmBwEADuaKAAXghhaNgA7ACsxPJMUDMQdfwYhI8YCXFxxH7HxFxfIDuoOAATMQXGhAYk4kA');
       expect(viewConfig2).toEqual(fakeConfig);
+    });
+
+    it('rejects URL params without a view config', () => {
+      expect(() => decodeURLParamsToConf('vitessce_conf_length=5&vitessce_conf_version=0.0.1'))
+        .toThrow('Missing vitessce_conf URL param');
     });
   });
 });
