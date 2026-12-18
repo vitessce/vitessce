@@ -75,4 +75,5 @@ export {
   annotationShapeObj,
   annotationStoryObj,
 } from './annotation-frames.js';
+export type { AnnotationShape } from './annotation-frames.js';
 export { z } from 'zod';
