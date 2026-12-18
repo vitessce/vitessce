@@ -5,5 +5,19 @@
     "outDir": "dist-tsc",
     "rootDir": "src"
   },
-  "include": ["src"]
+  "include": ["src"],
+  "references": [
+    { "path": "../../config" },
+    { "path": "../../constants-internal" },
+    { "path": "../../error" },
+    { "path": "../../gl" },
+    { "path": "../../globals" },
+    { "path": "../../schemas" },
+    { "path": "../../types" },
+    { "path": "../../utils/image-utils" },
+    { "path": "../../utils/other-utils" },
+    { "path": "../../utils/sets-utils" },
+    { "path": "../../utils/spatial-utils" },
+    { "path": "../abstract" }
+  ]
 }

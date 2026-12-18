@@ -52,7 +52,8 @@
     "vite": "catalog:",
     "vitest": "catalog:",
     "@types/react": "catalog:",
-    "@types/lodash-es": "catalog:"
+    "@types/lodash-es": "catalog:",
+    "typescript": "^6.0.3"
   },
   "peerDependencies": {
     "react": "^19.0.0"

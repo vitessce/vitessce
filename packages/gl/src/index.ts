@@ -1,5 +1,6 @@
 // Selection Layers
 export { getSelectionLayer } from './selection-utils.js';
+export type { default as SelectionLayer } from './SelectionLayer.js';
 
 // Heatmap Layers
 export { default as HeatmapBitmapLayer } from './HeatmapBitmapLayer.js';

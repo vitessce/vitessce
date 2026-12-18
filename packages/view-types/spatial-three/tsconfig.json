@@ -5,5 +5,16 @@
     "outDir": "dist-tsc",
     "rootDir": "src"
   },
-  "include": ["src"]
+  "include": ["src"],
+  "references": [
+    { "path": "../../constants-internal" },
+    { "path": "../../gl" },
+    { "path": "../../legend" },
+    { "path": "../../styles" },
+    { "path": "../../tooltip" },
+    { "path": "../../utils/other-utils" },
+    { "path": "../../utils/sets-utils" },
+    { "path": "../../utils/spatial-utils" },
+    { "path": "../../vit-s" }
+  ]
 }

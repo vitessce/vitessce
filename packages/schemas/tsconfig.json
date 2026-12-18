@@ -6,5 +6,12 @@
     "rootDir": "src",
     "allowSyntheticDefaultImports": true,
   },
-  "include": ["src"]
+  "include": ["src"],
+  "references": [
+    { "path": "../constants" },
+    { "path": "../constants-internal" },
+    { "path": "../globals" },
+    { "path": "../plugins" },
+    { "path": "../utils/other-utils" }
+  ]
 }

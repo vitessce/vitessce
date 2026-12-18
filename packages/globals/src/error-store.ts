@@ -4,7 +4,6 @@ const ERROR_STORAGE_KEY = 'vitessceGlobalErrors';
 
 /**
  * Save an error to localStorage.
- * @param {Record<string, unknown>} error
  */
 export function saveError(error: Record<string, unknown>) {
   try {
@@ -21,7 +20,6 @@ export function saveError(error: Record<string, unknown>) {
 
 /**
  * Retrieve all saved errors.
- * @returns {Array<Record<string, unknown>>}
  */
 export function getErrors(): Array<Record<string, unknown>> {
   try {
