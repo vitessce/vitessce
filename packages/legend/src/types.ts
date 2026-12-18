@@ -7,19 +7,23 @@ export type FeatureColorEntry = { name: string; color: number[] };
 export type FeatureAggregationStrategy = 'first' | 'last' | 'sum' | 'mean' | 'difference' | number | string | null;
 export type ObsColorEncoding = 'geneSelection' | 'cellSetSelection' | 'spatialChannelColor'
   | 'spatialLayerColor' | 'random' | 'randomByFeature' | string;
+export type FeatureFilterMode = 'featureFilter' | 'featureSelection' | 'featureSetFilter' | null;
+
+// The coordination values of a layer or channel. Values which are not among
+// the coordination types of the layer or channel in every view are optional.
 
 export interface PointLayerCoordinationValues {
   spatialLayerVisible: boolean;
   obsColorEncoding: ObsColorEncoding;
   obsType: string;
-  featureType: string;
-  featureValueType: string;
-  featureSelection: string[];
-  featureFilterMode: null | 'featureSelection';
-  featureColor: FeatureColorEntry[];
-  featureValueColormap: string;
-  featureValueColormapRange: [number, number];
-  spatialLayerColor: number[];
+  featureType?: string;
+  featureValueType?: string;
+  featureSelection: string[] | null;
+  featureFilterMode?: FeatureFilterMode;
+  featureColor?: FeatureColorEntry[] | null;
+  featureValueColormap: string | null;
+  featureValueColormapRange: number[];
+  spatialLayerColor: number[] | null;
   legendVisible: boolean;
 }
 
@@ -29,8 +33,8 @@ export interface PointLayerSetters {
 
 export interface SpotLayerCoordinationValues extends PointLayerCoordinationValues {
   featureAggregationStrategy: FeatureAggregationStrategy;
-  obsSetSelection: SetPath[];
-  obsSetColor: ObsSetColorEntry[];
+  obsSetSelection: SetPath[] | null;
+  obsSetColor: ObsSetColorEntry[] | null;
 }
 
 export type SpotLayerSetters = PointLayerSetters;
@@ -41,18 +45,18 @@ export interface SegmentationLayerCoordinationValues {
 
 export interface SegmentationChannelCoordinationValues {
   spatialChannelVisible: boolean;
-  spatialChannelColor: number[];
+  spatialChannelColor: number[] | null;
   obsColorEncoding: ObsColorEncoding;
-  featureValueColormap: string;
-  featureValueColormapRange: [number, number];
+  featureValueColormap: string | null;
+  featureValueColormapRange: number[];
   obsType: string;
-  featureType: string;
-  featureValueType: string;
-  featureSelection: string[];
+  featureType?: string;
+  featureValueType?: string;
+  featureSelection: string[] | null;
   featureAggregationStrategy: FeatureAggregationStrategy;
   legendVisible: boolean;
-  obsSetSelection: SetPath[];
-  obsSetColor: ObsSetColorEntry[];
+  obsSetSelection: SetPath[] | null;
+  obsSetColor: ObsSetColorEntry[] | null;
 }
 
 export interface SegmentationChannelSetters {
@@ -72,13 +76,13 @@ export type Extent = [number, number] | [undefined, undefined]
 
 export interface ImageLayerData {
   image?: {
-    instance?: ImageWrapper;
+    instance?: Pick<ImageWrapper, 'getChannelNames' | 'getChannelIndex'>;
   };
 }
 
 export interface ImageLayerCoordinationValues {
   spatialLayerVisible: boolean;
-  photometricInterpretation: string;
+  photometricInterpretation: string | null;
   spatialChannelLabelsVisible: boolean;
   spatialChannelLabelsOrientation: 'horizontal' | 'vertical';
   spatialChannelLabelSize: number;
@@ -86,7 +90,7 @@ export interface ImageLayerCoordinationValues {
 }
 
 export interface ImageChannelCoordinationValues {
-  spatialTargetC: number | string;
+  spatialTargetC: number | string | null;
   spatialChannelVisible: boolean;
-  spatialChannelColor: number[];
+  spatialChannelColor: number[] | null;
 }

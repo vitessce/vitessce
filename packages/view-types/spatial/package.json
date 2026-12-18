@@ -30,6 +30,7 @@
     "test": "pnpm exec vitest --run"
   },
   "dependencies": {
+    "@deck.gl/core": "catalog:deck.gl",
     "@tanstack/react-query": "catalog:",
     "@vitessce/styles": "workspace:*",
     "@vitessce/constants-internal": "workspace:*",
@@ -42,6 +43,8 @@
     "@vitessce/utils": "workspace:*",
     "@vitessce/vit-s": "workspace:*",
     "@vitessce/globals": "workspace:*",
+    "@vitessce/schemas": "workspace:*",
+    "@vitessce/types": "workspace:*",
     "d3-array": "catalog:",
     "lodash-es": "catalog:",
     "math.gl": "catalog:",

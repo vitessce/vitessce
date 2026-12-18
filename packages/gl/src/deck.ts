@@ -18,3 +18,4 @@ export {
 } from '@deck.gl/core';
 export { ContourLayer } from '@deck.gl/aggregation-layers';
 export { DataFilterExtension, PathStyleExtension } from '@deck.gl/extensions';
+export type { DataFilterExtensionProps } from '@deck.gl/extensions';

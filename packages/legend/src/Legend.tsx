@@ -13,7 +13,10 @@ import { axisBottom } from 'd3-axis';
 import { format } from 'd3-format';
 import { isEqual, debounce } from 'lodash-es';
 import { getXlinkHref } from './legend-utils.js';
-import type { Extent, FeatureAggregationStrategy, ObsColorEncoding, SetPath, ObsSetColorEntry, FeatureColorEntry } from './types.js';
+import type {
+  Extent, FeatureAggregationStrategy, FeatureFilterMode, ObsColorEncoding, SetPath,
+  ObsSetColorEntry, FeatureColorEntry,
+} from './types.js';
 
 
 const useStyles = makeStyles()(() => ({
@@ -192,9 +195,9 @@ interface LegendProps {
   /** The selected features. */
   featureSelection?: string[] | null;
   /** The feature filter mode. */
-  featureFilterMode?: null | 'featureSelection';
+  featureFilterMode?: FeatureFilterMode;
   /** The feature colors. */
-  featureColor?: FeatureColorEntry[];
+  featureColor?: FeatureColorEntry[] | null;
   /** The feature index (list of genes; AnnData.var.index). */
   featureIndex?: string[];
   /** A map from feature IDs to labels. */
@@ -206,13 +209,13 @@ interface LegendProps {
   /** Setter for the colormap range. */
   setFeatureValueColormapRange?: (range: [number, number]) => void;
   /** The channel color as RGB array. */
-  spatialChannelColor?: number[];
+  spatialChannelColor?: number[] | null;
   /** The layer color as RGB array. */
-  spatialLayerColor?: number[];
+  spatialLayerColor?: number[] | null;
   /** The selected observation sets. */
   obsSetSelection?: SetPath[] | null;
   /** The observation set colors. */
-  obsSetColor?: ObsSetColorEntry[];
+  obsSetColor?: ObsSetColorEntry[] | null;
   /** The feature aggregation strategy. */
   featureAggregationStrategy?: FeatureAggregationStrategy;
   /** The extent of the data in tuple [min, max] or array of tuples. */

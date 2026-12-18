@@ -99,7 +99,13 @@ export interface AbstractImageWrapper {
 
   getChannelObjects(): ChannelObject[];
 
+  getChannelIndex(channelSpecifier: string | number): number;
+
+  hasDimC(): boolean;
+
   getDtype(): string | undefined;
+
+  getPhotometricInterpretation(): 'RGB' | 'BlackIsZero';
 
   hasZStack(): boolean;
 
@@ -107,11 +113,16 @@ export interface AbstractImageWrapper {
 
   getNumZ(): number;
 
+  /** The Z index of targetZ, clamped to the planes of the image (0 for non-numbers). */
+  getClampedZIndex(targetZ: number | null | undefined): number;
+
   getNumT(): number;
 
   isMultiResolution(): boolean;
 
   getMultiResolutionStats(): ResolutionObject[];
+
+  getNumResolutions(): number;
 
   /**
    * Compute an index of an array element returned by getMultiResolutionStats()

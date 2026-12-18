@@ -41,9 +41,10 @@ const defaultProps: DefaultProps<SpotLayerProps> = {
 /**
  * A ScatterplotLayer which can render each point as
  * either a circle or a square, via the spotShape prop.
+ * ExtraPropsT are the props of its extensions.
  */
-export default class SpotLayer<DataT = unknown>
-  extends ScatterplotLayer<DataT, Required<_SpotLayerProps>> {
+export default class SpotLayer<DataT = unknown, ExtraPropsT extends object = object>
+  extends ScatterplotLayer<DataT, Required<_SpotLayerProps> & ExtraPropsT> {
   static layerName = 'SpotLayer';
 
   static defaultProps = defaultProps;
