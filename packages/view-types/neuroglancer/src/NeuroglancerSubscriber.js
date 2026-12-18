@@ -148,6 +148,8 @@ export function NeuroglancerSubscriber(props) {
   const matRetryCountRef = useRef(0);
   // meshId -> [x, y, z] in viewer coordinates, filled from decoded centroid chunks.
   const centroidPosByMeshIdRef = useRef(new Map());
+  // Latest centroid overlay specs (lasso etc.), read by updateVisibleSegments.
+  const centroidOverlaySpecsRef = useRef([]);
   // const obsIdToMeshIdRef = useRef({});
   const meshIdToCellIdRef = useRef({});
   // TODO: maynot be needed for other dataset
@@ -1141,11 +1143,14 @@ export function NeuroglancerSubscriber(props) {
       return added;
     };
 
-    // Threshold check - too zoomed out, clear segments
+    // Threshold check - too zoomed out, clear segments. If an overlay set is
+    // selected, still fetch centroid positions for it (no meshes are loaded).
     const maxProjectionScale = meshLoadProjectionScaleThreshold ?? MESH_LOAD_THRESHOLD;
-    if (projectionScale > maxProjectionScale) {
+    const aboveThreshold = projectionScale > maxProjectionScale;
+    const needsOverlayPositions = centroidOverlaySpecsRef.current.length > 0;
+    if (aboveThreshold) {
       commitVisibleIds({});
-      return;
+      if (!needsOverlayPositions) return;
     }
     const { width, height } = viewportSizeRef.current;
     if (!width || !height) return;
@@ -1229,11 +1234,14 @@ export function NeuroglancerSubscriber(props) {
       if (reqId !== visibleSegReqIdRef.current) return;
 
       const nextBySegLayer = {};
+      let addedPositions = 0;
       readyScopes.forEach((scope, i) => {
         const allEntries = entriesByScope[i];
         const transform = transformByScope[scope];
-        // Positions for crosshairs when the highlight comes from another view.
+        // Positions for crosshairs when the highlight comes from another view,
+        // and for the centroid overlay.
         allEntries.forEach(({ id, x, y, z }) => {
+          if (!centroidPosByMeshIdRef.current.has(String(id))) addedPositions += 1;
           centroidPosByMeshIdRef.current.set(
             String(id),
             [x / transform.x, y / transform.y, (z || 0) / transform.z],
@@ -1274,7 +1282,10 @@ export function NeuroglancerSubscriber(props) {
       });
       // obsIdToMeshIdRef.current = obsIdToMeshIdByScope;
       // The "Loading meshes..." chip follows NG's chunk statistics (onMeshLoadingChange).
-      commitVisibleIds(nextBySegLayer);
+      // Above the threshold only positions were wanted: keep segments cleared.
+      if (!aboveThreshold) commitVisibleIds(nextBySegLayer);
+      // New positions: re-derive state so the overlay picks them up.
+      if (addedPositions > 0 && needsOverlayPositions) incrementLatestViewerStateIteration();
     } catch (e) {
       console.warn('[updateVisibleSegments] error:', e);
     }
@@ -1587,6 +1598,12 @@ export function NeuroglancerSubscriber(props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }), [centroidSources, segmentationLayerCoordination, segmentationChannelCoordination,
     obsSegmentationsSetsData, obsSetColumnsByName, theme, csvLoaded]);
+
+    centroidOverlaySpecsRef.current = centroidOverlaySpecs;
+    // A new lasso/overlay selection doesn't move the camera, so fetch its positions here.
+    useEffect(() => {
+        if (centroidOverlaySpecs.length) updateVisibleSegmentsThrottledRef.current?.();
+    }, [centroidOverlaySpecs]);
 
   // TODO: try to simplify using useMemoCustomComparison?
   // This would allow us to refactor a lot of the checking-for-changes logic into a comparison function,
