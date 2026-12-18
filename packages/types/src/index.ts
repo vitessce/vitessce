@@ -50,6 +50,11 @@ export type {
   SetColor,
 } from './sets.js';
 export type {
+  CoordinationScopes,
+  CoordinationScopesBy,
+  CoordinationSpace,
+} from './coordination.js';
+export type {
   KgNode,
   KgNodeType,
   TargetModalityType,

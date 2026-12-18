@@ -21,7 +21,8 @@ import { configSchemaToVersion } from './view-config-versions.js';
  * @returns Zod enum schema.
  */
 function toEnum(schemaArr: string[]) {
-  if (schemaArr.length === 0) return z.null();
+  // Without any names, no value is valid.
+  if (schemaArr.length === 0) return z.never();
   if (schemaArr.length === 1) return z.literal(schemaArr[0]);
   return z.enum([schemaArr[0], ...schemaArr.slice(1, schemaArr.length)]);
 }
@@ -65,7 +66,8 @@ type FileDefSchema = ReturnType<typeof buildFileDefSchema>;
  * @returns Zod union schema.
  */
 function toFileDefUnion<T extends FileDefSchema>(schemaArr: T[]) {
-  if (schemaArr.length === 0) return z.null();
+  // Without any file types, no file definition is valid.
+  if (schemaArr.length === 0) return z.never();
   if (schemaArr.length === 1) return schemaArr[0];
   return z.discriminatedUnion('fileType', [
     schemaArr[0],
