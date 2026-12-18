@@ -24,7 +24,7 @@ Pass a kebab-case name (must match `/^[a-z][a-z0-9-]*$/`). `scripts/create-view.
   seeded with `DATASET`, `OBS_TYPE`, `FEATURE_TYPE`, `FEATURE_SELECTION`
 - `packages/main/all/src/base-plugins.ts` — registers the view type
 - `packages/main/all/package.json` — adds the workspace dependency
-- `examples/configs/src/view-configs/line-plot.js` + `examples/configs/src/index.js` — adds a
+- `examples/configs/src/view-configs/line-plot.ts` + `examples/configs/src/index.ts` — adds a
   runnable example config registered as `line-plot-example`
 
 So do **not** hand-write those registrations after running the generator. Its printed next steps are:

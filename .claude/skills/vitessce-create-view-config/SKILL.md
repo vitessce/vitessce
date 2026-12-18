@@ -108,13 +108,13 @@ Common `VitessceConfig` methods:
 | `toJSON()` | Produce the plain config object. |
 
 `hconcat`, `vconcat`, and `CoordinationLevel` (aliased `CL`) are named exports of `@vitessce/config`,
-alongside `VitessceConfig` — see `packages/config/src/index.js`.
+alongside `VitessceConfig` — see `packages/config/src/index.ts`.
 
 ## Example Configs
 
 Real examples live in `examples/configs/src/view-configs/` and are registered in
-`examples/configs/src/index.js` under a `<name>-example` key. Study these before writing from
-scratch; `lemur.js` is a good reference for the programmatic API including `linkViews` and nested
+`examples/configs/src/index.ts` under a `<name>-example` key. Study these before writing from
+scratch; `lemur.ts` is a good reference for the programmatic API including `linkViews` and nested
 `hconcat`/`vconcat`.
 
 Note many older example configs pin older schema versions (`1.0.0` through `1.0.17`) and still work
