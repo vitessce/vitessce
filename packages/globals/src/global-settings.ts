@@ -11,9 +11,11 @@ export const LogLevel = {
   ERROR: 'error',
   DEBUG: 'debug',
   TRACE: 'trace', // default value
-};
+} as const;
 
-const OrderedLogLevels = [
+type LogLevelValue = typeof LogLevel[keyof typeof LogLevel];
+
+const OrderedLogLevels: LogLevelValue[] = [
   LogLevel.TRACE,
   LogLevel.DEBUG,
   LogLevel.INFO,
@@ -54,9 +56,9 @@ export function getLogLevel(): number {
  * Set the log level.
  * @param level A string like "debug" or "error".
  */
-export function setLogLevel(level: typeof LogLevel[keyof typeof LogLevel]): void {
+export function setLogLevel(level: LogLevelValue): void {
   if (Object.values(LogLevel).includes(level)) {
-    log.setLevel(level as any);
+    log.setLevel(level);
   } else {
     log.warn('Log level is not valid');
   }
@@ -67,7 +69,7 @@ export function setLogLevel(level: typeof LogLevel[keyof typeof LogLevel]): void
  * @param someLevel The target level.
  * @returns True if the target level is at least as verbose as the current level.
  */
-export function atLeastLogLevel(someLevel: typeof LogLevel[keyof typeof LogLevel]): boolean {
+export function atLeastLogLevel(someLevel: LogLevelValue): boolean {
   const currLevel = getLogLevel();
   const numericTarget = OrderedLogLevels.indexOf(someLevel);
   return currLevel <= numericTarget;

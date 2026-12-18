@@ -1,5 +1,5 @@
 import type {
-  Vector3, Scene, Data3DTexture, Mesh, BufferGeometry, ShaderMaterial,
+  Vector3, Scene, Data3DTexture, Mesh, BufferGeometry, ShaderMaterial, IUniform,
 } from 'three';
 import type { ThreeEvent } from '@react-three/fiber';
 import type { Volume } from './Volume.js';
@@ -14,9 +14,8 @@ export type TypedArray =
   | Float32Array
   | Float64Array;
 
-// Three.js shader uniform — value types are heterogeneous by nature.
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export type UniformMap = Record<string, { value: any }>;
+// Three.js shader uniforms, whose value types are heterogeneous by nature.
+export type UniformMap = Record<string, IUniform>;
 
 // Vitessce image loader source (from @hms-dbmi/viv).
 export interface VolumeSource {

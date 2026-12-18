@@ -22,6 +22,8 @@ export type DataSourceParams = {
   store?: Readable;
   /** The file type. */
   fileType: string;
+  /** For .h5ad files, the URL of the JSON reference specification. */
+  refSpecUrl?: string;
   /** A react-query QueryClient, used for request coalescing and caching. */
   queryClient?: QueryClientLike;
 };

@@ -49,6 +49,7 @@
   "devDependencies": {
     "@vitessce/types": "workspace:*",
     "@zarrita/storage": "catalog:",
-    "@tanstack/react-query": "catalog:"
+    "@tanstack/react-query": "catalog:",
+    "@types/lodash-es": "catalog:"
   }
 }

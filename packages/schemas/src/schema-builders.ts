@@ -87,7 +87,7 @@ function toFileDefUnion<T extends FileDefSchema>(schemaArr: T[]) {
  * @returns The Zod schema.
  */
 export function buildConfigSchema<
-  T1 extends PluginFileType<any, any, z.ZodTypeAny>,
+  T1 extends PluginFileType,
   T2 extends PluginJointFileType<z.ZodTypeAny>,
   T3 extends PluginCoordinationType<z.ZodTypeAny>,
 >(

@@ -53,7 +53,10 @@
     "react": "catalog:",
     "react-dom": "catalog:",
     "vite": "catalog:",
-    "vitest": "catalog:"
+    "vitest": "catalog:",
+    "@types/react": "catalog:",
+    "@types/lodash-es": "catalog:",
+    "@types/d3-array": "catalog:"
   },
   "peerDependencies": {
     "react": "^19.0.0"

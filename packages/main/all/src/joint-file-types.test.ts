@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { spatialdataZarrSchema } from '@vitessce/schemas';
 import {
   expandAnndataZarr,
+  expandSpatialdataZarr,
 } from './joint-file-types.js';
 
 
@@ -126,6 +128,26 @@ describe('src/app/joint-file-types.js', () => {
             embeddingType: 'UMAP',
           },
         },
+      ]);
+    });
+  });
+  describe('expandSpatialdataZarr', () => {
+    it('passes the top-level tablePath and region to obsEmbedding and featureLabels', () => {
+      // Parse the options as the config schema does, which drops unknown properties.
+      const options = spatialdataZarrSchema.parse({
+        tablePath: 'tables/table',
+        region: 'cells',
+        obsEmbedding: { path: 'obsm/umap' },
+        featureLabels: { path: 'var/gene_symbol' },
+      });
+      const fileDefs = expandSpatialdataZarr({
+        fileType: 'spatialdata.zarr',
+        url: 'http://localhost:8000/sdata.zarr',
+        options,
+      });
+      expect(fileDefs.map(fileDef => fileDef.options)).toEqual([
+        { path: 'var/gene_symbol', tablePath: 'tables/table', region: 'cells' },
+        { path: 'obsm/umap', tablePath: 'tables/table', region: 'cells' },
       ]);
     });
   });

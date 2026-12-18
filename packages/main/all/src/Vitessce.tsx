@@ -1,5 +1,14 @@
 /* eslint-disable max-len */
 import React, { useMemo } from 'react';
+import type { z } from 'zod';
+import type {
+  PluginViewType,
+  PluginFileType,
+  PluginCoordinationType,
+  PluginJointFileType,
+  PluginAsyncFunction,
+  PluginHelpViewType,
+} from '@vitessce/plugins';
 import {
   VitSContainer,
   logConfig,
@@ -16,7 +25,21 @@ import {
   baseAsyncFunctions,
 } from './base-plugins.js';
 
-export function Vitessce(props: any) {
+type VitessceProps = {
+  /** The view config, which is upgraded to the latest version if necessary. */
+  config: Record<string, unknown>;
+  onConfigUpgrade?: Parameters<typeof upgradeAndParse>[1];
+  pluginViewTypes?: PluginViewType[];
+  pluginFileTypes?: PluginFileType[];
+  pluginCoordinationTypes?: PluginCoordinationType<z.ZodTypeAny>[];
+  pluginJointFileTypes?: PluginJointFileType<z.ZodTypeAny>[];
+  pluginAsyncFunctions?: PluginAsyncFunction[];
+  pluginHelpViewTypes?: PluginHelpViewType[];
+  /** Other props are passed through to VitSContainer. */
+  [prop: string]: unknown;
+};
+
+export function Vitessce(props: VitessceProps) {
   const {
     config,
     onConfigUpgrade,
@@ -44,7 +67,7 @@ export function Vitessce(props: any) {
       return [
         {
           title: 'Config validation or upgrade failed.',
-          unformatted: (e as any).message,
+          unformatted: e instanceof Error ? e.message : String(e),
         },
         false,
       ];

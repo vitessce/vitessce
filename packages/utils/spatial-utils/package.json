@@ -41,5 +41,8 @@
     "math.gl": "catalog:",
     "mathjs": "catalog:",
     "internmap": "catalog:"
+  },
+  "devDependencies": {
+    "@types/lodash-es": "catalog:"
   }
 }
