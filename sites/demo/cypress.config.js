@@ -5,7 +5,7 @@ export default defineConfig({
     baseUrl: 'http://localhost:3000',
     chromeWebSecurity: false,
     specPattern: 'cypress/e2e/*.spec.cy.js',
-    supportFile: 'cypress/support/e2e.js',
+    supportFile: false,
     setupNodeEvents(on) {
       on('before:browser:launch', (browser, launchOptions) => {
         if (browser.family === 'chromium') {
