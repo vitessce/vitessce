@@ -35,6 +35,7 @@ export {
   asEsModule,
   formatBytes,
 } from './components.js';
+export type { Theme } from './components.js';
 export {
   getValueTransformFunction,
   VALUE_TRANSFORM_OPTIONS,

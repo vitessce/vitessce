@@ -31,6 +31,23 @@ export type NgffCoordinateSystem = {
 };
 export type NgffCoordinateSystems = NgffCoordinateSystem[];
 
+// Coordinate transformations as Vitessce reads them: in the OME-NGFF v0.4
+// format, or in that proposed in https://github.com/ome/ngff/pull/138
+// (which adds input and output coordinate systems, inline or by name).
+export type CoordinateTransformation = {
+  input?: string | NgffCoordinateSystem;
+  output?: string | NgffCoordinateSystem;
+} & (
+  | { type: 'affine'; affine: number[][]; input: NgffCoordinateSystem; output: NgffCoordinateSystem }
+  | { type: 'translation'; translation: number[] }
+  | { type: 'scale'; scale: number[] }
+  | { type: 'identity' }
+  // eslint-disable-next-line no-use-before-define
+  | { type: 'sequence'; transformations: CoordinateTransformation[] }
+);
+// An element of multiscales[0].datasets.
+export type NgffDataset = { path?: string; coordinateTransformations?: CoordinateTransformation[] };
+
 // Reference: https://github.com/ome/ngff/blob/bc4f395193b63ed671d4e4bdc0d7477c58abada8/latest/schemas/coordinateTransformations.schema
 export type ScaleTransformation = {
   type: 'scale';
