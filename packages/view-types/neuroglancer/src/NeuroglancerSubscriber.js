@@ -1599,11 +1599,11 @@ export function NeuroglancerSubscriber(props) {
   }), [centroidSources, segmentationLayerCoordination, segmentationChannelCoordination,
     obsSegmentationsSetsData, obsSetColumnsByName, theme, csvLoaded]);
 
-    centroidOverlaySpecsRef.current = centroidOverlaySpecs;
-    // A new lasso/overlay selection doesn't move the camera, so fetch its positions here.
-    useEffect(() => {
-        if (centroidOverlaySpecs.length) updateVisibleSegmentsThrottledRef.current?.();
-    }, [centroidOverlaySpecs]);
+  centroidOverlaySpecsRef.current = centroidOverlaySpecs;
+  // A new lasso/overlay selection doesn't move the camera, so fetch its positions here.
+  useEffect(() => {
+    if (centroidOverlaySpecs.length) updateVisibleSegmentsThrottledRef.current?.();
+  }, [centroidOverlaySpecs]);
 
   // TODO: try to simplify using useMemoCustomComparison?
   // This would allow us to refactor a lot of the checking-for-changes logic into a comparison function,
