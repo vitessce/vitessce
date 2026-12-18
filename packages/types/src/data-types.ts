@@ -3,8 +3,8 @@ import type { SetsTree } from './sets.js';
 
 /** Values per dimension, such as embedding or location coordinates. */
 export type MatrixResult = {
-  /** One array of values per dimension. */
-  data: ArrayLike<number>[];
+  /** One array of values per dimension (e.g., typed arrays). */
+  data: (ArrayLike<number> & Iterable<number>)[];
   shape: number[];
 };
 
@@ -12,7 +12,7 @@ export type ObsFeatureMatrixData = {
   obsIndex: string[];
   featureIndex: string[];
   /** Row-major values, with one row per observation. */
-  obsFeatureMatrix: { data: ArrayLike<number> };
+  obsFeatureMatrix: { data: ArrayLike<number> & Iterable<number> };
 };
 
 export type ObsFeatureMatrixAttrs = {
@@ -156,6 +156,15 @@ export type ObsSetsData = {
   obsSets: SetsTree;
   obsSetsMembership: ObsSetsMembership;
   obsSetsColumns?: ObsSetsColumns;
+};
+
+export type SampleSetsData = {
+  sampleSets: SetsTree;
+};
+
+/** Keys are obs IDs and values are the IDs of the samples that contain them. */
+export type SampleEdgesData = {
+  sampleEdges: Map<string, string>;
 };
 
 // Imaging

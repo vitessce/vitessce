@@ -27,9 +27,9 @@ const useStyles = makeStyles()(theme => ({
  */
 export default function Tooltip2D(props: {
   parentUuid: string;
-  sourceUuid: string;
-  x: number;
-  y: number;
+  sourceUuid?: string | null;
+  x: number | null;
+  y: number | null;
   parentWidth: number;
   parentHeight: number;
   children?: ReactNode;
@@ -47,7 +47,10 @@ export default function Tooltip2D(props: {
   const { classes } = useStyles();
 
   // Check if out of bounds.
-  if (x < 0 || x > parentWidth || y < 0 || y > parentHeight) {
+  // A null coordinate (e.g., an obs without a known position) is treated as 0.
+  const tooltipX = x ?? 0;
+  const tooltipY = y ?? 0;
+  if (tooltipX < 0 || tooltipX > parentWidth || tooltipY < 0 || tooltipY > parentHeight) {
     return null;
   }
   // Show tooltip or crosshair?
@@ -57,8 +60,8 @@ export default function Tooltip2D(props: {
     <>
       {isTooltipVisible ? (
         <Tooltip
-          x={x}
-          y={y}
+          x={tooltipX}
+          y={tooltipY}
           parentWidth={parentWidth}
           parentHeight={parentHeight}
         >

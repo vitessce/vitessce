@@ -2304,6 +2304,15 @@ importers:
 
   packages/view-types/heatmap:
     dependencies:
+      '@deck.gl/core':
+        specifier: catalog:deck.gl
+        version: 9.4.2(@luma.gl/webgpu@9.4.2(@luma.gl/core@9.4.2)(@luma.gl/shadertools@9.4.2(@luma.gl/core@9.4.2)))
+      '@deck.gl/react':
+        specifier: catalog:deck.gl
+        version: 9.4.2(@deck.gl/core@9.4.2(@luma.gl/webgpu@9.4.2(@luma.gl/core@9.4.2)(@luma.gl/shadertools@9.4.2(@luma.gl/core@9.4.2))))(@deck.gl/widgets@9.4.2(@deck.gl/core@9.4.2(@luma.gl/webgpu@9.4.2(@luma.gl/core@9.4.2)(@luma.gl/shadertools@9.4.2(@luma.gl/core@9.4.2))))(@luma.gl/core@9.4.2))(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
+      '@luma.gl/core':
+        specifier: catalog:luma.gl
+        version: 9.4.2
       '@vitessce/constants-internal':
         specifier: workspace:*
         version: link:../../constants-internal
@@ -2655,6 +2664,15 @@ importers:
 
   packages/view-types/scatterplot:
     dependencies:
+      '@deck.gl/core':
+        specifier: catalog:deck.gl
+        version: 9.4.2(@luma.gl/webgpu@9.4.2(@luma.gl/core@9.4.2)(@luma.gl/shadertools@9.4.2(@luma.gl/core@9.4.2)))
+      '@deck.gl/react':
+        specifier: catalog:deck.gl
+        version: 9.4.2(@deck.gl/core@9.4.2(@luma.gl/webgpu@9.4.2(@luma.gl/core@9.4.2)(@luma.gl/shadertools@9.4.2(@luma.gl/core@9.4.2))))(@deck.gl/widgets@9.4.2(@deck.gl/core@9.4.2(@luma.gl/webgpu@9.4.2(@luma.gl/core@9.4.2)(@luma.gl/shadertools@9.4.2(@luma.gl/core@9.4.2))))(@luma.gl/core@9.4.2))(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
+      '@luma.gl/core':
+        specifier: catalog:luma.gl
+        version: 9.4.2
       '@vitessce/constants-internal':
         specifier: workspace:*
         version: link:../../constants-internal
@@ -2664,12 +2682,18 @@ importers:
       '@vitessce/icons':
         specifier: workspace:*
         version: link:../../icons
+      '@vitessce/schemas':
+        specifier: workspace:*
+        version: link:../../schemas
       '@vitessce/styles':
         specifier: workspace:*
         version: link:../../styles
       '@vitessce/tooltip':
         specifier: workspace:*
         version: link:../../tooltip
+      '@vitessce/types':
+        specifier: workspace:*
+        version: link:../../types
       '@vitessce/utils':
         specifier: workspace:*
         version: link:../../utils/other-utils
@@ -2713,12 +2737,18 @@ importers:
       '@types/react':
         specifier: 'catalog:'
         version: 19.1.6
+      '@types/three':
+        specifier: 'catalog:'
+        version: 0.162.0
       react:
         specifier: 'catalog:'
         version: 19.2.6
       react-dom:
         specifier: 'catalog:'
         version: 19.2.6(react@19.2.6)
+      three:
+        specifier: 'catalog:'
+        version: 0.162.0
       vite:
         specifier: 'catalog:'
         version: 8.4.1(@types/node@25.9.12)(jiti@1.21.7)(sass@1.89.1)(terser@5.40.0)(yaml@2.9.1)
@@ -2771,6 +2801,9 @@ importers:
       '@types/react':
         specifier: 'catalog:'
         version: 19.1.6
+      '@vitessce/types':
+        specifier: workspace:*
+        version: link:../../types
       react:
         specifier: 'catalog:'
         version: 19.2.6
@@ -2792,6 +2825,9 @@ importers:
       '@vitessce/scatterplot':
         specifier: workspace:*
         version: link:../scatterplot
+      '@vitessce/schemas':
+        specifier: workspace:*
+        version: link:../../schemas
       '@vitessce/sets-utils':
         specifier: workspace:*
         version: link:../../utils/sets-utils

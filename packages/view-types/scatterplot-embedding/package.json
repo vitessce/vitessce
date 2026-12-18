@@ -49,7 +49,8 @@
     "vitest": "catalog:",
     "@types/react": "catalog:",
     "@types/d3-array": "catalog:",
-    "@types/lodash-es": "catalog:"
+    "@types/lodash-es": "catalog:",
+    "@vitessce/types": "workspace:*"
   },
   "peerDependencies": {
     "react": "^19.0.0"

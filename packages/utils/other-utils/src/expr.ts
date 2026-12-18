@@ -5,8 +5,8 @@ import { extent } from 'd3-array';
  * featureAggregationStrategy values with special meaning.
  * Any other string value is interpreted as a feature name.
  */
-/** An array of per-observation values for one feature. */
-export type FeatureArray = number[] | Float32Array | Float64Array | Uint8Array;
+/** An array of per-observation values for one feature (e.g., a typed array). */
+export type FeatureArray = ArrayLike<number> & Iterable<number>;
 
 export const RESERVED_FEATURE_AGGREGATION_STRATEGIES = [
   'first', 'last', 'sum', 'mean', 'difference',

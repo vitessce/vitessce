@@ -18,6 +18,8 @@ export type {
   ObsSetsMembership,
   ObsSetsColumns,
   ObsSetsData,
+  SampleSetsData,
+  SampleEdgesData,
   ObsSegmentationsPolygons,
   ObsSegmentationsBitmask,
   ObsSegmentationsMesh,
