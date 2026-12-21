@@ -175,20 +175,20 @@ export function ObsSetsManagerSubscriber(props) {
     }
     if (checked) {
     // A parent selects its leaf sets, so each child keeps its own color.
-    const node = treeFindNodeByNamePath(mergedObsSets, targetPath);
-     const paths = node?.children
-       ? nodeToLevelDescendantNamePaths(node, Infinity, targetPath.slice(0, -1), true)
+      const node = treeFindNodeByNamePath(mergedObsSets, targetPath);
+      const paths = node?.children
+        ? nodeToLevelDescendantNamePaths(node, Infinity, targetPath.slice(0, -1), true)
         : [targetPath];
-     addMissingObsSetColors(paths);
-     const otherPaths = obsSetSelection.filter(d => !isEqualOrPrefix(targetPath, d));
+      addMissingObsSetColors(paths);
+      const otherPaths = obsSetSelection.filter(d => !isEqualOrPrefix(targetPath, d));
       setObsSetSelection([...otherPaths, ...paths]);
     } else {
       // Also remove descendants: a parent shows as checked when all its children are.
       setObsSetSelection(obsSetSelection.filter(d => !isEqualOrPrefix(targetPath, d)));
     }
     setObsSetColorEncoding();
-    }, [mergedObsSets, obsSetSelection, addMissingObsSetColors,
-       setObsSetColorEncoding, setObsSetSelection]);
+  }, [mergedObsSets, obsSetSelection, addMissingObsSetColors,
+    setObsSetColorEncoding, setObsSetSelection]);
 
   // The user wants to check or uncheck every set in a hierarchy
   // (via the checkbox of its level zero node).
@@ -205,7 +205,8 @@ export function ObsSetsManagerSubscriber(props) {
       setObsSetSelection(otherPaths);
     }
     setObsSetColorEncoding();
-  }, [mergedObsSets, obsSetSelection, addMissingObsSetColors, setObsSetColorEncoding, setObsSetSelection]);
+  }, [mergedObsSets, obsSetSelection, addMissingObsSetColors,
+    setObsSetColorEncoding, setObsSetSelection]);
 
   // The user wants to expand or collapse a node in the tree.
   const onExpandNode = useCallback((expandedKeys, targetKey, expanded) => {
@@ -506,9 +507,10 @@ export function ObsSetsManagerSubscriber(props) {
         } else {
           setsToView.push(nodePath);
         }
-        } else if (node.children) {
+      } else if (node.children) {
         // A collapsed parent selects its leaf sets, so they are colored as in the tree.
-         setsToView.push(...nodeToLevelDescendantNamePaths(node, Infinity, nodePath.slice(0, -1), true));
+        setsToView.push(...nodeToLevelDescendantNamePaths(node,
+          Infinity, nodePath.slice(0, -1), true));
       } else {
         setsToView.push(nodePath);
       }

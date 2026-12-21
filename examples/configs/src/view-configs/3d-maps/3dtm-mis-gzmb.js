@@ -93,6 +93,7 @@ function generaterMisPairTypesConfig() {
           obsColorEncoding: 'cellSetSelection',
           obsSetColor: obsSetColorScope,
           obsSetSelection: obsSetSelectionScope,
+          spatialLayerOpacityUnselected: 0,
         }]),
       },
       {
