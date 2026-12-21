@@ -53,6 +53,7 @@ describe('VitessceGrid.js', () => {
         </ViewConfigProvider>,
       );
       expect(await screen.findByText('FakeComponent!'));
+      expect(screen.getByRole('group', { name: 'Vitessce grid with 1 view: plugin view.' })).toBeTruthy();
     });
   });
 });

@@ -35,7 +35,19 @@ describe('Tests for generating an alt text from the vitessce config', () => {
     });
   });
 
-  describe('Tests for getAltTest', () => {
+  describe('Tests for getAltText', () => {
+    it.each([
+      [[], 'Vitessce grid with no views.'],
+      [[{ component: 'description' }], 'Vitessce grid with 1 view: description.'],
+      [[{ component: 'custom' }], 'Vitessce grid with 1 view: plugin view.'],
+      [
+        [{ component: 'description' }, { component: 'custom' }],
+        'Vitessce grid with 2 views, including description and plugin view.',
+      ],
+    ])('describes layout %j', (layout, expected) => {
+      expect(getAltText({ layout })).toBe(expected);
+    });
+
     const config = {
       coordinationSpace: {},
       datasets: {},
