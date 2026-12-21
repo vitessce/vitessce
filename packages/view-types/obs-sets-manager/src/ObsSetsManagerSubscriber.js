@@ -135,6 +135,16 @@ export function ObsSetsManagerSubscriber(props) {
     [cellSets, additionalObsSets],
   );
 
+  // A config can set obsSetColor for some paths only (e.g. leaves). Before selecting
+  // a path that has no color, add colors for the missing paths (node color or palette),
+  // keeping the existing ones; otherwise the set is drawn in the default (grey) color.
+  const addMissingObsSetColors = useCallback((paths) => {
+    const hasColor = path => (obsSetColor || []).some(d => isEqual(d.path, path));
+    if (mergedObsSets && !paths.every(hasColor)) {
+      setObsSetColor(initializeCellSetColor(mergedObsSets, obsSetColor));
+    }
+  }, [mergedObsSets, obsSetColor, setObsSetColor]);
+
   // Infer the state of the "checked level" radio button based on the selected cell sets.
   const checkedLevel = useMemo(() => {
     if (obsSetSelection && obsSetSelection.length > 0
@@ -151,10 +161,11 @@ export function ObsSetsManagerSubscriber(props) {
     const lzn = mergedObsSets.tree.find(n => n.name === levelZeroName);
     if (lzn) {
       const newObsSetSelection = nodeToLevelDescendantNamePaths(lzn, levelIndex, [], true);
+      addMissingObsSetColors(newObsSetSelection);
       setObsSetSelection(newObsSetSelection);
       setObsSetColorEncoding();
     }
-  }, [mergedObsSets, setObsSetColorEncoding, setObsSetSelection]);
+  }, [mergedObsSets, setObsSetColorEncoding, addMissingObsSetColors, setObsSetSelection]);
 
   // The user wants to check or uncheck a cell set node.
   const onCheckNode = useCallback((targetKey, checked) => {
@@ -163,12 +174,21 @@ export function ObsSetsManagerSubscriber(props) {
       return;
     }
     if (checked) {
-      setObsSetSelection([...obsSetSelection, targetPath]);
+    // A parent selects its leaf sets, so each child keeps its own color.
+    const node = treeFindNodeByNamePath(mergedObsSets, targetPath);
+     const paths = node?.children
+       ? nodeToLevelDescendantNamePaths(node, Infinity, targetPath.slice(0, -1), true)
+        : [targetPath];
+     addMissingObsSetColors(paths);
+     const otherPaths = obsSetSelection.filter(d => !isEqualOrPrefix(targetPath, d));
+      setObsSetSelection([...otherPaths, ...paths]);
     } else {
-      setObsSetSelection(obsSetSelection.filter(d => !isEqual(d, targetPath)));
+      // Also remove descendants: a parent shows as checked when all its children are.
+      setObsSetSelection(obsSetSelection.filter(d => !isEqualOrPrefix(targetPath, d)));
     }
     setObsSetColorEncoding();
-  }, [obsSetSelection, setObsSetColorEncoding, setObsSetSelection]);
+    }, [mergedObsSets, obsSetSelection, addMissingObsSetColors,
+       setObsSetColorEncoding, setObsSetSelection]);
 
   // The user wants to check or uncheck every set in a hierarchy
   // (via the checkbox of its level zero node).
@@ -178,12 +198,14 @@ export function ObsSetsManagerSubscriber(props) {
     const otherPaths = (obsSetSelection || []).filter(d => !isEqualOrPrefix(levelZeroPath, d));
     if (checked) {
       const lzn = treeFindNodeByNamePath(mergedObsSets, levelZeroPath);
-      setObsSetSelection([...otherPaths, ...nodeToLevelDescendantNamePaths(lzn, 1, [], true)]);
+      const groupPaths = nodeToLevelDescendantNamePaths(lzn, 1, [], true);
+      addMissingObsSetColors(groupPaths);
+      setObsSetSelection([...otherPaths, ...groupPaths]);
     } else {
       setObsSetSelection(otherPaths);
     }
     setObsSetColorEncoding();
-  }, [mergedObsSets, obsSetSelection, setObsSetColorEncoding, setObsSetSelection]);
+  }, [mergedObsSets, obsSetSelection, addMissingObsSetColors, setObsSetColorEncoding, setObsSetSelection]);
 
   // The user wants to expand or collapse a node in the tree.
   const onExpandNode = useCallback((expandedKeys, targetKey, expanded) => {
@@ -484,6 +506,9 @@ export function ObsSetsManagerSubscriber(props) {
         } else {
           setsToView.push(nodePath);
         }
+        } else if (node.children) {
+        // A collapsed parent selects its leaf sets, so they are colored as in the tree.
+         setsToView.push(...nodeToLevelDescendantNamePaths(node, Infinity, nodePath.slice(0, -1), true));
       } else {
         setsToView.push(nodePath);
       }
