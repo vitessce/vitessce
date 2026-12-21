@@ -39,13 +39,17 @@ export const ViewTypesToText = new Map([
 ]);
 
 /**
-   * Method for converting an array with strings to a natural sentence,
-   * concatenating the items with commans, and the last item with 'and'.
-   * @param {Object} config Vitessce config.
-   * @returns {string} Natural language sentence describing config (alt-text).
-   */
+ * Describe the views in the grid for its accessible name.
+ * @param {Object} config Vitessce config.
+ * @returns {string} Natural language description of the grid.
+ */
 export function getAltText(config) {
-  const componentList = config.layout.map(c => c.component);
-  const altText = `Vitessce grid with ${componentList.length} views, including ${arrayToString(componentList.map(c => ViewTypesToText.get(c) || 'plugin view'))}.`;
-  return altText;
+  const views = config.layout.map(({ component }) => ViewTypesToText.get(component) || 'plugin view');
+  if (views.length === 0) {
+    return 'Vitessce grid with no views.';
+  }
+  if (views.length === 1) {
+    return `Vitessce grid with 1 view: ${views[0]}.`;
+  }
+  return `Vitessce grid with ${views.length} views, including ${arrayToString(views)}.`;
 }
