@@ -83,7 +83,7 @@ catalog:
   # ThreeJS
   "three": ^0.162.0
   "@types/three": ^0.162.0
-  "@react-three/fiber": ^9.0.0
+  "@react-three/fiber": ^9.8.0
   "@react-three/drei": ^10.0.0
   "@react-three/xr": ^6.0.0
   # Vite
@@ -97,8 +97,8 @@ catalog:
   # We pin these to avoid issues with different subpackages depending on different versions of react.
   # @react-three/fiber, drei, xr, and three are externalized as optional peer deps
   # (consumers install the version matching their React version).
-  "react": 19.2.6
-  "react-dom": 19.2.6
+  "react": 19.3.1
+  "react-dom": 19.3.1
   "@types/react": ^19.0.0
   "@types/react-dom": ~19.1.0
   # Testing library

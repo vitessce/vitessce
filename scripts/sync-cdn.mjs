@@ -22,7 +22,7 @@
 // query-free, root-relative static path ending in `.js` or `.mjs`:
 // - esm.sh build files (e.g. "/three@0.162.0/es2022/three.development.mjs") keep their path.
 // - Entry points get stable names, e.g. "/three@0.162.0/index_dev.js",
-//   "/react-dom@19.2.6/client_dev.js", "/three@0.162.0/addons/loaders/GLTFLoader_dev.js".
+//   "/react-dom@19.3.1/client_dev.js", "/three@0.162.0/addons/loaders/GLTFLoader_dev.js".
 // - Other esm.sh "stub" modules (URLs with query strings / semver ranges) are saved as
 //   "/<name>@<resolved-version>/<subpath-or-index>_<hash>[_dev].js", where <hash> is
 //   derived from the full esm.sh URL.
@@ -48,10 +48,10 @@ const CRAWL_CONFIG = {
   // `external` lists packages that esm.sh should leave as bare specifiers
   // (they are resolved via the import map, which prevents duplicate instances).
   importMapEntries: [
-    { specifier: 'react', pkg: 'react@19.2.6' },
-    { specifier: 'react/jsx-runtime', pkg: 'react@19.2.6', subpath: 'jsx-runtime' },
-    { specifier: 'react-dom', pkg: 'react-dom@19.2.6' },
-    { specifier: 'react-dom/client', pkg: 'react-dom@19.2.6', subpath: 'client' },
+    { specifier: 'react', pkg: 'react@19.3.1' },
+    { specifier: 'react/jsx-runtime', pkg: 'react@19.3.1', subpath: 'jsx-runtime' },
+    { specifier: 'react-dom', pkg: 'react-dom@19.3.1' },
+    { specifier: 'react-dom/client', pkg: 'react-dom@19.3.1', subpath: 'client' },
     { specifier: 'three', pkg: 'three@0.162.0' },
     // Subpaths of three that are imported by Vitessce or by the packages below.
     // A static bucket cannot serve a generic "three/" prefix mapping, so each subpath is listed.
@@ -76,7 +76,7 @@ const CRAWL_CONFIG = {
   // react-dom@18.2.0/es2022/client.mjs). Each produces react@<v>/index{,_dev}.js,
   // react-dom@<v>/index{,_dev}.js, react-dom@<v>/client{,_dev}.js, and the
   // es2022/*.mjs build files (including their scheduler dependency).
-  additionalEntries: ['18.2.0', '18.3.0', '19.0.0', '19.2.6', '19.2.7'].flatMap(version => [
+  additionalEntries: ['18.2.0', '18.3.0', '19.0.0', '19.2.6', '19.2.7', '19.3.1'].flatMap(version => [
     { pkg: `react@${version}` },
     { pkg: `react@${version}`, subpath: 'jsx-runtime' },
     { pkg: `react@${version}`, subpath: 'jsx-dev-runtime' },
@@ -251,7 +251,7 @@ function getEntryUrl(entry, mode) {
 }
 
 // Stable path for an entry point, e.g.
-// /three@0.162.0/index_dev.js, /react-dom@19.2.6/client.js, /three@0.162.0/addons/loaders/GLTFLoader_dev.js
+// /three@0.162.0/index_dev.js, /react-dom@19.3.1/client.js, /three@0.162.0/addons/loaders/GLTFLoader_dev.js
 function getEntryStaticPath(entry, mode, header) {
   const resolved = header && parsePkgId(header);
   if (!resolved) {
