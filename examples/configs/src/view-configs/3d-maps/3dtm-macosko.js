@@ -38,7 +38,6 @@ function generateMacosko3dtm() {
     },
   });
 
-  if (withPoints) {
     dataset.addFile({
       fileType: 'obsPoints.ng-annotations',
       url: pointsUrl,
@@ -53,7 +52,7 @@ function generateMacosko3dtm() {
         featureType: 'region',
       },
     });
-  }
+  
 
   dataset.addFile({
     fileType: 'obsSets.csv',
@@ -94,7 +93,7 @@ function generateMacosko3dtm() {
   const obsSets = config.addView(dataset, 'obsSets');
 
   config.linkViewsByObject([obsSets], {
-       obsType: 'region',
+    obsType: 'region',
   }, { meta: false });
 
   config.linkViewsByObject([neuroglancerView, lcView], {
@@ -117,19 +116,18 @@ function generateMacosko3dtm() {
     ]),
   }, { scopePrefix: getInitialCoordinationScopePrefix('A', 'obsSegmentations') });
 
-    config.linkViewsByObject([neuroglancerView, lcView], {
-      pointLayer: CL([
-        {
-          fileUid: 'macosko-puck-beads',
-          obsType: 'bead',
-          featureType: 'region',
-          spatialLayerOpacity: 1,
-          spatialLayerVisible: true,
-          obsColorEncoding: 'geneSelection',
-          obsColorEncoding: 'randomByFeature',
-        },
-      ]),
-    }, { scopePrefix: getInitialCoordinationScopePrefix('A', 'obsPoints') });
+  config.linkViewsByObject([neuroglancerView, lcView], {
+    pointLayer: CL([
+      {
+        fileUid: 'macosko-puck-beads',
+        obsType: 'bead',
+        featureType: 'region',
+        spatialLayerOpacity: 1,
+        spatialLayerVisible: true,
+        obsColorEncoding: 'randomByFeature',
+      },
+    ]),
+  }, { scopePrefix: getInitialCoordinationScopePrefix('A', 'obsPoints') });
 
   config.layout(hconcat(neuroglancerView, vconcat(lcView, obsSets)));
 
