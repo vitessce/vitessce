@@ -8,6 +8,9 @@ import { LoaderResult } from '@vitessce/abstract';
 import { obsSetsSchema } from '@vitessce/schemas';
 import JsonLoader from './JsonLoader.js';
 
+// Lets declaration emit name these types, which the sets-utils functions return.
+/** @import { SetsTree, ObsSetsMembership } from '@vitessce/types' */
+
 export default class ObsSetsJsonLoader extends JsonLoader {
   constructor(dataSource, params) {
     super(dataSource, params);

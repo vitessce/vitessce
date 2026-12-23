@@ -1,13 +1,14 @@
 import type { LoadOmeTiffReturnValue } from './ome-tiff-types.js';
 import type { LoadOmeZarrReturnValue } from './ome-zarr-types.js';
 import type { QueryClientLike } from './data-sources.js';
+import type { CoordinateTransformation } from './ngff-types.js';
 
 export type VivLoaderType = LoadOmeTiffReturnValue<string[]> | LoadOmeZarrReturnValue<string[]>;
 export type VivLoaderDataType = VivLoaderType['data'];
 
 export type ImageOptions = {
   coordinateSystem?: string;
-  coordinateTransformations?: object[]; // TODO: stricter type
+  coordinateTransformations?: CoordinateTransformation[];
   offsetsUrl?: string;
 };
 
