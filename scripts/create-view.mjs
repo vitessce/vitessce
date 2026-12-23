@@ -254,15 +254,15 @@ function createViewPackage(viewName) {
 function createExampleConfig(viewName) {
   const configDefinitionContent = generateExampleConfig(viewName);
   const examplesDir = path.resolve(process.cwd(), `examples/configs`);
-  createFile(`${examplesDir}/src/view-configs/${viewName}.js`, configDefinitionContent);
+  createFile(`${examplesDir}/src/view-configs/${viewName}.ts`, configDefinitionContent);
 
-  // Update examples/configs/src/index.js to
+  // Update examples/configs/src/index.ts to
   // 1) import the config JSON and
   // 2) update the `configs` mapping.
-  const indexPath = path.resolve(process.cwd(), `${examplesDir}/src/index.js`);
+  const indexPath = path.resolve(process.cwd(), `${examplesDir}/src/index.ts`);
   const indexContent = fs.readFileSync(indexPath, 'utf8');
   
-  const sgRoot = parse(Lang.JavaScript, indexContent).root();
+  const sgRoot = parse(Lang.TypeScript, indexContent).root();
   
   // Find the last import statement
   const importNodes = sgRoot.findAll("import { $$$ } from '$$$'");
@@ -292,7 +292,7 @@ function createExampleConfig(viewName) {
   const newContent = sgRoot.commitEdits([importEdit, configsEdit]);
 
   fs.writeFileSync(indexPath, newContent);
-  console.log('Updated index.js');
+  console.log('Updated index.ts');
 }
 
 /**

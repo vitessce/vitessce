@@ -124,7 +124,7 @@ layout: [
 `useCoordinationScopes` / `useCoordinationScopesBy` resolve this indirection inside the subscriber.
 Editing it by hand is error-prone — prefer the `VitessceConfig` API with `CoordinationLevel` (`CL`)
 via `linkViewsByObject`, or copy from
-`examples/configs/src/view-configs/spatial-beta/spatialdata-blobs.js`.
+`examples/configs/src/view-configs/spatial-beta/spatialdata-blobs.ts`.
 
 ## Using initStrategy: 'auto'
 
