@@ -33,7 +33,7 @@
     "@vitessce/schemas": "workspace:*",
     "@vitessce/vit-s": "workspace:*",
     "clsx": "catalog:",
-    "lodash-es": "^4.17.21",
+    "lodash-es": "^4.18.1",
     "prism-react-renderer": "^2.4.1",
     "react": "catalog:",
     "react-dom": "catalog:",
