@@ -36,7 +36,7 @@ export const ViewType = {
   FEATURE_STATS_TABLE: 'featureStatsTable',
   SINGLE_OBS_SET_SELECTOR: 'singleObsSetSelector',
   ANNOTATION_CONTROLLER: 'annotationController',
-};
+} as const;
 
 export const DataType = {
   OBS_LABELS: 'obsLabels',
@@ -415,7 +415,7 @@ export const CoordinationType = {
   ANNOTATION_TRANSITION_DURATION: 'annotationTransitionDuration',
   ANNOTATION_SEMANTIC_ZOOM: 'annotationSemanticZoom',
   ANNOTATION_EDITABLE: 'annotationEditable',
-};
+} as const;
 
 export const STATUS = {
   LOADING: 'loading',

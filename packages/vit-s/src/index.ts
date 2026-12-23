@@ -4,6 +4,7 @@ export type { ViewConfig, ViewConfigView, ViewConfigDataset } from './view-confi
 export { VitSContainer } from './VitSContainer.js';
 export { TitleInfo } from './TitleInfo.js';
 export type { TitleInfoProps } from './TitleInfo.js';
+export type { ViewProps } from './vitessce-grid-layout/VitessceGridLayout.js';
 export { PopperMenu } from './shared-mui/components.js';
 // For plugin view types:
 export {

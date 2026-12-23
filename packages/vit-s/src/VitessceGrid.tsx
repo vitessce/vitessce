@@ -6,6 +6,7 @@ import React, {
 import type { ReactNode } from 'react';
 import clsx from 'clsx';
 import type { QueryClient } from '@tanstack/react-query';
+import type { Theme } from '@vitessce/utils';
 import type {
   PluginCoordinationType,
   PluginFileType,
@@ -51,7 +52,7 @@ export default function VitessceGrid(props: {
   configKey: string;
   rowHeight?: number;
   config: ViewConfig;
-  theme: string;
+  theme: Theme;
   height?: number;
   isBounded?: boolean;
   viewTypes: PluginViewType[];

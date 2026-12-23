@@ -72,7 +72,7 @@ function updateConstants(viewName) {
   const viewTypeNode = sgRoot.find(`
     export const ViewType = {
       $$$KV_PAIRS
-    }
+    } as const
   `);
 
   if (!viewTypeNode) {
@@ -94,7 +94,7 @@ function updateConstants(viewName) {
   const viewTypeEdit = viewTypeNode.replace(`export const ViewType = {
   ${formatCode(viewTypeNode.getMultipleMatches("KV_PAIRS").map(p => p.text()).join("\n"), 1)}
   ${toConstantCase(viewName)}: '${toCamelCase(viewName)}',
-};`);
+} as const;`);
 
   // Add the help text
   const viewHelpEdit = viewHelpNode.replace(`export const ViewHelpMapping = {
@@ -123,7 +123,7 @@ function updateCoordination(viewName) {
   const coordTypesNode = sgRoot.find(`
     export const COMPONENT_COORDINATION_TYPES = {
       $$$COMPONENT_TO_CT_ARRAY_MAP
-    }
+    } as const
   `);
 
   if (!coordTypesNode) {
@@ -141,7 +141,7 @@ function updateCoordination(viewName) {
   [ViewType.${toConstantCase(viewName)}]: [
     ${coordinationTypes},
   ],
-};`);
+} as const;`);
   const newContent = sgRoot.commitEdits([edit]);
 
   fs.writeFileSync(coordinationPath, newContent);

@@ -18,6 +18,7 @@ import { capitalize, getAnnotationFrameCoordinationValues } from '@vitessce/util
 import type { AnnotationStory } from '@vitessce/utils';
 import { getCoordinationSpaceAndScopes, CoordinationLevel as CL } from '@vitessce/config';
 import type { CoordinationScopes, CoordinationScopesBy, CoordinationSpace } from '@vitessce/types';
+import type { CoordinationValueOf, CoordinationValuesFor, CoordinationSettersFor } from '@vitessce/schemas';
 import {
   removeImageChannelInMetaCoordinationScopesHelper,
   addImageChannelInMetaCoordinationScopesHelper,
@@ -79,9 +80,9 @@ export type AuxiliaryStoreState = {
 export type ViewConfigStore = ReturnType<typeof createViewConfigStore>;
 
 /** Coordination values by coordination scope name, then by coordination type. */
-export type CoordinationValuesByScope = Record<string, Record<string, unknown>>;
+export type CoordinationValuesByScope<P extends readonly string[] = string[]> = Record<string, CoordinationValuesFor<P>>;
 /** Coordination setter functions by coordination scope name, then by setter name. */
-export type CoordinationSettersByScope = Record<string, Record<string, (value: unknown) => void>>;
+export type CoordinationSettersByScope<P extends readonly string[] = string[]> = Record<string, CoordinationSettersFor<P>>;
 export type AuxiliaryStore = ReturnType<typeof createAuxiliaryStore>;
 
 // References for Zustand v3:
@@ -420,7 +421,8 @@ export function applyAnnotationFrameToViewConfig(
     );
     // Merge the values for the new scopes into the coordination space.
     Object.entries(generatedSpace).forEach(([coordinationType, scopeValues]) => {
-      if ([META, META_BY, CoordinationType.DATASET].includes(coordinationType)) return;
+      const skippedTypes: string[] = [META, META_BY, CoordinationType.DATASET];
+      if (skippedTypes.includes(coordinationType)) return;
       newSpace[coordinationType] = {
         ...newSpace[coordinationType],
         ...scopeValues,
@@ -851,11 +853,11 @@ const useGridSizeStore = create<GridSizeStoreState>()(set => ({
  * values which the view defines directly. Optional.
  * @returns Object containing all coordination values.
  */
-export function useInitialCoordination(
-  parameters: string[],
+export function useInitialCoordination<const P extends readonly string[]>(
+  parameters: P,
   coordinationScopes: CoordinationScopes,
   coordinationValues?: Record<string, unknown>,
-): Record<string, unknown> {
+): CoordinationValuesFor<P> {
   const values = useViewConfigStoreShallow((state) => {
     const { coordinationSpace } = state.initialViewConfig;
     return Object.fromEntries(parameters.map((parameter) => {
@@ -870,7 +872,8 @@ export function useInitialCoordination(
       return [parameter, undefined];
     }));
   });
-  return values;
+  // The view config was validated against the coordination type schemas.
+  return values as CoordinationValuesFor<P>;
 }
 
 /**
@@ -893,12 +896,12 @@ export function useInitialCoordination(
  * functions for the values in `values`, named with a "set"
  * prefix.
  */
-export function useCoordination(
-  parameters: string[],
+export function useCoordination<const P extends readonly string[]>(
+  parameters: P,
   coordinationScopes: CoordinationScopes,
   coordinationValues?: Record<string, unknown>,
   viewUid?: string,
-): [Record<string, unknown>, Record<string, (value: unknown) => void>] {
+): [CoordinationValuesFor<P>, CoordinationSettersFor<P>] {
   const setCoordinationValue = useViewConfigStore(state => state.setCoordinationValue);
 
   const values = useViewConfigStoreShallow((state) => {
@@ -931,7 +934,9 @@ export function useCoordination(
   // eslint-disable-next-line react-hooks/exhaustive-deps
   })), [parameters, coordinationScopes, viewUid]);
 
-  return [values, setters];
+  // The view config was validated against the coordination type schemas,
+  // and each setter is named "set" + its capitalized coordination type.
+  return [values as CoordinationValuesFor<P>, setters as CoordinationSettersFor<P>];
 }
 
 export function useMultiCoordinationScopes(parameter: string, coordinationScopes: CoordinationScopes) {
@@ -1070,7 +1075,9 @@ export function useMultiCoordinationScopesSecondaryNonNull(
   }, [parameter, byType, scopes, coordinationScopes, coordinationScopesBy, parameterSpace, byTypeSpace]);
 }
 
-export function useMultiCoordinationValues(parameter: string, coordinationScopes: CoordinationScopes) {
+export function useMultiCoordinationValues<K extends string>(
+  parameter: K, coordinationScopes: CoordinationScopes,
+): Record<string, CoordinationValueOf<K>> {
   const scopes = getParameterScope(parameter, coordinationScopes);
 
   // Mapping from dataset coordination scope name to dataset uid
@@ -1087,7 +1094,8 @@ export function useMultiCoordinationValues(parameter: string, coordinationScopes
     }).filter(([, v]) => v !== undefined));
   });
 
-  return vals;
+  // The view config was validated against the coordination type schemas.
+  return vals as Record<string, CoordinationValueOf<K>>;
 }
 
 /**
@@ -1095,7 +1103,7 @@ export function useMultiCoordinationValues(parameter: string, coordinationScopes
  * @param coordinationScopes The coordination scope mapping object for a view.
  * @returns Mapping from dataset coordination scope names to dataset UIDs.
  */
-export function useDatasetUids(coordinationScopes: CoordinationScopes): Record<string, unknown> {
+export function useDatasetUids(coordinationScopes: CoordinationScopes) {
   return useMultiCoordinationValues(CoordinationType.DATASET, coordinationScopes);
 }
 
@@ -1117,14 +1125,14 @@ export function useDatasetUids(coordinationScopes: CoordinationScopes): Record<s
  * and cSetters is a mapping from coordination scope name to { setCoordinationType }
  * setter functions.
  */
-export function useComplexCoordination(
-  parameters: string[],
+export function useComplexCoordination<const P extends readonly string[]>(
+  parameters: P,
   coordinationScopes: CoordinationScopes,
   coordinationScopesBy: CoordinationScopesBy | undefined,
   byType: string,
   coordinationValues?: Record<string, unknown>,
   viewUid?: string,
-): [CoordinationValuesByScope, CoordinationSettersByScope] {
+): [CoordinationValuesByScope<P>, CoordinationSettersByScope<P>] {
   const setCoordinationValue = useViewConfigStore(state => state.setCoordinationValue);
 
   const parameterSpaces = useViewConfigStoreShallow((state) => {
@@ -1202,7 +1210,9 @@ export function useComplexCoordination(
   // parameters is assumed to be a constant array.
   }, [coordinationScopes, viewUid]);
 
-  return [values, setters];
+  // The view config was validated against the coordination type schemas,
+  // and each setter is named "set" + its capitalized coordination type.
+  return [values as CoordinationValuesByScope<P>, setters as CoordinationSettersByScope<P>];
 }
 
 /**
@@ -1311,15 +1321,15 @@ export function useViewMapping(viewUid: string): [
  * setter functions to be able to write back to view-level coordinationValues.
  * @returns The results of useComplexCoordination.
  */
-export function useComplexCoordinationSecondary(
-  parameters: string[],
+export function useComplexCoordinationSecondary<const P extends readonly string[]>(
+  parameters: P,
   coordinationScopes: CoordinationScopes,
   coordinationScopesBy: CoordinationScopesBy | undefined,
   primaryType: string,
   secondaryType: string,
   coordinationValues?: Record<string, unknown>,
   viewUid?: string,
-): [Record<string, CoordinationValuesByScope>, Record<string, CoordinationSettersByScope>] {
+): [Record<string, CoordinationValuesByScope<P>>, Record<string, CoordinationSettersByScope<P>>] {
   const coordinationScopesFake = useMemo((): CoordinationScopes => {
     if (coordinationScopesBy?.[primaryType]?.[secondaryType]) {
       return {
@@ -1344,11 +1354,11 @@ export function useComplexCoordinationSecondary(
   );
   const nestedValues = useMemo(() => {
     // Re-nest
-    const result: Record<string, CoordinationValuesByScope> = {};
+    const result: Record<string, CoordinationValuesByScope<P>> = {};
     if (coordinationScopesBy?.[primaryType]?.[secondaryType]) {
       Object.entries(coordinationScopesBy[primaryType][secondaryType])
         .forEach(([layerScope, channelScopes]) => {
-          const layerResult: CoordinationValuesByScope = {};
+          const layerResult: CoordinationValuesByScope<P> = {};
           toScopeArray(channelScopes).forEach((channelScope) => {
             layerResult[channelScope] = flatValues[channelScope];
           });
@@ -1366,11 +1376,11 @@ export function useComplexCoordinationSecondary(
   }, [flatValues]);
   const nestedSetters = useMemo(() => {
     // Re-nest
-    const result: Record<string, CoordinationSettersByScope> = {};
+    const result: Record<string, CoordinationSettersByScope<P>> = {};
     if (coordinationScopesBy?.[primaryType]?.[secondaryType]) {
       Object.entries(coordinationScopesBy[primaryType][secondaryType])
         .forEach(([layerScope, channelScopes]) => {
-          const layerResult: CoordinationSettersByScope = {};
+          const layerResult: CoordinationSettersByScope<P> = {};
           toScopeArray(channelScopes).forEach((channelScope) => {
             layerResult[channelScope] = flatSetters[channelScope];
           });
@@ -1402,8 +1412,8 @@ export function useComplexCoordinationSecondary(
  * and cSetters is a mapping from coordination scope name to { setCoordinationType }
  * setter functions.
  */
-export function useMultiDatasetCoordination(
-  parameters: string[], coordinationScopes: CoordinationScopes, coordinationScopesBy?: CoordinationScopesBy,
+export function useMultiDatasetCoordination<const P extends readonly string[]>(
+  parameters: P, coordinationScopes: CoordinationScopes, coordinationScopesBy?: CoordinationScopesBy,
 ) {
   return useComplexCoordination(
     parameters, coordinationScopes, coordinationScopesBy,
@@ -1437,7 +1447,7 @@ const mapCoordinationScopes = (coordinationScopes: CoordinationScopes): Coordina
   return newCoordinationScopes;
 };
 
-const mapParameters = (parameters: string[]) => parameters
+const mapParameters = (parameters: readonly string[]) => parameters
   .map(parameter => AUXILIARY_COORDINATION_TYPES_MAP[parameter]).filter(Boolean).flat();
 
 /**
@@ -1457,7 +1467,7 @@ const mapParameters = (parameters: string[]) => parameters
  * prefix.
  */
 export function useAuxiliaryCoordination(
-  parameters: string[], coordinationScopes: CoordinationScopes,
+  parameters: readonly string[], coordinationScopes: CoordinationScopes,
 ): [Record<string, unknown>, Record<string, (value: unknown) => void>] {
   const setCoordinationValue = useAuxiliaryStore(state => state.setCoordinationValue);
   const mappedCoordinationScopes = mapCoordinationScopes(coordinationScopes);
@@ -1510,12 +1520,13 @@ export function useLoaders(): Loaders {
  * @returns The matching loader instance or `null`.
  */
 export function getMatchingLoader(
-  loaders: Loaders, dataset: string, dataType: string, viewCoordinationValues: Record<string, unknown>,
+  loaders: Loaders, dataset: string | null, dataType: string, viewCoordinationValues: Record<string, unknown>,
 ) {
-  if (!loaders[dataset]) {
+  const datasetLoaders = dataset === null ? undefined : loaders[dataset];
+  if (!datasetLoaders) {
     return null;
   }
-  const loaderInternMap = loaders[dataset].loaders[dataType];
+  const loaderInternMap = datasetLoaders.loaders[dataType];
   if (!loaderInternMap) {
     return null;
   }
@@ -1542,7 +1553,7 @@ export function getMatchingLoader(
  * @returns The matching loader instance or `null`.
  */
 export function useMatchingLoader(
-  loaders: Loaders, dataset: string, dataType: string, viewCoordinationValues: Record<string, unknown>,
+  loaders: Loaders, dataset: string | null, dataType: string, viewCoordinationValues: Record<string, unknown>,
 ) {
   return useMemo(() => getMatchingLoader(
     loaders, dataset, dataType, viewCoordinationValues,

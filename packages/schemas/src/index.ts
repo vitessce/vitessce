@@ -77,3 +77,10 @@ export {
 } from './annotation-frames.js';
 export type { AnnotationShape } from './annotation-frames.js';
 export { z } from 'zod';
+export { baseCoordinationTypeDefs } from './coordination-types.js';
+export type {
+  CoordinationValues,
+  CoordinationValueOf,
+  CoordinationValuesFor,
+  CoordinationSettersFor,
+} from './coordination-types.js';
