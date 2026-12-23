@@ -316,7 +316,9 @@ We welcome feature requests or pull requests to add support for the remaining fe
 
 ### Metadata requirements
 
-The [`omero`](https://ngff.openmicroscopy.org/latest/#omero-md) metadata field must be present. `omero.channels` and `omero.rdefs` fields provide metadata that Vitessce uses for the initial rendering settings and must be present.
+The [`omero`](https://ngff.openmicroscopy.org/latest/#omero-md) metadata field is optional. When present, `omero.channels` and `omero.rdefs` provide the initial rendering settings (channel names, colors, contrast windows). Without it, Vitessce shows one white channel per index of the `c` axis (or a single channel), with the full value range of the data type as contrast window.
+ 
+ ### RGB vs. multiplex
 
 ### RGB vs. multiplex
 

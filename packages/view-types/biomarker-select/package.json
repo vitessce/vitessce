@@ -1,6 +1,6 @@
 {
   "name": "@vitessce/biomarker-select",
-  "version": "5.0.0",
+  "version": "5.1.0",
   "author": "Gehlenborg Lab",
   "homepage": "http://vitessce.io",
   "repository": {
@@ -46,7 +46,10 @@
     "react": "catalog:",
     "react-dom": "catalog:",
     "vite": "catalog:",
-    "vitest": "catalog:"
+    "vitest": "catalog:",
+    "@types/react": "catalog:",
+    "@types/lodash-es": "catalog:",
+    "@types/d3-dsv": "catalog:"
   },
   "peerDependencies": {
     "react": "^19.0.0"

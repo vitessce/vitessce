@@ -1,7 +1,7 @@
 import React, { useMemo } from 'react';
 import { makeStyles } from '@vitessce/styles';
 import Legend from './Legend.js';
-import type { ThemeType, SegmentationLayerCoordinationValues,
+import type { Extent, ThemeType, SegmentationLayerCoordinationValues,
   SegmentationChannelCoordinationValues, SegmentationChannelSetters,
   SpotLayerCoordinationValues, SpotLayerSetters, FeatureLabelsData,
   PointLayerCoordinationValues, PointLayerSetters } from './types.js';
@@ -21,21 +21,25 @@ interface MultiLegendProps {
   maxHeight?: number;
   // Segmentations
   segmentationLayerScopes?: string[];
-  segmentationLayerCoordination?: [Record<string, SegmentationLayerCoordinationValues>];
+  segmentationLayerCoordination?: readonly [
+    Record<string, SegmentationLayerCoordinationValues>, ...unknown[],
+  ];
   segmentationChannelScopesByLayer?: Record<string, string[]>;
   segmentationChannelCoordination?: [
     Record<string, Record<string, SegmentationChannelCoordinationValues>>,
     Record<string, Record<string, SegmentationChannelSetters>>?,
   ];
-  segmentationMultiExpressionExtents?: Record<string, Record<string, [number, number][]>>;
+  segmentationMultiExpressionExtents?: Record<
+    string, Record<string, Extent[] | null | undefined> | undefined
+  > | null;
   // Spots
   spotLayerScopes?: string[];
   spotLayerCoordination?: [
     Record<string, SpotLayerCoordinationValues>,
     Record<string, SpotLayerSetters>?,
   ];
-  spotMultiExpressionExtents?: Record<string, [number, number][]>;
-  spotMultiFeatureLabels?: Record<string, FeatureLabelsData>;
+  spotMultiExpressionExtents?: Record<string, Extent[] | null | undefined> | null;
+  spotMultiFeatureLabels?: Record<string, FeatureLabelsData | undefined> | null;
   // Points
   pointLayerScopes?: string[];
   pointLayerCoordination?: [
@@ -43,9 +47,9 @@ interface MultiLegendProps {
     Record<string, PointLayerSetters>?,
   ];
   pointMultiIndicesData?: Record<string, {
-    featureIndex?: string[];
-    obsIndex?: string[];
-  }>;
+    featureIndex?: string[] | null;
+    obsIndex?: string[] | null;
+  } | undefined> | null;
 }
 
 export default function MultiLegend(props: MultiLegendProps) {
@@ -129,7 +133,7 @@ export default function MultiLegend(props: MultiLegendProps) {
             featureSelection={featureSelection}
             featureFilterMode={featureFilterMode}
             featureColor={featureColor}
-            featureIndex={pointIndicesData?.featureIndex}
+            featureIndex={pointIndicesData?.featureIndex ?? undefined}
             isPointsLayer
             // featureLabelsMap={featureLabelsMap} // TODO
             featureValueColormap={featureValueColormap || 'viridis'}

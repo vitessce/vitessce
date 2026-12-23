@@ -5,5 +5,19 @@
     "outDir": "dist-tsc",
     "rootDir": "src"
   },
-  "include": ["src"]
+  "include": ["src"],
+  "references": [
+    { "path": "../config" },
+    { "path": "../constants-internal" },
+    { "path": "../error" },
+    { "path": "../file-types/abstract" },
+    { "path": "../globals" },
+    { "path": "../plugins" },
+    { "path": "../schemas" },
+    { "path": "../styles" },
+    { "path": "../types" },
+    { "path": "../utils/other-utils" },
+    { "path": "../utils/sets-utils" },
+    { "path": "../utils/zarr-utils" }
+  ]
 }

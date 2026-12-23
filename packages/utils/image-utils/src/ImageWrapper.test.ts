@@ -1,7 +1,8 @@
 /* eslint-disable no-underscore-dangle */
 import { describe, it, expect } from 'vitest';
+import type { VivLoaderType } from '@vitessce/types';
 import ImageWrapper from './ImageWrapper.js';
-import { readTiffSampleRange } from './tiff-metadata.js';
+import { readTiffSampleRange, type TiffPixelSourceLike } from './tiff-metadata.js';
 
 // Mimics viv's TiffPixelSource: _indexer gives the TIFF directory of one plane.
 // tileSize is what viv reports (level 0's for every level); tileShape
@@ -34,7 +35,9 @@ function createTiffPixelSource({
   };
 }
 
-function createTiffWrapper(pixelSources: any[], pixels: Record<string, unknown> = {}) {
+// The fake pixel sources and metadata implement only what the tests use,
+// so they are cast to the full viv loader type.
+function createTiffWrapper(pixelSources: unknown[], pixels: Record<string, unknown> = {}) {
   return new ImageWrapper({
     data: pixelSources,
     metadata: {
@@ -44,11 +47,14 @@ function createTiffWrapper(pixelSources: any[], pixels: Record<string, unknown> 
         ...pixels,
       },
     },
-  } as any, {});
+  } as unknown as VivLoaderType, {});
 }
 
-function createZarrWrapper(rootAttrs: Record<string, unknown>, pixelSources: any[] = []) {
-  return new ImageWrapper({ data: pixelSources, metadata: rootAttrs } as any, {});
+function createZarrWrapper(rootAttrs: Record<string, unknown>, pixelSources: unknown[] = []) {
+  return new ImageWrapper(
+    { data: pixelSources, metadata: rootAttrs } as unknown as VivLoaderType,
+    {},
+  );
 }
 
 const zarrAxes = [
@@ -334,6 +340,87 @@ describe('ImageWrapper', () => {
     });
   });
 
+  describe('getData', () => {
+    function createSourceWithPhysicalSizes() {
+      return {
+        ...createTiffPixelSource({ shape: [1, 2, 4, 64, 64] }),
+        meta: { physicalSizes: { x: { size: 0.5, unit: 'µm' } } },
+      };
+    }
+
+    it('returns the same stripped array on repeated calls', () => {
+      const source = createSourceWithPhysicalSizes();
+      const wrapper = createTiffWrapper([source]);
+      const first = wrapper.getData();
+      expect(wrapper.getData()).toBe(first);
+      expect(first[0]).not.toBe(source);
+      expect(first[0]).toHaveProperty('meta.physicalSizes', undefined);
+      expect(source.meta.physicalSizes).toBeDefined();
+    });
+
+    it('returns the same array for sources without physical sizes', () => {
+      const source = createTiffPixelSource({ shape: [1, 2, 4, 64, 64] });
+      const wrapper = createTiffWrapper([source]);
+      const first = wrapper.getData();
+      expect(wrapper.getData()).toBe(first);
+      expect(first[0]).toBe(source);
+    });
+
+    it('strips again when the loader data changes', () => {
+      const wrapper = createTiffWrapper([createSourceWithPhysicalSizes()]);
+      const first = wrapper.getData();
+      wrapper.vivLoader = {
+        ...wrapper.vivLoader, data: [createSourceWithPhysicalSizes()],
+      } as unknown as VivLoaderType;
+      expect(wrapper.getData()).not.toBe(first);
+    });
+
+    it('returns the unstripped data when asked', () => {
+      const wrapper = createTiffWrapper([createSourceWithPhysicalSizes()]);
+      expect(wrapper.getData(false)).toBe(wrapper.vivLoader.data);
+    });
+  });
+
+  describe('without omero channel metadata', () => {
+    const emSource = { labels: ['z', 'y', 'x'], shape: [64, 32, 128], dtype: 'Uint8' };
+    const emAttrs = {
+      multiscales: [{
+        axes: [
+          { name: 'z', type: 'space', unit: 'nanometer' },
+          { name: 'y', type: 'space', unit: 'nanometer' },
+          { name: 'x', type: 'space', unit: 'nanometer' },
+        ],
+        datasets: [{ path: 's0' }],
+        version: '0.4',
+      }],
+    };
+
+    it('gets one default channel for an OME-NGFF image without a c axis', () => {
+      const wrapper = createZarrWrapper(emAttrs, [emSource]);
+      expect(wrapper.getType()).toBe('ome-zarr');
+      expect(wrapper.getChannelNames()).toEqual(['Channel 0']);
+      expect(wrapper.vivLoader.metadata).toHaveProperty(
+        'omero.channels.0.window', { min: 0, max: 255, start: 0, end: 255 },
+      );
+    });
+
+    it('gets one default channel per index of the c axis', () => {
+      const source = { labels: ['c', 'z', 'y', 'x'], shape: [3, 8, 8, 8], dtype: 'Uint16' };
+      const wrapper = createZarrWrapper(emAttrs, [source]);
+      expect(wrapper.getChannelNames()).toEqual(['Channel 0', 'Channel 1', 'Channel 2']);
+      expect(wrapper.vivLoader.metadata).toHaveProperty('omero.channels.2.window.end', 65535);
+    });
+
+    it('keeps existing omero metadata and leaves SpatialData elements unchanged', () => {
+      const omero = { channels: [{ label: 'DAPI', color: '0000FF', window: { start: 0, end: 10 } }] };
+      const withOmero = createZarrWrapper({ ...emAttrs, omero }, [emSource]);
+      const { metadata } = withOmero.vivLoader;
+      expect('omero' in metadata && metadata.omero).toBe(omero);
+      const labels = createZarrWrapper({ ...emAttrs, 'image-label': {} }, [emSource]);
+      expect('omero' in labels.vivLoader.metadata).toBe(false);
+    });
+  });
+
   describe('isInterleaved', () => {
     it('detects viv\'s interleaved _c dimension', () => {
       const rgb = createTiffPixelSource({ labels: ['t', 'c', 'z', 'y', 'x', '_c'], shape: [1, 1, 1, 64, 64, 3] });
@@ -354,7 +441,7 @@ describe('readTiffSampleRange', () => {
     _indexer: async (selection: Record<string, number>) => (
       Object.values(selection).every(v => v === 0) ? { fileDirectory } : null
     ),
-  }) as any;
+  }) as unknown as TiffPixelSourceLike;
 
   it('reads the SMinSampleValue / SMaxSampleValue tags', async () => {
     const source = withDirectory({ SMinSampleValue: [0, 2], SMaxSampleValue: [50, 66] });
@@ -375,6 +462,6 @@ describe('readTiffSampleRange', () => {
     expect(await readTiffSampleRange({
       labels,
       _indexer: async () => { throw new Error('network'); },
-    } as any)).toBeNull();
+    })).toBeNull();
   });
 });

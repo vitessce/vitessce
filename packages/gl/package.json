@@ -1,6 +1,6 @@
 {
   "name": "@vitessce/gl",
-  "version": "5.0.0",
+  "version": "5.1.0",
   "author": "HIDIVE Lab at HMS",
   "homepage": "http://vitessce.io",
   "repository": {
@@ -63,14 +63,20 @@
     "@vitessce/utils": "workspace:*",
     "@vitessce/globals": "workspace:*",
     "@vitessce/constants-internal": "workspace:*",
+    "@vitessce/schemas": "workspace:*",
     "d3-array": "catalog:",
     "glslify": "^7.0.0",
-    "lodash-es": "catalog:"
+    "lodash-es": "catalog:",
+    "@types/d3-quadtree": "catalog:",
+    "@types/geojson": "catalog:"
   },
   "devDependencies": {
     "d3-quadtree": "catalog:",
     "glsl-colormap": "^1.0.1",
     "react": "catalog:",
-    "react-dom": "catalog:"
+    "react-dom": "catalog:",
+    "@types/lodash-es": "catalog:",
+    "@types/react": "catalog:",
+    "@types/d3-array": "catalog:"
   }
 }

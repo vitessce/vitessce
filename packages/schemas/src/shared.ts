@@ -79,23 +79,23 @@ type TreeNode = TreeNodeLeaf
 
 /**
  * Transform a node object using a transform function.
- * @param {object} node A node object.
- * @param {function} predicate Returns true if a node matches a condition of interest.
- * @param {function} transform Takes the node matching the predicate as input, returns
+ * @param node A node object.
+ * @param predicate Returns true if a node matches a condition of interest.
+ * @param transform Takes the node matching the predicate as input, returns
  * a transformed version of the node.
- * @param {array} transformedPaths This array parameter is mutated. The path of
+ * @param transformedPaths This array parameter is mutated. The path of
  * each transformed node is appended to this array.
- * @param {string[]} The current path of the node being updated, used internally
+ * @param currPath The current path of the node being updated, used internally
  * during recursion.
- * @returns {object} The updated node.
+ * @returns The updated node.
  */
-export function nodeTransform(
+export function nodeTransform<MatchingNode extends TreeNode, TransformedNode>(
   node: TreeNode,
-  predicate: (a: TreeNode, b?: any) => boolean,
-  transform: (a: any, b?: any) => any,
+  predicate: (node: TreeNode, path: string[]) => node is MatchingNode,
+  transform: (node: MatchingNode, path: string[]) => TransformedNode,
   transformedPaths: Array<string[]>,
   currPath: string[] | null = null,
-): TreeNode {
+): TreeNode | TransformedNode {
   let newPath: string[];
   if (!currPath) {
     newPath = [node.name];
@@ -109,7 +109,7 @@ export function nodeTransform(
   if ('children' in node) {
     return {
       ...node,
-      children: node.children.map((child: TreeNode): TreeNode => nodeTransform(
+      children: node.children.map(child => nodeTransform(
         child, predicate, transform, transformedPaths, newPath.concat([child.name]),
       )),
     } as TreeNodeNonLeafProbabilistic;
@@ -127,7 +127,7 @@ export const obsSetsSchema = z.union([cellSets3, cellSets2])
       version: '0.1.3',
       tree: v.tree.map(levelZeroNode => nodeTransform(
         levelZeroNode,
-        (n: TreeNode) => !('children' in n) && Array.isArray(n.set),
+        (n: TreeNode): n is TreeNodeLeaf => !('children' in n) && Array.isArray(n.set),
         (n: TreeNodeLeaf) => ({ ...n, set: n.set.map((itemId: string) => ([itemId, null])) }),
         [],
       ) as TreeNodeNonLeafProbabilistic),
@@ -148,10 +148,11 @@ export const requestInit = z.object({
   method: z.string().optional(),
   headers: z.record(z.string(), z.any()).optional(),
   body: z.string().optional(),
-  mode: z.string().optional(),
-  credentials: z.string().optional(),
-  cache: z.string().optional(),
-  redirect: z.string().optional(),
+  // The enums match the values that fetch accepts.
+  mode: z.enum(['cors', 'navigate', 'no-cors', 'same-origin']).optional(),
+  credentials: z.enum(['include', 'omit', 'same-origin']).optional(),
+  cache: z.enum(['default', 'force-cache', 'no-cache', 'no-store', 'only-if-cached', 'reload']).optional(),
+  redirect: z.enum(['error', 'follow', 'manual']).optional(),
   referrer: z.string().optional(),
   integrity: z.string().optional(),
 });

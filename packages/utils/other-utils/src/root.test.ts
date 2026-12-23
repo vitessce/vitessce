@@ -5,10 +5,12 @@ import {
   rollup as d3_rollup,
   index as d3_index,
 } from 'd3-array';
-import { unnestMap } from './root.js';
+import { unnestMap, headersToRecord } from './root.js';
+
+type Athlete = { name: string, sport: string, nation: string, earnings: number };
 
 // Reference: https://observablehq.com/@d3/d3-group
-const athletes = [
+const athletes: Athlete[] = [
   { name: 'Floyd Mayweather', sport: 'Boxing', nation: 'United States', earnings: 285 },
   { name: 'Lionel Messi', sport: 'Soccer', nation: 'Argentina', earnings: 111 },
   { name: 'Cristiano Ronaldo', sport: 'Soccer', nation: 'Portugal', earnings: 108 },
@@ -248,7 +250,7 @@ describe('root.ts', () => {
       ]);
     });
     it('Can flatten a nested Map with one level and an aggregation function', () => {
-      expect(unnestMap(athletesBySport, ['sport', 'value'], (arr: any[]) => arr.length)).toEqual([
+      expect(unnestMap(athletesBySport, ['sport', 'value'], (arr: Athlete[]) => arr.length)).toEqual([
         {
           sport: 'Boxing',
           value: 1,
@@ -278,9 +280,9 @@ describe('root.ts', () => {
     it('Works with d3.group to switch the order of the hierarchy levels', () => {
       const unnestResult = (
         unnestMap(athletesBySportAndNation, ['sport', 'nation', 'value'])
-          .flatMap((v: any) => v.value)
+          .flatMap(v => v.value as Athlete[])
       );
-      const nationThenSport = d3_group(unnestResult, (d: any) => d.nation, (d: any) => d.sport);
+      const nationThenSport = d3_group(unnestResult, d => d.nation, d => d.sport);
       expect(nationThenSport).toEqual(athletesByNationAndSport);
     });
     it('Works with d3.index to go from Map -> array of objects -> Map', () => {
@@ -294,10 +296,10 @@ describe('root.ts', () => {
         unnestMap(
           d3_index(
             unnestMap(m, ['sport', 'value']),
-            (d: any) => d.sport,
+            d => d.sport,
           ),
           ['sport', 'value'],
-          (d: any) => d.value,
+          d => d.value,
         ),
       ).toEqual([
         { sport: 'Boxing', value: 1 },
@@ -316,10 +318,20 @@ describe('root.ts', () => {
       expect(
         Array.from(d3_rollup(
           unnestMap(m, ['sport', 'value']),
-          (D: any) => D[0].value,
-          (d: any) => d.sport,
+          D => D[0].value,
+          d => d.sport,
         ).entries()),
       ).toEqual(Array.from(m.entries()));
     });
+  });
+});
+
+describe('headersToRecord', () => {
+  it('converts each form of headers to an object', () => {
+    const expected = { authorization: 'Bearer x' };
+    expect(headersToRecord({ Authorization: 'Bearer x' })).toEqual(expected);
+    expect(headersToRecord([['Authorization', 'Bearer x']])).toEqual(expected);
+    expect(headersToRecord(new Headers({ Authorization: 'Bearer x' }))).toEqual(expected);
+    expect(headersToRecord(undefined)).toEqual(undefined);
   });
 });

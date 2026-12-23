@@ -1,6 +1,6 @@
 {
   "name": "@vitessce/statistical-plots",
-  "version": "5.0.0",
+  "version": "5.1.0",
   "author": "HIDIVE Lab at HMS",
   "homepage": "http://vitessce.io",
   "repository": {
@@ -37,6 +37,8 @@
     "@vitessce/vega": "workspace:*",
     "@vitessce/vit-s": "workspace:*",
     "@vitessce/gl": "workspace:*",
+    "@vitessce/types": "workspace:*",
+    "@vitessce/schemas": "workspace:*",
     "d3-array": "catalog:",
     "d3-scale": "catalog:",
     "d3-shape": "catalog:",
@@ -54,7 +56,15 @@
     "react": "catalog:",
     "react-dom": "catalog:",
     "vite": "catalog:",
-    "vitest": "catalog:"
+    "vitest": "catalog:",
+    "@types/react": "catalog:",
+    "@types/lodash-es": "catalog:",
+    "@types/d3-array": "catalog:",
+    "@types/d3-scale": "catalog:",
+    "@types/d3-axis": "catalog:",
+    "@types/d3-shape": "catalog:",
+    "@types/d3-selection": "catalog:",
+    "@types/d3-hierarchy": "catalog:"
   },
   "peerDependencies": {
     "react": "^19.0.0"

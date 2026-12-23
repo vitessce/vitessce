@@ -225,4 +225,4 @@ function AnnotatableVitessce(props) {
 }
 ```
 
-See the full [`AnnotatableVitessce` source code](https://github.com/vitessce/vitessce/blob/main/sites/demo/src/vitessce-demo.jsx) in the demo site.
+See the full [`AnnotatableVitessce` source code](https://github.com/vitessce/vitessce/blob/main/sites/demo/src/vitessce-demo.tsx) in the demo site.

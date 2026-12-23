@@ -1,4 +1,5 @@
 import type { ZarrPixelSource } from '@hms-dbmi/viv';
+import type { CoordinateTransformation, NgffAxis } from './ngff-types.js';
 
 type Channel = {
   channelsVisible: boolean;
@@ -22,18 +23,11 @@ type Omero = {
   name?: string;
 };
 
-// See https://ngff.openmicroscopy.org/latest/#axes-md
-type Axis = {
-  name: string;
-  type?: string;
-  unit?: string;
-};
-
 type Multiscale = {
-  datasets: { path: string }[];
-  axes?: string[] | Axis[];
+  datasets: { path: string; coordinateTransformations?: CoordinateTransformation[] }[];
+  axes?: string[] | NgffAxis[];
   version?: string;
-  coordinateTransformations?: object[]; // TODO: stricter type
+  coordinateTransformations?: CoordinateTransformation[];
 };
 
 type SpatialDataTempAttrs = {

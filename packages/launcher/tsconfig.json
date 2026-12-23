@@ -5,5 +5,15 @@
     "outDir": "dist-tsc",
     "rootDir": "src"
   },
-  "include": ["src"]
+  "include": ["src"],
+  "references": [
+    { "path": "../../examples/configs" },
+    { "path": "../../examples/plugins" },
+    { "path": "../config" },
+    { "path": "../constants-internal" },
+    { "path": "../globals" },
+    { "path": "../main/all" },
+    { "path": "../styles" },
+    { "path": "../vit-s" }
+  ]
 }

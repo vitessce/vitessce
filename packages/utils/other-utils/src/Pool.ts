@@ -17,8 +17,8 @@ export default class Pool {
 
   /**
    * @constructor
-   * @param {object} Worker The worker class to be used for processing.
-   * @param {number} size The number of workers. Defaults to the number of logical processors.
+   * @param createWorker Creates a worker to be used for processing.
+   * @param size The number of workers. Defaults to the number of logical processors.
    */
   constructor(createWorker: () => Worker, size = defaultPoolSize) {
     this.workers = [];
@@ -33,18 +33,13 @@ export default class Pool {
     }
   }
 
-  // eslint-disable-next-line class-methods-use-this
-  async process() {
-    throw new Error('Pool needs to implement "process" method');
-  }
-
-  async waitForWorker() {
+  async waitForWorker(): Promise<Worker> {
     const idleWorker = this.idleWorkers.pop();
     if (idleWorker) {
       return idleWorker;
     }
     const waiter: { resolve?: (worker: Worker) => void } = {};
-    const promise = new Promise((resolve) => {
+    const promise = new Promise<Worker>((resolve) => {
       waiter.resolve = resolve;
     });
 

@@ -14,9 +14,8 @@ sub-package listed in `test.projects` of the root `vitest.config.mts` (which glo
 - Test files must live **inside the package's `src/` directory** — the Vitest `include` pattern is
   `src/**/*.{test,spec}.{js,mjs,cjs,ts,mts,cts,jsx,tsx}`. A test outside `src/` is silently skipped.
 - Test files are **co-located with source**: `MyComponent.test.tsx`, `utils.test.ts`
-- Use `.test.jsx` / `.test.tsx` for files containing JSX
-- Use `.test.js` / `.test.ts` for non-JSX files
-- Toy data and fixtures go in co-located `*.test.fixtures.js` files
+- Write tests in TypeScript: `.test.tsx` for files containing JSX, `.test.ts` otherwise
+- Toy data and fixtures go in co-located `*.test.fixtures.ts` files
 
 ## Imports
 

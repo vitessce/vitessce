@@ -1,7 +1,7 @@
 {
   "name": "@vitessce/example-plugins",
   "private": true,
-  "version": "5.0.0",
+  "version": "5.1.0",
   "author": "HIDIVE Lab at HMS",
   "homepage": "http://vitessce.io",
   "repository": {
@@ -27,7 +27,10 @@
     "lodash-es": "catalog:"
   },
   "devDependencies": {
-    "react": "catalog:"
+    "@vitessce/types": "workspace:*",
+    "react": "catalog:",
+    "@types/react": "catalog:",
+    "@types/lodash-es": "catalog:"
   },
   "peerDependencies": {
     "react": "^19.0.0"

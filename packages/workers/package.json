@@ -1,6 +1,6 @@
 {
   "name": "@vitessce/workers",
-  "version": "5.0.0",
+  "version": "5.1.0",
   "author": "HIDIVE Lab at HMS",
   "homepage": "http://vitessce.io",
   "repository": {
@@ -13,25 +13,25 @@
   "module": "dist/index.js",
   "exports": {
     ".": {
+      "types": "./dist-tsc/index.d.ts",
       "import": "./dist/index.js"
     }
   },
   "files": [
     "src",
-    "dist"
+    "dist",
+    "dist-tsc"
   ],
   "scripts": {
     "build": "rimraf ./dist/ && pnpm run build-lib",
-    "build-lib": "rollup --config rollup.config.js"
+    "build-lib": "vite build"
   },
   "dependencies": {
     "lodash-es": "catalog:"
   },
   "devDependencies": {
-    "@rollup/plugin-commonjs": "^29.1.0",
-    "@rollup/plugin-node-resolve": "^16.0.3",
     "rimraf": "^6.1.4",
-    "rollup": "^4.70.0",
-    "rollup-plugin-web-worker-loader": "^1.7.0"
+    "@types/lodash-es": "catalog:",
+    "vite": "catalog:"
   }
 }

@@ -1,8 +1,7 @@
 // Reference: https://github.com/mui/material-ui/tree/v4.x/packages/material-ui/src/utils
 import { useMemo } from 'react';
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-type Func = (...args: any[]) => void;
+type Func<Args extends unknown[]> = (...args: Args) => void;
 
 /**
  * Safe chained function
@@ -10,18 +9,18 @@ type Func = (...args: any[]) => void;
  * Will only create a new function if needed,
  * otherwise will pass back existing functions or null.
  *
- * @param {function} functions to chain
- * @returns {function|null}
+ * @param funcs The functions to chain.
  */
-export function createChainedFunction(...funcs: (Func | null | undefined)[]): Func {
-  return funcs.reduce<Func>(
+export function createChainedFunction<Args extends unknown[]>(
+  ...funcs: (Func<Args> | null | undefined)[]
+): Func<Args> {
+  return funcs.reduce<Func<Args>>(
     (acc, func) => {
       if (func == null) {
         return acc;
       }
 
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      return function chainedFunction(this: any, ...args: any[]) {
+      return function chainedFunction(this: unknown, ...args: Args) {
         acc.apply(this, args);
         func.apply(this, args);
       };
@@ -58,4 +57,17 @@ export function useForkRef<T>(
       setRef(refB, refValue);
     };
   }, [refA, refB]);
+}
+
+/**
+ * Append `!important` to a CSS value in a makeStyles style object.
+ * Emotion only supports camelCase property names in style objects,
+ * but the csstype types of many camelCase properties (e.g., textAlign)
+ * only list keyword values, so the result keeps the keyword type.
+ * @example
+ * textAlign: important('center'),
+ */
+export function important<T extends string>(value: T): T {
+  // The value is still valid CSS for the property, with a priority.
+  return `${value} !important` as T;
 }

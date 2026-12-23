@@ -7,14 +7,22 @@ export type {
   ObsPointsData,
   ObsSpotsData,
   FeatureLabelsData,
+  ComparisonResult,
+  ComparisonMetadataJson,
   ComparisonMetadata,
+  ComparisonDataFrame,
   FeatureStatsData,
+  FeatureSetStatsData,
+  ObsSetStatsData,
   ObsLabelsData,
   ObsSetsMembership,
   ObsSetsColumns,
   ObsSetsData,
+  SampleSetsData,
+  SampleEdgesData,
   ObsSegmentationsPolygons,
   ObsSegmentationsBitmask,
+  ObsSegmentationsMesh,
   ObsSegmentationsData,
   ImageData,
   LoaderParams,
@@ -37,10 +45,23 @@ export type {
   ChannelWindowStats,
 } from './imaging.js';
 export type {
+  NgffAxis,
+  NgffCoordinateSystem,
+  CoordinateTransformation,
+  NgffDataset,
+} from './ngff-types.js';
+export type {
   SetsTreeNodeLeaf,
   SetsTreeNodeNonLeaf,
+  SetsTreeNode,
   SetsTree,
+  SetColor,
 } from './sets.js';
+export type {
+  CoordinationScopes,
+  CoordinationScopesBy,
+  CoordinationSpace,
+} from './coordination.js';
 export type {
   KgNode,
   KgNodeType,

@@ -1,6 +1,6 @@
 {
   "name": "@vitessce/dev",
-  "version": "5.0.0",
+  "version": "5.1.0",
   "author": "HIDIVE Lab at HMS",
   "homepage": "http://vitessce.io",
   "repository": {
@@ -9,7 +9,7 @@
   },
   "license": "MIT",
   "type": "module",
-  "main": "src/index.js",
+  "main": "dist-tsc/index.js",
   "publishConfig": {
     "main": "dist/index.js",
     "module": "dist/index.js",

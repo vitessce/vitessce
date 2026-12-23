@@ -1,10 +1,10 @@
 import type { z } from 'zod';
-import type { latestFileDefSchema } from '@vitessce/schemas';
+import type { latestFileDefSchema, anndataH5adSchema, spatialdataZarrSchema } from '@vitessce/schemas';
 import { FileType, ALT_ZARR_STORE_TYPES } from '@vitessce/constants-internal';
 
 type BaseFileDef = {
   url?: string;
-  requestInit?: any;
+  requestInit?: z.infer<typeof latestFileDefSchema>['requestInit'];
   coordinationValues: Record<string, string>;
 };
 
@@ -40,13 +40,13 @@ export function expandAnndataZarr(fileDef: z.infer<typeof latestFileDefSchema>) 
       featureValueType: fileDef.coordinationValues?.featureValueType || 'expression',
     },
   };
-  const extraCoordinationValues: Record<string, any> = {};
+  const extraCoordinationValues: Record<string, string> = {};
   Object.entries(baseFileDef.coordinationValues).forEach(([key, value]) => {
     if (!expectedCoordinationTypes.includes(key)) {
       extraCoordinationValues[key] = value;
     }
   });
-  const { options = {} } = fileDef;
+  const options: z.infer<typeof anndataH5adSchema> = fileDef.options ?? {};
   const sharedOptions: { refSpecUrl?: string } = {};
   if (fileDef.fileType.endsWith('.h5ad')) {
     sharedOptions.refSpecUrl = options?.refSpecUrl;
@@ -152,7 +152,7 @@ export function expandAnndataZarr(fileDef: z.infer<typeof latestFileDefSchema>) 
     // obsEmbedding
     // eslint-disable-next-line no-nested-ternary
     ...(options.obsEmbedding ? (
-      Array.isArray(options.obsEmbedding) ? options.obsEmbedding.map((oe: any) => ({
+      Array.isArray(options.obsEmbedding) ? options.obsEmbedding.map(oe => ({
         // obsEmbedding was an array, process each element.
         ...baseFileDef,
         fileType: getFileType(FileType.OBS_EMBEDDING_ANNDATA_ZARR),
@@ -185,7 +185,7 @@ export function expandAnndataZarr(fileDef: z.infer<typeof latestFileDefSchema>) 
     // obsLabels
     // eslint-disable-next-line no-nested-ternary
     ...(options.obsLabels ? (
-      Array.isArray(options.obsLabels) ? options.obsLabels.map((ol: any) => ({
+      Array.isArray(options.obsLabels) ? options.obsLabels.map(ol => ({
         // obsLabels was an array, process each element.
         ...baseFileDef,
         fileType: getFileType(FileType.OBS_LABELS_ANNDATA_ZARR),
@@ -217,7 +217,7 @@ export function expandAnndataZarr(fileDef: z.infer<typeof latestFileDefSchema>) 
     // featureLabels
     // eslint-disable-next-line no-nested-ternary
     ...(options.featureLabels ? (
-      Array.isArray(options.featureLabels) ? options.featureLabels.map((fl: any) => ({
+      Array.isArray(options.featureLabels) ? options.featureLabels.map(fl => ({
         // featureLabels was an array, process each element.
         ...baseFileDef,
         fileType: getFileType(FileType.FEATURE_LABELS_ANNDATA_ZARR),
@@ -272,13 +272,13 @@ export function expandSpatialdataZarr(fileDef: z.infer<typeof latestFileDefSchem
       featureValueType: fileDef.coordinationValues?.featureValueType || 'expression',
     },
   };
-  const extraCoordinationValues: Record<string, any> = {};
+  const extraCoordinationValues: Record<string, string> = {};
   Object.entries(baseFileDef.coordinationValues).forEach(([key, value]) => {
     if (!expectedCoordinationTypes.includes(key)) {
       extraCoordinationValues[key] = value;
     }
   });
-  const { options = {} } = fileDef;
+  const options: z.infer<typeof spatialdataZarrSchema> = fileDef.options ?? {};
   const defaultCoordinateSystem = options.coordinateSystem;
   return [
     // obsFeatureMatrix
@@ -339,7 +339,7 @@ export function expandSpatialdataZarr(fileDef: z.infer<typeof latestFileDefSchem
     // obsEmbedding
     // eslint-disable-next-line no-nested-ternary
     ...(options.obsEmbedding ? (
-      Array.isArray(options.obsEmbedding) ? options.obsEmbedding.map((oe: any) => ({
+      Array.isArray(options.obsEmbedding) ? options.obsEmbedding.map(oe => ({
         // obsEmbedding was an array, process each element.
         ...baseFileDef,
         fileType: getFileType(FileType.OBS_EMBEDDING_SPATIALDATA_ZARR),

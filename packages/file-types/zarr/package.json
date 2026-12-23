@@ -1,6 +1,6 @@
 {
   "name": "@vitessce/zarr",
-  "version": "5.0.0",
+  "version": "5.1.0",
   "author": "HIDIVE Lab at HMS",
   "homepage": "http://vitessce.io",
   "repository": {
@@ -38,6 +38,7 @@
     "@vitessce/utils": "workspace:*",
     "@vitessce/zarr-utils": "workspace:*",
     "@vitessce/config": "workspace:*",
+    "@vitessce/schemas": "workspace:*",
     "@vitessce/globals": "workspace:*",
     "d3-array": "catalog:",
     "lodash-es": "catalog:",
@@ -47,6 +48,7 @@
     "ol": "^10.2.1"
   },
   "devDependencies": {
-    "@vitessce/types": "workspace:*"
+    "@vitessce/types": "workspace:*",
+    "@types/lodash-es": "catalog:"
   }
 }

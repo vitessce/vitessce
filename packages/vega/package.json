@@ -1,6 +1,6 @@
 {
   "name": "@vitessce/vega",
-  "version": "5.0.0",
+  "version": "5.1.0",
   "author": "HIDIVE Lab at HMS",
   "homepage": "http://vitessce.io",
   "repository": {
@@ -43,7 +43,8 @@
   "devDependencies": {
     "react": "catalog:",
     "vite": "catalog:",
-    "vitest": "catalog:"
+    "vitest": "catalog:",
+    "@types/react": "catalog:"
   },
   "peerDependencies": {
     "react": "^19.0.0"

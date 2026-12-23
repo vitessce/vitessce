@@ -5,14 +5,16 @@ export const DEFAULT_DARK_COLOR = [50, 50, 50];
 export const DEFAULT_LIGHT_COLOR = [200, 200, 200];
 export const DEFAULT_LIGHT2_COLOR = [235, 235, 235];
 
-export function getDefaultColor(theme: 'dark' | 'light' | 'light2') {
+export type Theme = 'dark' | 'light' | 'light2';
+
+export function getDefaultColor(theme: Theme) {
   // eslint-disable-next-line no-nested-ternary
   return theme === 'dark'
     ? DEFAULT_DARK_COLOR
     : (theme === 'light' ? DEFAULT_LIGHT_COLOR : DEFAULT_LIGHT2_COLOR);
 }
 
-export function getDefaultForegroundColor(theme: 'dark' | 'light' | 'light2') {
+export function getDefaultForegroundColor(theme: Theme) {
   return theme === 'dark'
     ? DEFAULT_LIGHT2_COLOR
     : DEFAULT_DARK_COLOR;
@@ -90,23 +92,23 @@ export function createDefaultUpdateStatus(componentName: string) {
 }
 
 export function createDefaultUpdateCellsSelection(componentName: string) {
-  return (cellsSelection: any) => log.warn(`${componentName} updateCellsSelection: ${cellsSelection}`);
+  return (cellsSelection: unknown) => log.warn(`${componentName} updateCellsSelection: ${cellsSelection}`);
 }
 
 export function createDefaultUpdateCellsHover(componentName: string) {
-  return (hoverInfo: { cellId: string }) => log.warn(`${componentName} updateCellsHover: ${hoverInfo.cellId}`);
+  return (cellId: string | null) => log.warn(`${componentName} updateCellsHover: ${cellId}`);
 }
 
 export function createDefaultUpdateGenesHover(componentName: string) {
-  return (hoverInfo: { geneId: string }) => log.warn(`${componentName} updateGenesHover: ${hoverInfo.geneId}`);
+  return (geneId: string | null) => log.warn(`${componentName} updateGenesHover: ${geneId}`);
 }
 
 export function createDefaultUpdateTracksHover(componentName: string) {
-  return (hoverInfo: any) => log.warn(`${componentName} updateTracksHover: ${hoverInfo}`);
+  return (hoverInfo: unknown) => log.warn(`${componentName} updateTracksHover: ${hoverInfo}`);
 }
 
 export function createDefaultUpdateViewInfo(componentName: string) {
-  return (viewInfo: any) => log.warn(`${componentName} updateViewInfo: ${viewInfo}`);
+  return (viewInfo: unknown) => log.warn(`${componentName} updateViewInfo: ${viewInfo}`);
 }
 
 export function createDefaultClearPleaseWait() {
@@ -117,8 +119,8 @@ export function createDefaultClearPleaseWait() {
 
 /**
  * Copy a typed array into a new array buffer.
- * @param {Uint8Array} arr The typed array to be copied.
- * @returns {Uint8Array} The copied array.
+ * @param arr The typed array to be copied.
+ * @returns The copied array.
  */
 export function copyUint8Array(arr: Uint8Array) {
   const newBuffer = new ArrayBuffer(arr.buffer.byteLength);
@@ -127,7 +129,7 @@ export function copyUint8Array(arr: Uint8Array) {
   return newArr;
 }
 
-export function asEsModule(component: any) {
+export function asEsModule<T>(component: T) {
   return {
     __esModule: true,
     default: component,

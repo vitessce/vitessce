@@ -1,5 +1,4 @@
 /* eslint-disable */
-// @ts-nocheck
 // Vendored from three-stdlib@2.36.1 (src/controls/OrbitControls.ts), with the "three" import
 // replaced by relative imports of the vendored three sources. MIT License, see ../LICENSE.
 import { Matrix4 } from '../../three/math/Matrix4.js'
@@ -94,7 +93,7 @@ class OrbitControls extends EventDispatcher<StandardControlsEventMap> {
   position0: Vector3
   zoom0: number
   // the target DOM element for key events
-  _domElementKeyEvents: any = null
+  _domElementKeyEvents: HTMLElement | null = null
 
   getPolarAngle: () => number
   getAzimuthalAngle: () => number
@@ -188,7 +187,7 @@ class OrbitControls extends EventDispatcher<StandardControlsEventMap> {
     }
 
     this.stopListenToKeyEvents = (): void => {
-      this._domElementKeyEvents.removeEventListener('keydown', onKeyDown)
+      this._domElementKeyEvents?.removeEventListener('keydown', onKeyDown)
       this._domElementKeyEvents = null
     }
 

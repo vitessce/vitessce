@@ -1,4 +1,4 @@
-import type { Readable } from 'zarrita';
+import type { AsyncReadable } from 'zarrita';
 
 /**
  * The subset of a TanStack Query QueryClient that data sources use, typed
@@ -19,9 +19,11 @@ export type DataSourceParams = {
   /** Options to pass to fetch calls. */
   requestInit?: RequestInit;
   /** A Zarrita store object. */
-  store?: Readable;
+  store?: AsyncReadable;
   /** The file type. */
   fileType: string;
+  /** For .h5ad files, the URL of the JSON reference specification. */
+  refSpecUrl?: string;
   /** A react-query QueryClient, used for request coalescing and caching. */
   queryClient?: QueryClientLike;
 };

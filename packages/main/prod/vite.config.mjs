@@ -20,7 +20,7 @@ export default defineConfig({
     sourcemap: false,
     target: 'es2020', // portal-ui cannot handle the nullish coalescing output by ESNext
     lib: {
-      entry: resolve(import.meta.dirname, 'src/index.js'),
+      entry: resolve(import.meta.dirname, 'src/index.ts'),
       fileName: isProduction ? 'index.min' : 'index',
       formats: ['es'],
       // name: 'vitessce', // Used for UMD builds
