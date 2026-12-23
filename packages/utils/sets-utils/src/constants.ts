@@ -11,11 +11,13 @@ export const SEPARATOR_TABULAR = ',';
 export const NA_VALUE_TABULAR = 'NA';
 
 export const SETS_DATATYPE_OBS = 'obs';
-export const HIERARCHICAL_SCHEMAS = {
-  latestVersion: '0.1.3' as const,
+// The annotations let the declarations refer to the schemas by name,
+// rather than through the zod types of another package.
+export const HIERARCHICAL_SCHEMAS: { latestVersion: '0.1.3'; schema: typeof obsSetsSchema } = {
+  latestVersion: '0.1.3',
   schema: obsSetsSchema,
 };
 
-export const TABULAR_SCHEMAS = {
+export const TABULAR_SCHEMAS: { schema: typeof obsSetsTabularSchema } = {
   schema: obsSetsTabularSchema,
 };

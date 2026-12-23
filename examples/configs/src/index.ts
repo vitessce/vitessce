@@ -358,7 +358,9 @@ const exemplarSmallStores = {
   'exemplar-001.crop.segmentations.ome.zarr': createStoreFromMapContents(exemplarSmallSegmentationsOmeZarr),
 };
 
-export const configStores = {
+export const configStores: Record<
+  string, Record<string, ReturnType<typeof createStoreFromMapContents>>
+> = {
   'exemplar-small': exemplarSmallStores,
   'exemplar-small-partial-init': exemplarSmallStores,
   'sdata-blobs-0_3': {

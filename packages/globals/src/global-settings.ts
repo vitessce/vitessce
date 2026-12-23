@@ -1,4 +1,3 @@
-// @ts-check
 import log from 'loglevel';
 
 /*
@@ -30,7 +29,6 @@ let GLOBAL_DEBUG_MODE = DEFAULT_DEBUG_MODE;
 
 /**
  * Get the current debug mode status.
- * @returns {boolean}
  */
 export function getDebugMode(): boolean {
   return GLOBAL_DEBUG_MODE;
@@ -38,7 +36,6 @@ export function getDebugMode(): boolean {
 
 /**
  * Set the debug mode.
- * @param {boolean} value
  */
 export function setDebugMode(value: boolean): void {
   GLOBAL_DEBUG_MODE = value;

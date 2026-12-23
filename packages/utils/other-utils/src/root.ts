@@ -12,8 +12,8 @@ export function commaNumber(n: number) {
 
 /**
  * Capitalize a the first letter of a string.
- * @param {string} word A string to capitalize.
- * @returns {string} The word parameter with the first letter capitalized.
+ * @param word A string to capitalize.
+ * @returns The word parameter with the first letter capitalized.
  */
 export function capitalize(word: string | null | undefined) {
   return word ? word.charAt(0).toUpperCase() + word.slice(1) : '';
@@ -31,7 +31,7 @@ export function pluralize(word: string | null | undefined, count: number | null 
 
 /**
  * Get the longest string in the array of strings.
- * @param {string[]} strings The array of strings.
+ * @param strings The array of strings.
  * @returns The longest string.
  */
 export function getLongestString(strings: string[]) {
@@ -45,8 +45,8 @@ export function getLongestString(strings: string[]) {
 /**
  * Try to clean up a gene ID.
  * For example, remove the version number from an ENSG ID.
- * @param {string} featureName A gene ID.
- * @returns {string} The cleaned gene ID.
+ * @param featureName A gene ID.
+ * @returns The cleaned gene ID.
  */
 export function cleanFeatureId(featureName: string) {
   if (featureName.startsWith('ENSG')) {
@@ -63,8 +63,8 @@ export function cleanFeatureId(featureName: string) {
  * So in theory they could be String(Math.random()) or uuidv4() or something.
  * However it may be good to make them more human-readable and memorable
  * since eventually we will want to expose a UI to update the coordination.
- * @param {string[]} prevScopes Previous scope names.
- * @returns {string} The new scope name.
+ * @param prevScopes Previous scope names.
+ * @returns The new scope name.
  */
 export function getNextScope(prevScopes: string[]) {
   // Keep an ordered list of valid characters.
@@ -111,8 +111,8 @@ export function getNextScope(prevScopes: string[]) {
  * Really these just need to be unique within the coordination object.
  * So in theory they could be String(Math.random()) or uuidv4() or something.
  * In this version we use an incrementing integer starting from 0.
- * @param {string[]} prevScopes Previous scope names.
- * @returns {string} The new scope name.
+ * @param prevScopes Previous scope names.
+ * @returns The new scope name.
  */
 export function getNextScopeNumeric(prevScopes: string[]) {
   let nextScopeInt = 0;
@@ -126,8 +126,8 @@ export function getNextScopeNumeric(prevScopes: string[]) {
 
 /**
  * Generate a getNextScopeNumeric function which includes a prefix.
- * @param {string} prefix The prefix to use.
- * @returns {Function} The getNextScope function.
+ * @param prefix The prefix to use.
+ * @returns The getNextScope function.
  */
 export function createPrefixedGetNextScopeNumeric(prefix: string) {
   return (prevScopes: string[]) => {

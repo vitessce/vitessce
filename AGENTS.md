@@ -68,7 +68,8 @@ pnpm run create-view line-plot
 
 ### Build System
 
-- TypeScript compilation: `tsc --build` (root) builds all packages via project references
+- TypeScript compilation: `pnpm run build-tsc` runs TypeScript 7 (`@typescript/native`) `tsc --build` from the root, which builds all packages via project references. TypeScript 6 (`typescript`) is kept for typescript-eslint.
+- Each package's `tsconfig.json` references its `@vitessce/*` dependencies. After changing those dependencies, run `node scripts/check-tsconfig-references.mjs --fix`.
 - Exceptions use custom Vite/Rollup configs: `@vitessce/icons`, `@vitessce/workers`, `@vitessce/dev`
 - Output: `dist-tsc/` (dev), `dist/` (production bundles)
 

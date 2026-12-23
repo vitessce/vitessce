@@ -5,5 +5,14 @@
     "outDir": "dist-tsc",
     "rootDir": "src"
   },
-  "include": ["src"]
+  "include": ["src"],
+  "references": [
+    { "path": "../../config" },
+    { "path": "../../globals" },
+    { "path": "../../radiology-workers" },
+    { "path": "../../types" },
+    { "path": "../../utils/image-utils" },
+    { "path": "../../utils/other-utils" },
+    { "path": "../abstract" }
+  ]
 }

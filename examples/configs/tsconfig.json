@@ -7,5 +7,12 @@
     "allowSyntheticDefaultImports": true,
     "resolveJsonModule": true
   },
-  "include": ["src", "src/**/*.json"]
+  "include": ["src", "src/**/*.json"],
+  "references": [
+    { "path": "../../packages/config" },
+    { "path": "../../packages/constants" },
+    { "path": "../../packages/styles" },
+    { "path": "../../packages/utils/zarr-utils" },
+    { "path": "../../packages/vit-s" }
+  ]
 }
