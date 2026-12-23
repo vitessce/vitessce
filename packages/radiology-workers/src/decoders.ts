@@ -2,16 +2,14 @@
 // ESLint's import resolver does not support package exports, such as '.../decodewasmjs'.
 /* eslint-disable import/no-unresolved */
 
-/**
- * @typedef {{
- *   rows: number,
- *   columns: number,
- *   bitsAllocated: number,
- *   samplesPerPixel?: number,
- *   planarConfiguration?: number,
- *   photometricInterpretation?: string,
- * }} FrameShape
- */
+export type FrameShape = {
+  rows: number;
+  columns: number;
+  bitsAllocated: number;
+  samplesPerPixel?: number;
+  planarConfiguration?: number;
+  photometricInterpretation?: string;
+};
 
 const EXPLICIT_VR_BIG_ENDIAN = '1.2.840.10008.1.2.2';
 
@@ -39,20 +37,17 @@ const WASM_PATHS = {
 
 /**
  * The URLs of each codec .wasm file, in the order they are tried.
- * @type {Record<keyof typeof WASM_PATHS, string[]>}
  */
-export const WASM_URLS = /** @type {any} */ (Object.fromEntries(
+export const WASM_URLS = Object.fromEntries(
   Object.entries(WASM_PATHS).map(
     ([name, path]) => [name, WASM_CDN_ORIGINS.map(origin => `${origin}${path}`)],
   ),
-));
+) as Record<keyof typeof WASM_PATHS, string[]>;
 
 /**
  * Fetch a .wasm file.
- * @param {string} url
- * @returns {Promise<ArrayBuffer>}
  */
-async function fetchWasm(url) {
+async function fetchWasm(url: string): Promise<ArrayBuffer> {
   const res = await fetch(url);
   if (!res.ok) {
     throw new Error(`${res.status} from ${url}`);
@@ -63,11 +58,9 @@ async function fetchWasm(url) {
 /**
  * Fetch the first URL that responds successfully.
  * Each URL is only tried after the previous one fails.
- * @param {string[]} urls
- * @param {string[]} [errors] Messages of the URLs that already failed.
- * @returns {Promise<ArrayBuffer>}
+ * @param [errors] Messages of the URLs that already failed.
  */
-async function fetchFirstAvailable(urls, errors = []) {
+async function fetchFirstAvailable(urls: string[], errors: string[] = []): Promise<ArrayBuffer> {
   const [url, ...remainingUrls] = urls;
   if (!url) {
     throw new Error(`Image codec failed to load: ${errors.join('; ')}`);
@@ -80,14 +73,17 @@ async function fetchFirstAvailable(urls, errors = []) {
   }
 }
 
-const wasmModules = new Map();
+type CodecModule = Awaited<ReturnType<CodecModuleFactory>>;
+
+const wasmModules = new Map<keyof typeof WASM_URLS, Promise<CodecModule>>();
 
 /**
  * Load an Emscripten codec module, fetching its .wasm file on first use.
- * @param {keyof typeof WASM_URLS} name
- * @param {() => Promise<{ default: Function }>} importFactory
  */
-function loadWasmModule(name, importFactory) {
+function loadWasmModule(
+  name: keyof typeof WASM_URLS,
+  importFactory: () => Promise<{ default: CodecModuleFactory }>,
+): Promise<CodecModule> {
   let wasmModule = wasmModules.get(name);
   if (!wasmModule) {
     const wasmBinary = fetchFirstAvailable(WASM_URLS[name]);
@@ -100,7 +96,13 @@ function loadWasmModule(name, importFactory) {
   return wasmModule;
 }
 
-async function decodeWithWasm(wasmModule, className, bytes) {
+type DecodedFrame = { buffer: ArrayBuffer; isPlanar: boolean };
+
+async function decodeWithWasm(
+  wasmModule: Promise<CodecModule>,
+  className: string,
+  bytes: Uint8Array,
+): Promise<DecodedFrame> {
   const decoder = new (await wasmModule)[className]();
   try {
     decoder.getEncodedBuffer(bytes.length).set(bytes);
@@ -120,13 +122,10 @@ async function decodeWithWasm(wasmModule, className, bytes) {
  * Decode DICOM RLE Lossless (PS3.5 Annex G). Each byte of each sample is stored in
  * its own PackBits-compressed segment, most significant byte first.
  * Returns a plane per sample, with little-endian values.
- * @param {Uint8Array} bytes
- * @param {FrameShape} shape
- * @returns {ArrayBuffer}
  */
-export function decodeRle(bytes, {
+export function decodeRle(bytes: Uint8Array, {
   rows, columns, bitsAllocated, samplesPerPixel = 1,
-}) {
+}: FrameShape): ArrayBuffer {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const bytesPerSample = bitsAllocated / 8;
   const numSegments = view.getUint32(0, true);
@@ -162,16 +161,19 @@ export function decodeRle(bytes, {
   return out.buffer;
 }
 
-const ARRAY_TYPES = { 1: Uint8Array, 2: Uint16Array, 4: Uint32Array };
+type ArrayType = Uint8ArrayConstructor | Uint16ArrayConstructor | Uint32ArrayConstructor;
+const ARRAY_TYPES: Record<number, ArrayType> = {
+  1: Uint8Array,
+  2: Uint16Array,
+  4: Uint32Array,
+};
 
 /**
  * Split interleaved samples (RGBRGB...) into a plane per sample (RR...GG...BB...).
- * @param {ArrayBuffer} buffer
- * @param {number} samplesPerPixel
- * @param {number} bytesPerSample
- * @returns {ArrayBuffer}
  */
-function toPlanes(buffer, samplesPerPixel, bytesPerSample) {
+function toPlanes(
+  buffer: ArrayBuffer, samplesPerPixel: number, bytesPerSample: number,
+): ArrayBuffer {
   const ArrayType = ARRAY_TYPES[bytesPerSample];
   const interleaved = new ArrayType(buffer);
   const planes = new ArrayType(interleaved.length);
@@ -187,9 +189,8 @@ function toPlanes(buffer, samplesPerPixel, bytesPerSample) {
 /**
  * Convert 8-bit YBR_FULL planes (Y, Cb, Cr) to RGB planes in place,
  * as defined in DICOM PS3.3 C.7.6.3.1.2.
- * @param {ArrayBuffer} buffer
  */
-function ybrToRgb(buffer) {
+function ybrToRgb(buffer: ArrayBuffer) {
   // A clamped array rounds and clamps assigned values to 0 to 255.
   const planes = new Uint8ClampedArray(buffer);
   const numPixels = planes.length / 3;
@@ -205,10 +206,8 @@ function ybrToRgb(buffer) {
 
 /**
  * Reverse the bytes of each value, in place.
- * @param {ArrayBuffer} buffer
- * @param {number} bytesPerValue
  */
-function swapBytes(buffer, bytesPerValue) {
+function swapBytes(buffer: ArrayBuffer, bytesPerValue: number) {
   const bytes = new Uint8Array(buffer);
   for (let i = 0; i < bytes.length; i += bytesPerValue) {
     for (let a = i, b = i + bytesPerValue - 1; a < b; a++, b--) {
@@ -228,10 +227,8 @@ const ADOBE_NO_TRANSFORM = [
  * libjpeg-turbo decodes 3-component JPEG without a JFIF (APP0) or Adobe (APP14) marker
  * as YCbCr. For images that DICOM says are RGB, insert an Adobe marker without a color
  * transform, so that the samples are kept as stored.
- * @param {Uint8Array} bytes
- * @returns {Uint8Array}
  */
-function withRgbMarker(bytes) {
+function withRgbMarker(bytes: Uint8Array): Uint8Array {
   // After the start-of-image marker, each segment has a marker and a 2-byte length.
   let offset = 2;
   while (offset + 4 <= bytes.length && bytes[offset] === 0xFF && bytes[offset + 1] !== 0xDA) {
@@ -281,10 +278,10 @@ const DECODERS = {
     return { buffer: decoded.buffer, isPlanar: false };
   },
   rle: async (bytes, shape) => ({ buffer: decodeRle(bytes, shape), isPlanar: true }),
-};
+} satisfies Record<string, (bytes: Uint8Array, shape: FrameShape) => Promise<DecodedFrame>>;
 
 // Compressed transfer syntaxes (DICOM PS3.5 Section 10) and their decoders.
-const CODECS = {
+const CODECS: Record<string, keyof typeof DECODERS | undefined> = {
   '1.2.840.10008.1.2.4.50': 'jpegBaseline', // JPEG Baseline (Process 1)
   '1.2.840.10008.1.2.4.51': 'jpegBaseline', // JPEG Extended (Process 2 & 4), 8-bit only
   '1.2.840.10008.1.2.4.57': 'jpegLossless', // JPEG Lossless, Non-Hierarchical (Process 14)
@@ -299,11 +296,7 @@ const CODECS = {
   '1.2.840.10008.1.2.5': 'rle', // RLE Lossless
 };
 
-/**
- * @param {string} transferSyntax
- * @returns {boolean}
- */
-export function isSupportedTransferSyntax(transferSyntax) {
+export function isSupportedTransferSyntax(transferSyntax: string): boolean {
   return UNCOMPRESSED_TRANSFER_SYNTAXES.includes(transferSyntax) || transferSyntax in CODECS;
 }
 
@@ -311,12 +304,10 @@ export function isSupportedTransferSyntax(transferSyntax) {
  * Decode one frame of pixel data into little-endian pixel values.
  * Color frames are returned as RGB, with a plane per sample.
  * Codecs are loaded on first use.
- * @param {string} transferSyntax
- * @param {Uint8Array} bytes
- * @param {FrameShape} shape
- * @returns {Promise<ArrayBuffer>}
  */
-export async function decodeFrame(transferSyntax, bytes, shape) {
+export async function decodeFrame(
+  transferSyntax: string, bytes: Uint8Array, shape: FrameShape,
+): Promise<ArrayBuffer> {
   const {
     rows, columns, bitsAllocated, samplesPerPixel = 1, planarConfiguration = 0,
     photometricInterpretation = '',

@@ -13,19 +13,22 @@
   "module": "dist/index.js",
   "exports": {
     ".": {
+      "types": "./dist-tsc/index.d.ts",
       "import": "./dist/index.js"
     },
     "./decoders": {
-      "import": "./src/decoders.js"
+      "types": "./dist-tsc/decoders.d.ts",
+      "import": "./dist-tsc/decoders.js"
     }
   },
   "files": [
     "src",
-    "dist"
+    "dist",
+    "dist-tsc"
   ],
   "scripts": {
     "build": "rimraf ./dist/ && pnpm run build-lib",
-    "build-lib": "rollup --config rollup.config.js"
+    "build-lib": "vite build"
   },
   "dependencies": {
     "@cornerstonejs/codec-charls": "catalog:",
@@ -35,10 +38,7 @@
     "jpeg-lossless-decoder-js": "catalog:"
   },
   "devDependencies": {
-    "@rollup/plugin-commonjs": "^29.1.0",
-    "@rollup/plugin-node-resolve": "^16.0.3",
     "rimraf": "^6.1.4",
-    "rollup": "^4.70.0",
-    "rollup-plugin-web-worker-loader": "^1.7.0"
+    "vite": "catalog:"
   }
 }

@@ -87,6 +87,8 @@ function toTypeScriptType(type, name, comment) {
     return type;
   }
   return type
+    // Remove the comment's ` * ` line prefixes from a type that spans lines.
+    .replace(/\n[ \t]*\*(?!\/)/g, '\n')
     .replace(/\bObject\.?<\s*/g, 'Record<')
     .replace(/(?<![\w.])[Oo]bject\b(?![.<])/g, 'Record<string, unknown>')
     .replace(/(?<![\w.])[Ff]unction\b(?![(.<])/g, '((...args: unknown[]) => unknown)')
@@ -225,6 +227,7 @@ for (const file of renamed) {
     .replace(/^[ \t]*\*[ \t]*@(type|returns?|this|satisfies)[ \t]*\n/gm, '')
     .replace(/^[ \t]*\*[ \t]*@(template|extends|augments)\b.*\n/gm, '')
     .replace(/^[ \t]*\*[ \t]*@(param|arg|argument)[ \t]+\[?[\w$.]+(=[^\]\s]*)?\]?[ \t]*\n/gm, '')
+    .replace(/^[ \t]*\/\*\*[ \t]*@(type|returns?|this|satisfies)[ \t]*\*\/[ \t]*\n/gm, '')
     .replace(/^[ \t]*\/\*\*[\s*]*\*\/[ \t]*\n/gm, '');
   if (newText !== text) writeFileSync(file, newText);
 }

@@ -79,15 +79,15 @@ type TreeNode = TreeNodeLeaf
 
 /**
  * Transform a node object using a transform function.
- * @param {object} node A node object.
- * @param {function} predicate Returns true if a node matches a condition of interest.
- * @param {function} transform Takes the node matching the predicate as input, returns
+ * @param node A node object.
+ * @param predicate Returns true if a node matches a condition of interest.
+ * @param transform Takes the node matching the predicate as input, returns
  * a transformed version of the node.
- * @param {array} transformedPaths This array parameter is mutated. The path of
+ * @param transformedPaths This array parameter is mutated. The path of
  * each transformed node is appended to this array.
- * @param {string[]} The current path of the node being updated, used internally
+ * @param currPath The current path of the node being updated, used internally
  * during recursion.
- * @returns {object} The updated node.
+ * @returns The updated node.
  */
 export function nodeTransform<MatchingNode extends TreeNode, TransformedNode>(
   node: TreeNode,

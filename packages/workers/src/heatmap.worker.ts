@@ -1,23 +1,30 @@
 /* eslint-disable no-restricted-globals */
 import { getGeneByCellTile, getCellByGeneTile } from './heatmap.js';
+import type { TileParams } from './heatmap.js';
+
+type GetTileParams = Omit<TileParams, 'numCells' | 'numGenes'> & {
+  curr: string;
+  cols: string[];
+  data: ArrayBuffer;
+  transpose: boolean;
+};
 
 /**
  * Map a gene expression matrix onto multiple square array tiles,
  * taking into account the ordering/selection of cells.
- * @param {object} params
- * @param {string} params.curr The current task uuid.
- * @param {number} params.xTiles How many tiles required in the x direction?
- * @param {number} params.yTiles How many tiles required in the y direction?
- * @param {number} params.tileSize How many entries along each tile axis?
- * @param {string[]} params.cellOrdering The current ordering of cells.
- * @param {string[]} params.cols The name of each column (gene ID).
+ * @param params.curr The current task uuid.
+ * @param params.tileI The row index of the tile.
+ * @param params.tileJ The column index of the tile.
+ * @param params.tileSize How many entries along each tile axis?
+ * @param params.cellOrdering The current ordering of cells.
+ * @param params.cols The name of each column (gene ID).
  * Does not take transpose into account (always genes).
- * @param {ArrayBuffer} params.data The array buffer.
+ * @param params.data The array buffer.
  * Need to transfer back to main thread when done.
- * @param {boolean} params.transpose Is the heatmap transposed?
- * @param {boolean} params.expressionRowLookUp A lookup table for the array index of a given cell.
+ * @param params.transpose Is the heatmap transposed?
+ * @param params.expressionRowLookUp A lookup table for the array index of a given cell.
  * This is needed for performance reasons instead of calling `indexOf` repeatedly.
- * @returns {array} [message, transfers]
+ * @returns [message, transfers]
  */
 function getTile({
   curr,
@@ -29,7 +36,7 @@ function getTile({
   data,
   transpose,
   expressionRowLookUp,
-}) {
+}: GetTileParams): [message: unknown, transfers: Transferable[]] {
   const view = new Uint8Array(data);
 
   const numGenes = cols.length;
@@ -56,16 +63,19 @@ function getTile({
  * Worker message passing logic.
  */
 if (typeof self !== 'undefined') {
+  // The DOM lib types `self` as a Window, but in a worker it is a
+  // DedicatedWorkerGlobalScope, whose methods have the same signatures as Worker's.
+  const scope = self as unknown as Pick<Worker, 'addEventListener' | 'postMessage'>;
   const nameToFunction = {
     getTile,
   };
 
-  self.addEventListener('message', (event) => {
+  scope.addEventListener('message', (event: MessageEvent<[keyof typeof nameToFunction, GetTileParams]>) => {
     try {
       if (Array.isArray(event.data)) {
         const [name, args] = event.data;
         const [message, transfers] = nameToFunction[name](args);
-        self.postMessage(message, transfers);
+        scope.postMessage(message, transfers);
       }
     } catch (e) {
       console.warn(e);

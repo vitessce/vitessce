@@ -9,7 +9,10 @@ describe('obs sets membership encoding', () => {
   const setObsIds = ['cell_1', 'cell_2', 'cell_3', 'cell_3', 'cell_4'];
   const setSizes = new Uint32Array([3, 2]);
 
-  const membershipOf = (csr, i) => Array.from(csr.setIds.slice(csr.offsets[i], csr.offsets[i + 1]));
+  const membershipOf = (
+    csr: ReturnType<typeof buildMembershipCsr>,
+    i: number,
+  ) => Array.from(csr.setIds.slice(csr.offsets[i], csr.offsets[i + 1]));
 
   it('packs and unpacks strings', () => {
     expect(unpackStrings(packStrings(obsIndex))).toEqual(obsIndex);
