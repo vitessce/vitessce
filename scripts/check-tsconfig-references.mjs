@@ -28,8 +28,12 @@ for await (const f of getFiles('.')) {
   tsconfigDirs.push(f);
 }
 
+// The sites are type-checked with `tsc --noEmit` (see the typecheck-sites script),
+// rather than built with `tsc --build`.
+// On Windows, the paths use backslashes.
+const builtTsconfigDirs = tsconfigDirs.filter(d => !/^sites[\\/]/.test(d));
 // Take the set difference.
-const diff = difference(tsconfigDirs, tsconfigReferences);
+const diff = difference(builtTsconfigDirs, tsconfigReferences);
 // Throw error if necessary.
 if (diff.length > 0) {
   console.error("Error: expected all directories with tsconfig.json files to be included in the Project References.");

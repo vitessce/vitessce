@@ -25,6 +25,8 @@
     "@react-three/xr": "^6.0.0"
   },
   "devDependencies": {
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
     "@vitejs/plugin-react": "catalog:",
     "cypress": "^16.5.0",
     "sass": "^1.71.0",
