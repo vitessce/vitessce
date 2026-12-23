@@ -207,7 +207,11 @@ for (const fixId of CODE_FIXES) {
       if (changes.length === 0) break;
       for (const change of changes) {
         let text = readFileSync(change.fileName, 'utf8');
-        const edits = [...change.textChanges].sort((a, b) => b.span.start - a.span.start);
+        // fixMissingMember also declares missing methods as stubs that throw,
+        // which would override the methods that a class inherits from an untyped base class.
+        const edits = [...change.textChanges]
+          .filter(edit => !edit.newText.includes('Method not implemented'))
+          .sort((a, b) => b.span.start - a.span.start);
         for (const edit of edits) {
           text = text.slice(0, edit.span.start) + edit.newText
             + text.slice(edit.span.start + edit.span.length);

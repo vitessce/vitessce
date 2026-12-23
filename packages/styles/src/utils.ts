@@ -59,3 +59,16 @@ export function useForkRef<T>(
     };
   }, [refA, refB]);
 }
+
+/**
+ * Append `!important` to a CSS value in a makeStyles style object.
+ * Emotion only supports camelCase property names in style objects,
+ * but the csstype types of many camelCase properties (e.g., textAlign)
+ * only list keyword values, so the result keeps the keyword type.
+ * @example
+ * textAlign: important('center'),
+ */
+export function important<T extends string>(value: T): T {
+  // The value is still valid CSS for the property, with a priority.
+  return `${value} !important` as T;
+}

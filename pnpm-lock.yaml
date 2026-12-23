@@ -3300,6 +3300,9 @@ importers:
       '@vitessce/styles':
         specifier: workspace:*
         version: link:../styles
+      '@vitessce/types':
+        specifier: workspace:*
+        version: link:../types
       '@vitessce/utils':
         specifier: workspace:*
         version: link:../utils/other-utils
@@ -3361,9 +3364,6 @@ importers:
       '@types/react':
         specifier: 'catalog:'
         version: 19.1.6
-      '@vitessce/types':
-        specifier: workspace:*
-        version: link:../types
       react:
         specifier: 'catalog:'
         version: 19.2.6
