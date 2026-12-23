@@ -479,11 +479,23 @@ export function useExpandedFeatureLabelsMap(
   return [updatedFeatureLabelsMap, dataStatus];
 }
 
-/** The options of an obsSets or sampleSets loader, for each column of sets. */
-type SetsLoaderOptions = {
-  obsSets?: { name: string; path?: string; column?: string }[];
-  sampleSets?: { name: string; path?: string; column?: string }[];
-};
+/** The options of an obsSets or sampleSets loader, for one column of sets. */
+type SetsLoaderOption = { name: string; path?: string; column?: string };
+
+/**
+ * Get the per-column options of an obsSets or sampleSets loader.
+ * @param loader The loader, which stores the file definition options.
+ * @returns The options for each column of sets (empty if none).
+ */
+function getSetsLoaderOptions(loader: object | null | undefined): SetsLoaderOption[] {
+  const options = loader && 'options' in loader ? loader.options : undefined;
+  if (typeof options !== 'object' || options === null) {
+    return [];
+  }
+  const optionsArray = ('obsSets' in options && options.obsSets)
+    || ('sampleSets' in options && options.sampleSets);
+  return Array.isArray(optionsArray) ? optionsArray : [];
+}
 
 /**
  * Using a loader object's options,
@@ -494,27 +506,22 @@ type SetsLoaderOptions = {
  * @returns Mapping from group name to column name.
  */
 export function useColumnNameMapping(
-  loader: { options?: SetsLoaderOptions } | null | undefined, reverse = false,
+  loader: object | null | undefined, reverse = false,
 ): Record<string, string> {
   return useMemo(() => {
     const result: Record<string, string> = {};
-    if (loader?.options) {
-      const optionsArray = loader.options.obsSets
-        ? loader.options.obsSets
-        : loader.options.sampleSets;
-      optionsArray?.forEach((optionObject) => {
-        const { name, path } = optionObject;
-        let columnName: string;
-        if (optionObject.column) {
-          columnName = optionObject.column;
-        } else if (path) {
-          columnName = path.split('/').at(-1) ?? path;
-        } else {
-          columnName = name;
-        }
-        result[name] = columnName;
-      });
-    }
+    getSetsLoaderOptions(loader).forEach((optionObject) => {
+      const { name, path } = optionObject;
+      let columnName: string;
+      if (optionObject.column) {
+        columnName = optionObject.column;
+      } else if (path) {
+        columnName = path.split('/').at(-1) ?? path;
+      } else {
+        columnName = name;
+      }
+      result[name] = columnName;
+    });
     if (reverse) {
       return Object.fromEntries(
         Object.entries(result)

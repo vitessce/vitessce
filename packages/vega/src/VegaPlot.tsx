@@ -72,13 +72,13 @@ function VegaEmbedPlot(props: VegaEmbedPlotProps) {
   return <div ref={ref} />;
 }
 
-export type VegaPlotProps = {
+export type VegaPlotProps<T = unknown> = {
   /** A vega or vega-lite spec, without the data. */
   spec: VisualizationSpec;
   /** The plot data as an array of objects. */
-  data: unknown[] | null | undefined;
+  data: T[] | null | undefined;
   /** Returns the tooltip rows for a hovered item. Optional. */
-  getTooltipText?: (item: Item<unknown>) => Record<string, unknown>;
+  getTooltipText?: (item: Item<T>) => Record<string, unknown>;
   /** Vega signal listeners. Optional. */
   signalListeners?: Record<string, SignalListenerHandler>;
   renderer?: EmbedOptions['renderer'];
@@ -88,7 +88,7 @@ export type VegaPlotProps = {
 /**
  * A wrapper around vega-embed (via react-vega).
  */
-export function VegaPlot(props: VegaPlotProps) {
+export function VegaPlot<T>(props: VegaPlotProps<T>) {
   const {
     spec: partialSpec,
     data,

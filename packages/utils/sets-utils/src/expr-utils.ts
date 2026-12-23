@@ -308,7 +308,7 @@ export function stratifyExpressionData(
   sampleEdges: Map<string, string> | null,
   sampleSets: SetsTree | null,
   sampleSetSelection: string[][] | null,
-  expressionData: (ArrayLike<number> | null | undefined)[],
+  expressionData: (ArrayLike<number> | null | undefined)[] | null,
   obsIndex: string[],
   mergedCellSets: SetsTree | null,
   geneSelection: string[],

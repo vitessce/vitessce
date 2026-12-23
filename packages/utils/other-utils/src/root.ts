@@ -20,12 +20,13 @@ export function capitalize(word: string | null | undefined) {
 }
 
 /**
- * Capitalize a the first letter of a string.
- * @param {string} word A string to capitalize.
- * @returns {string} The word parameter with the first letter capitalized.
+ * Pluralize a word according to a count.
+ * @param word A word to pluralize.
+ * @param count The count. When null, the plural form is returned.
+ * @returns The plural or singular form of the word, or an empty string without a word.
  */
-export function pluralize(word: string, count: number | null = null) {
-  return plur(word, count);
+export function pluralize(word: string | null | undefined, count: number | null = null) {
+  return word ? plur(word, count) : '';
 }
 
 /**
