@@ -22,7 +22,7 @@ import {
   AbstractSpatialOrScatterplot, createQuadTree, forceCollideRects, getOnHoverCallback,
 } from './shared-spatial-scatterplot/index.js';
 import type {
-  AbstractSpatialOrScatterplotProps, DeckRef, ForceCollideRects, ViewState,
+  AbstractSpatialOrScatterplotProps, DeckRef, ForceCollideRects,
 } from './shared-spatial-scatterplot/index.js';
 import { getContours } from './contours.js';
 
@@ -482,7 +482,8 @@ class Scatterplot extends AbstractSpatialOrScatterplot<ScatterplotProps> {
     }
 
     if (cellSetLabelsVisible && cellSetPolygons) {
-      const { zoom } = viewState;
+      // Before the view state is initialized, the null zoom acts as zero.
+      const zoom = viewState.zoom ?? 0;
       const nodes: LabelNode[] = cellSetPolygons.map(p => ({
         x: p.centroid[0],
         y: p.centroid[1],
@@ -533,7 +534,7 @@ class Scatterplot extends AbstractSpatialOrScatterplot<ScatterplotProps> {
     const getCellCoords = makeDefaultGetObsCoords(obsEmbedding);
     return getSelectionLayer(
       tool,
-      viewState.zoom,
+      viewState.zoom ?? 0,
       CELLS_LAYER_ID,
       [
         {
@@ -665,7 +666,7 @@ class Scatterplot extends AbstractSpatialOrScatterplot<ScatterplotProps> {
       // Because the label sizes for the force simulation depend on the zoom level,
       // we _could_ run the simulation every time the zoom level changes.
       // However, this has a performance impact in firefox.
-      const { zoom } = viewState;
+      const zoom = viewState.zoom ?? 0;
       const { cellSetsLabelPrevZoom } = this;
       // Instead, we can just check if the zoom level has changed
       // by some relatively large delta, to be more conservative

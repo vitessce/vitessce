@@ -176,7 +176,7 @@ export interface SpatialThreeProps {
   imageChannelCoordination?: Array<Record<string, Record<string, CoordinationRecord>>>;
   obsSegmentations?: Record<string, ObsSegmentationEntry>;
   onEntitySelected?: (name: string, layerScope: string, channelScope: string) => void;
-  segmentationLayerCoordination?: CoordinationRecord;
+  segmentationLayerCoordination?: readonly [Record<string, CoordinationRecord>, ...unknown[]];
   segmentationChannelCoordination?: [
     Record<string, Record<string, CoordinationRecord>>,
     Record<string, Record<string, CoordinationRecord>>,

@@ -77,6 +77,8 @@ export const baseCoordinationTypeDefs = {
       // Height of the visible region at the pivot (Neuroglancer's projectionScale).
       projectionScale: z.number(),
       fovDegrees: z.number(),
+      // Physical size of one world unit, when the view that set it knows it.
+      metersPerUnit: z.number().optional(),
     }).nullable(),
   ),
   [CoordinationType.SPATIAL_IMAGE_LAYER]: coordinationType(null, imageLayerObj.nullable()),
