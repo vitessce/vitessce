@@ -15,7 +15,9 @@ export default class ObsEmbeddingAnndataLoader extends AbstractTwoStepLoader {
    * @returns {Promise<MatrixResult>} A promise for an array of columns.
    */
   async loadEmbedding() {
-    const { path, dims = [0, 1] } = this.options;
+    const { path, dims = [0, 1] } = /** @type {{ path: string, dims?: [number, number] }} */ (
+      this.options
+    );
     if (this.embedding) {
       return /** @type {MatrixResult} */ (this.embedding);
     }
@@ -31,7 +33,7 @@ export default class ObsEmbeddingAnndataLoader extends AbstractTwoStepLoader {
    * @returns {Promise<LoaderResult<ObsEmbeddingData>>}
    */
   async load() {
-    const { path } = this.options;
+    const { path } = /** @type {{ path: string }} */ (this.options);
     const [obsIndex, obsEmbedding] = await Promise.all([
       // Pass in the obsEmbedding path,
       // to handle the MuData case where the obsIndex is located at

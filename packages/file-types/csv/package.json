@@ -39,6 +39,7 @@
     "d3-dsv": "catalog:"
   },
   "devDependencies": {
-    "@vitessce/types": "workspace:*"
+    "@vitessce/types": "workspace:*",
+    "@types/d3-dsv": "catalog:"
   }
 }

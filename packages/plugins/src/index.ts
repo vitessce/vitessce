@@ -17,7 +17,7 @@ export class PluginViewType {
 }
 
 export interface DataLoader {
-  load: () => Promise<any>;
+  load: () => Promise<unknown>;
 }
 
 // eslint-disable-next-line @typescript-eslint/no-empty-object-type
@@ -25,16 +25,26 @@ export interface DataSource {
 
 }
 
+// Each loader class takes its own data source class, and the constructor parameter
+// types of a registry of such pairs cannot be expressed, so these types accept
+// a class with any constructor parameters. Loaders are constructed with
+// (dataSource, LoaderParams), and data sources with (DataSourceParams).
+export type DataLoaderClass = new (...args: never[]) => DataLoader;
+
+export type DataSourceClass = new (...args: never[]) => DataSource;
+
 export class PluginFileType<
-  T1 extends DataLoader, T2 extends DataSource, T3 extends z.ZodTypeAny,
+  T1 extends DataLoaderClass = DataLoaderClass,
+  T2 extends DataSourceClass = DataSourceClass,
+  T3 extends z.ZodTypeAny = z.ZodTypeAny,
 > {
   name: string;
 
   dataType: string;
 
-  dataLoaderClass: DataLoader;
+  dataLoaderClass: T1;
 
-  dataSourceClass: DataSource;
+  dataSourceClass: T2;
 
   optionsSchema: T3;
 
@@ -48,15 +58,36 @@ export class PluginFileType<
     this.optionsSchema = optionsSchema;
   }
 
-  getSourceAndLoader(): [DataSource, DataLoader] {
+  getSourceAndLoader(): [T2, T1] {
     return [this.dataSourceClass, this.dataLoaderClass];
   }
 }
 
-// TODO: cleaning up any type requires refactoring
-// latestFileDefSchema out of @vitessce/schemas to avoid circular dependency
-// eslint-disable-next-line no-unused-vars
-type ExpandFunction = (a: any) => Array<any>;
+/**
+ * A file definition, as in a view config's datasets[].files[].
+ * This is a structural copy of latestFileDefSchema, which cannot be imported
+ * since @vitessce/schemas depends on this package.
+ */
+export type FileDef = {
+  name?: string;
+  fileType: string;
+  url?: string;
+  options?: unknown;
+  requestInit?: {
+    method?: string;
+    headers?: Record<string, unknown>;
+    body?: string;
+    mode?: string;
+    credentials?: string;
+    cache?: string;
+    redirect?: string;
+    referrer?: string;
+    integrity?: string;
+  };
+  coordinationValues?: Record<string, unknown>;
+};
+
+type ExpandFunction = (fileDef: FileDef) => FileDef[];
 
 export class PluginJointFileType<T1 extends z.ZodTypeAny> {
   name: string;
@@ -86,7 +117,8 @@ export class PluginCoordinationType<T1 extends z.ZodTypeAny> {
   }
 }
 
-type AsyncFunction = (...a: any) => Promise<any>;
+// Each function type has its own signature, so this accepts any async function.
+type AsyncFunction = (...args: never[]) => Promise<unknown>;
 // TODO: the valid function types should come from @vitessce/constants-internal.
 type AsyncFunctionType = string;
 

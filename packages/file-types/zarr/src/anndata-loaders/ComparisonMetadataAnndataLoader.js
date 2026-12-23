@@ -16,7 +16,7 @@ export default class ComparisonMetadataAnndataLoader extends AbstractTwoStepLoad
    * @returns {Promise<LoaderResult<ComparisonMetadata>>}
    */
   async load() {
-    const { path } = this.options;
+    const { path } = /** @type {{ path: string }} */ (this.options);
     const metadata = await loadComparisonMetadata(this.dataSource, path);
     return new LoaderResult(
       {

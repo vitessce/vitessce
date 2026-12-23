@@ -29,7 +29,7 @@ const [obsFilter, setObsFilter] = useCoordination(CoordinationType.OBS_FILTER);
 
 Every view follows a **two-component pattern**:
 
-1. **Subscriber component** (`*Subscriber.js`) - handles coordination and data loading
+1. **Subscriber component** (`*Subscriber.tsx`) - handles coordination and data loading
 2. **Child component** - pure rendering logic
 
 ```jsx
@@ -147,7 +147,8 @@ const pluginFileTypes = [
 
 ## Import Guidelines
 
-- Avoid non-standard imports (CSS, JSON) - use JS files instead
+- Avoid non-standard imports (CSS, JSON) - use TS files instead
+- New code is strict TypeScript only; `any`, `@ts-ignore` and `@ts-nocheck` are banned
 - External dependencies via PNPM catalogs for version consistency
 - Three.js/React-Three-Fiber pinned to avoid multiple copies
 

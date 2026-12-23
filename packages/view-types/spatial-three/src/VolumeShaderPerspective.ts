@@ -1,7 +1,7 @@
-import { Vector2, Vector3 } from 'three';
+import { Vector2, Vector3, type IUniform } from 'three';
 
 export const VolumeRenderShaderPerspective: {
-  uniforms: Record<string, { value: any }>;
+  uniforms: Record<string, IUniform>;
   vertexShader: string;
   fragmentShader: string;
 } = {

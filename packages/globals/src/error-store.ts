@@ -4,9 +4,9 @@ const ERROR_STORAGE_KEY = 'vitessceGlobalErrors';
 
 /**
  * Save an error to localStorage.
- * @param {Record<string, any>} error
+ * @param {Record<string, unknown>} error
  */
-export function saveError(error: Record<string, any>) {
+export function saveError(error: Record<string, unknown>) {
   try {
     if (typeof localStorage !== 'undefined') {
       const existingErrors = JSON.parse(localStorage.getItem(ERROR_STORAGE_KEY) || '[]');
@@ -21,9 +21,9 @@ export function saveError(error: Record<string, any>) {
 
 /**
  * Retrieve all saved errors.
- * @returns {Array<Record<string, any>>}
+ * @returns {Array<Record<string, unknown>>}
  */
-export function getErrors(): Array<Record<string, any>> {
+export function getErrors(): Array<Record<string, unknown>> {
   try {
     if (typeof localStorage !== 'undefined') {
       const savedErrors = localStorage.getItem(ERROR_STORAGE_KEY);

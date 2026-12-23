@@ -58,12 +58,13 @@ export function generatePackageJson({ viewName, version, author, license, homepa
       "@testing-library/jest-dom": "catalog:",
       "@testing-library/react": "catalog:",
       "@testing-library/user-event": "catalog:",
+      "@types/react": "catalog:",
       "react": "catalog:",
       "vite": "catalog:",
       "vitest": "catalog:"
     },
     "peerDependencies": {
-      "react": "^16.8.0 || ^17.0.0 || ^18.0.0 || ^19.0.0"
+      "react": "^19.0.0"
     }
   };
 }
@@ -104,11 +105,12 @@ export function generateViewComponent(viewName) {
   const pascalName = toPascalCase(viewName);
   return `import React from 'react';
 
-export function ${pascalName}(props) {
+export function ${pascalName}() {
   return (
-      <p>TODO: Implement ${pascalName} view</p>
+    <p>TODO: Implement ${pascalName} view</p>
   );
-}`;
+}
+`;
 }
 
 /**
@@ -131,7 +133,16 @@ import {
 import { ViewType, COMPONENT_COORDINATION_TYPES, ViewHelpMapping } from '@vitessce/constants-internal';
 import { ${pascalName} } from './${pascalName}.js';
 
-export function ${pascalName}Subscriber(props) {
+type ${pascalName}SubscriberProps = {
+  coordinationScopes: Record<string, string | string[]>;
+  removeGridComponent: () => void;
+  theme: string;
+  title?: string;
+  closeButtonVisible?: boolean;
+  helpText?: string;
+};
+
+export function ${pascalName}Subscriber(props: ${pascalName}SubscriberProps) {
   const {
     coordinationScopes: coordinationScopesRaw,
     removeGridComponent,
@@ -153,8 +164,8 @@ export function ${pascalName}Subscriber(props) {
   }, {
     setFeatureSelection,
   }] = useCoordination(
-   COMPONENT_COORDINATION_TYPES[ViewType.${constantName}],
-   coordinationScopes,
+    COMPONENT_COORDINATION_TYPES[ViewType.${constantName}],
+    coordinationScopes,
   );
 
   // Get data from loaders using the data hooks.
@@ -168,7 +179,7 @@ export function ${pascalName}Subscriber(props) {
   ]);
 
   return (
-     <TitleInfo
+    <TitleInfo
       title={title}
       info="Some subtitle"
       closeButtonVisible={closeButtonVisible}
@@ -181,17 +192,19 @@ export function ${pascalName}Subscriber(props) {
       <${pascalName} />
     </TitleInfo>
   );
-}`;
+}
+`;
 }
 
 /**
- * Generates the content for the index.js file
+ * Generates the content for the index.ts file
  * @param {string} viewName The hyphen-separated name of the view
- * @returns {string} The index.js content
+ * @returns {string} The index.ts content
  */
 export function generateIndexFile(viewName) {
   const pascalName = toPascalCase(viewName);
-  return `export { ${pascalName}Subscriber } from './${pascalName}Subscriber.js';`;
+  return `export { ${pascalName}Subscriber } from './${pascalName}Subscriber.js';
+`;
 }
 
 /**
