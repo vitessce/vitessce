@@ -37,6 +37,7 @@ type SetsTreeProps = SharedItemProps & {
   expandable: boolean;
   onExpandNode: OnExpandNode;
   editingKey: string | null;
+  includedObsIds: Set<string> | null;
   theme: Theme;
 };
 
@@ -55,6 +56,7 @@ function SetsTree(props: SetsTreeProps) {
     editingKey,
     theme,
     checkedLevel,
+    includedObsIds,
     ...itemProps
   } = props;
 
@@ -66,7 +68,10 @@ function SetsTree(props: SetsTreeProps) {
     () => getExpandedItemIds(tree, setExpansion),
     [tree, setExpansion],
   );
-  const sizes = useMemo(() => getSetSizes(tree), [tree]);
+  const sizes = useMemo(
+    () => getSetSizes(tree, includedObsIds),
+    [tree, includedObsIds],
+  );
   const items = useMemo(
     () => getTreeItems(tree, setColor, getDefaultColor(theme)),
     [tree, setColor, theme],
@@ -186,6 +191,10 @@ function SetsTree(props: SetsTreeProps) {
  * complement of the (union of the) sets associated with the currently-checked nodes.
  * @prop onView Function to call when a user wants to view the sets
  * associated with the currently-checked nodes.
+ * @prop includedObsIds When provided, set sizes only count
+ * these observations (e.g. those in the selected sample sets).
+ * @prop isFilteredBySampleSets Whether set sizes only count
+ * the observations in the selected sample sets (used in tooltips).
  * @prop theme "light" or "dark" for the vitessce theme
  */
 type SetsManagerProps = Pick<SetsTreeItemCallbacks,
@@ -219,6 +228,8 @@ type SetsManagerProps = Pick<SetsTreeItemCallbacks,
   hasCheckedSetsToUnion: boolean;
   hasCheckedSetsToIntersect: boolean;
   hasCheckedSetsToComplement: boolean;
+  includedObsIds?: Set<string> | null;
+  isFilteredBySampleSets?: boolean;
 };
 
 export default function SetsManager(props: SetsManagerProps) {
@@ -261,6 +272,8 @@ export default function SetsManager(props: SetsManagerProps) {
     hasCheckedSetsToUnion,
     hasCheckedSetsToIntersect,
     hasCheckedSetsToComplement,
+    includedObsIds = null,
+    isFilteredBySampleSets = false,
   } = props;
 
   // The path of the item being dragged (also hides tooltips while dragging).
@@ -306,6 +319,8 @@ export default function SetsManager(props: SetsManagerProps) {
     onDragStartItem: setDragPath,
     onNodeSetIsEditing: setEditingPath,
     editingKey: editingPath ? pathToKey(editingPath) : null,
+    includedObsIds,
+    isFilteredBySampleSets,
   };
 
   const { classes } = useStyles();

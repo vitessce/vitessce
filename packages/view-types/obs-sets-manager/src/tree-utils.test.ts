@@ -130,6 +130,21 @@ describe('tree-utils.js', () => {
       expect(sizes.get(key('My Selections', 'Selection 1'))).toEqual(2);
       expect(readMember).not.toHaveBeenCalled();
     });
+
+    it('only counts included observations when a filter is provided', () => {
+      // e.g. the observations from samples in the selected sample sets.
+      const sizes = getSetSizes(tree, new Set(['a', 'c', 'd']));
+      expect(sizes.get(key('Cell Type', 'T cell', 'CD4'))).toEqual(1);
+      expect(sizes.get(key('Cell Type', 'T cell', 'CD8'))).toEqual(1);
+      expect(sizes.get(key('Cell Type', 'T cell'))).toEqual(2);
+      expect(sizes.get(key('Cell Type', 'B cell'))).toEqual(1);
+    });
+
+    it('counts zero when no observations are included', () => {
+      const sizes = getSetSizes(tree, new Set());
+      expect(sizes.get(key('Cell Type', 'T cell'))).toEqual(0);
+      expect(sizes.get(key('Cell Type', 'B cell'))).toEqual(0);
+    });
   });
 
   describe('getTreeItems', () => {

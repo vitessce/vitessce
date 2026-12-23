@@ -17,11 +17,15 @@ type CoordinationValues = {
   obsSetColor: SetColor[] | null;
   obsSetExpansion: string[][] | null;
   obsColorEncoding?: string;
+  sampleType?: string;
+  sampleSetSelection?: string[][] | null;
 };
 
 const state = vi.hoisted(() => ({
   values: {} as CoordinationValues,
   setters: {} as Record<string, (value: unknown) => void>,
+  sampleSets: null as SetsTree | null,
+  sampleEdges: null as Map<string, string> | null,
 }));
 vi.mock('@vitessce/vit-s', () => ({
   useCoordination: () => [state.values, state.setters],
@@ -31,6 +35,8 @@ vi.mock('@vitessce/vit-s', () => ({
   useUrls: () => [],
   useReady: () => true,
   useObsSetsData: () => [{ obsIndex: [], obsSets: null }, 'success', [], null],
+  useSampleSetsData: () => [{ sampleSets: state.sampleSets }, 'success', [], null],
+  useSampleEdgesData: () => [{ sampleEdges: state.sampleEdges }, 'success', [], null],
   useCoordinationScopes: (scopes: unknown) => scopes,
 }));
 vi.mock('./SetsManager.js', () => ({ default: vi.fn(() => null) }));
@@ -59,6 +65,8 @@ function reset(values: Partial<CoordinationValues> = {}) {
     obsSetExpansion: [],
     ...values,
   };
+  state.sampleSets = null;
+  state.sampleEdges = null;
   state.setters = Object.fromEntries([
     'AdditionalObsSets', 'ObsSetSelection', 'ObsSetColor', 'ObsSetExpansion', 'ObsColorEncoding',
   ].map(name => [`set${name}`, (value: unknown) => {
@@ -241,5 +249,34 @@ describe('tree callbacks of the sets manager', () => {
     resetWithHierarchy();
     managerProps().onDropNode('G', 'H___B', 0, true);
     expect(childNames('H')).toEqual(['A', 'B', 'C']);
+  });
+});
+
+describe('sample set filtering of set sizes', () => {
+  it('does not filter set sizes when no sample sets are selected', () => {
+    reset();
+    render(<ObsSetsManagerSubscriber {...viewProps} />);
+    expect(lastManagerProps().includedObsIds).toBeNull();
+    expect(lastManagerProps().isFilteredBySampleSets).toBe(false);
+  });
+
+  it('only counts observations from samples in the selected sample sets', () => {
+    reset();
+    state.sampleSets = {
+      version: '0.1.3',
+      datatype: 'sample',
+      tree: [{
+        name: 'Disease',
+        children: [
+          { name: 'AKI', set: [['s1', null]] },
+          { name: 'Healthy', set: [['s2', null]] },
+        ],
+      }],
+    };
+    state.sampleEdges = new Map([['cell-1', 's1'], ['cell-2', 's2'], ['cell-3', 's1']]);
+    state.values = { ...state.values, sampleType: 'sample', sampleSetSelection: [['Disease', 'AKI']] };
+    render(<ObsSetsManagerSubscriber {...viewProps} />);
+    expect(lastManagerProps().includedObsIds).toEqual(new Set(['cell-1', 'cell-3']));
+    expect(lastManagerProps().isFilteredBySampleSets).toBe(true);
   });
 });

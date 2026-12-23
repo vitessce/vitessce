@@ -69,6 +69,7 @@ export type SetsTreeItemProps = Omit<SetsTreeItemData, 'children'> & SetsTreeIte
   datatype: string;
   checkedLevel: CheckedLevel;
   hasColorEncoding: boolean;
+  isFilteredBySampleSets: boolean;
   children?: ReactNode;
 };
 
@@ -229,6 +230,7 @@ function NodeRow(props: SetsTreeItemProps) {
     datatype,
     checkedLevel,
     hasColorEncoding,
+    isFilteredBySampleSets,
     onCheckNode,
     onCheckGroup,
     onCheckLevel,
@@ -255,7 +257,8 @@ function NodeRow(props: SetsTreeItemProps) {
   if (shouldCheckNextLevel) {
     tooltipText = getLevelTooltipText(nextLevelToCheck);
   } else if (isLeaf || !isExpanded) {
-    tooltipText = `Color individual set (${niceSize} ${datatype}${(size === 1 ? '' : 's')})`;
+    const sizeText = `${niceSize} ${datatype}${(size === 1 ? '' : 's')}`;
+    tooltipText = `Color individual set (${sizeText}${isFilteredBySampleSets ? ' in selected sample sets' : ''})`;
   } else {
     tooltipText = 'Color by expanded descendants';
   }

@@ -3,7 +3,9 @@
 // the same keys that the previous rc-tree implementation used.
 // The subscriber maps them back to paths with `key.split(PATH_SEP)`.
 import { nodeToRenderProps, nodeToSet, pathToKey } from '@vitessce/sets-utils';
-import type { SetColor, SetsTreeNode } from '@vitessce/types';
+import type {
+  SetColor, SetsTreeNode, SetsTreeNodeLeaf, SetsTreeNodeNonLeaf,
+} from '@vitessce/types';
 
 /** The render props of a set node, its color, and the items of its children. */
 export type TreeItem = ReturnType<typeof nodeToRenderProps> & {
@@ -111,16 +113,43 @@ export function getTreeItems(
  * union of its descendants' members, so an observation in two child sets
  * is counted once.
  * @param tree The level zero nodes of a set hierarchy.
+ * @param includedObsIds When provided, only these
+ * observations are counted (e.g. those in the selected sample sets).
  * @returns Map from item id to size.
  */
-export function getSetSizes(tree: SetsTreeNode[]): Map<string, number> {
+export function getSetSizes(
+  tree: SetsTreeNode[], includedObsIds: Set<string> | null = null,
+): Map<string, number> {
   const sizes = new Map<string, number>();
+  function countLeaf(node: SetsTreeNodeLeaf): number {
+    if (!includedObsIds) {
+      // Without a filter, leaves only need the length, so set members are not read.
+      return node.set?.length ?? 0;
+    }
+    let count = 0;
+    node.set?.forEach(([obsId]) => {
+      if (includedObsIds.has(obsId)) {
+        count += 1;
+      }
+    });
+    return count;
+  }
+  function countNode(node: SetsTreeNodeNonLeaf): number {
+    const obsIds = new Set(nodeToSet(node).map(([obsId]) => obsId));
+    if (!includedObsIds) {
+      return obsIds.size;
+    }
+    let count = 0;
+    obsIds.forEach((obsId) => {
+      if (includedObsIds.has(obsId)) {
+        count += 1;
+      }
+    });
+    return count;
+  }
   function visit(node: SetsTreeNode, path: string[]) {
     if (path.length > 1) {
-      sizes.set(pathToKey(path), node.children
-        ? new Set(nodeToSet(node).map(([obsId]) => obsId)).size
-        // Leaves only need the length, so set members are not read.
-        : (node.set?.length ?? 0));
+      sizes.set(pathToKey(path), node.children ? countNode(node) : countLeaf(node));
     }
     node.children?.forEach(child => visit(child, [...path, child.name]));
   }

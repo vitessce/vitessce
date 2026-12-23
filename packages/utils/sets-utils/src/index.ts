@@ -1,5 +1,6 @@
 export {
   treeToSelectedSetMap,
+  treeToObsIdsInSampleSets,
   treeToCellColorsBySetNames,
   treeToCellSetColorIndicesBySetNames,
   treeToColorIndicesArray,
