@@ -37,6 +37,11 @@ export function setupViewer({ target, worker }: { target: HTMLElement; worker: W
   const dataContext = new DataManagementContext(display.gl, display, worker);
   const viewer = new Viewer(display, { dataContext });
   viewer.registerDisposer(display);
+  // Disposers run in reverse order, so this stops the worker before dataContext is disposed.
+  // Otherwise the worker can receive the ChunkManager's dispose message while its sharded-data
+  // caches still reference it, and throws "Attempted to dispose object with
+  // non-zero reference count".
+  viewer.registerDisposer(() => worker.terminate());
 
   setDefaultInputEventBindings(viewer.inputEventBindings);
   bindDefaultCopyHandler(viewer);

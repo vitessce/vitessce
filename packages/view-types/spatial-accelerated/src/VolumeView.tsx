@@ -474,6 +474,15 @@ export function VolumeView(props: VolumeViewProps) {
     meshScale: [1, 1, 1],
     geometrySize: [1, 1, 1],
   });
+  // The material has to use the render manager's uniforms object itself, so that
+  // values the render manager sets later reach the shader. It is therefore passed to
+  // the material's constructor: since @react-three/fiber 9.6, the `uniforms` prop
+  // only copies the uniforms into the material.
+  const { uniforms: sharedUniforms } = renderState;
+  const materialArgs = useMemo<[THREE.ShaderMaterialParameters] | undefined>(
+    () => (sharedUniforms ? [{ uniforms: sharedUniforms }] : undefined),
+    [sharedUniforms],
+  );
   // const [lastRes, setLastRes] = useState(null);
   // const [lastChannels, setLastChannels] = useState([]);
   const is3D = spatialRenderingMode === '3D';
@@ -1192,7 +1201,7 @@ export function VolumeView(props: VolumeViewProps) {
       <mesh ref={meshRef} scale={renderState.meshScale}>
         <boxGeometry args={renderState.geometrySize} />
         <shaderMaterial
-          uniforms={renderState.uniforms}
+          args={materialArgs}
           vertexShader={renderState.shader.vertexShader}
           fragmentShader={renderState.shader.fragmentShader}
           side={THREE.BackSide}

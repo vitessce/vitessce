@@ -21,10 +21,15 @@ module.exports = function(context, options) {
         }
       });
       return {
+        // The Cornerstone codecs use __filename/__dirname only in Node-specific code.
+        // Browser build only: the server build needs the real values.
+        ...(isServer ? {} : { node: { __filename: 'mock', __dirname: 'mock' } }),
         module: {
           rules: [
             // Load `?raw` imports as source text, like Vite.
             { resourceQuery: RAW_QUERY_RE, type: 'asset/source' },
+            // unzipit has a Node-only `import(moduleId)` that never runs in the browser.
+            { test: /[\\/]unzipit\.module\.js$/, parser: { exprContextCritical: false } },
           ],
         },
         resolve: {

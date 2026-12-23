@@ -23,7 +23,7 @@
     "@monaco-editor/react": "^4.7.0",
     "@mui/material": "catalog:",
     "@react-three/drei": "^10.0.0",
-    "@react-three/fiber": "^9.0.0",
+    "@react-three/fiber": "^9.8.0",
     "@react-three/xr": "^6.0.0",
     "@vitessce/all": "workspace:*",
     "@vitessce/config": "workspace:*",
