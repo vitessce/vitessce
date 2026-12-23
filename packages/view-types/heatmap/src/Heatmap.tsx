@@ -110,6 +110,7 @@ export type HeatmapProps = {
   obsIndex?: string[] | null;
   featureIndex?: string[] | null;
   featureLabelsMap?: Map<string, string> | null;
+  featureOrder?: Int32Array | null;
   ref?: Ref<HeatmapDeckRef | null>;
 };
 
@@ -164,6 +165,8 @@ function indexOrNull(labels: string[], id: string | null): number | null {
  * @param props.obsIndex The cell ID list.
  * @param props.featureIndex The gene ID list.
  * @param props.featureLabelsMap A map of featureIndex to featureLabel.
+ * @param props.featureOrder The featureIndex position of each displayed gene,
+ * in display order. If null, genes are displayed in featureIndex order.
  * @param props.ref The ref of the DeckGL element.
  */
 export default function Heatmap(props: HeatmapProps) {
@@ -201,6 +204,7 @@ export default function Heatmap(props: HeatmapProps) {
     obsIndex,
     featureIndex,
     featureLabelsMap,
+    featureOrder = null,
   } = props;
 
   const viewState = {
@@ -273,12 +277,16 @@ export default function Heatmap(props: HeatmapProps) {
     if (!featureIndex) {
       return;
     }
+    const featureOrdering = (featureOrder
+      ? Array.from(featureOrder, i => featureIndex[i])
+      : featureIndex
+    );
     if (transpose) {
-      setAxisLeftLabels(featureIndex);
+      setAxisLeftLabels(featureOrdering);
     } else {
-      setAxisTopLabels(featureIndex);
+      setAxisTopLabels(featureOrdering);
     }
-  }, [featureIndex, transpose]);
+  }, [featureIndex, featureOrder, transpose]);
 
   const [longestCellLabel, longestGeneLabel] = useMemo(() => {
     if (!obsIndex || !featureIndex) {
@@ -434,6 +442,7 @@ export default function Heatmap(props: HeatmapProps) {
         transpose,
         data: uint8ObsFeatureMatrix.slice().buffer,
         expressionRowLookUp,
+        featureOrder,
       })));
       const process = async () => {
         const tiles = await Promise.all(promises.flat());
@@ -449,7 +458,7 @@ export default function Heatmap(props: HeatmapProps) {
       process();
     }
   }, [axisLeftLabels, axisTopLabels, backlog, uint8ObsFeatureMatrix, transpose,
-    xTiles, yTiles, workerPool, expressionRowLookUp, featureIndex]);
+    xTiles, yTiles, workerPool, expressionRowLookUp, featureIndex, featureOrder]);
 
   useEffect(() => {
     setIsRendering?.(backlog.length > 0);
@@ -479,7 +488,8 @@ export default function Heatmap(props: HeatmapProps) {
             newIndex % (DATA_TEXTURE_SIZE * DATA_TEXTURE_SIZE)
           ] = cellIndex === undefined
             ? 0
-            : uint8ObsFeatureMatrix[cellIndex * featureIndex.length + geneIndex];
+            : uint8ObsFeatureMatrix[cellIndex * featureIndex.length
+              + (featureOrder ? featureOrder[geneIndex] : geneIndex)];
           newIndex = transpose ? newIndex + cellOrdering.length : newIndex + 1;
         }
       }
@@ -501,6 +511,7 @@ export default function Heatmap(props: HeatmapProps) {
     uint8ObsFeatureMatrix,
     expressionRowLookUp,
     featureIndex,
+    featureOrder,
     device,
   ]);
 

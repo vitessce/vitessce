@@ -12,6 +12,7 @@ type HeatmapTileArgs = {
   transpose: boolean;
   data: ArrayBuffer;
   expressionRowLookUp: Map<string, number>;
+  featureOrder: Int32Array | null;
 };
 
 /** The message that the heatmap worker sends back for a tile. */
@@ -49,6 +50,8 @@ export default class HeatmapPool extends Pool {
    * Need to transfer back to main thread when done.
    * @param args.transpose Is the heatmap transposed?
    * @param args.expressionRowLookUp The array index of each cell.
+   * @param args.featureOrder The matrix column index of each displayed gene,
+   * in display order. If null, the original column order is used.
    * @returns The tile, the returned buffer, and the task uuid.
    */
   async process(args: HeatmapTileArgs): Promise<HeatmapTileResult> {
