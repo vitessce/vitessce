@@ -4,6 +4,7 @@ import {
 } from 'vitest';
 import { cloneDeep } from 'lodash-es';
 import { MISSING_VALUE_PLACEHOLDER } from '@vitessce/utils';
+import type { SetsTree } from '@vitessce/types';
 
 import {
   nodeToRenderProps,
@@ -688,7 +689,7 @@ describe('Positional set indices', () => {
   });
 
   describe('treeToObsIdsInSampleSets', () => {
-    const sampleSets = {
+    const sampleSets: SetsTree = {
       version: '0.1.3',
       datatype: 'sample',
       tree: [{
@@ -708,7 +709,7 @@ describe('Positional set indices', () => {
       const obsIds = treeToObsIdsInSampleSets(
         sampleSets, [['Disease', 'AKI'], ['Disease', 'CKD']], sampleEdges,
       );
-      expect([...obsIds].sort()).toEqual(['c1', 'c2', 'c3', 'c5']);
+      expect(obsIds).toEqual(new Set(['c1', 'c2', 'c3', 'c5']));
     });
 
     it('returns null when there is no sample set selection', () => {

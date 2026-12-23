@@ -17,13 +17,15 @@ type CoordinationValues = {
   obsSetColor: SetColor[] | null;
   obsSetExpansion: string[][] | null;
   obsColorEncoding?: string;
+  sampleType?: string;
+  sampleSetSelection?: string[][] | null;
 };
 
 const state = vi.hoisted(() => ({
   values: {} as CoordinationValues,
   setters: {} as Record<string, (value: unknown) => void>,
-  sampleSets: null,
-  sampleEdges: null,
+  sampleSets: null as SetsTree | null,
+  sampleEdges: null as Map<string, string> | null,
 }));
 vi.mock('@vitessce/vit-s', () => ({
   useCoordination: () => [state.values, state.setters],
@@ -253,9 +255,9 @@ describe('tree callbacks of the sets manager', () => {
 describe('sample set filtering of set sizes', () => {
   it('does not filter set sizes when no sample sets are selected', () => {
     reset();
-    render(<ObsSetsManagerSubscriber coordinationScopes={{}} />);
-    expect(SetsManager.mock.lastCall[0].includedObsIds).toBeNull();
-    expect(SetsManager.mock.lastCall[0].isFilteredBySampleSets).toBe(false);
+    render(<ObsSetsManagerSubscriber {...viewProps} />);
+    expect(lastManagerProps().includedObsIds).toBeNull();
+    expect(lastManagerProps().isFilteredBySampleSets).toBe(false);
   });
 
   it('only counts observations from samples in the selected sample sets', () => {
@@ -273,8 +275,8 @@ describe('sample set filtering of set sizes', () => {
     };
     state.sampleEdges = new Map([['cell-1', 's1'], ['cell-2', 's2'], ['cell-3', 's1']]);
     state.values = { ...state.values, sampleType: 'sample', sampleSetSelection: [['Disease', 'AKI']] };
-    render(<ObsSetsManagerSubscriber coordinationScopes={{}} />);
-    expect([...SetsManager.mock.lastCall[0].includedObsIds].sort()).toEqual(['cell-1', 'cell-3']);
-    expect(SetsManager.mock.lastCall[0].isFilteredBySampleSets).toBe(true);
+    render(<ObsSetsManagerSubscriber {...viewProps} />);
+    expect(lastManagerProps().includedObsIds).toEqual(new Set(['cell-1', 'cell-3']));
+    expect(lastManagerProps().isFilteredBySampleSets).toBe(true);
   });
 });

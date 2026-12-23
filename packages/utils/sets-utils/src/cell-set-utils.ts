@@ -513,14 +513,18 @@ export function treeToSelectedSetMap(
 
 /**
  * Get the IDs of the observations that belong to the selected sample sets.
- * @param {object} sampleSets A sample sets tree object.
- * @param {string[][]|null} sampleSetSelection The selected sample set paths.
- * @param {Map<string, string>} sampleEdges Mapping from observation ID to sample ID.
- * @returns {Set<string>|null} The observation IDs, or null when there is no
+ * @param sampleSets A sample sets tree object.
+ * @param sampleSetSelection The selected sample set paths.
+ * @param sampleEdges Mapping from observation ID to sample ID.
+ * @returns The observation IDs, or null when there is no
  * sample set selection (or the data needed to resolve it is not available),
  * meaning that no observations should be filtered out.
  */
-export function treeToObsIdsInSampleSets(sampleSets, sampleSetSelection, sampleEdges) {
+export function treeToObsIdsInSampleSets(
+  sampleSets: SetsTree | null | undefined,
+  sampleSetSelection: string[][] | null,
+  sampleEdges: Map<string, string> | null | undefined,
+): Set<string> | null {
   if (
     !Array.isArray(sampleSetSelection) || sampleSetSelection.length === 0
     || !sampleSets || !sampleEdges
@@ -528,7 +532,7 @@ export function treeToObsIdsInSampleSets(sampleSets, sampleSetSelection, sampleE
     return null;
   }
   const selectedSampleIds = treeToSelectedSetMap(sampleSets, sampleSetSelection);
-  const obsIds = new Set();
+  const obsIds = new Set<string>();
   sampleEdges.forEach((sampleId, obsId) => {
     if (selectedSampleIds.has(sampleId)) {
       obsIds.add(obsId);

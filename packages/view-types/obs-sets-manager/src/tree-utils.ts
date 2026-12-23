@@ -3,7 +3,9 @@
 // the same keys that the previous rc-tree implementation used.
 // The subscriber maps them back to paths with `key.split(PATH_SEP)`.
 import { nodeToRenderProps, nodeToSet, pathToKey } from '@vitessce/sets-utils';
-import type { SetColor, SetsTreeNode } from '@vitessce/types';
+import type {
+  SetColor, SetsTreeNode, SetsTreeNodeLeaf, SetsTreeNodeNonLeaf,
+} from '@vitessce/types';
 
 /** The render props of a set node, its color, and the items of its children. */
 export type TreeItem = ReturnType<typeof nodeToRenderProps> & {
@@ -115,9 +117,11 @@ export function getTreeItems(
  * observations are counted (e.g. those in the selected sample sets).
  * @returns Map from item id to size.
  */
-export function getSetSizes(tree: SetsTreeNode[], includedObsIds: Set<string>|null = null): Map<string, number> {
+export function getSetSizes(
+  tree: SetsTreeNode[], includedObsIds: Set<string> | null = null,
+): Map<string, number> {
   const sizes = new Map<string, number>();
-  function countLeaf(node) {
+  function countLeaf(node: SetsTreeNodeLeaf): number {
     if (!includedObsIds) {
       // Without a filter, leaves only need the length, so set members are not read.
       return node.set?.length ?? 0;
@@ -130,7 +134,7 @@ export function getSetSizes(tree: SetsTreeNode[], includedObsIds: Set<string>|nu
     });
     return count;
   }
-  function countNode(node) {
+  function countNode(node: SetsTreeNodeNonLeaf): number {
     const obsIds = new Set(nodeToSet(node).map(([obsId]) => obsId));
     if (!includedObsIds) {
       return obsIds.size;

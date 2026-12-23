@@ -37,6 +37,7 @@ type SetsTreeProps = SharedItemProps & {
   expandable: boolean;
   onExpandNode: OnExpandNode;
   editingKey: string | null;
+  includedObsIds: Set<string> | null;
   theme: Theme;
 };
 
@@ -227,6 +228,8 @@ type SetsManagerProps = Pick<SetsTreeItemCallbacks,
   hasCheckedSetsToUnion: boolean;
   hasCheckedSetsToIntersect: boolean;
   hasCheckedSetsToComplement: boolean;
+  includedObsIds?: Set<string> | null;
+  isFilteredBySampleSets?: boolean;
 };
 
 export default function SetsManager(props: SetsManagerProps) {

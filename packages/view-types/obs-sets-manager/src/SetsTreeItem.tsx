@@ -69,6 +69,7 @@ export type SetsTreeItemProps = Omit<SetsTreeItemData, 'children'> & SetsTreeIte
   datatype: string;
   checkedLevel: CheckedLevel;
   hasColorEncoding: boolean;
+  isFilteredBySampleSets: boolean;
   children?: ReactNode;
 };
 
