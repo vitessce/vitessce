@@ -1,3 +1,5 @@
+// Lets TypeScript name the loader parameter type in the emitted declarations.
+/** @import { LoaderParams } from '@vitessce/types' */
 import { pluginViewType, pluginViewTypeProps } from './plugins/plugin-view-type.js';
 import { pluginCoordinationType, pluginCoordinationTypeProps } from './plugins/plugin-coordination-type.js';
 import { pluginFileType, pluginFileTypeProps } from './plugins/plugin-file-type.js';

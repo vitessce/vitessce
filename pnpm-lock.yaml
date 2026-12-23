@@ -560,6 +560,9 @@ importers:
       '@types/react':
         specifier: 'catalog:'
         version: 19.1.6
+      '@vitessce/types':
+        specifier: workspace:*
+        version: link:../../packages/types
       react:
         specifier: 'catalog:'
         version: 19.2.6
@@ -655,6 +658,9 @@ importers:
       '@vitessce/error':
         specifier: workspace:*
         version: link:../../error
+      '@vitessce/schemas':
+        specifier: workspace:*
+        version: link:../../schemas
       '@vitessce/sets-utils':
         specifier: workspace:*
         version: link:../../utils/sets-utils
@@ -808,6 +814,9 @@ importers:
       '@vitessce/image-utils':
         specifier: workspace:*
         version: link:../../utils/image-utils
+      '@vitessce/schemas':
+        specifier: workspace:*
+        version: link:../../schemas
       '@vitessce/sets-utils':
         specifier: workspace:*
         version: link:../../utils/sets-utils
@@ -900,6 +909,9 @@ importers:
       '@vitessce/image-utils':
         specifier: workspace:*
         version: link:../../utils/image-utils
+      '@vitessce/schemas':
+        specifier: workspace:*
+        version: link:../../schemas
       '@vitessce/spatial-utils':
         specifier: workspace:*
         version: link:../../utils/spatial-utils
@@ -961,6 +973,9 @@ importers:
       '@vitessce/image-utils':
         specifier: workspace:*
         version: link:../../utils/image-utils
+      '@vitessce/schemas':
+        specifier: workspace:*
+        version: link:../../schemas
       '@vitessce/sets-utils':
         specifier: workspace:*
         version: link:../../utils/sets-utils

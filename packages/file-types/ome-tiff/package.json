@@ -35,6 +35,7 @@
     "@vitessce/error": "workspace:*",
     "@vitessce/constants-internal": "workspace:*",
     "@vitessce/config": "workspace:*",
+    "@vitessce/schemas": "workspace:*",
     "@vitessce/gl": "workspace:*",
     "@vitessce/sets-utils": "workspace:*",
     "@vitessce/spatial-utils": "workspace:*",
