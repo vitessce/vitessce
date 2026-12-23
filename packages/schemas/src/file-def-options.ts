@@ -197,6 +197,9 @@ export const imageDicomSeriesSchema = imageRadiologySchema.extend({
 export const imageOmeZarrSchema = z.object({
   coordinateTransformations: omeCoordinateTransformations
     .optional(),
+  coordinateSystem: z.string()
+    .optional()
+    .describe('For OME-NGFF v0.6 images, the name of the coordinate system in which to display the image. If not provided, the "intrinsic" coordinate system (the output of the dataset transformations) is used.'),
 });
 
 export const obsSegmentationsOmeZarrSchema = imageOmeZarrSchema.extend({

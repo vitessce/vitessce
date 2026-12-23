@@ -19,7 +19,13 @@ type RasterImage = z.input<typeof rasterSchema>['images'][number];
 // The part of the OME-NGFF omero metadata that names the image and its channels.
 const omeroSchema = z.object({
   name: z.string().optional(),
-  channels: z.array(z.object({ label: z.string().optional() })),
+  channels: z.array(z.object({
+    // SpatialData writes integer labels, which are named as in ImageWrapper.
+    label: z.union([
+      z.string(),
+      z.number().transform(label => `Channel ${label}`),
+    ]).optional(),
+  })),
 });
 
 type VivLabels = ConstructorParameters<typeof ZarritaPixelSource>[1];

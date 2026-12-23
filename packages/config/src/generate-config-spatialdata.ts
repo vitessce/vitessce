@@ -1,7 +1,29 @@
-import { flattenOmeAttrs } from '@vitessce/zarr-utils';
+import { normalizeOmeNgffAttrs, getIntrinsicCoordinateSystemName } from '@vitessce/zarr-utils';
+import type { NgffMultiscale } from '@vitessce/zarr-utils';
 import { hconcat, vconcat } from './VitessceConfig.js';
 import { AbstractAutoConfig } from './generate-config-helpers.js';
 import type { VitessceConfig, VitessceConfigDataset } from './VitessceConfig.js';
+
+/**
+ * Get the name of the first coordinate system (other than the intrinsic one)
+ * that the transformations of a SpatialData image or labels element link to.
+ * @param attrs Attributes of a SpatialData element.
+ * @returns The coordinate system name.
+ */
+function getFirstLinkedCoordinateSystem(
+  attrs: Record<string, unknown> | undefined,
+): string | undefined {
+  // Images and labels, in the OME-NGFF v0.6 shape.
+  const { multiscales } = normalizeOmeNgffAttrs(attrs ?? {}) as { multiscales?: NgffMultiscale[] };
+  const multiscale = multiscales?.[0];
+  if (!multiscale) return undefined;
+  const intrinsicName = getIntrinsicCoordinateSystemName(multiscale);
+  const names = (multiscale.coordinateTransformations ?? [])
+    .flatMap(ct => [ct.input, ct.output])
+    .filter(ref => ref && !ref.path)
+    .map(ref => ref?.name);
+  return names.find(name => name !== intrinsicName);
+}
 
 export class SpatialDataAutoConfig extends AbstractAutoConfig {
   getOptions() {
@@ -22,14 +44,7 @@ export class SpatialDataAutoConfig extends AbstractAutoConfig {
     availableElements.forEach(({ path, attrs }) => {
       const relPath = path.substring(1);
 
-      // The parts of the OME-NGFF metadata that are read here, all of which may be absent.
-      const omeAttrs = flattenOmeAttrs(attrs) as {
-        multiscales?: { coordinateTransformations?: { output?: { name?: string } }[] }[];
-      };
-      const firstCoordinateSystem = omeAttrs
-        ?.multiscales?.[0]
-        ?.coordinateTransformations?.[0]
-        ?.output?.name;
+      const firstCoordinateSystem = getFirstLinkedCoordinateSystem(attrs);
 
       // Handle image elements.
       if (relPath.match(/^(images)\/([^/]*)$/)) {

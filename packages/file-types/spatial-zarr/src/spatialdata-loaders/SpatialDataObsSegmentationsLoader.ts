@@ -3,7 +3,8 @@ import {
 } from '@vitessce/abstract';
 import { CoordinationLevel as CL } from '@vitessce/config';
 import {
-  coordinateTransformationsToMatrixForSpatialData,
+  coordinateSystemTransformToMatrix,
+  normalizeSpatialDataElementTransformations,
 } from '@vitessce/spatial-utils';
 import { GLSL_COLORMAP_DEFAULT, math } from '@vitessce/gl';
 import type { z, obsSegmentationsSpatialdataSchema } from '@vitessce/schemas';
@@ -14,7 +15,7 @@ import {
   OLD_SHAPES_DEFAULT_COORDINATE_TRANSFORMATIONS,
 } from './old-defaults.js';
 
-type ModelMatrix = ReturnType<typeof coordinateTransformationsToMatrixForSpatialData>;
+type ModelMatrix = ReturnType<typeof coordinateSystemTransformToMatrix>;
 
 type PolygonShapes = {
   data: number[][][];
@@ -64,8 +65,9 @@ export default class SpatialDataObsSegmentationsLoader
     );
     const axes = ngffMetadata.axes ?? OLD_SHAPES_DEFAULT_AXES;
 
-    this.modelMatrix = coordinateTransformationsToMatrixForSpatialData(
-      { axes, coordinateTransformations },
+    // Convert to the OME-NGFF v0.6 shape (named coordinate systems).
+    this.modelMatrix = coordinateSystemTransformToMatrix(
+      normalizeSpatialDataElementTransformations({ axes, coordinateTransformations }),
       coordinateSystem,
     );
     return this.modelMatrix;

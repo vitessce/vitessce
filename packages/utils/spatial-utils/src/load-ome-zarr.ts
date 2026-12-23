@@ -1,11 +1,9 @@
 import { viv } from '@vitessce/gl';
 import { open as zarrOpen } from 'zarrita';
-import { flattenOmeAttrs } from '@vitessce/zarr-utils';
+import { normalizeOmeNgffAttrs, getIntrinsicCoordinateSystem } from '@vitessce/zarr-utils';
 import { ZarrNodeNotFoundError } from '@vitessce/error';
+import type { NgffMultiscale } from '@vitessce/zarr-utils';
 import type { Location, Readable } from 'zarrita';
-
-type OmeAxis = string | { name: string; [key: string]: unknown };
-type OmeMultiscale = { axes?: OmeAxis[]; datasets: { path: string }[] };
 
 function prevPowerOf2(x: number) {
   return 2 ** Math.floor(Math.log2(x));
@@ -29,31 +27,6 @@ export function guessTileSize(arr: { shape: number[]; chunks: number[] }) {
   return prevPowerOf2(size);
 }
 
-/**
- * Lowercase the axis names of every multiscale, since downstream code
- * (viv selections, transforms, volume planning) expects t, c, z, y, x.
- * Some writers use T, C, Z, Y, X (e.g. Zebrahub ZSNS003). Names that would
- * collide once lowercased are left unchanged.
- * @param rootAttrs Flattened root attributes.
- * @returns Root attributes with lowercased axis names.
- */
-export function lowercaseAxisNames<T extends Record<string, unknown>>(rootAttrs: T): T {
-  if (!Array.isArray(rootAttrs?.multiscales)) return rootAttrs;
-  const multiscales = (rootAttrs.multiscales as OmeMultiscale[]).map((multiscale) => {
-    const { axes } = multiscale;
-    if (!Array.isArray(axes)) return multiscale;
-    const names = axes.map(axis => (typeof axis === 'string' ? axis : axis.name));
-    const lowerNames = names.map(name => (typeof name === 'string' ? name.toLowerCase() : name));
-    if (new Set(lowerNames).size !== new Set(names).size) return multiscale;
-    return {
-      ...multiscale,
-      axes: axes.map((axis, i) => (typeof axis === 'string'
-        ? lowerNames[i] : { ...axis, name: lowerNames[i] })),
-    };
-  });
-  return { ...rootAttrs, multiscales };
-}
-
 async function loadMultiscales(root: Location<Readable>) {
   let rootAttrs;
   try {
@@ -66,23 +39,18 @@ async function loadMultiscales(root: Location<Readable>) {
     throw e;
   }
 
-  // OME-NGFF v0.5 nests OME metadata under an `ome` key.
-  // Hoist it to the root so downstream consumers see the flat v0.4 shape.
-  rootAttrs = lowercaseAxisNames(flattenOmeAttrs(rootAttrs));
+  // Normalize the metadata to the OME-NGFF v0.6 shape
+  // (hoisting the `ome` key of v0.5+ to the root).
+  rootAttrs = normalizeOmeNgffAttrs(rootAttrs);
 
-  let paths = ['0'];
-  // Default axes used for v0.1 and v0.2.
-  let labels = ['t', 'c', 'z', 'y', 'x'];
-  if (Array.isArray(rootAttrs.multiscales)) {
-    const { datasets, axes } = (rootAttrs.multiscales as OmeMultiscale[])[0];
-    paths = datasets.map(d => d.path);
-    if (axes) {
-      labels = axes.map(axis => (typeof axis === 'string' ? axis : axis.name));
-    }
-  } else {
+  if (!Array.isArray(rootAttrs.multiscales) || rootAttrs.multiscales.length === 0) {
     // TODO: Relax this after https://github.com/vitessce/vitessce/issues/2199
     throw new Error('Expected the Zarr store to contain OME-NGFF multiscales metadata.');
   }
+  const [multiscale]: NgffMultiscale[] = rootAttrs.multiscales;
+  const paths = multiscale.datasets.map(d => d.path);
+  // The arrays have the axes of the intrinsic coordinate system.
+  const labels = (getIntrinsicCoordinateSystem(multiscale)?.axes ?? []).map(axis => axis.name);
 
   const data = paths
     .map(path => zarrOpen(root.resolve(path), { kind: 'array' }));

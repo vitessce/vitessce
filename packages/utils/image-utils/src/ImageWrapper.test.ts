@@ -64,6 +64,22 @@ const zarrAxes = [
   { name: 'x', type: 'space', unit: 'micrometer' },
 ];
 
+// A multiscale as loadOmeZarr gives it: in the OME-NGFF v0.6 shape.
+// Each dataset has a scale (or an identity transformation, without one).
+function createMultiscale(axes: object[], datasetScales: (number[] | undefined)[] = [undefined]) {
+  return {
+    coordinateSystems: [{ name: 'intrinsic', axes }],
+    datasets: datasetScales.map((scale, i) => ({
+      path: String(i),
+      coordinateTransformations: [{
+        ...(scale ? { type: 'scale', scale } : { type: 'identity' }),
+        input: { path: String(i) },
+        output: { name: 'intrinsic' },
+      }],
+    })),
+  };
+}
+
 describe('ImageWrapper', () => {
   describe('getSpatialUnit', () => {
     it('gives µm for OME-TIFF, whatever unit the physical sizes are in', () => {
@@ -87,13 +103,13 @@ describe('ImageWrapper', () => {
 
     it('gives the unit of the NGFF x axis for OME-Zarr', () => {
       const wrapper = createZarrWrapper({
-        multiscales: [{ axes: zarrAxes, datasets: [{ path: '0' }] }],
+        multiscales: [createMultiscale(zarrAxes)],
         omero: { channels: [] },
       });
       expect(wrapper.getSpatialUnit()).toBe('micrometer');
       expect(wrapper.getSceneMetersPerUnit()).toBe(1e-6);
       const withoutUnits = createZarrWrapper({
-        multiscales: [{ axes: ['c', 'z', 'y', 'x'], datasets: [{ path: '0' }] }],
+        multiscales: [createMultiscale(['c', 'z', 'y', 'x'].map(name => ({ name, type: name === 'c' ? 'channel' : 'space' })))],
         omero: { channels: [] },
       });
       expect(withoutUnits.getSpatialUnit()).toBeNull();
@@ -128,10 +144,7 @@ describe('ImageWrapper', () => {
 
     it('computes the model matrix from the NGFF metadata', () => {
       const wrapper = createZarrWrapper({
-        multiscales: [{
-          axes: zarrAxes,
-          datasets: [{ path: '0', coordinateTransformations: [{ type: 'scale', scale: [1, 2, 0.5, 0.5] }] }],
-        }],
+        multiscales: [createMultiscale(zarrAxes, [[1, 2, 0.5, 0.5]])],
         omero: { channels: [] },
       });
       expect(wrapper.getVoxelSpacing()).toEqual([2, 0.5, 0.5]);
@@ -171,13 +184,7 @@ describe('ImageWrapper', () => {
         labels: ['c', 'z', 'y', 'x'], shape: array.shape, dtype: 'Uint16', _data: array,
       }));
       const wrapper = createZarrWrapper({
-        multiscales: [{
-          axes: zarrAxes,
-          datasets: [
-            { path: '0', coordinateTransformations: [{ type: 'scale', scale: [1, 2, 0.5, 0.5] }] },
-            { path: '1', coordinateTransformations: [{ type: 'scale', scale: [1, 2, 1, 1] }] },
-          ],
-        }],
+        multiscales: [createMultiscale(zarrAxes, [[1, 2, 0.5, 0.5], [1, 2, 1, 1]])],
         omero: { channels: [] },
       }, pixelSources);
       const levels = await wrapper.getResolutionLevels();
@@ -195,7 +202,7 @@ describe('ImageWrapper', () => {
     it('leaves the scale undefined when the metadata has none', async () => {
       const array = { shape: [64, 64, 64], chunks: [64, 64, 64] };
       const wrapper = createZarrWrapper({
-        multiscales: [{ axes: ['z', 'y', 'x'], datasets: [{ path: '0' }] }],
+        multiscales: [createMultiscale(['z', 'y', 'x'].map(name => ({ name, type: 'space' })))],
         omero: { channels: [] },
       }, [{ labels: ['z', 'y', 'x'], shape: array.shape, dtype: 'Uint8', _data: array }]);
       const [level] = await wrapper.getResolutionLevels();
@@ -206,7 +213,7 @@ describe('ImageWrapper', () => {
   describe('getChannelWindows', () => {
     it('prefers the OMERO window, then the min/max range', async () => {
       const wrapper = createZarrWrapper({
-        multiscales: [{ axes: zarrAxes, datasets: [{ path: '0' }] }],
+        multiscales: [createMultiscale(zarrAxes)],
         omero: {
           channels: [
             { label: 'A', window: { start: 50, end: 800, min: 0, max: 65535 } },
@@ -300,7 +307,7 @@ describe('ImageWrapper', () => {
         ['c', 'y', 'x'], [1, 10, 10], [ramp(1, 100)],
       );
       const wrapper = createZarrWrapper({
-        multiscales: [{ axes: zarrAxes, datasets: [{ path: '0' }] }],
+        multiscales: [createMultiscale(zarrAxes)],
       }, [source]);
       const queryClient = createQueryClient();
       const [first, second] = await Promise.all([
@@ -316,7 +323,7 @@ describe('ImageWrapper', () => {
         ['c', 'y', 'x'], [1, 10, 10], [new Array(100).fill(NaN)],
       );
       const wrapper = createZarrWrapper({
-        multiscales: [{ axes: zarrAxes, datasets: [{ path: '0' }] }],
+        multiscales: [createMultiscale(zarrAxes)],
       }, [{ ...source, dtype: 'Uint16' }]);
       expect(await wrapper.getChannelWindow(createQueryClient(), 0, 0, 0, false))
         .toEqual({ minMax: [0, 65535], iqr: [0, 65535] });
@@ -334,7 +341,7 @@ describe('ImageWrapper', () => {
         ['c', 'y', 'x'], [1, 10, 10], [new Array(100).fill(NaN)],
       );
       const wrapper = createZarrWrapper({
-        multiscales: [{ axes: zarrAxes, datasets: [{ path: '0' }] }],
+        multiscales: [createMultiscale(zarrAxes)],
       }, [source]);
       expect(await wrapper.getChannelWindow(createQueryClient(), 0, 0, 0, false)).toBeNull();
     });

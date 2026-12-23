@@ -510,20 +510,27 @@ const OME_UNIT_TO_NM: Record<string, number | undefined> = {
   meter: 1e9,
 };
 
-// The parts of the (flattened) OME-NGFF metadata of an ImageWrapper that are read here.
+const ngffTransformationSchema = z.object({
+  type: z.string(),
+  scale: z.array(z.number()).optional(),
+});
+
+// The parts of the OME-NGFF metadata of an ImageWrapper that are read here.
+// Metadata of every version has the shape of OME-NGFF v0.6 once it is loaded
+// (see normalizeOmeNgffAttrs in @vitessce/zarr-utils), but keeps its version.
 // Other fields, and other image formats, are not validated.
 const ngffMetadataSchema = z.object({
   version: z.unknown().optional(),
   multiscales: z.array(z.object({
     version: z.unknown().optional(),
-    axes: z.array(z.union([
-      z.string(),
-      z.object({ name: z.string(), unit: z.string().optional() }),
-    ])).optional(),
+    coordinateSystems: z.array(z.object({
+      name: z.string(),
+      axes: z.array(z.object({ name: z.string(), unit: z.string().optional() })),
+    })).optional(),
     datasets: z.array(z.object({
-      coordinateTransformations: z.array(z.object({
-        type: z.string(),
-        scale: z.array(z.number()).optional(),
+      coordinateTransformations: z.array(ngffTransformationSchema.extend({
+        transformations: z.array(ngffTransformationSchema).optional(),
+        output: z.object({ name: z.string().optional() }).optional(),
       })).optional(),
     })).optional(),
   })).optional(),
@@ -606,13 +613,16 @@ export function getNgInfoFromImageWrapper(
   const { labels, shape } = imageWrapper?.vivLoader?.data?.[0] ?? {};
   if (!Array.isArray(labels) || !Array.isArray(shape)) return null;
   const multiscale = getNgffMetadata(imageWrapper)?.multiscales?.[0];
-  const axes = (multiscale?.axes ?? []).map(ax => (typeof ax === 'string' ? { name: ax } : ax));
-  const scale = multiscale?.datasets?.[0]?.coordinateTransformations
-    ?.find(t => t.type === 'scale')?.scale;
+  const transformation = multiscale?.datasets?.[0]?.coordinateTransformations?.[0];
+  const axes = multiscale?.coordinateSystems
+    ?.find(cs => cs.name === transformation?.output?.name)?.axes ?? [];
+  // The transformation is a scale, or a sequence of a scale and a translation.
+  const scale = [transformation, ...(transformation?.transformations ?? [])]
+    .find(t => t?.type === 'scale')?.scale;
   const xyz = ['x', 'y', 'z'].map((name) => {
     const i = labels.indexOf(name);
     const axisIndex = axes.findIndex(ax => ax.name === name);
-    const unit = axes[axisIndex] && 'unit' in axes[axisIndex] ? axes[axisIndex].unit : undefined;
+    const unit = axes[axisIndex]?.unit;
     return {
       size: i >= 0 ? shape[i] : 1,
       resolution: (scale?.[axisIndex] ?? 1) * ((unit ? OME_UNIT_TO_NM[unit] : undefined) ?? 1),

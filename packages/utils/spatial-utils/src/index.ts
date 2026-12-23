@@ -13,18 +13,22 @@ export {
   getSourceFromLoader,
   isInterleaved,
   isRgb,
-  getNgffAxes,
   getNgffAxesForTiff,
-  coordinateTransformationsToMatrix,
-  coordinateTransformationsToMatrixForSpatialData,
   physicalSizeToMatrix,
   hexToRgb,
   getStatsForResolution,
   canLoadResolution,
-  normalizeCoordinateTransformations,
-  getDatasetScale,
   normalizeAxes,
 } from './spatial.js';
+export {
+  coordinateTransformationsToMatrix,
+  coordinateSystemTransformToMatrix,
+  getDatasetScale,
+  getSpatialAxisIndices,
+  getIntrinsicCoordinateSystem,
+  normalizeSpatialDataElementTransformations,
+  isSpatialDataRasterElement,
+} from './ngff-transforms.js';
 export {
   loadOmeZarr,
   guessTileSize,

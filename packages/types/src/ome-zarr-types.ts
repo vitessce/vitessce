@@ -1,5 +1,5 @@
 import type { ZarrPixelSource } from '@hms-dbmi/viv';
-import type { CoordinateTransformation, NgffAxis } from './ngff-types.js';
+import type { NgffCoordinateSystem } from './ngff-types.js';
 
 type Channel = {
   channelsVisible: boolean;
@@ -23,11 +23,26 @@ type Omero = {
   name?: string;
 };
 
+// Vitessce normalizes OME-NGFF metadata of every version
+// to the shape of OME-NGFF v0.6 when it is loaded.
+// In contrast to the CoordinateTransformation type in ngff-types.ts,
+// the input and output reference coordinate systems by name.
+// See https://ngff.openmicroscopy.org/specifications/0.6/index.html#coord-trafo-md
+type CoordinateTransformation = {
+  type: string;
+  input?: { name?: string; path?: string | null };
+  output?: { name?: string; path?: string | null };
+  [key: string]: unknown;
+};
+
+// See https://ngff.openmicroscopy.org/specifications/0.6/index.html#multiscales-md
 type Multiscale = {
-  datasets: { path: string; coordinateTransformations?: CoordinateTransformation[] }[];
-  axes?: string[] | NgffAxis[];
-  version?: string;
+  name?: string;
+  coordinateSystems: NgffCoordinateSystem[];
+  datasets: { path: string; coordinateTransformations: CoordinateTransformation[] }[];
   coordinateTransformations?: CoordinateTransformation[];
+  // OME-NGFF v0.4 and earlier (kept to identify SpatialData's format).
+  version?: string;
 };
 
 type SpatialDataTempAttrs = {

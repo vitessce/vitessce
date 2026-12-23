@@ -5,7 +5,8 @@ import { UnknownSpatialDataFormatError } from '@vitessce/error';
 import { isEqual } from 'lodash-es';
 import { CoordinationLevel as CL } from '@vitessce/config';
 import {
-  coordinateTransformationsToMatrixForSpatialData,
+  coordinateSystemTransformToMatrix,
+  normalizeSpatialDataElementTransformations,
 } from '@vitessce/spatial-utils';
 import type { z, obsPointsSpatialdataSchema } from '@vitessce/schemas';
 import type { MatrixResult } from '@vitessce/types';
@@ -13,7 +14,7 @@ import type SpatialDataPointsSource from '../SpatialDataPointsSource.js';
 import type { TileBbox } from '../parquet-query-utils.js';
 import { getElementNgffMetadata, getSpatialDataAttrs } from '../utils.js';
 
-type ModelMatrix = ReturnType<typeof coordinateTransformationsToMatrixForSpatialData>;
+type ModelMatrix = ReturnType<typeof coordinateSystemTransformToMatrix>;
 
 type PointsInRect = Awaited<ReturnType<SpatialDataPointsSource['loadPointsInRect']>>;
 
@@ -68,8 +69,9 @@ export default class SpatialDataObsPointsLoader
       throw new Error('The coordinate transformations metadata must be defined for point elements.');
     }
 
-    this.modelMatrix = coordinateTransformationsToMatrixForSpatialData(
-      { axes, coordinateTransformations },
+    // Convert to the OME-NGFF v0.6 shape (named coordinate systems).
+    this.modelMatrix = coordinateSystemTransformToMatrix(
+      normalizeSpatialDataElementTransformations({ axes, coordinateTransformations }),
       coordinateSystem,
     );
     return this.modelMatrix;

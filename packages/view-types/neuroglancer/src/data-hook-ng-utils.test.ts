@@ -270,19 +270,33 @@ describe('hasNgChannelAxis', () => {
 });
 
 describe('getNgInfoFromImageWrapper', () => {
-  it('converts the first scale to x, y, z sizes and nm resolutions', () => {
+  // OME-NGFF metadata of every version is normalized to the v0.6 shape when it is loaded.
+  const scale = { type: 'scale', scale: [1, 5.24, 4, 0.004] };
+  const translation = { type: 'translation', translation: [0, 2.62, 2, 0.002] };
+  it.each([
+    ['scale', scale],
+    ['sequence', { type: 'sequence', transformations: [scale, translation] }],
+  ])('converts the first scale to x, y, z sizes and nm resolutions (%s)', (_type, transformation) => {
     const info = getNgInfoFromImageWrapper(fakeImageWrapper({
       labels: ['c', 'z', 'y', 'x'],
       shape: [2, 6368, 1600, 12000],
       metadata: {
         multiscales: [{
-          axes: [
-            { name: 'c', type: 'channel' },
-            { name: 'z', type: 'space', unit: 'nanometer' },
-            { name: 'y', type: 'space', unit: 'nanometer' },
-            { name: 'x', type: 'space', unit: 'micrometer' },
-          ],
-          datasets: [{ path: 's0', coordinateTransformations: [{ type: 'scale', scale: [1, 5.24, 4, 0.004] }] }],
+          coordinateSystems: [{
+            name: 'czyx',
+            axes: [
+              { name: 'c', type: 'channel' },
+              { name: 'z', type: 'space', unit: 'nanometer' },
+              { name: 'y', type: 'space', unit: 'nanometer' },
+              { name: 'x', type: 'space', unit: 'micrometer' },
+            ],
+          }],
+          datasets: [{
+            path: 's0',
+            coordinateTransformations: [
+              { ...transformation, input: { path: 's0' }, output: { name: 'czyx' } },
+            ],
+          }],
         }],
       },
     }));

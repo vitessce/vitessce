@@ -1,9 +1,6 @@
 import {
   initializeRasterLayersAndChannels,
-  coordinateTransformationsToMatrix,
-  getNgffAxes,
   hexToRgb,
-  normalizeCoordinateTransformations,
   loadOmeZarr,
 } from '@vitessce/spatial-utils';
 import {
@@ -18,9 +15,7 @@ import type { ZarrDataSource } from '@vitessce/zarr';
 import type { z, imageOmeZarrSchema } from '@vitessce/schemas';
 import type { ImageData, ImageOptions } from '@vitessce/types';
 import type { AsyncReadable, Location } from 'zarrita';
-import {
-  checkOptional, isAxisList, isDatasetList, isRecord, isTransformationList,
-} from '../utils.js';
+import { isRecord } from '../utils.js';
 
 type AutoImages = Awaited<ReturnType<typeof initializeRasterLayersAndChannels>>;
 
@@ -53,8 +48,6 @@ export async function loadOmeZarrImage(
   storeUrl: string | undefined,
 ): Promise<LoaderResult<OmeZarrImageData>> {
   // const zattrs = await this.dataSource.getJson('.zattrs', storeRoot);
-  const coordinateTransformationsFromOptions = options?.coordinateTransformations;
-
   const loader = await loadOmeZarr(storeRoot);
   const imageWrapper = new ImageWrapper(loader, options ?? {});
 
@@ -87,32 +80,11 @@ export async function loadOmeZarrImage(
     throw new Error('Multiscales array must exist and have at least one element');
   }
 
-  const datasets = checkOptional(firstMultiscales.datasets, isDatasetList, 'multiscales datasets to be an array');
-  const coordinateTransformationsFromFile = checkOptional(
-    firstMultiscales.coordinateTransformations, isTransformationList,
-    'multiscales coordinateTransformations to be an array of transformations',
-  );
   const { name: imageName } = firstMultiscales;
 
-  // Axes in v0.4 format.
-  const axes = getNgffAxes(checkOptional(firstMultiscales.axes, isAxisList, 'multiscales axes to be an array'));
-
-  // SpatialData uses the new coordinateTransformations spec.
-  // Reference: https://github.com/ome/ngff/pull/138
-
-  // This new spec is very flexible, so here we will attepmpt to convert it back to the old spec.
-  const normCoordinateTransformationsFromFile = normalizeCoordinateTransformations(
-    coordinateTransformationsFromFile, datasets,
-  );
-
-  const transformMatrixFromOptions = coordinateTransformationsToMatrix(
-    coordinateTransformationsFromOptions, axes,
-  );
-  const transformMatrixFromFile = coordinateTransformationsToMatrix(
-    normCoordinateTransformationsFromFile, axes,
-  );
-
-  const transformMatrix = transformMatrixFromFile.multiplyLeft(transformMatrixFromOptions);
+  // Combines the coordinate transformations from the file
+  // (to the target coordinate system) and from the options.
+  const transformMatrix = imageWrapper.getModelMatrix();
 
   const filterSelection = (sel: Record<string, number>) => {
     // Remove selection keys for which there is no dimension.

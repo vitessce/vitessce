@@ -1,5 +1,5 @@
 import type { NumericTypedArray } from '@vitessce/zarr';
-import type { CoordinateTransformation, NgffAxis, NgffDataset } from '@vitessce/types';
+import type { CoordinateTransformation, NgffAxis } from '@vitessce/types';
 
 export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -25,17 +25,10 @@ export function isAxisList(value: unknown): value is (string | NgffAxis)[] {
   );
 }
 
-// Checks only the "type" discriminant: coordinateTransformationsToMatrixForSpatialData
+// Checks only the "type" discriminant: coordinateSystemTransformToMatrix
 // reads the remaining fields according to it.
 export function isTransformationList(value: unknown): value is CoordinateTransformation[] {
   return Array.isArray(value) && value.every(t => isRecord(t) && typeof t.type === 'string');
-}
-
-export function isDatasetList(value: unknown): value is NgffDataset[] {
-  return Array.isArray(value) && value.every(d => isRecord(d)
-    && (d.path === undefined || typeof d.path === 'string')
-    && (d.coordinateTransformations === undefined
-      || isTransformationList(d.coordinateTransformations)));
 }
 
 /**
