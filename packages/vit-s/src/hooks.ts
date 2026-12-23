@@ -5,6 +5,8 @@ import type { RefObject } from 'react';
 import { debounce, every } from 'lodash-es';
 import { useQuery } from '@tanstack/react-query';
 import { capitalize } from '@vitessce/utils';
+import type { FeatureArray } from '@vitessce/utils';
+import type { ObsSetsMembership } from '@vitessce/types';
 import { getObsIndexMap, filterObsMembershipForTooltip } from '@vitessce/sets-utils';
 import { STATUS, AsyncFunctionType } from '@vitessce/constants-internal';
 import { VITESSCE_CONTAINER } from './classNames.js';
@@ -292,20 +294,29 @@ export function useUint8ObsFeatureMatrix({ obsFeatureMatrix }: {
  * extents is an array of [min, max] values for each feature (or null), and
  * missing is an array of numbers (between 0 and 1) for each feature (or null).
  */
-export function useUint8FeatureSelection(expressionData: Float32Array[] | null): {
+export function useUint8FeatureSelection(expressionData: (FeatureArray | null)[] | null): {
   normData: Uint8Array[] | null;
   extents: ([number, number] | [undefined, undefined])[] | null;
   missing: number[] | null;
 } {
   return useMemo(() => {
-    if (expressionData?.[0] == null) {
+    // A feature without values (e.g., one that has not loaded) has no normalized data.
+    if (
+      !expressionData?.length
+      || !expressionData.every((arr): arr is FeatureArray => arr != null)
+    ) {
       return { normData: null, extents: null, missing: null };
     }
     const extentsAndNormData = expressionData.map(arr => getExtentAndNormData(arr));
     const extents = extentsAndNormData.map(([dataExtent]) => dataExtent);
     const normData = extentsAndNormData.map(([, arrNormData]) => arrNormData);
     const missing = expressionData.map((arr) => {
-      const numMissing = arr.reduce((prev, curr) => (Number.isNaN(curr) ? prev + 1 : prev), 0);
+      let numMissing = 0;
+      for (let i = 0; i < arr.length; i += 1) {
+        if (Number.isNaN(arr[i])) {
+          numMissing += 1;
+        }
+      }
       return numMissing / arr.length;
     });
     return { normData, extents, missing };
@@ -365,8 +376,6 @@ export function useExpressionValueGetter(
   return getExpressionValue;
 }
 
-/** Keys are obs IDs and values are the paths of the sets that contain the obs. */
-type ObsSetsMembership = Map<string, string[][]>;
 
 export function useGetObsMembership(obsSetsMembership: ObsSetsMembership | null | undefined) {
   return useCallback((obsId: string | null | undefined) => {

@@ -60,5 +60,5 @@ export {
   getAnnotationFrameCoordinationValues,
   isAnnotationFrameViewStateChange,
 } from './annotation.js';
-export type { AnnotationStory } from './annotation.js';
+export type { AnnotationStory, AnnotationTransitionViewState } from './annotation.js';
 export { UNIT_TO_METERS } from './units.js';

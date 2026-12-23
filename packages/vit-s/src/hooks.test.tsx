@@ -3,8 +3,28 @@ import {
   describe, it, expect, vi, beforeEach, afterEach,
 } from 'vitest';
 import { renderHook, render, act } from '@testing-library/react';
-import { useExpressionValueGetter, useGridItemSize, useDeckCanvasSize } from './hooks.js';
+import {
+  useExpressionValueGetter, useGridItemSize, useDeckCanvasSize, useUint8FeatureSelection,
+} from './hooks.js';
 import { useGridResize } from './state/hooks.js';
+
+describe('useUint8FeatureSelection', () => {
+  it('normalizes each feature and counts its missing values', () => {
+    const { result } = renderHook(() => useUint8FeatureSelection([
+      [0, 5, NaN, 10],
+    ]));
+    expect(result.current.extents).toEqual([[0, 10]]);
+    expect(Array.from(result.current.normData?.[0] ?? [])).toEqual([0, 127, 0, 255]);
+    expect(result.current.missing).toEqual([0.25]);
+  });
+
+  it('returns no data while any feature has no values', () => {
+    const { result } = renderHook(() => useUint8FeatureSelection([
+      new Float32Array([1, 2]), null,
+    ]));
+    expect(result.current).toEqual({ normData: null, extents: null, missing: null });
+  });
+});
 
 describe('useExpressionValueGetter', () => {
   const expressionData = [new Uint8Array([10, 20, 30])];

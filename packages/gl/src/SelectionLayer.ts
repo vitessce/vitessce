@@ -42,7 +42,7 @@ export type ObsLayer = {
   getObsCoords: (obsI: number) => ArrayLike<number>;
   obsIndex: string[];
   // The quadtree data are observation indices.
-  obsQuadTree?: Pick<Quadtree<number>, 'visit'> | null;
+  obsQuadTree?: { visit: (callback: Parameters<Quadtree<number>['visit']>[0]) => unknown } | null;
   onSelect: (obsIds: string[]) => void;
 };
 

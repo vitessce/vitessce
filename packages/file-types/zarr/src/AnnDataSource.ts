@@ -1,7 +1,7 @@
 /* eslint-disable no-underscore-dangle */
 import { get as zarrGet, slice as zarrSlice } from 'zarrita';
 import { log } from '@vitessce/globals';
-import type { DataSourceParams } from '@vitessce/types';
+import type { DataSourceParams, MatrixResult } from '@vitessce/types';
 import type { DataType, Chunk } from 'zarrita';
 import {
   dirname,
@@ -239,10 +239,7 @@ export default class AnnDataSource extends ZarrDataSource {
    * @param dims The column indices to load.
    * @returns A promise for a zarr array containing the data.
    */
-  async loadNumericForDims(path: string, dims: number[]): Promise<{
-    data: ArrayLike<number>[];
-    shape: [number, number];
-  }> {
+  async loadNumericForDims(path: string, dims: number[]): Promise<MatrixResult> {
     const loadedArr = await this.openArray(path);
     const minDim = Math.min(...dims);
     const maxDim = Math.max(...dims);
