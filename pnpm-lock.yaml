@@ -237,8 +237,8 @@ catalogs:
       specifier: ^6.1.6
       version: 6.1.6
     semver:
-      specifier: ^7.3.8
-      version: 7.6.3
+      specifier: ^7.8.6
+      version: 7.8.6
     three:
       specifier: ^0.162.0
       version: 0.162.0
@@ -1734,7 +1734,7 @@ importers:
         version: 4.17.21
       semver:
         specifier: 'catalog:'
-        version: 7.6.3
+        version: 7.8.6
       uuid:
         specifier: 'catalog:'
         version: 14.0.3
@@ -15584,11 +15584,6 @@ packages:
 
   semver@7.5.4:
     resolution: {integrity: sha512-1bCSESV6Pv+i21Hvpxp3Dx+pSD8lIPt8uVjRrxAUt/nbswYc+tK6Y2btiULjd4+fnq15PX+nqQDC7Oft7WkwcA==}
-    engines: {node: '>=10'}
-    hasBin: true
-
-  semver@7.6.3:
-    resolution: {integrity: sha512-oVekP1cKtI+CTDvHWYFUcMtsK/00wmAEfyqKfNdARm8u1wNVhSgaX7A8d4UuIlUI5e84iEwOhs7ZPYRmzU9U6A==}
     engines: {node: '>=10'}
     hasBin: true
 
@@ -32713,8 +32708,6 @@ snapshots:
   semver@7.5.4:
     dependencies:
       lru-cache: 6.0.0
-
-  semver@7.6.3: {}
 
   semver@7.8.6: {}
 
