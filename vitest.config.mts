@@ -14,6 +14,7 @@ export default mergeConfig(configShared, defineConfig({
       'packages/globals',
       'packages/icons',
       'packages/json-schema',
+      'packages/launcher',
       'packages/legend',
       'packages/plugins',
       'packages/schemas',

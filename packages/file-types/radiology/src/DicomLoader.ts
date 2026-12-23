@@ -1,6 +1,6 @@
 /* eslint-disable no-plusplus */
 import type { DataSet } from 'dicom-parser';
-import { VolumeLoader } from './VolumeLoader.js';
+import { VolumeLoader, type VolumeLoaderOptions } from './VolumeLoader.js';
 import {
   type DicomAttributes,
   type DicomImage,
@@ -260,6 +260,8 @@ export class DicomLoader extends VolumeLoader {
  * The url points to the directory, and options.files lists the names of the files.
  */
 export class DicomSeriesLoader extends VolumeLoader {
+  declare options: (VolumeLoaderOptions & { files?: string[] }) | undefined;
+
   async loadVolume(): Promise<Volume> {
     const { url, requestInit } = this;
     const files: string[] = this.options?.files ?? [];

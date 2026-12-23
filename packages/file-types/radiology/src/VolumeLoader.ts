@@ -2,7 +2,7 @@ import { AbstractTwoStepLoader, LoaderResult } from '@vitessce/abstract';
 import { ImageWrapper } from '@vitessce/image-utils';
 import { CoordinationLevel as CL } from '@vitessce/config';
 import { log } from '@vitessce/globals';
-import type { VivLoaderType } from '@vitessce/types';
+import type { ImageOptions, VivLoaderType } from '@vitessce/types';
 import {
   type Volume,
   getDisplayGeometry,
@@ -14,11 +14,15 @@ import type { RadiologySource } from './RadiologySource.js';
 
 type ImageData = { image: { instance: ImageWrapper }; featureIndex: string[] };
 
+export type VolumeLoaderOptions = ImageOptions & { name?: string };
+
 /**
  * Base loader for radiology volumes. Subclasses read their file format
  * into a Volume; this class turns it into an image for the spatial views.
  */
 export abstract class VolumeLoader extends AbstractTwoStepLoader<RadiologySource> {
+  declare options: VolumeLoaderOptions | undefined;
+
   result?: Promise<LoaderResult<ImageData>>;
 
   abstract loadVolume(): Promise<Volume>;
@@ -45,7 +49,7 @@ export abstract class VolumeLoader extends AbstractTwoStepLoader<RadiologySource
       data: [createSliceSource(volume, geometry, dtype)],
       metadata: toNgffMetadata(volume, geometry),
     } as unknown as VivLoaderType;
-    const imageWrapper = new ImageWrapper(vivLoader, this.options, 'radiology');
+    const imageWrapper = new ImageWrapper(vivLoader, this.options ?? {}, 'radiology');
 
     const coordinationValues = {
       spatialTargetZ: imageWrapper.getDefaultTargetZ(),

@@ -34,6 +34,11 @@ import { log } from '@vitessce/globals';
 import { readTiffTileShape, readTiffSampleRange } from './tiff-metadata.js';
 import type { TiffPixelSourceLike } from './tiff-metadata.js';
 
+// viv's ZarrPixelSource keeps the zarrita array in a private field.
+type ZarrPixelSourceLike = {
+  _data: { chunks: number[] };
+};
+
 type OmeroWindow = {
   start?: number;
   end?: number;
@@ -53,6 +58,67 @@ function getOmeroWindow(window: OmeroWindow | undefined): ChannelWindow {
     : undefined;
 }
 
+// Default contrast window (the full value range) by data type.
+const DTYPE_RANGES: Record<string, [number, number]> = {
+  uint8: [0, 255],
+  uint16: [0, 65535],
+  uint32: [0, 4294967295],
+  int8: [-128, 127],
+  int16: [-32768, 32767],
+  int32: [-2147483648, 2147483647],
+  // TODO: we may want to extend these ranges,
+  // but we can defer this until we encounter such images.
+  float32: [0, 1],
+  float64: [0, 1],
+};
+
+/**
+   * Default OME-NGFF `omero` channel metadata for an image without any
+   * (it is optional in OME-NGFF, e.g. absent for many electron microscopy
+   * volumes): one white channel per index of the `c` axis (or a single
+   * channel), with the full value range of the data type as contrast window.
+   * @param vivLoader The loader returned by loadOmeZarr.
+   * @returns An `omero` object.
+   */
+export function makeDefaultOmero(vivLoader: VivLoaderType) {
+  const { labels = [], shape = [], dtype = '' } = (vivLoader?.data?.[0] ?? {}) as {
+      labels?: string[]; shape?: number[]; dtype?: string;
+    };
+  const cIndex = labels.indexOf('c');
+  const numChannels = cIndex >= 0 ? shape[cIndex] : 1;
+  const [min, max] = DTYPE_RANGES[String(dtype).toLowerCase()] ?? [0, 255];
+  return {
+    channels: Array.from({ length: numChannels }, (_, i) => ({
+      label: `Channel ${i}`,
+      color: 'FFFFFF',
+      active: true,
+      window: {
+        min, max, start: min, end: max,
+      },
+    })),
+  };
+}
+
+/**
+   * Add default `omero` channel metadata to an OME-NGFF image without any,
+   * so that all methods can rely on it. OME-TIFF images and SpatialData
+   * elements (which carry `channels_metadata` / `image-label` instead) are
+   * returned unchanged.
+   */
+function withDefaultOmero(vivLoader: VivLoaderType): VivLoaderType {
+  const metadata = vivLoader?.metadata as Record<string, unknown> | undefined;
+  // TODO: consider using ImageWrapper.getType() here instead
+  if (!metadata || 'omero' in metadata || 'Pixels' in metadata
+      || !Array.isArray(metadata.multiscales)
+      || metadata.channels_metadata || metadata['image-label'] || metadata.spatialdata_attrs) {
+    return vivLoader;
+  }
+  return {
+    ...vivLoader,
+    metadata: { ...metadata, omero: makeDefaultOmero(vivLoader) },
+  } as unknown as VivLoaderType;
+}
+
 /**
  * A wrapper around the Viv loader, to provide a common interface for
  * all image file types.
@@ -66,13 +132,18 @@ export default class ImageWrapper implements AbstractImageWrapper {
 
   imageType?: ImageType;
 
+  private strippedData: VivLoaderDataType|null = null;
+
+  private strippedDataSource: VivLoaderDataType|null = null;
+
   /**
    * @param imageType The format of the image, when its metadata does not show it
    * (such as radiology images, whose OME-NGFF metadata is synthesized).
    */
   constructor(vivLoader: VivLoaderType, options: ImageOptions, imageType?: ImageType) {
     this.options = options || {};
-    this.vivLoader = vivLoader;
+    // OME-NGFF images without `omero` channel metadata get default channels.
+    this.vivLoader = withDefaultOmero(vivLoader);
     this.imageType = imageType;
   }
 
@@ -123,6 +194,11 @@ export default class ImageWrapper implements AbstractImageWrapper {
     // Reference: https://github.com/hms-dbmi/viv/blob/ec590278f8f5591c64200be9ce189aa5c12215fc/packages/layers/src/utils.js#L162
     if (stripPhysicalSizes) {
       const { data } = this.vivLoader;
+      // Return the same array until the loader data changes, since Viv layers
+      // compare `loader` by identity and reload their tiles when it changes.
+      if (this.strippedData && this.strippedDataSource === data) {
+        return this.strippedData;
+      }
       // Clone each pixel source rather than spreading it into a plain object,
       // so that its prototype methods (e.g. getRaster, getTile) are preserved.
       const newData = data.map((d) => {
@@ -138,7 +214,9 @@ export default class ImageWrapper implements AbstractImageWrapper {
         }
         return d;
       });
-      return newData as VivLoaderDataType;
+      this.strippedDataSource = data;
+      this.strippedData = newData as VivLoaderDataType;
+      return this.strippedData;
     }
 
     return this.vivLoader.data;
@@ -413,9 +491,9 @@ export default class ImageWrapper implements AbstractImageWrapper {
 
   getDtype(): string | undefined {
     const loader = this.vivLoader;
-    const source = getSourceFromLoader(loader, undefined) as any;
-    if ('dtype' in source) {
-      return source.dtype as string;
+    const source = getSourceFromLoader(loader, undefined);
+    if ('dtype' in source && typeof source.dtype === 'string') {
+      return source.dtype;
     }
     return undefined;
   }
@@ -638,7 +716,7 @@ export default class ImageWrapper implements AbstractImageWrapper {
    * there (e.g. 'micrometer').
    */
   getSpatialUnit(): string | null {
-    const { metadata } = this.vivLoader as any;
+    const { metadata } = this.vivLoader;
     if (!metadata) return null;
     if ('Pixels' in metadata) {
       return this.hasPhysicalSize() ? 'µm' : null;
@@ -673,9 +751,13 @@ export default class ImageWrapper implements AbstractImageWrapper {
     const spacing = [8, 4, 0].map(i => Math.hypot(
       modelMatrix[i], modelMatrix[i + 1], modelMatrix[i + 2],
     ) || 1) as [number, number, number];
-    const { metadata } = this.vivLoader as any;
-    const rootScale = metadata?.coordinateTransformations
-      ?.find((t: any) => t?.type === 'scale')?.scale;
+    const { metadata } = this.vivLoader;
+    // Not part of the NGFF spec at the root level, so not in the metadata type.
+    const rootTransformations: { type?: string, scale?: unknown }[] = (
+      metadata && 'coordinateTransformations' in metadata
+      && Array.isArray(metadata.coordinateTransformations)
+    ) ? metadata.coordinateTransformations : [];
+    const rootScale = rootTransformations.find(t => t?.type === 'scale')?.scale;
     if (Array.isArray(rootScale) && rootScale.length >= 3) {
       rootScale.slice(-3).forEach((value: number, axis: number) => {
         if (Number.isFinite(value) && value > 0) spacing[axis] *= value;
@@ -692,11 +774,13 @@ export default class ImageWrapper implements AbstractImageWrapper {
    */
   async getResolutionLevels(): Promise<ResolutionLevel[]> {
     const { data, metadata } = this.vivLoader;
-    const pixelSources: any[] = Array.isArray(data) ? data : [data];
+    const pixelSources = Array.isArray(data) ? data : [data];
     if ('Pixels' in metadata) {
       return Promise.all(pixelSources.map(async (pixelSource) => {
         const { shape, labels, dtype } = pixelSource;
-        const [tileHeight, tileWidth] = await readTiffTileShape(pixelSource);
+        const [tileHeight, tileWidth] = await readTiffTileShape(
+          pixelSource as unknown as TiffPixelSourceLike,
+        );
         const tileShape: Record<string, number> = { y: tileHeight, x: tileWidth };
         return {
           shape,
@@ -709,15 +793,18 @@ export default class ImageWrapper implements AbstractImageWrapper {
     }
     // OME-Zarr: viv's ZarrPixelSource wraps the zarrita array. The pixel
     // sources follow the order of the multiscales datasets.
-    const datasets = (metadata as any).multiscales?.[0]?.datasets ?? [];
-    return pixelSources.map((pixelSource, i) => ({
-      shape: pixelSource.shape,
-      labels: pixelSource.labels,
-      dtype: pixelSource.dtype,
-      chunks: pixelSource._data.chunks,
-      scale: getDatasetScale(datasets[i]),
-      data: pixelSource._data,
-    }));
+    const datasets = ('multiscales' in metadata && metadata.multiscales?.[0]?.datasets) || [];
+    return pixelSources.map((pixelSource, i) => {
+      const zarrArray = (pixelSource as unknown as ZarrPixelSourceLike)._data;
+      return {
+        shape: pixelSource.shape,
+        labels: pixelSource.labels,
+        dtype: pixelSource.dtype,
+        chunks: zarrArray.chunks,
+        scale: getDatasetScale(datasets[i]),
+        data: zarrArray,
+      };
+    });
   }
 
   /**
@@ -792,6 +879,6 @@ export default class ImageWrapper implements AbstractImageWrapper {
    */
   getChannelDtypeExtent(): [number, number] | null {
     const dtype = this.getDtype();
-    return (dtype ? (DOMAINS as Record<string, [number, number]>)[dtype] : null) ?? null;
+    return (dtype ? DOMAINS[dtype] : null) ?? null;
   }
 }

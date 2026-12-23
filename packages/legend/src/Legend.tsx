@@ -13,7 +13,10 @@ import { axisBottom } from 'd3-axis';
 import { format } from 'd3-format';
 import { isEqual, debounce } from 'lodash-es';
 import { getXlinkHref } from './legend-utils.js';
-import type { Extent, FeatureAggregationStrategy, ObsColorEncoding, SetPath, ObsSetColorEntry, FeatureColorEntry } from './types.js';
+import type {
+  Extent, FeatureAggregationStrategy, FeatureFilterMode, ObsColorEncoding, SetPath,
+  ObsSetColorEntry, FeatureColorEntry,
+} from './types.js';
 
 
 const useStyles = makeStyles()(() => ({
@@ -190,29 +193,29 @@ interface LegendProps {
   /** The current color encoding mode. */
   obsColorEncoding?: ObsColorEncoding;
   /** The selected features. */
-  featureSelection?: string[];
+  featureSelection?: string[] | null;
   /** The feature filter mode. */
-  featureFilterMode?: null | 'featureSelection';
+  featureFilterMode?: FeatureFilterMode;
   /** The feature colors. */
-  featureColor?: FeatureColorEntry[];
+  featureColor?: FeatureColorEntry[] | null;
   /** The feature index (list of genes; AnnData.var.index). */
   featureIndex?: string[];
   /** A map from feature IDs to labels. */
-  featureLabelsMap?: Map<string, string>;
+  featureLabelsMap?: Map<string, string> | null;
   /** The colormap name. */
-  featureValueColormap?: string;
+  featureValueColormap?: string | null;
   /** The colormap range [min, max] as normalized values [0, 1]. */
-  featureValueColormapRange?: [number, number];
+  featureValueColormapRange?: number[];
   /** Setter for the colormap range. */
   setFeatureValueColormapRange?: (range: [number, number]) => void;
   /** The channel color as RGB array. */
-  spatialChannelColor?: number[];
+  spatialChannelColor?: number[] | null;
   /** The layer color as RGB array. */
-  spatialLayerColor?: number[];
+  spatialLayerColor?: number[] | null;
   /** The selected observation sets. */
-  obsSetSelection?: SetPath[];
+  obsSetSelection?: SetPath[] | null;
   /** The observation set colors. */
-  obsSetColor?: ObsSetColorEntry[];
+  obsSetColor?: ObsSetColorEntry[] | null;
   /** The feature aggregation strategy. */
   featureAggregationStrategy?: FeatureAggregationStrategy;
   /** The extent of the data in tuple [min, max] or array of tuples. */

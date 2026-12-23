@@ -1,6 +1,6 @@
 {
   "name": "@vitessce/scatterplot-embedding",
-  "version": "4.3.4",
+  "version": "5.1.0",
   "author": "HIDIVE Lab at HMS",
   "homepage": "http://vitessce.io",
   "repository": {
@@ -46,7 +46,11 @@
     "react": "catalog:",
     "react-dom": "catalog:",
     "vite": "catalog:",
-    "vitest": "catalog:"
+    "vitest": "catalog:",
+    "@types/react": "catalog:",
+    "@types/d3-array": "catalog:",
+    "@types/lodash-es": "catalog:",
+    "@vitessce/types": "workspace:*"
   },
   "peerDependencies": {
     "react": "^19.0.0"

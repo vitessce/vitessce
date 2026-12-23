@@ -1,6 +1,6 @@
 {
   "name": "@vitessce/genomic-profiles",
-  "version": "4.3.4",
+  "version": "5.1.0",
   "author": "HIDIVE Lab at HMS",
   "homepage": "http://vitessce.io",
   "repository": {
@@ -41,10 +41,14 @@
     "lodash-es": "catalog:"
   },
   "devDependencies": {
+    "@testing-library/react": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:",
     "vite": "catalog:",
-    "vitest": "catalog:"
+    "vitest": "catalog:",
+    "@types/react": "catalog:",
+    "@types/lodash-es": "catalog:",
+    "@types/d3-array": "catalog:"
   },
   "peerDependencies": {
     "react": "^19.0.0",

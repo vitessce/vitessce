@@ -1,5 +1,4 @@
 /* eslint-disable */
-// @ts-nocheck
 // Vendored from three-stdlib@2.36.1 (src/controls/EventDispatcher.ts), with the "three" import
 // replaced by relative imports of the vendored three sources. MIT License, see ../LICENSE.
 /*
@@ -16,7 +15,7 @@ More info in https://github.com/pmndrs/three-stdlib/issues/387
 export interface BaseEvent<TEventType extends string = string> {
     readonly type: TEventType;
     // not defined in @types/three
-    target: any;
+    target: unknown;
 }
 
 /**
@@ -33,7 +32,8 @@ export type EventListener<TEventData, TEventType extends string, TTarget> = (
 
 export class EventDispatcher<TEventMap extends {} = {}> {
     // not defined in @types/three
-    private _listeners: any;
+    // A listener of any event: the listeners of different event types take different events.
+    private _listeners?: Record<string, ( ( event: never ) => void )[]>;
 
     /**
      * Adds a listener to an event type.
@@ -130,7 +130,7 @@ export class EventDispatcher<TEventMap extends {} = {}> {
 
 			for ( let i = 0, l = array.length; i < l; i ++ ) {
 
-				array[ i ].call( this, event );
+				( array[ i ] as ( event: BaseEvent<T> & TEventMap[T] ) => void ).call( this, event );
 
 			}
 

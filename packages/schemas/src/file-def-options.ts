@@ -50,6 +50,9 @@ const annDataFeatureStats = z.object({
     .optional(),
   foldChangeTransformation: z.enum(['log2'])
     .optional(),
+  analysisType: z.string()
+    .optional()
+    .describe('Optionally, provide an analysis_type name. By default, pydeseq2.'),
 });
 
 const annDataFeatureSetStats = z.object({
@@ -506,7 +509,12 @@ export const spatialdataZarrSchema = z.object({
     z.array(annDataConvenienceFeatureLabelsItem),
   ]),
 
-  // TODO: allow specifying tablePath and region at the top-level here.
+  tablePath: z.string()
+    .optional()
+    .describe('The path to the table used by obsEmbedding and featureLabels.'),
+  region: z.string()
+    .optional()
+    .describe('The name of a region to use to filter instances (i.e., rows) in the table used by obsEmbedding and featureLabels.'),
   coordinateSystem: z.string()
     .optional()
     .describe('The name of a coordinate transformation output used to transform all elements which lack a per-element coordinateSystem property.'),

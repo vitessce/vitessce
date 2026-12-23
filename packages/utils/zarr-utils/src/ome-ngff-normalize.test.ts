@@ -8,6 +8,7 @@ import {
   normalizeSpatialDataElementTransformations,
   isSpatialDataRasterElement,
 } from './ome-ngff-normalize.js';
+import type { NgffMultiscale } from './ome-ngff-normalize.js';
 
 const tczyx = [
   { name: 't', type: 'time' },
@@ -127,7 +128,9 @@ describe('toNgffV06Multiscale', () => {
       }],
     });
     expect(result.coordinateSystems.map(cs => cs.name)).toEqual(['yx', 'global', 'global[x,y]']);
-    expect(result.coordinateTransformations?.[0].transformations[0].output).toEqual({ name: 'global[x,y]' });
+    expect(result.coordinateTransformations?.[0].transformations).toEqual([{
+      type: 'identity', input: { name: 'yx' }, output: { name: 'global[x,y]' },
+    }]);
   });
 
   it('keeps v0.6 metadata, lowercasing axis names', () => {
@@ -158,11 +161,12 @@ describe('normalizeOmeNgffAttrs', () => {
         omero: { channels: [] },
       },
       spatialdata_attrs: { version: '0.3' },
-    }) as Record<string, any>;
+    }) as Record<string, unknown>;
     expect(result.version).toBe('0.5');
     expect(result.omero).toEqual({ channels: [] });
     expect(result.spatialdata_attrs).toEqual({ version: '0.3' });
-    expect(getIntrinsicCoordinateSystemName(result.multiscales[0])).toBe('yx');
+    const [multiscale] = result.multiscales as NgffMultiscale[];
+    expect(getIntrinsicCoordinateSystemName(multiscale)).toBe('yx');
   });
 
   it('leaves attributes without multiscales unchanged', () => {

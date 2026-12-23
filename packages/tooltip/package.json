@@ -1,6 +1,6 @@
 {
   "name": "@vitessce/tooltip",
-  "version": "4.3.4",
+  "version": "5.1.0",
   "author": "HIDIVE Lab at HMS",
   "homepage": "http://vitessce.io",
   "repository": {
@@ -40,7 +40,8 @@
     "react": "catalog:",
     "react-dom": "catalog:",
     "vite": "catalog:",
-    "vitest": "catalog:"
+    "vitest": "catalog:",
+    "@types/react": "catalog:"
   },
   "peerDependencies": {
     "react": "^19.0.0"

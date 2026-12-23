@@ -1,7 +1,7 @@
 {
   "name": "app",
   "private": true,
-  "version": "3.3.108",
+  "version": "3.3.110",
   "scripts": {
     "start": "vite --port 3002",
     "build-app": "vite build",
@@ -21,6 +21,8 @@
     "@react-three/xr": "^6.0.0"
   },
   "devDependencies": {
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
     "@vitejs/plugin-react": "catalog:",
     "vite": "catalog:"
   },

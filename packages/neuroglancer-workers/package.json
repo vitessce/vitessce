@@ -1,6 +1,6 @@
 {
   "name": "@vitessce/neuroglancer-workers",
-  "version": "4.3.4",
+  "version": "5.1.0",
   "author": "HIDIVE Lab at HMS",
   "homepage": "http://vitessce.io",
   "repository": {
@@ -11,14 +11,17 @@
   "type": "module",
   "main": "dist/index.js",
   "module": "dist/index.js",
+  "types": "index.d.ts",
   "exports": {
     ".": {
+      "types": "./index.d.ts",
       "import": "./dist/index.js"
     }
   },
   "files": [
     "scripts",
-    "dist"
+    "dist",
+    "index.d.ts"
   ],
   "scripts": {
     "build": "node scripts/build.mjs"
@@ -27,6 +30,7 @@
     "@rollup/plugin-commonjs": "^29.1.0",
     "@rollup/plugin-node-resolve": "^16.0.3",
     "neuroglancer": "2.41.2",
-    "rollup": "^4.70.0"
+    "rollup": "^4.70.0",
+    "typescript": "^6.0.3"
   }
 }

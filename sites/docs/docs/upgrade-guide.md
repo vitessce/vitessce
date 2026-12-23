@@ -21,8 +21,9 @@ Vitessce still bundles these libraries, so most apps need no changes.
 
 Vitessce v5 requires React 19 (`react` and `react-dom` `^19.0.0`). React 18 is no longer supported.
 For the ThreeJS-based views, the peer dependencies are now `@react-three/fiber` v9 and `@react-three/drei` v10.
+React 19.3 requires `@react-three/fiber` 9.8 or later.
 
-If you load Vitessce with an import map, point `react`, `react/jsx-runtime`, `react-dom` and `react-dom/client` to React 19 builds, for example `https://esm.sh/react@19.2.6`.
+If you load Vitessce with an import map, point `react`, `react/jsx-runtime`, `react-dom` and `react-dom/client` to React 19 builds, for example `https://esm.sh/react@19.3.1`.
 
 ### Zod 4
 

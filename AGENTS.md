@@ -58,8 +58,9 @@ pnpm run lint-fix          # Fix linting issues
 # Changesets (never edit CHANGELOG.md directly)
 pnpm changeset             # Add changeset for changes
 
-# Clean node_modules and start the development server
-pnpm run clean-start
+# Clean build outputs and caches, rebuild, and start the development server
+pnpm run clean-start        # demo site
+pnpm run clean-start-docs   # docs site
 
 # Create new view type
 pnpm run create-view line-plot
@@ -67,7 +68,8 @@ pnpm run create-view line-plot
 
 ### Build System
 
-- TypeScript compilation: `tsc --build` (root) builds all packages via project references
+- TypeScript compilation: `pnpm run build-tsc` runs TypeScript 7 (`@typescript/native`) `tsc --build` from the root, which builds all packages via project references. TypeScript 6 (`typescript`) is kept for typescript-eslint.
+- Each package's `tsconfig.json` references its `@vitessce/*` dependencies. After changing those dependencies, run `node scripts/check-tsconfig-references.mjs --fix`.
 - Exceptions use custom Vite/Rollup configs: `@vitessce/icons`, `@vitessce/workers`, `@vitessce/dev`
 - Output: `dist-tsc/` (dev), `dist/` (production bundles)
 
@@ -76,10 +78,11 @@ For more details, see `README.md` and `dev-docs/monorepo-and-bundling.md`.
 
 ## Code Style & Conventions
 
-- **Language**: TypeScript (`.ts`, `.tsx`) is preferred for new code; legacy code may be `.js`/`.jsx`.
+- **Language**: TypeScript only (`.ts`, `.tsx`) under `strict`. Do not add new `.js`/`.jsx` files; legacy JS is being converted package by package.
+- **Types**: `any` is banned (`@typescript-eslint/no-explicit-any` is an error). Use real types, `unknown` with narrowing, or the shared types in `@vitessce/types`. `@ts-ignore` and `@ts-nocheck` are banned; `@ts-expect-error` needs a description. Do not put types in JSDoc (`@param {Type}`, `@typedef`); write TS types and keep JSDoc for prose.
 - **React**: Functional components with hooks. No class components in new code.
 - **Exports**: Use named exports. Avoid default exports in new code.
-- **Imports**: Avoid non-standard imports (CSS, JSON) — use JS files instead.
+- **Imports**: Avoid non-standard imports (CSS, JSON) — use TS files instead.
 - **Formatting**: Follow the existing ESLint rules. No separate Prettier config.
 - **Styling**: Use `makeStyles` from `@vitessce/styles`. Raw CSS is not allowed. See the `vitessce-styling` skill.
 - **Dependency version consistency**: External dependencies via PNPM catalogs for version consistency.
@@ -102,7 +105,7 @@ For more details, see `README.md` and `dev-docs/monorepo-and-bundling.md`.
 ## File & Directory Conventions
 
 - Each package has its own `package.json`, `vite.config.js` (or `.ts`), and `src/` directory.
-- Entry points are typically `src/index.js` or `src/index.ts`.
+- Entry points are `src/index.ts` (legacy packages: `src/index.js`).
 - Package names are scoped under `@vitessce/` (e.g., `@vitessce/scatterplot`).
 
 

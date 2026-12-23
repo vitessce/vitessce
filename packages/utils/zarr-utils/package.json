@@ -1,6 +1,6 @@
 {
   "name": "@vitessce/zarr-utils",
-  "version": "4.3.4",
+  "version": "5.1.0",
   "author": "HIDIVE Lab at HMS",
   "homepage": "http://vitessce.io",
   "repository": {
@@ -34,8 +34,5 @@
     "@zarrita/storage": "catalog:",
     "hdf5-as-virtual-zarr": "catalog:",
     "@vitessce/globals": "workspace:*"
-  },
-  "devDependencies": {
-    "unzipit": "^2.0.1"
   }
 }

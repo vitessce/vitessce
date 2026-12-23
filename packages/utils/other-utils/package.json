@@ -1,6 +1,6 @@
 {
   "name": "@vitessce/utils",
-  "version": "4.3.4",
+  "version": "5.1.0",
   "author": "HIDIVE Lab at HMS",
   "homepage": "http://vitessce.io",
   "repository": {
@@ -36,5 +36,8 @@
     "lz-string": "^1.4.4",
     "pluralize": "catalog:",
     "d3-array": "catalog:"
+  },
+  "devDependencies": {
+    "@types/d3-array": "catalog:"
   }
 }

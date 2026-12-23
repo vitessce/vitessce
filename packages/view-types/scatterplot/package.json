@@ -1,6 +1,6 @@
 {
   "name": "@vitessce/scatterplot",
-  "version": "4.3.4",
+  "version": "5.1.0",
   "author": "HIDIVE Lab at HMS",
   "homepage": "http://vitessce.io",
   "repository": {
@@ -30,11 +30,16 @@
     "test": "pnpm exec vitest --run"
   },
   "dependencies": {
+    "@deck.gl/core": "catalog:deck.gl",
+    "@deck.gl/react": "catalog:deck.gl",
+    "@luma.gl/core": "catalog:luma.gl",
+    "@vitessce/schemas": "workspace:*",
     "@vitessce/styles": "workspace:*",
     "@vitessce/constants-internal": "workspace:*",
     "@vitessce/gl": "workspace:*",
     "@vitessce/icons": "workspace:*",
     "@vitessce/tooltip": "workspace:*",
+    "@vitessce/types": "workspace:*",
     "@vitessce/utils": "workspace:*",
     "@vitessce/vit-s": "workspace:*",
     "clsx": "catalog:",
@@ -50,7 +55,13 @@
     "react": "catalog:",
     "react-dom": "catalog:",
     "vite": "catalog:",
-    "vitest": "catalog:"
+    "vitest": "catalog:",
+    "@types/react": "catalog:",
+    "@types/d3-force": "catalog:",
+    "@types/lodash-es": "catalog:",
+    "@types/d3-quadtree": "catalog:",
+    "@types/three": "catalog:",
+    "three": "catalog:"
   },
   "peerDependencies": {
     "react": "^19.0.0"

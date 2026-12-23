@@ -16,7 +16,7 @@ pnpm run create-view line-plot
 
 Pass a kebab-case name (must match `/^[a-z][a-z0-9-]*$/`). `scripts/create-view.mjs` creates
 `packages/view-types/line-plot/` (with `package.json`, `tsconfig.json`, `vitest.config`,
-`LinePlot.js`, `LinePlotSubscriber.js`, `index.js`) **and** edits these existing files for you:
+`LinePlot.tsx`, `LinePlotSubscriber.tsx`, `index.ts`) **and** edits these existing files for you:
 
 - root `tsconfig.json` — adds the project reference
 - `packages/constants-internal/src/constants.ts` — adds the `ViewType` **and** `ViewHelpMapping` entries
@@ -24,7 +24,7 @@ Pass a kebab-case name (must match `/^[a-z][a-z0-9-]*$/`). `scripts/create-view.
   seeded with `DATASET`, `OBS_TYPE`, `FEATURE_TYPE`, `FEATURE_SELECTION`
 - `packages/main/all/src/base-plugins.ts` — registers the view type
 - `packages/main/all/package.json` — adds the workspace dependency
-- `examples/configs/src/view-configs/line-plot.js` + `examples/configs/src/index.js` — adds a
+- `examples/configs/src/view-configs/line-plot.ts` + `examples/configs/src/index.ts` — adds a
   runnable example config registered as `line-plot-example`
 
 So do **not** hand-write those registrations after running the generator. Its printed next steps are:

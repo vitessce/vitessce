@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 import { log } from '@vitessce/globals';
 import { flattenOmeAttrs } from './ome-ngff-version.js';
 
@@ -37,7 +36,8 @@ export type NgffCoordinateTransformation = {
   type: string;
   input?: NgffCoordinateSystemRef;
   output?: NgffCoordinateSystemRef;
-  [key: string]: any;
+  // The other fields depend on the type, and are not validated.
+  [key: string]: unknown;
 };
 
 export type NgffDataset = {
@@ -53,6 +53,28 @@ export type NgffMultiscale = {
   coordinateTransformations?: NgffCoordinateTransformation[];
   type?: string;
   metadata?: Record<string, unknown>;
+};
+
+// The metadata as stored, in the shape of any version. It is not validated,
+// so these types declare only the fields that are read here.
+type StoredCoordinateSystemRef = NgffCoordinateSystemRef & { axes?: unknown };
+
+type StoredCoordinateTransformation = {
+  type: string;
+  input?: StoredCoordinateSystemRef;
+  output?: StoredCoordinateSystemRef;
+  transformations?: StoredCoordinateTransformation[];
+  forward?: StoredCoordinateTransformation;
+  inverse?: StoredCoordinateTransformation;
+  [key: string]: unknown;
+};
+
+type StoredMultiscale = {
+  coordinateSystems?: { name: string; axes?: unknown }[];
+  axes?: unknown;
+  datasets?: { path: string; coordinateTransformations?: StoredCoordinateTransformation[] }[];
+  coordinateTransformations?: StoredCoordinateTransformation[];
+  [key: string]: unknown;
 };
 
 // Axes assumed for v0.1 and v0.2, which do not declare axes.
@@ -71,8 +93,8 @@ function getDefaultAxisType(name: string): string {
  * @returns Axis objects.
  */
 export function normalizeNgffAxes(axes: unknown): NgffAxis[] {
-  const axesList = Array.isArray(axes) ? axes : DEFAULT_AXIS_NAMES;
-  return axesList.map((axis: any) => {
+  const axesList: (string | NgffAxis)[] = Array.isArray(axes) ? axes : DEFAULT_AXIS_NAMES;
+  return axesList.map((axis) => {
     if (typeof axis === 'string') {
       return { name: axis, type: getDefaultAxisType(axis) };
     }
@@ -98,7 +120,9 @@ export function lowercaseNgffAxisNames(axes: NgffAxis[]): NgffAxis[] {
   return axes.map((axis, i) => ({ ...axis, name: lowerNames[i] }));
 }
 
-function isLocalRef(ref: any): boolean {
+function isLocalRef<T extends NgffCoordinateSystemRef>(
+  ref: T | undefined,
+): ref is T & { name: string } {
   // A reference without a path names a coordinate system in the same group.
   // (With a path, it names one in another group, such as a child label image.)
   return typeof ref?.name === 'string' && (ref.path === undefined || ref.path === null);
@@ -118,7 +142,9 @@ function createCoordinateSystemCollector(initial: NgffCoordinateSystem[]) {
     initial.map(cs => ([cs.name, cs])),
   );
 
-  function register(ref: any): NgffCoordinateSystemRef | undefined {
+  function register(
+    ref: StoredCoordinateSystemRef | undefined,
+  ): NgffCoordinateSystemRef | undefined {
     if (!ref || typeof ref !== 'object') return ref;
     if (!isLocalRef(ref) || !Array.isArray(ref.axes)) {
       // eslint-disable-next-line @typescript-eslint/no-unused-vars
@@ -140,7 +166,7 @@ function createCoordinateSystemCollector(initial: NgffCoordinateSystem[]) {
     return { name };
   }
 
-  function convert(transform: any): NgffCoordinateTransformation {
+  function convert(transform: StoredCoordinateTransformation): NgffCoordinateTransformation {
     const result: NgffCoordinateTransformation = { ...transform };
     if ('input' in transform) result.input = register(transform.input);
     if ('output' in transform) result.output = register(transform.output);
@@ -167,11 +193,11 @@ function createCoordinateSystemCollector(initial: NgffCoordinateSystem[]) {
  * @returns A v0.6 transformation, without input/output.
  */
 function composeScaleTranslation(
-  transforms: any[],
+  transforms: StoredCoordinateTransformation[],
   ndim: number,
 ): NgffCoordinateTransformation {
-  const scale = new Array(ndim).fill(1);
-  const translation = new Array(ndim).fill(0);
+  const scale = new Array<number>(ndim).fill(1);
+  const translation = new Array<number>(ndim).fill(0);
   let hasScale = false;
   transforms.forEach((transform) => {
     if (transform?.type === 'scale' && Array.isArray(transform.scale)) {
@@ -211,11 +237,11 @@ function composeScaleTranslation(
  * @param multiscale An element of `multiscales`, from any version.
  * @returns The multiscale in the v0.6 shape.
  */
-export function toNgffV06Multiscale(multiscale: any): NgffMultiscale {
+export function toNgffV06Multiscale(multiscale: StoredMultiscale | undefined): NgffMultiscale {
   if (Array.isArray(multiscale?.coordinateSystems)) {
     return {
-      ...multiscale,
-      coordinateSystems: multiscale.coordinateSystems.map((cs: NgffCoordinateSystem) => ({
+      ...(multiscale as NgffMultiscale),
+      coordinateSystems: multiscale.coordinateSystems.map(cs => ({
         ...cs,
         axes: lowercaseNgffAxisNames(normalizeNgffAxes(cs.axes)),
       })),
@@ -231,7 +257,7 @@ export function toNgffV06Multiscale(multiscale: any): NgffMultiscale {
     ...rest
   } = multiscale ?? {};
   const axes = lowercaseNgffAxisNames(normalizeNgffAxes(rawAxes));
-  const multiscaleTransforms: any[] = Array.isArray(rawTransforms) ? rawTransforms : [];
+  const multiscaleTransforms = Array.isArray(rawTransforms) ? rawTransforms : [];
 
   // Transformations with an input and output coordinate system
   // (SpatialData's pre-v0.6 format) link the intrinsic coordinate system
@@ -244,14 +270,14 @@ export function toNgffV06Multiscale(multiscale: any): NgffMultiscale {
   // SpatialData names the intrinsic coordinate system after its axes
   // (e.g. "cyx"), and uses that name as the input of its transformations.
   const linkedInputName = linkingTransforms.find(t => isLocalRef(t.input))?.input?.name;
-  const intrinsicName: string = typeof linkedInputName === 'string'
+  const intrinsicName = typeof linkedInputName === 'string'
     ? linkedInputName
     : axes.map(axis => axis.name).join('');
 
   const collector = createCoordinateSystemCollector([{ name: intrinsicName, axes }]);
   const coordinateTransformations = linkingTransforms.map(collector.convert);
 
-  const datasets: NgffDataset[] = rawDatasets.map((dataset: any) => ({
+  const datasets: NgffDataset[] = rawDatasets.map(dataset => ({
     ...dataset,
     coordinateTransformations: [{
       ...composeScaleTranslation(
@@ -329,9 +355,11 @@ export function normalizeSpatialDataElementTransformations(
   const axes = lowercaseNgffAxisNames(
     normalizeNgffAxes(rawAxes).map(axis => ({ ...axis, type: 'space' })),
   );
-  const transforms: any[] = Array.isArray(rawTransforms) ? rawTransforms : [];
+  const transforms: StoredCoordinateTransformation[] = Array.isArray(rawTransforms)
+    ? rawTransforms
+    : [];
   const linkedInputName = transforms.find(t => isLocalRef(t?.input))?.input?.name;
-  const intrinsicName: string = typeof linkedInputName === 'string'
+  const intrinsicName = typeof linkedInputName === 'string'
     ? linkedInputName
     : axes.map(axis => axis.name).join('');
   const collector = createCoordinateSystemCollector([{ name: intrinsicName, axes }]);
@@ -350,7 +378,14 @@ export function normalizeSpatialDataElementTransformations(
  * @param attrs Flattened or normalized root attributes.
  * @returns True for SpatialData elements.
  */
-export function isSpatialDataRasterElement(attrs: Record<string, any> | null | undefined): boolean {
+export function isSpatialDataRasterElement(
+  attrs: {
+    version?: unknown;
+    'image-label'?: { version?: unknown };
+    multiscales?: { version?: unknown }[];
+    [key: string]: unknown;
+  } | null | undefined,
+): boolean {
   if (!attrs) return false;
   if ('spatialdata_attrs' in attrs || 'channels_metadata' in attrs) return true;
   const versions = [

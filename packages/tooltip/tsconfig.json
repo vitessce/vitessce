@@ -5,5 +5,10 @@
     "outDir": "dist-tsc",
     "rootDir": "src"
   },
-  "include": ["src"]
+  "include": ["src"],
+  "references": [
+    { "path": "../styles" },
+    { "path": "../utils/other-utils" },
+    { "path": "../vit-s" }
+  ]
 }

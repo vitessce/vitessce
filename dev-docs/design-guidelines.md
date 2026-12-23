@@ -32,9 +32,8 @@ An evolving set of guidelines to ensure that features remain maintainable, scala
 
 ### TypeScript
 
-- Implement new sub-packages using TypeScript to avoid creating tech debt.
-- Prefer [TypeScript-via-JSDoc](https://www.typescriptlang.org/docs/handbook/jsdoc-supported-types.html) now that JSDoc supports [`@import` syntax](https://github.com/microsoft/TypeScript/pull/57207).
-- Consider incremental type annotations via prepending `// @ts-check` to JS files.
+- Write code in TypeScript (`.ts`/`.tsx`). The root `tsconfig.json` sets `allowJs: false`, so `tsc --build` does not compile JS files.
+- Write types in TypeScript syntax, and keep JSDoc comments for prose (no `@param {Type}` or `@typedef`).
 
 ### JSX
 - Prefer ternary with explicit null case `return (someCondition ? (<SomeComponent/>) : null)` over `return (someCondition && <SomeComponent/>)`.
@@ -58,7 +57,7 @@ This section contains an evolving set of code style guidelines that are not curr
 - Prefer more specific naming for utility functions (despite length/verbosity) to help readability.
 - Prefer event handlers to side effects (from React docs: [You Might Not Need an Effect](https://react.dev/learn/you-might-not-need-an-effect))
   - Related: exercise caution when removing effect dependencies (from React docs: [Removing Effect Dependencies](https://react.dev/learn/removing-effect-dependencies))
-- Web workers should be [inlined](../packages/workers/rollup.config.js) so that they do not depend on relative paths that consumer applications and libraries would need to configure.
+- Web workers should be [inlined](../packages/workers/vite.config.mjs) so that they do not depend on relative paths that consumer applications and libraries would need to configure.
 - Use `.js` extensions for relative imports, [even in TypeScript contexts](https://github.com/microsoft/TypeScript/issues/42151#issuecomment-914472944).
 - Do not use `.js` extensions for third-party packages, unless either:
   - The function or variable that needs to be accessed is not exported from the main entrypoint of the package.

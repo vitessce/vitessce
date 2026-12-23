@@ -67,11 +67,11 @@ export class Volume {
   max?: number;
 
   /**
-   * @param {number} xLength Width of the volume
-   * @param {number} yLength Length of the volume
-   * @param {number} zLength Depth of the volume
-   * @param {string} type The type of data (uint8, uint16, ...)
-   * @param {ArrayBuffer} arrayBuffer The buffer with volume data
+   * @param xLength Width of the volume
+   * @param yLength Length of the volume
+   * @param zLength Depth of the volume
+   * @param type The type of data (uint8, uint16, ...)
+   * @param arrayBuffer The buffer with volume data
    */
   constructor(
     xLength?: number,
@@ -221,7 +221,7 @@ export class Volume {
    * the value will be replaced
    */
   // eslint-disable-next-line max-len
-  map(functionToMap: (value: number, index: number, data: TypedArray) => number, contextParam?: any): this {
+  map(functionToMap: (value: number, index: number, data: TypedArray) => number, contextParam?: unknown): this {
     const { length } = this.data;
     const context = contextParam || this;
 
@@ -355,7 +355,7 @@ export class Volume {
   /**
    * Compute the minimum
    * and the maximum of the data in the volume
-   * @returns {Array} [min,max]
+   * @returns [min,max]
    */
   computeMinMax(): [number, number] {
     let min = Infinity;
