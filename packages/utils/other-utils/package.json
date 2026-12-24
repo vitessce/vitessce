@@ -36,5 +36,8 @@
     "lz-string": "^1.4.4",
     "pluralize": "catalog:",
     "d3-array": "catalog:"
+  },
+  "devDependencies": {
+    "@types/d3-array": "catalog:"
   }
 }

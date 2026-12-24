@@ -43,7 +43,8 @@
   "devDependencies": {
     "react": "catalog:",
     "vite": "catalog:",
-    "vitest": "catalog:"
+    "vitest": "catalog:",
+    "@types/react": "catalog:"
   },
   "peerDependencies": {
     "react": "^19.0.0"

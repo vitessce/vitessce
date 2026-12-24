@@ -9,7 +9,7 @@
   },
   "license": "MIT",
   "type": "module",
-  "main": "src/index.js",
+  "main": "dist-tsc/index.js",
   "publishConfig": {
     "main": "dist/index.js",
     "module": "dist/index.js",

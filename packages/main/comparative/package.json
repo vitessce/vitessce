@@ -9,7 +9,7 @@
   },
   "license": "MIT",
   "type": "module",
-  "main": "src/index.js",
+  "main": "dist-tsc/index.js",
   "publishConfig": {
     "main": "dist/index.min.js",
     "module": "dist/index.min.js",
@@ -55,7 +55,9 @@
     "rimraf": "^6.1.4",
     "rollup-plugin-visualizer": "^7.3.0",
     "vite": "catalog:",
-    "vitest": "catalog:"
+    "vitest": "catalog:",
+    "@types/react": "catalog:",
+    "@types/lodash-es": "catalog:"
   },
   "peerDependencies": {
     "react": "^19.0.0",

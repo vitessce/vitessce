@@ -33,6 +33,7 @@
     "@vitessce/styles": "workspace:*",
     "@vitessce/constants-internal": "workspace:*",
     "@vitessce/scatterplot": "workspace:*",
+    "@vitessce/schemas": "workspace:*",
     "@vitessce/sets-utils": "workspace:*",
     "@vitessce/utils": "workspace:*",
     "@vitessce/vit-s": "workspace:*",
@@ -44,7 +45,10 @@
     "react": "catalog:",
     "react-dom": "catalog:",
     "vite": "catalog:",
-    "vitest": "catalog:"
+    "vitest": "catalog:",
+    "@types/react": "catalog:",
+    "@types/d3-array": "catalog:",
+    "@types/lodash-es": "catalog:"
   },
   "peerDependencies": {
     "react": "^19.0.0"

@@ -33,6 +33,7 @@
     "@turf/centroid": "catalog:turf",
     "@turf/helpers": "catalog:turf",
     "@vitessce/schemas": "workspace:*",
+    "@vitessce/types": "workspace:*",
     "@vitessce/utils": "workspace:*",
     "@vitessce/workers": "workspace:*",
     "@vitessce/globals": "workspace:*",
@@ -43,5 +44,9 @@
     "lodash-es": "catalog:",
     "tinycolor2": "^1.4.1",
     "uuid": "catalog:"
+  },
+  "devDependencies": {
+    "@types/lodash-es": "catalog:",
+    "@types/d3-dsv": "catalog:"
   }
 }

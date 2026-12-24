@@ -41,9 +41,14 @@
     "@vitessce/error": "workspace:*",
     "@vitessce/zarr-utils": "workspace:*",
     "@vitessce/config": "workspace:*",
+    "@vitessce/types": "workspace:*",
     "d3-array": "catalog:",
     "lodash-es": "catalog:",
     "zarrita": "catalog:",
     "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@types/d3-array": "catalog:",
+    "@types/lodash-es": "catalog:"
   }
 }

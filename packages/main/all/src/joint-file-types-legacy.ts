@@ -235,16 +235,19 @@ export function expandAnndataCellsZarr(fileDef: legacyFileDefSchema) {
 
 export function expandAnndataCellSetsZarr(fileDef: legacyFileDefSchema) {
   const baseFileDef = getAnndataBaseFileDef(fileDef);
-  const { options = [] } = fileDef;
+  type LegacyObsSetsOption = { groupName: string, setName: string, scoreName?: string };
+  const options: LegacyObsSetsOption[] = fileDef.options ?? [];
   return [
     {
       ...baseFileDef,
       fileType: FileType.OBS_SETS_ANNDATA_ZARR,
-      options: options.map((option: any) => ({
-        name: option.groupName,
-        path: option.setName,
-        scorePath: option.scoreName,
-      })),
+      options: {
+        obsSets: options.map(option => ({
+          name: option.groupName,
+          path: option.setName,
+          scorePath: option.scoreName,
+        })),
+      },
       coordinationValues: {
         obsType: baseFileDef.coordinationValues.obsType,
       },

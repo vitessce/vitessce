@@ -3,13 +3,13 @@ export const VALUE_TRANSFORM_OPTIONS = [
   { name: 'None', value: null },
   { name: 'Log', value: 'log1p' },
   { name: 'ArcSinh', value: 'arcsinh' },
-];
+] as const;
 /**
  * Get a feature value transform function such as
  * log1p or arcsinh.
- * @param {string} featureValueTransform The function name.
- * @param {number} coefficient The transform coefficient.
- * @returns {function} The function which takes one number
+ * @param featureValueTransform The function name.
+ * @param coefficient The transform coefficient.
+ * @returns The function which takes one number
  * as a parameter and returns the transformed number
  * (or the original number in the identity case).
  */

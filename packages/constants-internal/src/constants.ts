@@ -36,7 +36,7 @@ export const ViewType = {
   FEATURE_STATS_TABLE: 'featureStatsTable',
   SINGLE_OBS_SET_SELECTOR: 'singleObsSetSelector',
   ANNOTATION_CONTROLLER: 'annotationController',
-};
+} as const;
 
 export const DataType = {
   OBS_LABELS: 'obsLabels',
@@ -290,6 +290,9 @@ export const CoordinationType = {
   HEATMAP_ZOOM_Y: 'heatmapZoomY',
   HEATMAP_TARGET_X: 'heatmapTargetX',
   HEATMAP_TARGET_Y: 'heatmapTargetY',
+  HEATMAP_FEATURE_SORT_ORDER: 'heatmapFeatureSortOrder',
+  HEATMAP_FEATURE_SORT_KEY: 'heatmapFeatureSortKey',
+  HEATMAP_OBS_SET_SORT_ORDER: 'heatmapObsSetSortOrder',
   OBS_HIGHLIGHT: 'obsHighlight',
   OBS_SELECTION: 'obsSelection',
   OBS_SET_SELECTION: 'obsSetSelection',
@@ -415,7 +418,7 @@ export const CoordinationType = {
   ANNOTATION_TRANSITION_DURATION: 'annotationTransitionDuration',
   ANNOTATION_SEMANTIC_ZOOM: 'annotationSemanticZoom',
   ANNOTATION_EDITABLE: 'annotationEditable',
-};
+} as const;
 
 export const STATUS = {
   LOADING: 'loading',

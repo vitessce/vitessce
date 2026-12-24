@@ -27,7 +27,10 @@
     "lodash-es": "catalog:"
   },
   "devDependencies": {
-    "react": "catalog:"
+    "@vitessce/types": "workspace:*",
+    "react": "catalog:",
+    "@types/react": "catalog:",
+    "@types/lodash-es": "catalog:"
   },
   "peerDependencies": {
     "react": "^19.0.0"

@@ -31,12 +31,20 @@ For JSON, import from plain JS files rather than from `.json` files.
 
 #### Build via `tsc`
 
-With a few exceptions, we run `tsc --build` to build sub-packages. This transforms JSX -> JS and TS(X) -> JS.
+With a few exceptions, we run `tsc --build` to build sub-packages. This transforms TS(X) -> JS and emits type declarations.
 
 While in theory we could use recursive PNPM script execution to run `tsc --build` in multiple sub-packages in parallel, in practice this is not very efficient.
 
 Instead, we use TypeScript's [Project References](https://www.typescriptlang.org/docs/handbook/project-references.html) feature which allows running `tsc --build` once, from the root of the repo.
 As a result, all sub-packages referenced from the root `tsconfig.json` get transformed at once.
+
+The build uses TypeScript 7 (the native compiler), installed as `@typescript/native`.
+The `build-tsc` and `start-tsc` scripts run it by path (`node_modules/@typescript/native/bin/tsc`), since both TypeScript packages provide a `tsc` binary.
+TypeScript 6 stays installed as `typescript`, because typescript-eslint parses with it.
+
+TypeScript 7 builds projects in parallel, so each sub-package's `tsconfig.json` must list `references` to the sub-packages it depends on.
+These references mirror the `@vitessce/*` dependencies in its `package.json`.
+After changing those dependencies, run `node scripts/check-tsconfig-references.mjs --fix` to update the references (`scripts/test.sh` runs the check without `--fix`).
 
 The result of building with TypeScript should be located in `dist-tsc/`.
 
@@ -54,7 +62,7 @@ In practice, this is achieved by:
 
 The following sub-packages are exceptions to the above (i.e., there is not currently a hot-reload/watch option during development):
 - `@vitessce/icons` in `packages/icons` uses a custom Vite configuration with `vite-plugin-svgr` to transform SVGs into React components.
-- `@vitessce/workers` in `packages/workers` uses a custom Rollup configuration with `rollup-plugin-web-worker-loader` to transform web worker code into base64-encoded URLs that can be inlined.
+- `@vitessce/workers` in `packages/workers` and `@vitessce/radiology-workers` in `packages/radiology-workers` use a Vite configuration that imports each worker with `?worker&inline`, which inlines the worker code into the bundle.
 - `@vitessce/dev` in `packages/main/dev` uses a Vite configuration so that its output is bundled during development.
 - `@vitessce/prod` in `packages/main/prod` uses a Vite configuration so that its output is bundled during development, with the addition of minification.
 

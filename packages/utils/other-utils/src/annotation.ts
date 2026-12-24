@@ -3,8 +3,9 @@ type AnnotationFrameView = {
   coordinationValues?: Record<string, unknown>;
 };
 
-type AnnotationStory = {
-  frames?: Array<{ layout?: AnnotationFrameView[] }>;
+export type AnnotationStory = {
+  uid?: string;
+  frames?: Array<{ uid?: string; layout?: AnnotationFrameView[] }>;
 };
 
 /**

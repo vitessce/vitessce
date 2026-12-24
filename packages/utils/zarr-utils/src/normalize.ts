@@ -1,6 +1,5 @@
 // Adapted from https://github.com/hms-dbmi/vizarr/blob/5b0e3ea6fbb42d19d0e38e60e49bb73d1aca0693/src/utils.ts#L26
 import { root as zarrRoot, FetchStore, type Readable, type AsyncReadable, type AbsolutePath, type RangeQuery, extendStore, defineStoreExtension, withRangeCoalescing } from 'zarrita';
-import type { ZipInfo } from 'unzipit';
 import ZipFileStore from '@zarrita/storage/zip';
 import ReferenceStore from '@zarrita/storage/ref';
 import { HdfStore } from 'hdf5-as-virtual-zarr';
@@ -83,14 +82,16 @@ type InflightRead = {
  */
 export const UNCACHED_READ = 'vitessceUncachedRead';
 
-type ReadOptions = RequestInit & { [UNCACHED_READ]?: boolean };
+type StoreGetOptions = NonNullable<Parameters<AsyncReadable['get']>[1]>;
+
+export type ReadOptions = StoreGetOptions & { [UNCACHED_READ]?: boolean };
 
 /**
  * Separate the UNCACHED_READ marker from the options passed to the wrapped store.
  * @param opts Request options as received from zarrita.
  * @returns Whether the read bypasses the cache, and the options without the marker.
  */
-function splitReadOptions(opts?: ReadOptions): [boolean, any] {
+function splitReadOptions(opts?: ReadOptions): [boolean, StoreGetOptions | undefined] {
   if (!opts || !opts[UNCACHED_READ]) {
     return [false, opts];
   }
@@ -239,9 +240,14 @@ export const withQueryClientCache = defineStoreExtension(
   },
 );
 
+// The zip entries, typed by the unzipit version that @zarrita/storage uses.
+type ZipEntries = Parameters<NonNullable<NonNullable<
+  Parameters<typeof ZipFileStore.fromBlob>[1]
+>['transformEntries']>>[0];
+
 // Define a transformEntries function that expects a single top-level .zarr directory
 // and strips that prefix from all entries.
-export function transformEntriesForZipFileStore(entries: ZipInfo['entries']) {
+export function transformEntriesForZipFileStore(entries: ZipEntries): ZipEntries {
   // Find all top-level directories that end with .zarr
   const topLevelZarrDirectories = new Set(
     Object.keys(entries)
@@ -401,12 +407,10 @@ function createReferenceStore(
 }
 
 export function zarrOpenRoot(url: string, fileType: null | string, opts?: ZarrOpenRootOptions) {
-  let store: any;
+  let store: AsyncReadable;
   if (fileType && fileType.endsWith('.zip')) {
     store = ZipFileStore.fromUrl(url, {
       overrides: opts?.requestInit,
-      // eslint-disable-next-line @typescript-eslint/ban-ts-comment
-      // @ts-ignore
       transformEntries: transformEntriesForZipFileStore,
     });
   } else if (fileType && fileType.endsWith('.h5ad')) {
