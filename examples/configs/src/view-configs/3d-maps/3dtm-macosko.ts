@@ -7,7 +7,7 @@ import {
   getInitialCoordinationScopePrefix,
 } from '@vitessce/config';
 
-function generateMerfish3dtm() {
+function generateMacosko3dtm() {
   const config = new VitessceConfig({
     schemaVersion: '1.0.18',
     name: 'Macosko dataset',
@@ -18,14 +18,6 @@ function generateMerfish3dtm() {
 
   const withPoints = true;
 
-  // Note: tissue-map-tools creates an AnnotationProperty for every column in the sdata Points element dask dataframe.
-  // This means that we will need to read the parquet metadata of the corresponding Points element to determine which annotation properties are available.
-  // For the featureKey specifically, we can just use the spatialdata_attrs (we do not need to look in the parquet file for this).
-  // This is relevant to the shader generation code in shader-utils.js,
-  // e.g., we cannot just assume that
-  // Reference: https://github.com/hms-dbmi/tissue-map-tools/blob/6a904241436e946ffbadef24b780a33321754991/src/tissue_map_tools/converters.py#L295
-
-  // https://data-2.vitessce.io/data/moffitt/merfish_mouse_ileum.sdata.zarr/points/molecule_baysor/points.parquet/part.0.parquet
 
   const dataset = config.addDataset('My dataset');
 
@@ -41,33 +33,32 @@ function generateMerfish3dtm() {
       enableDefaultSubsources: false,
     },
     coordinationValues: {
-      fileUid: 'merfish-meshes',
-      obsType: 'cell',
+      fileUid: 'macosko-region-meshes',
+      obsType: 'region',
     },
   });
 
-  if (withPoints) {
-    dataset.addFile({
-      fileType: 'obsPoints.ng-annotations',
-      url: pointsUrl,
-      options: {
-        projectionAnnotationSpacing: 2.4544585683772735,
-        featureIndexProp: 'gene',
-        pointIndexProp: 'gene',
-      },
-      coordinationValues: {
-        fileUid: 'merfish-points',
-        obsType: 'point',
-        featureType: 'gene',
-      },
-    });
-  }
+  dataset.addFile({
+    fileType: 'obsPoints.ng-annotations',
+    url: pointsUrl,
+    options: {
+      projectionAnnotationSpacing: 2.5,
+      featureIndexProp: 'region_id',
+      pointIndexProp: 'puck_id',
+    },
+    coordinationValues: {
+      fileUid: 'macosko-puck-beads',
+      obsType: 'bead',
+      featureType: 'region',
+    },
+  });
+
 
   dataset.addFile({
     fileType: 'obsSets.csv',
     url: 'https://data-2.vitessce.io/data/macosko/brain_regions.csv',
     coordinationValues: {
-      obsType: 'cell',
+      obsType: 'region',
     },
     options: {
       obsIndex: 'id',
@@ -101,42 +92,42 @@ function generateMerfish3dtm() {
   const lcView = config.addView(dataset, 'layerControllerBeta');
   const obsSets = config.addView(dataset, 'obsSets');
 
+  config.linkViewsByObject([obsSets], {
+    obsType: 'region',
+  }, { meta: false });
+
   config.linkViewsByObject([neuroglancerView, lcView], {
     segmentationLayer: CL([
       {
-        fileUid: 'merfish-meshes',
+        fileUid: 'macosko-region-meshes',
         spatialLayerOpacity: 1,
         spatialLayerVisible: true,
         segmentationChannel: CL([
           {
-            obsType: 'cell',
+            obsType: 'region',
             spatialChannelColor: [255, 0, 0],
             spatialChannelVisible: true,
             spatialChannelOpacity: 1.0,
             obsColorEncoding: 'cellSetSelection',
+            spatialLayerOpacityUnselected: 0,
           },
         ]),
       },
     ]),
   }, { scopePrefix: getInitialCoordinationScopePrefix('A', 'obsSegmentations') });
 
-  if (withPoints) {
-    config.linkViewsByObject([neuroglancerView, lcView], {
-      pointLayer: CL([
-        {
-          fileUid: 'merfish-points',
-          obsType: 'point',
-          featureType: 'gene',
-          spatialLayerOpacity: 1,
-          spatialLayerVisible: true,
-          obsColorEncoding: 'geneSelection',
-          featureColor: [
-            { name: 'Ada', color: [255, 0, 0] },
-          ],
-        },
-      ]),
-    }, { scopePrefix: getInitialCoordinationScopePrefix('A', 'obsPoints') });
-  }
+  config.linkViewsByObject([neuroglancerView, lcView], {
+    pointLayer: CL([
+      {
+        fileUid: 'macosko-puck-beads',
+        obsType: 'bead',
+        featureType: 'region',
+        spatialLayerOpacity: 1,
+        spatialLayerVisible: true,
+        obsColorEncoding: 'randomByFeature',
+      },
+    ]),
+  }, { scopePrefix: getInitialCoordinationScopePrefix('A', 'obsPoints') });
 
   config.layout(hconcat(neuroglancerView, vconcat(lcView, obsSets)));
 
@@ -144,4 +135,4 @@ function generateMerfish3dtm() {
   return configJSON;
 }
 
-export const macosko3dtm = generateMerfish3dtm();
+export const macosko3dtm = generateMacosko3dtm();
