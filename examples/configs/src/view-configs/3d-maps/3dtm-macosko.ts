@@ -38,21 +38,21 @@ function generateMacosko3dtm() {
     },
   });
 
-    dataset.addFile({
-      fileType: 'obsPoints.ng-annotations',
-      url: pointsUrl,
-      options: {
-        projectionAnnotationSpacing: 2.5,
-        featureIndexProp: 'region_id',
-        pointIndexProp: 'puck_id',
-      },
-      coordinationValues: {
-        fileUid: 'macosko-puck-beads',
-        obsType: 'bead',
-        featureType: 'region',
-      },
-    });
-  
+  dataset.addFile({
+    fileType: 'obsPoints.ng-annotations',
+    url: pointsUrl,
+    options: {
+      projectionAnnotationSpacing: 2.5,
+      featureIndexProp: 'region_id',
+      pointIndexProp: 'puck_id',
+    },
+    coordinationValues: {
+      fileUid: 'macosko-puck-beads',
+      obsType: 'bead',
+      featureType: 'region',
+    },
+  });
+
 
   dataset.addFile({
     fileType: 'obsSets.csv',
