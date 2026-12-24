@@ -46,7 +46,7 @@ function generateLightSheet3dtmConfig() {
 
   dataset.addFile({
     fileType: 'obsSets.csv',
-    url: 'https://data-2.vitessce.io/data/washu-kidney/tissue_maps/sep-2026-conversions/20x5_ids/gloms_ids.csv',
+    url: 'https://data-2.vitessce.io/data/washu-kidney/tissue_maps/sep-2026-conversions/gloms_communities.csv',
     coordinationValues: {
       obsType: 'glom',
     },
@@ -54,8 +54,8 @@ function generateLightSheet3dtmConfig() {
       obsIndex: 'id',
       obsSets: [
         {
-          name: 'Gloms',
-          column: 'cell_type',
+          name: 'Communities',
+          column: 'community',
         },
 
       ],
@@ -119,7 +119,7 @@ function generateLightSheet3dtmConfig() {
             spatialChannelVisible: true,
             obsHighlight: null,
             spatialChannelColor: [136, 204, 238],
-            obsColorEncoding: 'spatialChannelColor',
+            obsColorEncoding: 'cellSetSelection',
             obsSetSelection: glomSetSelectionScope,
             obsSetColor: glomSetColor,
             spatialLayerOpacityUnselected: 0,
