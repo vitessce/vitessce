@@ -9,6 +9,7 @@
 // node scripts/create-view.mjs line-plot
 
 import fs from 'fs';
+import { execFileSync } from 'child_process';
 import path from 'path';
 import pkg from '@ast-grep/napi';
 const { parse, Lang } = pkg;
@@ -72,7 +73,7 @@ function updateConstants(viewName) {
   const viewTypeNode = sgRoot.find(`
     export const ViewType = {
       $$$KV_PAIRS
-    }
+    } as const
   `);
 
   if (!viewTypeNode) {
@@ -94,7 +95,7 @@ function updateConstants(viewName) {
   const viewTypeEdit = viewTypeNode.replace(`export const ViewType = {
   ${formatCode(viewTypeNode.getMultipleMatches("KV_PAIRS").map(p => p.text()).join("\n"), 1)}
   ${toConstantCase(viewName)}: '${toCamelCase(viewName)}',
-};`);
+} as const;`);
 
   // Add the help text
   const viewHelpEdit = viewHelpNode.replace(`export const ViewHelpMapping = {
@@ -123,7 +124,7 @@ function updateCoordination(viewName) {
   const coordTypesNode = sgRoot.find(`
     export const COMPONENT_COORDINATION_TYPES = {
       $$$COMPONENT_TO_CT_ARRAY_MAP
-    }
+    } as const
   `);
 
   if (!coordTypesNode) {
@@ -141,7 +142,7 @@ function updateCoordination(viewName) {
   [ViewType.${toConstantCase(viewName)}]: [
     ${coordinationTypes},
   ],
-};`);
+} as const;`);
   const newContent = sgRoot.commitEdits([edit]);
 
   fs.writeFileSync(coordinationPath, newContent);
@@ -236,15 +237,15 @@ function createViewPackage(viewName) {
 
   // Create child component
   const childContent = generateViewComponent(viewName);
-  createFile(`${packageDir}/src/${toPascalCase(viewName)}.js`, childContent);
+  createFile(`${packageDir}/src/${toPascalCase(viewName)}.tsx`, childContent);
 
   // Create parent component
   const subscriberContent = generateSubscriberComponent(viewName);
-  createFile(`${packageDir}/src/${toPascalCase(viewName)}Subscriber.js`, subscriberContent);
+  createFile(`${packageDir}/src/${toPascalCase(viewName)}Subscriber.tsx`, subscriberContent);
 
-  // Create index.js
+  // Create index.ts
   const indexContent = generateIndexFile(viewName);
-  createFile(`${packageDir}/src/index.js`, indexContent);
+  createFile(`${packageDir}/src/index.ts`, indexContent);
 }
 
 /**
@@ -254,15 +255,15 @@ function createViewPackage(viewName) {
 function createExampleConfig(viewName) {
   const configDefinitionContent = generateExampleConfig(viewName);
   const examplesDir = path.resolve(process.cwd(), `examples/configs`);
-  createFile(`${examplesDir}/src/view-configs/${viewName}.js`, configDefinitionContent);
+  createFile(`${examplesDir}/src/view-configs/${viewName}.ts`, configDefinitionContent);
 
-  // Update examples/configs/src/index.js to
+  // Update examples/configs/src/index.ts to
   // 1) import the config JSON and
   // 2) update the `configs` mapping.
-  const indexPath = path.resolve(process.cwd(), `${examplesDir}/src/index.js`);
+  const indexPath = path.resolve(process.cwd(), `${examplesDir}/src/index.ts`);
   const indexContent = fs.readFileSync(indexPath, 'utf8');
   
-  const sgRoot = parse(Lang.JavaScript, indexContent).root();
+  const sgRoot = parse(Lang.TypeScript, indexContent).root();
   
   // Find the last import statement
   const importNodes = sgRoot.findAll("import { $$$ } from '$$$'");
@@ -292,7 +293,7 @@ function createExampleConfig(viewName) {
   const newContent = sgRoot.commitEdits([importEdit, configsEdit]);
 
   fs.writeFileSync(indexPath, newContent);
-  console.log('Updated index.js');
+  console.log('Updated index.ts');
 }
 
 /**
@@ -322,6 +323,8 @@ function main() {
   updateConstants(viewName);
   updateBasePluginsInMainPackage(viewName);
   updateCoordination(viewName);
+  // Add the project references that match the new workspace dependencies.
+  execFileSync(process.execPath, ['scripts/check-tsconfig-references.mjs', '--fix'], { stdio: 'inherit' });
 
   createExampleConfig(viewName);
   
@@ -329,7 +332,7 @@ function main() {
   console.log('1. Run `pnpm install` to update the internal monorepo dependencies.');
   console.log('2. Run `pnpm run start-demo` to start the development server.');
   console.log(`3. Open browser to http://localhost:3000/?dataset=${viewName}-example`);
-  console.log('4. Implement the view component in packages/view-types/' + viewName + '/src/' + toPascalCase(viewName) + 'Subscriber.js');
+  console.log('4. Implement the view component in packages/view-types/' + viewName + '/src/' + toPascalCase(viewName) + 'Subscriber.tsx');
   console.log('5. Run `pnpm lint-fix` and check for linting messages.');
 }
 

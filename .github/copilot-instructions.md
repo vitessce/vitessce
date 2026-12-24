@@ -29,7 +29,7 @@ const [obsFilter, setObsFilter] = useCoordination(CoordinationType.OBS_FILTER);
 
 Every view follows a **two-component pattern**:
 
-1. **Subscriber component** (`*Subscriber.js`) - handles coordination and data loading
+1. **Subscriber component** (`*Subscriber.tsx`) - handles coordination and data loading
 2. **Child component** - pure rendering logic
 
 ```jsx
@@ -64,7 +64,8 @@ pnpm changeset             # Add changeset for changes
 
 ### Build System
 
-- TypeScript compilation: `tsc --build` (root) builds all packages via project references
+- TypeScript compilation: `pnpm run build-tsc` runs TypeScript 7 (`@typescript/native`) `tsc --build` from the root, which builds all packages via project references. TypeScript 6 (`typescript`) is kept for typescript-eslint.
+- Each package's `tsconfig.json` references its `@vitessce/*` dependencies. After changing those dependencies, run `node scripts/check-tsconfig-references.mjs --fix`.
 - Exceptions use custom Vite/Rollup configs: `@vitessce/icons`, `@vitessce/workers`, `@vitessce/dev`
 - Output: `dist-tsc/` (dev), `dist/` (production bundles)
 
@@ -147,7 +148,8 @@ const pluginFileTypes = [
 
 ## Import Guidelines
 
-- Avoid non-standard imports (CSS, JSON) - use JS files instead
+- Avoid non-standard imports (CSS, JSON) - use TS files instead
+- New code is strict TypeScript only; `any`, `@ts-ignore` and `@ts-nocheck` are banned
 - External dependencies via PNPM catalogs for version consistency
 - Three.js/React-Three-Fiber pinned to avoid multiple copies
 

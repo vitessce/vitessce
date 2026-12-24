@@ -7,7 +7,7 @@ import { CoordinationType, ViewType } from './constants.js';
 // (after auto-initialization) behave
 // like "legacy" Vitessce (pre-coordination model).
 // TODO: delegate to PluginCoordinationType class
-export const AUTO_INDEPENDENT_COORDINATION_TYPES = [
+export const AUTO_INDEPENDENT_COORDINATION_TYPES: string[] = [
   CoordinationType.HEATMAP_ZOOM_X,
   CoordinationType.HEATMAP_ZOOM_Y,
   CoordinationType.HEATMAP_TARGET_X,
@@ -401,6 +401,9 @@ export const COMPONENT_COORDINATION_TYPES = {
     CoordinationType.HEATMAP_ZOOM_Y,
     CoordinationType.HEATMAP_TARGET_X,
     CoordinationType.HEATMAP_TARGET_Y,
+    CoordinationType.HEATMAP_FEATURE_SORT_ORDER,
+    CoordinationType.HEATMAP_FEATURE_SORT_KEY,
+    CoordinationType.HEATMAP_OBS_SET_SORT_ORDER,
     CoordinationType.OBS_FILTER,
     CoordinationType.OBS_HIGHLIGHT,
     CoordinationType.OBS_SET_SELECTION,
@@ -803,4 +806,4 @@ export const COMPONENT_COORDINATION_TYPES = {
     CoordinationType.SAMPLE_HIGHLIGHT,
     CoordinationType.HIERARCHY_LEVELS,
   ],
-};
+} as const;

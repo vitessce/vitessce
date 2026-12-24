@@ -1,7 +1,7 @@
 
 export const GLOBAL_LABELS = ['z', 't'];
 
-export const DEFAULT_RASTER_DOMAIN_TYPE = 'Min/Max';
+export const DEFAULT_RASTER_DOMAIN_TYPE = 'Min/Max' as const;
 
 export const DEFAULT_MOLECULES_LAYER = {
   opacity: 1, radius: 20, visible: true,

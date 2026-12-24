@@ -1,13 +1,14 @@
 import type { LoadOmeTiffReturnValue } from './ome-tiff-types.js';
 import type { LoadOmeZarrReturnValue } from './ome-zarr-types.js';
 import type { QueryClientLike } from './data-sources.js';
+import type { CoordinateTransformation } from './ngff-types.js';
 
 export type VivLoaderType = LoadOmeTiffReturnValue<string[]> | LoadOmeZarrReturnValue<string[]>;
 export type VivLoaderDataType = VivLoaderType['data'];
 
 export type ImageOptions = {
   coordinateSystem?: string;
-  coordinateTransformations?: object[]; // TODO: stricter type
+  coordinateTransformations?: CoordinateTransformation[];
   offsetsUrl?: string;
 };
 
@@ -98,7 +99,13 @@ export interface AbstractImageWrapper {
 
   getChannelObjects(): ChannelObject[];
 
+  getChannelIndex(channelSpecifier: string | number): number;
+
+  hasDimC(): boolean;
+
   getDtype(): string | undefined;
+
+  getPhotometricInterpretation(): 'RGB' | 'BlackIsZero';
 
   hasZStack(): boolean;
 
@@ -106,11 +113,16 @@ export interface AbstractImageWrapper {
 
   getNumZ(): number;
 
+  /** The Z index of targetZ, clamped to the planes of the image (0 for non-numbers). */
+  getClampedZIndex(targetZ: number | null | undefined): number;
+
   getNumT(): number;
 
   isMultiResolution(): boolean;
 
   getMultiResolutionStats(): ResolutionObject[];
+
+  getNumResolutions(): number;
 
   /**
    * Compute an index of an array element returned by getMultiResolutionStats()

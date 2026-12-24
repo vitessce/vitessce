@@ -12,6 +12,7 @@ export {
   getInitialCoordinationScopeName,
   unnestMap,
   MISSING_VALUE_PLACEHOLDER,
+  headersToRecord,
 } from './root.js';
 // eslint-disable-next-line react-refresh/only-export-components
 export {
@@ -35,6 +36,7 @@ export {
   asEsModule,
   formatBytes,
 } from './components.js';
+export type { Theme } from './components.js';
 export {
   getValueTransformFunction,
   VALUE_TRANSFORM_OPTIONS,
@@ -53,8 +55,10 @@ export {
   resolveFeatureAggregationStrategy,
   RESERVED_FEATURE_AGGREGATION_STRATEGIES,
 } from './expr.js';
+export type { FeatureArray } from './expr.js';
 export {
   getAnnotationFrameCoordinationValues,
   isAnnotationFrameViewStateChange,
 } from './annotation.js';
+export type { AnnotationStory, AnnotationTransitionViewState } from './annotation.js';
 export { UNIT_TO_METERS } from './units.js';

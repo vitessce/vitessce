@@ -77,6 +77,8 @@ export const annotationShapeObj = z.discriminatedUnion('type', [
   polylineShapeObj,
 ]);
 
+export type AnnotationShape = z.infer<typeof annotationShapeObj>;
+
 export const annotationShapesArray = z.array(annotationShapeObj);
 
 export const annotationFrameObj = z.object({
@@ -114,7 +116,7 @@ export const annotationFrameObj = z.object({
       uid: z.string(),
       coordinationValues: z.record(
         z.string(), // The coordination type name, e.g. "embeddingType"
-        z.any(), // The coordination value, e.g. "UMAP"
+        z.unknown(), // The coordination value, e.g. "UMAP"
         // This should also support multi-level coordination via the schema defined in
         // https://github.com/keller-mark/use-coordination/pull/115
       ).optional(),
@@ -134,3 +136,7 @@ export const annotationStoryObj = z.object({
   descriptionType: z.enum(['text', 'markdown']).optional(),
   frames: z.array(annotationFrameObj),
 });
+
+export type AnnotationFrame = z.infer<typeof annotationFrameObj>;
+export type AnnotationFrameView = NonNullable<AnnotationFrame['layout']>[number];
+export type AnnotationStory = z.infer<typeof annotationStoryObj>;

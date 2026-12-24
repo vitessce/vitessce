@@ -5,5 +5,16 @@
     "outDir": "dist-tsc",
     "rootDir": "src"
   },
-  "include": ["src"]
+  "include": ["src"],
+  "references": [
+    { "path": "../../packages/constants" },
+    { "path": "../../packages/error" },
+    { "path": "../../packages/file-types/abstract" },
+    { "path": "../../packages/file-types/json" },
+    { "path": "../../packages/plugins" },
+    { "path": "../../packages/schemas" },
+    { "path": "../../packages/styles" },
+    { "path": "../../packages/types" },
+    { "path": "../../packages/vit-s" }
+  ]
 }

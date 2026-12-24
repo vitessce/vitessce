@@ -5,6 +5,9 @@ import { extent } from 'd3-array';
  * featureAggregationStrategy values with special meaning.
  * Any other string value is interpreted as a feature name.
  */
+/** An array of per-observation values for one feature (e.g., a typed array). */
+export type FeatureArray = ArrayLike<number> & Iterable<number>;
+
 export const RESERVED_FEATURE_AGGREGATION_STRATEGIES = [
   'first', 'last', 'sum', 'mean', 'difference',
 ];
@@ -43,22 +46,22 @@ export function resolveFeatureAggregationStrategy(
  *
  * This function aggregates element-wise across all input arrays.
  *
- * @param {Array<Array<number>>} arrays - List of arrays to aggregate
+ * @param arrays - List of arrays to aggregate
  * (e.g., multiple gene expression arrays).
- * @param {string|number} strategy - Aggregation method:
+ * @param strategy - Aggregation method:
  * - 'first', 'last', or number: Selects a specific array.
  * - 'sum', 'mean': Mathematical aggregation.
  * - 'difference': Subtracts the second array from the first (requires exactly 2 arrays).
- * @returns {number[]|null} - The aggregated array or null on error/empty input.
+ * @returns - The aggregated array or null on error/empty input.
  */
 export function aggregateFeatureArrays(
-  arrays: Array<Array<number>>,
+  arrays: FeatureArray[],
   strategy: string | number,
-): number[] | null {
+): FeatureArray | null {
   if (!arrays || arrays.length === 0) return null;
 
   // Check these first to avoid any setup overhead for simple lookups.
-  let targetArray: number[] | undefined;
+  let targetArray: FeatureArray | undefined;
 
   if (strategy === 'first' || (typeof strategy === 'number' && strategy === 0)) {
     targetArray = arrays[0];
@@ -125,8 +128,8 @@ export function aggregateFeatureArrays(
 }
 
 export function normalizeAggregatedFeatureArray(
-  values: null | number[] | Float32Array | Float64Array,
-) {
+  values: FeatureArray | null,
+): { normData: Uint8Array; extent: [number, number] } | null {
   if (!values || values.length === 0) {
     return null;
   }
@@ -145,15 +148,15 @@ export function normalizeAggregatedFeatureArray(
   return { normData, extent: [min, max] };
 }
 
-export function filterValidExpressionArrays(
-  arrays: null | Array<null | Array<number> | Float32Array | Float64Array>,
-) {
+export function filterValidExpressionArrays<T extends FeatureArray>(
+  arrays: (T | null | undefined)[] | null,
+): T[] {
   if (!arrays) {
     return [];
   }
-  return arrays.filter(arr => (
+  return arrays.filter((arr): arr is T => Boolean(
     arr
     && (Array.isArray(arr) || ArrayBuffer.isView(arr))
-    && arr.length > 0
+    && arr.length > 0,
   ));
 }

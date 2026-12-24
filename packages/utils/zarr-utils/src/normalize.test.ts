@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { type AbsolutePath, AsyncReadable, type RangeQuery, extendStore } from 'zarrita';
 import {
-  withQueryClientCache, applyStoreExtensions, UNCACHED_READ, type QueryClientLike,
+  withQueryClientCache, applyStoreExtensions, UNCACHED_READ, type QueryClientLike, type ReadOptions,
 } from './normalize.js';
 
 // A store whose responses resolve only when released, for testing coalescing.
@@ -151,15 +151,12 @@ describe('CachedStore', () => {
     };
     const { queryClient, getFetchQueryCalls } = makeQueryClientStub();
     const cached = getCachedStore(store, 'http://example.com/a.zarr', queryClient);
-    const opts = { [UNCACHED_READ]: true, headers: { Authorization: 'Bearer x' } };
-    // eslint-disable-next-line @typescript-eslint/ban-ts-comment
-    // @ts-ignore
+    // Other request options (here, headers) must pass through to the store.
+    const opts: ReadOptions & { headers: Record<string, string> } = {
+      [UNCACHED_READ]: true, headers: { Authorization: 'Bearer x' },
+    };
     await cached.get('/X/indices/0', opts);
-    // eslint-disable-next-line @typescript-eslint/ban-ts-comment
-    // @ts-ignore
     await cached.get('/X/indices/0', opts);
-    // eslint-disable-next-line @typescript-eslint/ban-ts-comment
-    // @ts-ignore
     await cached.getRange?.('/X/indices/0', { offset: 0, length: 4 }, opts);
     // Every read reached the store: nothing was coalesced or retained.
     expect(seen.map(([label]) => label)).toEqual([

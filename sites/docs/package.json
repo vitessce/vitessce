@@ -23,7 +23,7 @@
     "@monaco-editor/react": "^4.7.0",
     "@mui/material": "catalog:",
     "@react-three/drei": "^10.0.0",
-    "@react-three/fiber": "^9.0.0",
+    "@react-three/fiber": "^9.8.0",
     "@react-three/xr": "^6.0.0",
     "@vitessce/all": "workspace:*",
     "@vitessce/config": "workspace:*",
@@ -42,7 +42,13 @@
     "three": ">=0.162.0"
   },
   "devDependencies": {
-    "playwright": "^1.65.0"
+    "@docusaurus/module-type-aliases": "^3.10.2",
+    "@docusaurus/theme-classic": "^3.10.2",
+    "@docusaurus/types": "^3.10.2",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "playwright": "^1.65.0",
+    "typescript": "^6.0.3"
   },
   "license": "MIT"
 }

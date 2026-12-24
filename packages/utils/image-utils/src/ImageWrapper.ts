@@ -34,6 +34,11 @@ import { log } from '@vitessce/globals';
 import { readTiffTileShape, readTiffSampleRange } from './tiff-metadata.js';
 import type { TiffPixelSourceLike } from './tiff-metadata.js';
 
+// viv's ZarrPixelSource keeps the zarrita array in a private field.
+type ZarrPixelSourceLike = {
+  _data: { chunks: number[] };
+};
+
 type OmeroWindow = {
   start?: number;
   end?: number;
@@ -503,9 +508,9 @@ export default class ImageWrapper implements AbstractImageWrapper {
 
   getDtype(): string | undefined {
     const loader = this.vivLoader;
-    const source = getSourceFromLoader(loader, undefined) as any;
-    if ('dtype' in source) {
-      return source.dtype as string;
+    const source = getSourceFromLoader(loader, undefined);
+    if ('dtype' in source && typeof source.dtype === 'string') {
+      return source.dtype;
     }
     return undefined;
   }
@@ -728,14 +733,15 @@ export default class ImageWrapper implements AbstractImageWrapper {
    * there (e.g. 'micrometer').
    */
   getSpatialUnit(): string | null {
-    const { metadata } = this.vivLoader as any;
+    const { metadata } = this.vivLoader;
     if (!metadata) return null;
     if ('Pixels' in metadata) {
       return this.hasPhysicalSize() ? 'µm' : null;
     }
     if ('multiscales' in metadata) {
-      const axes = metadata.multiscales?.[0]?.axes ?? [];
-      const xAxis = axes.find((a: any) => (typeof a === 'string' ? a : a?.name) === 'x');
+      type Axis = string | { name: string, unit?: string };
+      const axes: Axis[] = metadata.multiscales?.[0]?.axes ?? [];
+      const xAxis = axes.find(a => (typeof a === 'string' ? a : a?.name) === 'x');
       return (typeof xAxis === 'object' ? xAxis?.unit : null) || null;
     }
     return null;
@@ -763,9 +769,13 @@ export default class ImageWrapper implements AbstractImageWrapper {
     const spacing = [8, 4, 0].map(i => Math.hypot(
       modelMatrix[i], modelMatrix[i + 1], modelMatrix[i + 2],
     ) || 1) as [number, number, number];
-    const { metadata } = this.vivLoader as any;
-    const rootScale = metadata?.coordinateTransformations
-      ?.find((t: any) => t?.type === 'scale')?.scale;
+    const { metadata } = this.vivLoader;
+    // Not part of the NGFF spec at the root level, so not in the metadata type.
+    const rootTransformations: { type?: string, scale?: unknown }[] = (
+      metadata && 'coordinateTransformations' in metadata
+      && Array.isArray(metadata.coordinateTransformations)
+    ) ? metadata.coordinateTransformations : [];
+    const rootScale = rootTransformations.find(t => t?.type === 'scale')?.scale;
     if (Array.isArray(rootScale) && rootScale.length >= 3) {
       rootScale.slice(-3).forEach((value: number, axis: number) => {
         if (Number.isFinite(value) && value > 0) spacing[axis] *= value;
@@ -782,11 +792,13 @@ export default class ImageWrapper implements AbstractImageWrapper {
    */
   async getResolutionLevels(): Promise<ResolutionLevel[]> {
     const { data, metadata } = this.vivLoader;
-    const pixelSources: any[] = Array.isArray(data) ? data : [data];
+    const pixelSources = Array.isArray(data) ? data : [data];
     if ('Pixels' in metadata) {
       return Promise.all(pixelSources.map(async (pixelSource) => {
         const { shape, labels, dtype } = pixelSource;
-        const [tileHeight, tileWidth] = await readTiffTileShape(pixelSource);
+        const [tileHeight, tileWidth] = await readTiffTileShape(
+          pixelSource as unknown as TiffPixelSourceLike,
+        );
         const tileShape: Record<string, number> = { y: tileHeight, x: tileWidth };
         return {
           shape,
@@ -799,15 +811,18 @@ export default class ImageWrapper implements AbstractImageWrapper {
     }
     // OME-Zarr: viv's ZarrPixelSource wraps the zarrita array. The pixel
     // sources follow the order of the multiscales datasets.
-    const datasets = (metadata as any).multiscales?.[0]?.datasets ?? [];
-    return pixelSources.map((pixelSource, i) => ({
-      shape: pixelSource.shape,
-      labels: pixelSource.labels,
-      dtype: pixelSource.dtype,
-      chunks: pixelSource._data.chunks,
-      scale: getDatasetScale(datasets[i]),
-      data: pixelSource._data,
-    }));
+    const datasets = ('multiscales' in metadata && metadata.multiscales?.[0]?.datasets) || [];
+    return pixelSources.map((pixelSource, i) => {
+      const zarrArray = (pixelSource as unknown as ZarrPixelSourceLike)._data;
+      return {
+        shape: pixelSource.shape,
+        labels: pixelSource.labels,
+        dtype: pixelSource.dtype,
+        chunks: zarrArray.chunks,
+        scale: getDatasetScale(datasets[i]),
+        data: zarrArray,
+      };
+    });
   }
 
   /**
@@ -882,6 +897,6 @@ export default class ImageWrapper implements AbstractImageWrapper {
    */
   getChannelDtypeExtent(): [number, number] | null {
     const dtype = this.getDtype();
-    return (dtype ? (DOMAINS as Record<string, [number, number]>)[dtype] : null) ?? null;
+    return (dtype ? DOMAINS[dtype] : null) ?? null;
   }
 }

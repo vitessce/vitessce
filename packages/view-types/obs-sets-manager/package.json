@@ -34,6 +34,7 @@
     "@vitessce/constants-internal": "workspace:*",
     "@vitessce/icons": "workspace:*",
     "@vitessce/sets-utils": "workspace:*",
+    "@vitessce/types": "workspace:*",
     "@vitessce/utils": "workspace:*",
     "@vitessce/vit-s": "workspace:*",
     "clsx": "catalog:",
@@ -45,7 +46,9 @@
     "react": "catalog:",
     "react-dom": "catalog:",
     "vite": "catalog:",
-    "vitest": "catalog:"
+    "vitest": "catalog:",
+    "@types/react": "catalog:",
+    "@types/lodash-es": "catalog:"
   },
   "peerDependencies": {
     "react": "^19.0.0"

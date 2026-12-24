@@ -54,9 +54,10 @@ Vitessce can be used in a plain HTML page by including `<script/>` tags.
     <script type="importmap">
       {
         "imports": {
-          "react": "https://esm.sh/react@19.2.6?dev",
-          "react-dom": "https://esm.sh/react-dom@19.2.6?dev",
-          "react-dom/client": "https://esm.sh/react-dom@19.2.6/client?dev",
+          "react": "https://esm.sh/react@19.3.1?dev",
+          "react/jsx-runtime": "https://esm.sh/react@19.3.1/jsx-runtime?dev",
+          "react-dom": "https://esm.sh/react-dom@19.3.1?dev",
+          "react-dom/client": "https://esm.sh/react-dom@19.3.1/client?dev",
           "vitessce": "https://unpkg.com/vitessce@latest"
         }
       }
