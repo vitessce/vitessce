@@ -26,7 +26,7 @@ jobs:
           # Reference: https://github.com/changesets/changesets/issues/517#issuecomment-1182094769
           ref: ${{ github.event.pull_request.head.sha }}
           fetch-depth: 0
-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24.15.0
           registry-url: https://registry.npmjs.org/
@@ -48,7 +48,7 @@ jobs:
       - name: Create release pull request or Publish to NPM
         if: github.repository == 'vitessce/vitessce'
         id: changesets
-        uses: changesets/action@a45c4d594aa4e2c509dc14a9f2b3b67ba3780d0d # v1.9.0
+        uses: changesets/action@8e7ff653316c02f4d48119ea3c54515d9625d65a # v2.2.0
         # Still on v1: with the custom version and publish scripts below, v1 does not run
         # the Changesets CLI itself, so it works with the @changesets/cli v3 this repo uses.
         # Upgrading to changesets/action@v2 means the v2 input renames
@@ -76,7 +76,7 @@ jobs:
           echo "- [Demo]($VERSIONED_DEMO_URL)" >> RELEASE_NOTES.md
       - name: Create GitHub release if publish was successful
         if: steps.changesets.outputs.should-release == 'true'
-        uses: softprops/action-gh-release@efb35369e0ad2afab669f228072c1b0d510eae64 # v3.0.3
+        uses: softprops/action-gh-release@b8fc24e13ab96efed5a0dd7ec0e96411a26065e3 # v3.1.0
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
           tag_name: ${{ steps.get-tag.outputs.tag }}
@@ -91,7 +91,7 @@ jobs:
         run: pnpm run sync-cdn
       - name: Configure AWS credentials
         if: steps.changesets.outputs.should-release == 'true'
-        uses: aws-actions/configure-aws-credentials@cbe3b392738ccf3f987d68400dafcf4b0624a56c # v6.2.4
+        uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
         with:
           role-to-assume: ${{ secrets.AWS_IAM_ROLE }}
           aws-region: us-east-1
