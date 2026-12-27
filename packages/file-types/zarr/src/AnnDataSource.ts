@@ -25,6 +25,9 @@ function isObjectDtype(dtype: string): boolean {
   return dtype === 'v2:object' || dtype === '|O';
 }
 
+/** Groups with `values` and `mask` arrays, where the mask is true for missing values. */
+const NULLABLE_ENCODING_TYPES = ['nullable-integer', 'nullable-boolean', 'nullable-string-array'];
+
 /** A categorical column as positional codes plus category names. */
 export type ColumnCodes = { codes: ArrayLike<number>; categories: string[] };
 
@@ -125,10 +128,12 @@ export default class AnnDataSource extends ZarrDataSource {
    * Inspect a dataframe column's encoding and resolve where its data lives,
    * without materializing per-observation values. Shared by the string-decoding
    * path (_loadColumn) and the raw-codes path (loadObsColumnCodes).
-   * @returns For 'codes', categoriesValues is undefined when the column is numeric or
+   * @returns For 'nullable', path is the group with the values and the mask.
+   * For 'codes', categoriesValues is undefined when the column is numeric or
    * when its categories could not be decoded; codes are then stringified directly.
    */
   async _getColumnSpec(pathOrig: string): Promise<{ kind: 'stringArray'; valuesPath: string; }
+  | { kind: 'nullable'; path: string; }
   | { kind: 'codes'; codesPath: string; categoriesValues: string[] | undefined; }> {
     const path = prependSlash(pathOrig);
     const prefixOrig = dirname(path);
@@ -158,8 +163,8 @@ export default class AnnDataSource extends ZarrDataSource {
         }
       }
       codesPath = `${path}/codes`;
-    } else if (encodingType === 'nullable-string-array') {
-      return { kind: 'stringArray', valuesPath: `${path}/values` };
+    } else if (typeof encodingType === 'string' && NULLABLE_ENCODING_TYPES.includes(encodingType)) {
+      return { kind: 'nullable', path };
     } else if (encodingType === 'string-array') {
       return { kind: 'stringArray', valuesPath: path };
     } else {
@@ -175,6 +180,14 @@ export default class AnnDataSource extends ZarrDataSource {
     const spec = await this._getColumnSpec(pathOrig);
     if (spec.kind === 'stringArray') {
       return this.getFlatStringArr(spec.valuesPath);
+    }
+    if (spec.kind === 'nullable') {
+      const [values, mask] = await Promise.all([
+        this.getFlatArrDecompressed(`${spec.path}/values`),
+        this.getFlatArrDecompressed(`${spec.path}/mask`),
+      ]);
+      // Missing values are null, as in getFlatStringArr.
+      return values.map((value, i) => (mask[i] ? null : String(value))) as string[];
     }
     const { codesPath, categoriesValues } = spec;
     const arr = await this.openArray(codesPath);
@@ -225,10 +238,23 @@ export default class AnnDataSource extends ZarrDataSource {
 
   /**
    * Class method for loading general numeric arrays.
+   * Missing values of a nullable integer column are NaN.
    * @param path A string like obsm.X_pca.
    * @returns A promise for a zarr array containing the data.
    */
   async loadNumeric(path: string): Promise<Chunk<DataType>> {
+    const { 'encoding-type': encodingType } = await this.getJson(`${path}/.zattrs`);
+    if (encodingType === 'nullable-integer') {
+      const [values, mask] = await Promise.all([
+        this.openArray(`${path}/values`).then(arr => zarrGet(arr)),
+        this.getFlatArrDecompressed(`${path}/mask`),
+      ]);
+      const data = Float64Array.from(
+        bigInt64ToNumberArray(toNumericArray(values.data, `${path}/values`)),
+        (value, i) => (mask[i] ? NaN : value),
+      );
+      return { ...values, data };
+    }
     return this.openArray(path)
       .then(arr => zarrGet(arr));
   }
