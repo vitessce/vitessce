@@ -276,6 +276,75 @@ describe('AnnDataSource.loadNumericForDims with int64 values', () => {
   });
 });
 
+describe('AnnDataSource nullable columns', () => {
+  // AnnData stores a placeholder in `values` (0, false or '') where `mask` is true.
+  async function createNullableSource() {
+    const store: MapStore = new Map();
+    const root = zarrRoot(store);
+    const shape = [3];
+    const createColumn = async (name: string, encodingType: string) => {
+      await zarrCreate(root.resolve(`obs/${name}`), {
+        attributes: { 'encoding-type': encodingType, 'encoding-version': '0.1.0' },
+      });
+      const mask = await zarrCreate(root.resolve(`obs/${name}/mask`), {
+        shape, chunkShape: shape, dtype: 'bool', codecs: [{ name: 'bytes', configuration: {} }], fillValue: false,
+      });
+      await zarrSet(mask, [1], true);
+    };
+
+    await createColumn('n_genes', 'nullable-integer');
+    const integers = await zarrCreate(root.resolve('obs/n_genes/values'), {
+      shape,
+      chunkShape: shape,
+      dtype: 'int64',
+      codecs: [{ name: 'bytes', configuration: { endian: 'little' } }],
+      fillValue: BigInt(0),
+    });
+    await zarrSet(integers, null, {
+      data: BigInt64Array.from([3, 0, 1], BigInt), shape, stride: [1],
+    });
+
+    await createColumn('is_doublet', 'nullable-boolean');
+    const booleans = await zarrCreate(root.resolve('obs/is_doublet/values'), {
+      shape, chunkShape: shape, dtype: 'bool', codecs: [{ name: 'bytes', configuration: {} }], fillValue: false,
+    });
+    await zarrSet(booleans, [0], true);
+
+    await createColumn('cell_type', 'nullable-string-array');
+    await zarrCreate(root.resolve('obs/cell_type/values'), {
+      shape, chunkShape: shape, dtype: 'string', codecs: [{ name: 'vlen-utf8', configuration: {} }], fillValue: '',
+    });
+    // Zarrita cannot encode vlen-utf8, so write the chunk for ['B', '', 'T'] directly:
+    // the number of strings, then the byte length and bytes of each.
+    store.set('/obs/cell_type/values/c/0', Uint8Array.from([
+      3, 0, 0, 0, 1, 0, 0, 0, 66, 0, 0, 0, 0, 1, 0, 0, 0, 84,
+    ]));
+
+    return new AnnDataSource({
+      url: '@fixtures/zarr/generated/nullable.zarr',
+      fileType: 'anndata.zarr',
+      store: toAsyncStore(store),
+    });
+  }
+
+  Object.entries({
+    n_genes: ['3', null, '1'],
+    is_doublet: ['true', null, 'false'],
+    cell_type: ['B', null, 'T'],
+  }).forEach(([name, expected]) => {
+    it(`loads masked values of ${name} as null`, async () => {
+      const dataSource = await createNullableSource();
+      expect(await dataSource.loadObsColumns([`obs/${name}`])).toEqual([expected]);
+    });
+  });
+
+  it('loads masked integers as NaN in loadNumeric', async () => {
+    const dataSource = await createNullableSource();
+    const { data } = await dataSource.loadNumeric('obs/n_genes');
+    expect(data).toEqual(Float64Array.from([3, NaN, 1]));
+  });
+});
+
 describe('AnnDataSource obs/var resolution for raw elements', () => {
   // Write an integer-valued dataframe index, which _loadColumn stringifies.
   async function createDataFrame(root: Location<MapStore>, dfPath: string, indexValues: number[]) {
